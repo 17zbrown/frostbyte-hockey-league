@@ -1983,7 +1983,7 @@ export async function opsKeyOk(req) {
 }
 /* query parameter -> value -> op, so discord-ops.js carries no knowledge of what the ops do */
 export const OPS_ROUTES = {
-  diag: { guild: "diagGuild", staff: "diagStaff", teamrooms: "diagTeamrooms", rolecheck: "diagRolecheck" },
+  diag: { guild: "diagGuild", staff: "diagStaff", teamrooms: "diagTeamrooms", rolecheck: "diagRolecheck", onboarding: "diagOnboarding" },
   register: { commands: "registerCommands" },
   setup: { community: "setupCommunity", staffmod: "setupStaffmod" },
   reconcile: { teams: "reconcileTeams" },
@@ -2023,6 +2023,178 @@ export async function readChannel({ id, limit = 50, before = null } = {}) {
       embeds: (m.embeds || []).map((e) => [e.title, e.description].filter(Boolean).join(" :: ")),
     })),
   };
+}
+
+/* ---- v4.68: the server's onboarding, declared here and kept by the sweep ----
+   Commissioner, 2026-11-28: "Can you set up the onboarding settings for the discord server?"
+   INCIDENT: setup=community turned onboarding on on 2026-07-25 with twelve default channels, exactly five of them
+   open to @everyone for posting (general-chat, trash-talk, highlight-reel, league-suggestions, pickup-games).
+   #league-suggestions later left the server, the defaults fell below Discord's floor (seven default channels, five
+   of them open to @everyone for posting), and by 2026-11-28 the public invite showed onboarding OFF
+   (GUILD_ONBOARDING_EVER_ENABLED without GUILD_ONBOARDING). Nobody was told: the op was one-shot and nothing watched
+   it. Now the setup is declared below, setup=community applies it and reads it back, the sweep puts it back when it
+   drifts, and a setup that can no longer be built fails the sweep, which reaches the automation watchdog.
+   Facts and traps (research 2026-11-28: docs.discord.com resources/guild "Modify Guild Onboarding", the Community
+   Onboarding FAQ, discord-api-docs issues 6320, 7296 and PR 8306):
+   - A member who finishes onboarding sees the default channels plus the channels of the answers they picked; any
+     other public channel stays out of their channel list until they add it through Browse Channels. So every
+     public channel is either a default or on an answer here.
+   - Bots may READ the Server Guide (welcome message, to-dos, resource pages) but never write it: Discord keeps that
+     route read-only for bots ("Plan is to keep it read-only at the moment", PR 8306). It is set by hand in the
+     desktop app, Server Settings > Onboarding; diag=onboarding reads it back.
+   - The PUT replaces the whole prompt set. Every prompt needs an id (a new prompt takes an unused snowflake), and
+     members' answers are stored by option id, so the live prompt and option ids are reused by title.
+   - Error 350003: once onboarding uses a channel, Discord refuses to hide it from @everyone, and the lock can
+     outlast turning onboarding off. Only channels meant to stay public belong in these lists.
+   - Answers reveal CHANNELS only, never roles, so nothing here fights the managed role sync (the July rule, kept).
+   - Open question in Discord's own docs: whether a private room a member gains later through a role (a club room
+     after the draft) appears in the channel list of someone who went through onboarding. diag=onboarding counts
+     the club members who did, so the league's own record answers it. */
+const ONBOARDING_KEY = "discord_onboarding";   /* app_config: unset = never applied by setup=community (the sweep only
+                                                  reads), "off" = the sweep leaves it alone, JSON = the sweep keeps it */
+const ONBOARDING_FLOOR = { defaults: 7, sendable: 5 };   /* Discord's minimum to enable, official docs 2026-11 */
+const ONBOARDING_DEFAULTS = ["welcome", "rules", "announcements", "season-signups", "website", "schedule", "standings",
+  "news", "player-faq", "general-chat", "trash-talk", "highlight-reel", "pickup-games", "lfg", "draft-hub", "General Voice"];
+/* commissioner, 2026-11-28, choosing between the two: "Same, but question optional". A member who skips it sees the
+   defaults only, until they add the rest through Browse Channels. */
+const ONBOARDING_PROMPTS = [{
+  title: "What brings you to the CGHL?", single_select: false, required: false, in_onboarding: true,
+  options: [
+    { title: "Playing in the league", description: "Sign up on the website, get drafted, and play on game nights.", emoji: "🏒",
+      channels: ["game-scores", "transactions", "scouting-links", "Home", "Away", "Game Voice 1", "Game Voice 2"] },
+    { title: "Pickup games", description: "Line up 6s and scrims any night with /join.", emoji: "🎮",
+      channels: ["Game Voice 1", "Game Voice 2"] },
+    { title: "Following the league", description: "Scores, signings, and trades as they happen.", emoji: "📊",
+      channels: ["game-scores", "transactions", "member-departures"] },
+  ],
+}];
+/* the panel Discord shows a new member when the Server Guide is off (with the guide on, Discord hides it) */
+const WELCOME_SCREEN = {
+  description: "Competitive 6v6 EASHL: a full season with live stats, a draft, trades, and clubs to play for or run.",
+  channels: [
+    { name: "welcome", description: "Start here", emoji: "👋" },
+    { name: "rules", description: "The league rulebook", emoji: "📖" },
+    { name: "season-signups", description: "Sign up for the season", emoji: "📝" },
+    { name: "pickup-games", description: "Pickup 6s any night: run /join", emoji: "🏒" },
+    { name: "general-chat", description: "Say hi to the league", emoji: "💬" },
+  ],
+};
+const ONBOARDING_RESTORE_GAP_MS = 30 * 60 * 1000;
+const DISCORD_EPOCH = 1420070400000n;
+const snowflakeAt = (ms, n) => String(((BigInt(ms) - DISCORD_EPOCH) << 22n) + BigInt(n || 0));
+const snowflakeMs = (id) => Number((BigInt(id) >> 22n) + DISCORD_EPOCH);
+
+/* @everyone's bits in one channel: the base @everyone role, then the channel's own @everyone overwrite (a channel
+   synced to its category carries the category's overwrites, so the channel alone is enough) */
+function everyoneMay(ch, base, bits) {
+  let p = BigInt(base || 0);
+  const ow = (ch.permission_overwrites || []).find((o) => o.id === GUILD);
+  if (ow) p = (p & ~BigInt(ow.deny || 0)) | BigInt(ow.allow || 0);
+  const want = BigInt(bits);   /* BigInt end to end: bitwise on Numbers truncates permissions to 32 bits */
+  return (p & 8n) === 8n || (p & want) === want;
+}
+
+/* The declared onboarding resolved against the live server: names to ids, live ids reused by title. Throws when it
+   cannot be built exactly: a missing, duplicated or private channel, or fewer default channels than Discord's floor.
+   The floor counts only text, announcement and forum channels, which is never looser than Discord's own count. */
+function buildOnboarding(chans, roles, live, now) {
+  const everyone = (roles || []).find((r) => r.id === GUILD);
+  if (!everyone) throw new Error("onboarding: the @everyone role is not in the role list");
+  const usable = (chans || []).filter((c) => ![4, 10, 11, 12].includes(c.type));
+  const problems = new Set();
+  const resolve = (name) => {
+    const hits = usable.filter((c) => String(c.name || "").toLowerCase() === name.toLowerCase());
+    if (!hits.length) { problems.add(`${name} is missing`); return null; }
+    if (hits.length > 1) { problems.add(`two channels are named ${name}`); return null; }
+    if (!everyoneMay(hits[0], everyone.permissions, 1024n)) { problems.add(`${name} is hidden from @everyone`); return null; }
+    return hits[0];
+  };
+  const defaults = ONBOARDING_DEFAULTS.map(resolve);
+  const livePrompts = (live && live.prompts) || [];
+  const prompts = ONBOARDING_PROMPTS.map((p, pi) => {
+    const lp = livePrompts.find((x) => x.title === p.title);
+    return {
+      id: lp ? lp.id : snowflakeAt(now, pi), type: 0, title: p.title,
+      single_select: p.single_select, required: p.required, in_onboarding: p.in_onboarding,
+      options: p.options.map((o) => {
+        const lo = lp && (lp.options || []).find((x) => x.title === o.title);
+        const opt = { title: o.title, description: o.description, emoji_id: null, emoji_name: o.emoji, emoji_animated: false,
+          channel_ids: o.channels.map(resolve).filter(Boolean).map((c) => c.id), role_ids: [] };
+        if (lo) opt.id = lo.id;
+        return opt;
+      }),
+    };
+  });
+  if (problems.size) throw new Error(`onboarding: ${[...problems].join("; ")}`);
+  const sendable = defaults.filter((c) => [0, 5, 15].includes(c.type) && everyoneMay(c, everyone.permissions, 3072n)).map((c) => c.name);
+  if (defaults.length < ONBOARDING_FLOOR.defaults || sendable.length < ONBOARDING_FLOOR.sendable) {
+    throw new Error(`onboarding: Discord needs ${ONBOARDING_FLOOR.defaults} default channels with ${ONBOARDING_FLOOR.sendable} open to @everyone for posting; the setup has ${defaults.length} with ${sendable.length} (${sendable.join(", ")})`);
+  }
+  return { payload: { prompts, default_channel_ids: defaults.map((c) => c.id), enabled: true, mode: 0 }, defaults: defaults.map((c) => c.name), sendable };
+}
+
+/* What a member experiences, with ids and order left out: Discord assigns prompt ids, and the order it returns
+   prompts and options in is not documented. Description null and "" are the same; emoji arrives either way. */
+function onboardingShape(o) {
+  const ids = (a) => [...(a || [])].map(String).sort();
+  const byTitle = (a, b) => String(a.title).localeCompare(String(b.title));
+  return {
+    enabled: !!(o && o.enabled), mode: (o && o.mode) || 0, defaults: ids(o && o.default_channel_ids),
+    prompts: ((o && o.prompts) || []).map((p) => ({
+      title: p.title, type: p.type || 0, single_select: !!p.single_select, required: !!p.required, in_onboarding: !!p.in_onboarding,
+      options: (p.options || []).map((x) => ({ title: x.title, description: x.description || "",
+        emoji: x.emoji_name || (x.emoji && x.emoji.name) || "", channels: ids(x.channel_ids), roles: ids(x.role_ids) })).sort(byTitle),
+    })).sort(byTitle),
+  };
+}
+function onboardingDrift(live, want) {
+  const a = onboardingShape(live), b = onboardingShape(want), out = [];
+  for (const k of ["enabled", "mode", "defaults"]) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push(k);
+  if (JSON.stringify(a.prompts) !== JSON.stringify(b.prompts)) out.push("questions");
+  return out;
+}
+
+/* GET the live onboarding, build the declared one against it, PUT it when they differ, and read it back: success is
+   a read-back that matches, never the PUT's word alone. dry builds and compares without writing. */
+async function applyOnboarding(chans, roles, { dry = false } = {}) {
+  const live = await dApi("GET", `/guilds/${GUILD}/onboarding`);
+  if (!live || live.__notfound) throw new Error("onboarding: Discord returned no onboarding for this server (Community off?)");
+  const built = buildOnboarding(chans, roles, live, Date.now());
+  const drift = onboardingDrift(live, built.payload);
+  const res = { drift, defaults: built.defaults.length, sendable: built.sendable.length, applied: false };
+  if (dry || !drift.length) return res;
+  await dApi("PUT", `/guilds/${GUILD}/onboarding`, built.payload);
+  const left = onboardingDrift(await dApi("GET", `/guilds/${GUILD}/onboarding`), built.payload);
+  if (left.length) throw new Error(`onboarding: Discord took the update, but the read-back still differs in ${left.join(", ")}`);
+  res.applied = true;
+  return res;
+}
+
+/* The sweep's half. Inert until setup=community has applied the setup once; "off" in app_config.discord_onboarding
+   stops it. Drift is put back like every other managed setting, so an edit made by hand in Server Settings reverts
+   within a sweep: change the lists above instead. One restore ATTEMPT per 30 minutes at most, so a field Discord
+   stores differently from what was sent, or a PUT Discord refuses, fails loud instead of becoming a PUT every two
+   minutes. Review, 2026-11-28: the brake was first written only after a restore that read back clean, so exactly
+   those two failures (both throw out of applyOnboarding) never set it. It is now written, and read back, BEFORE the
+   PUT; a brake that does not save means no PUT at all. */
+async function ensureOnboarding(chans, roles, sum) {
+  const row = (await sbGet(`app_config?key=eq.${ONBOARDING_KEY}&select=value`))[0];
+  const v = row ? String(row.value || "").trim() : "";
+  if (!v) { sum.onboarding = "not set up by setup=community"; return; }
+  if (["off", "0", "false", "no", "paused"].includes(v.toLowerCase())) { sum.onboarding = `paused (app_config.${ONBOARDING_KEY}=${v})`; return; }
+  let state;
+  try { state = JSON.parse(v); } catch (e) { throw new Error(`app_config.${ONBOARDING_KEY} is neither JSON nor off`); }
+  const check = await applyOnboarding(chans, roles, { dry: true });
+  if (!check.drift.length) { sum.onboarding = "in place"; return; }
+  if (state.lastRestoreAt && Date.now() - Date.parse(state.lastRestoreAt) < ONBOARDING_RESTORE_GAP_MS) {
+    throw new Error(`onboarding differs in ${check.drift.join(", ")} again within 30 minutes of the last restore attempt`);
+  }
+  const at = new Date().toISOString();
+  await sbUpsertCfg(ONBOARDING_KEY, JSON.stringify({ ...state, lastRestoreAt: at }));
+  const kept = (await sbGet(`app_config?key=eq.${ONBOARDING_KEY}&select=value`))[0];
+  if (!kept || !String(kept.value || "").includes(at)) throw new Error(`onboarding differs in ${check.drift.join(", ")}, but the restore time did not save, so no restore was tried`);
+  const r = await applyOnboarding(chans, roles);
+  sum.onboarding = `restored: ${r.drift.join(", ")}`;
 }
 
 export const ops = {
@@ -2184,55 +2356,102 @@ export const ops = {
     return out;
   },
 
-  // Configure Community onboarding + welcome screen (idempotent). Prompt options reveal CHANNELS
-  // only — never roles — so nothing here fights the managed role sync. Enabling onboarding turns on
-  // the low-friction rules-accept gate; the welcome bot already skips members still in that gate.
+  /* Community onboarding and the welcome screen (idempotent). v4.68: built from ONBOARDING_* and WELCOME_SCREEN above,
+     each write read back, and app_config.discord_onboarding written so the sweep keeps it from here on. Until v4.68
+     every failure here came back as a field in a 200 and the July setup quietly lapsed; now any failure throws, so
+     the door answers 500 with the reason. The July note, still true: the welcome bot skips members held as pending
+     (Rules Screening, a separate Discord setting that stays off). */
   async setupCommunity() {
     const chans = await dApi("GET", `/guilds/${GUILD}/channels`);
-    const idByName = {};
-    for (const c of chans) { if (c.type === 0) { const n = (c.name || "").toLowerCase(); if (!idByName[n]) idByName[n] = c.id; } }
-    const pick = (names) => names.map((n) => idByName[n]).filter(Boolean);
-    const out = {};
+    const roles = await dApi("GET", `/guilds/${GUILD}/roles`);
+    const out = { onboarding: await applyOnboarding(chans, roles) };
+    const at = new Date().toISOString();
+    await sbUpsertCfg(ONBOARDING_KEY, JSON.stringify({ managed: true, appliedAt: at }));
+    const kept = (await sbGet(`app_config?key=eq.${ONBOARDING_KEY}&select=value`))[0];
+    if (!kept || !String(kept.value || "").includes(at)) throw new Error(`onboarding is applied, but app_config.${ONBOARDING_KEY} did not save, so the sweep will not keep it`);
+    out.keptBySweep = true;
 
-    // Welcome screen — the panel a prospective member sees on the invite.
-    const ws = [
-      { name: "welcome", desc: "Start here — what Chel Gaming is", emoji: "👋" },
-      { name: "season-signups", desc: "Register to play this season", emoji: "📝" },
-      { name: "pickup-games", desc: "Jump into pickup 6s — run /join", emoji: "🏒" },
-      { name: "rules", desc: "The league rulebook", emoji: "📖" },
-    ].filter((w) => idByName[w.name]).slice(0, 5);
-    try {
-      await dApi("PATCH", `/guilds/${GUILD}/welcome-screen`, {
-        enabled: true,
-        description: "Competitive 6v6 EA NHL — a full season with automated stats, and clubs you can own and run.",
-        welcome_channels: ws.map((w) => ({ channel_id: idByName[w.name], description: w.desc, emoji_name: w.emoji })),
-      });
-      out.welcomeScreen = "set";
-    } catch (e) { out.welcomeScreenError = String(e.message || e); }
+    const ws = WELCOME_SCREEN.channels.map((w) => ({ w, c: chans.find((c) => c.type === 0 && c.name === w.name) }));
+    const missing = ws.filter((x) => !x.c).map((x) => x.w.name);
+    if (missing.length) throw new Error(`welcome screen: ${missing.join(", ")} missing (onboarding itself is applied)`);
+    const saved = await dApi("PATCH", `/guilds/${GUILD}/welcome-screen`, {
+      enabled: true, description: WELCOME_SCREEN.description,
+      welcome_channels: ws.map(({ w, c }) => ({ channel_id: c.id, description: w.description, emoji_name: w.emoji })),
+    });
+    if (!saved || saved.description !== WELCOME_SCREEN.description || (saved.welcome_channels || []).length !== ws.length) {
+      throw new Error("welcome screen: Discord did not save it as sent (onboarding itself is applied)");
+    }
+    out.welcomeScreen = "set";
+    return out;
+  },
 
-    // Onboarding — a solid set of default channels + one optional, channel-only routing question.
-    const defaults = pick(["welcome", "rules", "announcements", "season-signups", "schedule", "standings", "news", "general-chat", "trash-talk", "highlight-reel", "league-suggestions", "pickup-games"]);
-    const opt = (id, title, desc, names) => ({ id, title, description: desc, channel_ids: pick(names), role_ids: [] });
-    const onboarding = {
-      default_channel_ids: defaults,
-      enabled: true,
-      mode: 0,
-      prompts: [{
-        id: "1", type: 0, title: "What brings you to Chel Gaming?",
-        single_select: true, required: false, in_onboarding: true,
-        options: [
-          opt("11", "I want to play this season", "Sign up and get into pickup games.", ["season-signups", "pickup-games"]),
-          opt("12", "I want to own or manage a club", "Run a franchise — draft, cap, and trades.", ["season-signups", "announcements", "website"]),
-          opt("13", "Just following along", "Scores, standings, and league news.", ["standings", "game-scores", "news"]),
-        ],
-      }],
+  /* v4.68, read-only: the live onboarding by channel name, what setup=community would change (or why it cannot be
+     built), the welcome screen, the Server Guide (bots may only read it), recent onboarding changes from the audit
+     log, and who has been through onboarding, with the club members among them (the open question in the note
+     above ONBOARDING_KEY). No argument can make it write. */
+  async diagOnboarding() {
+    const chans = await dApi("GET", `/guilds/${GUILD}/channels`);
+    const roles = await dApi("GET", `/guilds/${GUILD}/roles`);
+    const nameOf = Object.fromEntries(chans.map((c) => [c.id, c.name]));
+    const roleName = Object.fromEntries(roles.map((r) => [r.id, r.name]));
+    const named = (ids) => (ids || []).map((id) => nameOf[id] || `(gone: ${id})`);
+    const live = await dApi("GET", `/guilds/${GUILD}/onboarding`);
+    const out = {
+      live: live && !live.__notfound ? {
+        enabled: live.enabled, mode: live.mode, belowRequirements: live.below_requirements, defaults: named(live.default_channel_ids),
+        prompts: (live.prompts || []).map((p) => ({ title: p.title, required: p.required, singleSelect: p.single_select, inOnboarding: p.in_onboarding,
+          options: (p.options || []).map((o) => ({ title: o.title, description: o.description, channels: named(o.channel_ids),
+            roles: (o.role_ids || []).map((id) => roleName[id] || id) })) })),
+      } : null,
     };
     try {
-      await dApi("PUT", `/guilds/${GUILD}/onboarding`, onboarding);
-      out.onboarding = "enabled";
-      out.defaultChannels = defaults.length;
-    } catch (e) { out.onboardingError = String(e.message || e); }
-
+      const b = buildOnboarding(chans, roles, live && !live.__notfound ? live : null, Date.now());
+      out.plan = { changes: onboardingDrift(live, b.payload), defaults: b.defaults, sendable: b.sendable };
+    } catch (e) { out.planError = String(e.message || e); }
+    try {
+      const w = await dApi("GET", `/guilds/${GUILD}/welcome-screen`);
+      out.welcomeScreen = w && !w.__notfound ? { description: w.description,
+        channels: (w.welcome_channels || []).map((c) => `${nameOf[c.channel_id] || c.channel_id}: ${c.description}`) } : null;
+    } catch (e) { out.welcomeScreenError = String(e.message || e); }
+    try {
+      const g = await dApi("GET", `/guilds/${GUILD}/new-member-welcome`);
+      const line = (a) => `${a.title} (${nameOf[a.channel_id] || a.channel_id})`;
+      out.serverGuide = g && !g.__notfound ? { enabled: g.enabled, message: g.welcome_message && g.welcome_message.message,
+        todos: (g.new_member_actions || []).map(line), resources: (g.resource_channels || []).map(line) } : null;
+    } catch (e) { out.serverGuideError = String(e.message || e); }
+    /* audit log types: 166 onboarding created, 167 onboarding updated, 163 and 164 question created and updated,
+       191 Server Guide updated. Discord keeps 45 days. */
+    out.audit = [];
+    for (const t of [166, 167, 163, 164, 191]) {
+      try {
+        const a = await dApi("GET", `/guilds/${GUILD}/audit-logs?action_type=${t}&limit=5`);
+        const who = Object.fromEntries(((a && a.users) || []).map((u) => [u.id, u.global_name || u.username]));
+        for (const e of (a && a.audit_log_entries) || []) {
+          out.audit.push({ action: t, at: new Date(snowflakeMs(e.id)).toISOString(), by: who[e.user_id] || e.user_id,
+            changed: (e.changes || []).map((c) => c.key === "enabled" ? `enabled ${c.old_value} -> ${c.new_value}` : c.key) });
+        }
+      } catch (e) { out.audit.push({ action: t, error: String(e.message || e) }); }
+    }
+    out.audit.sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
+    /* member flag COMPLETED_ONBOARDING is 1 << 1; club roles come from teams.discord_role_id */
+    const clubOf = {};
+    for (const t of await sbGet("teams?select=name,discord_role_id")) if (t.discord_role_id) clubOf[t.discord_role_id] = t.name;
+    const members = { total: 0, completedOnboarding: 0, clubMembersWhoCompleted: [] };
+    for (let after = "0"; ;) {
+      const chunk = await dApi("GET", `/guilds/${GUILD}/members?limit=1000&after=${after}`);
+      if (!Array.isArray(chunk) || !chunk.length) break;
+      for (const m of chunk) {
+        members.total++;
+        if ((Number(m.flags || 0) & 2) !== 2) continue;
+        members.completedOnboarding++;
+        const clubs = (m.roles || []).map((r) => clubOf[r]).filter(Boolean);
+        if (clubs.length) members.clubMembersWhoCompleted.push({ name: m.user.global_name || m.user.username, id: m.user.id, clubs, joined: m.joined_at });
+      }
+      if (chunk.length < 1000) break;
+      after = chunk[chunk.length - 1].user.id;
+    }
+    out.members = members;
+    out.keptBySweep = ((await sbGet(`app_config?key=eq.${ONBOARDING_KEY}&select=value`))[0] || {}).value || null;
     return out;
   },
 
@@ -2252,6 +2471,10 @@ export const ops = {
       channels: chans.filter((c) => c.type !== 4).sort((a, b) => a.position - b.position).map((c) => ({
         name: c.name, type: TYPE[c.type] || c.type, category: catName[c.parent_id] || null,
         private: priv(c), topic: c.topic || null, nsfw: !!c.nsfw, slowmode: c.rate_limit_per_user || 0,
+        /* v4.68: when the channel last saw a message (a forum: its newest post), from the id Discord already sends, so
+           a layout audit reads every channel's activity in this one call (commissioner, 2026-11-28: "reduce unused
+           channels") instead of one channel read per channel */
+        lastMessageAt: c.last_message_id && /^\d+$/.test(String(c.last_message_id)) ? new Date(snowflakeMs(c.last_message_id)).toISOString() : null,
       })),
       categories: chans.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name),
     };
@@ -2923,6 +3146,8 @@ export async function runSweep(opts = {}) {
   } catch (e) { sum.errors.push({ roleIdMap: String(e.message || e) }); }
   try { await ensureAnnouncements(guildChannels, roleId, sum); } catch (e) { sum.errors.push({ announcements: String(e.message || e) }); }
   try { await ensureCommunityChannels(guildChannels, teams, roleId, sum); } catch (e) { sum.errors.push({ communityChannels: String(e.message || e) }); }
+  /* v4.68: the onboarding setup=community applied, put back when it drifts; a setup that cannot be built fails the run */
+  try { await ensureOnboarding(guildChannels, guildRoles, sum); } catch (e) { sum.errors.push({ onboarding: String(e.message || e) }); }
   /* after the Team Rooms category is in place: give any club still missing a role or room one
      (a club created by an approved owner application arrives with neither) */
   try { await ensureClubRooms(guildChannels, guildRoles, teams, roleId, sum); } catch (e) { sum.errors.push({ clubRooms: String(e.message || e) }); }
@@ -3061,7 +3286,8 @@ export default async () => {
 /* Exposed for tools/departures.test.mjs. The departure tracker is the one part of this file whose
    failure mode is silent and public — a false mass-departure would page the commissioners with a
    fake exodus — so it is tested directly rather than only through the whole sync. */
-export const _internals = { fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
+export const _internals = { ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
+  ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
   removeDepartedSignups, SIGNUP_REMOVAL_GRACE_HOURS,
   dApi, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
   enforceRoleBits, rolePermissionsAtBirth, ROLE_STRIP_BITS, EVERYONE_STRIP_BITS, CREATE_THREAD_BITS, CREATE_EVENTS,

@@ -115,8 +115,9 @@ console.log("\n— the ops door: with the key, every old entry point answers");
   A("...which names the missing category rather than inventing one", body.errors.some((e) => e.teamRooms === "category not found"));
   /* the routing table is the contract the site is re-pointed to */
   const { OPS_ROUTES } = await import(new URL("../jobs/discord-sync.js", import.meta.url).pathname);
-  A("the routing table lists exactly the old entry points",
-    JSON.stringify(OPS_ROUTES) === JSON.stringify({ diag: { guild: "diagGuild", staff: "diagStaff", teamrooms: "diagTeamrooms", rolecheck: "diagRolecheck" },
+  /* v4.68 added diag=onboarding (read-only), the one new entry point */
+  A("the routing table lists exactly the old entry points plus diag=onboarding",
+    JSON.stringify(OPS_ROUTES) === JSON.stringify({ diag: { guild: "diagGuild", staff: "diagStaff", teamrooms: "diagTeamrooms", rolecheck: "diagRolecheck", onboarding: "diagOnboarding" },
       register: { commands: "registerCommands" }, setup: { community: "setupCommunity", staffmod: "setupStaffmod" }, reconcile: { teams: "reconcileTeams" } }),
     JSON.stringify(OPS_ROUTES));
 }

@@ -6,7 +6,7 @@
 // 2026-09-17 audit). This function is an ordinary HTTP function that imports the same code, so
 // there is still exactly one implementation of every op — this file only routes and gates.
 //
-//   GET  /api/discord-ops?diag=guild|staff|teamrooms|rolecheck   read-only diagnostics
+//   GET  /api/discord-ops?diag=guild|staff|teamrooms|rolecheck|onboarding   read-only diagnostics
 //   GET  /api/discord-ops?read=channel&id=…&limit=…&before=…     read a channel's recent messages
 //   GET  /api/discord-ops?register=commands                      (re)register the guild slash commands
 //   GET  /api/discord-ops?setup=community|staffmod               one-shot guild configuration
