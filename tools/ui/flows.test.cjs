@@ -55,11 +55,22 @@ function answers(o, reads, base) {
 (async () => {
   const b = await chromium.launch(), errors = [];
   let reads = [];
+  /* test fix, 2026-11-30: the recorded league closes Season 2's owner applications at 11:59 PM ET on Nov 28, and the owner
+     form's notes read the real clock, so from Nov 29 every run met "Owner applications closed" and failed the signed-up
+     member's check. Every page now sets that deadline itself, a week ahead unless a check says otherwise (o.close), as
+     awards.test.cjs does, so no check depends on the day the suite runs */
+  const WEEK = 7 * 864e5;
+  const s2League = (closeAt) => (a) => {
+    let body; try { body = mock.league(a); } catch (e) { return mock.fail("MOCK0", e.message); }
+    (body.seasons || []).forEach((x) => { if (x.number === 2) x.owner_app_deadline = closeAt; });
+    return mock.ok(body);
+  };
   async function open(o) {
     o = o || {};
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
     reads = [];
-    const st = await mock.install(ctx, { live: true, persona: o.persona || "anon", writes: o.writes || {}, session: o.session });
+    const st = await mock.install(ctx, { live: true, persona: o.persona || "anon", writes: o.writes || {}, session: o.session,
+      rpcs: { s2_league: s2League("close" in o ? o.close : new Date(Date.now() + WEEK).toISOString()) } });
     const a = answers(o.reads || {}, reads, { profiles: st.tables.profiles });
     Object.keys(a.tables).forEach((t) => mock.respond(ctx, "table:" + t, a.tables[t]));
     Object.keys(a.rpcs).forEach((r) => mock.respond(ctx, "rpc:" + r, a.rpcs[r]));
@@ -250,7 +261,8 @@ function answers(o, reads, base) {
     await flow(p, "owner");
     const rd = reads.filter((q) => q.name === "owner_applications")[0], s2id = await p.evaluate(() => S2.forms.regSeason().id);
     A("the application on file is read first, for this member and the season taking sign-ups", rd && rd.args.f.profile_id === MEMBER.profileId && rd.args.f.season_id === s2id, rd);
-    A("a signed-up member meets no notes and no lock", !(await p.$(".sheet .fl-warn")) && !(await p.$('.sheet [data-lk]')) && !!(await p.$("#flea")));
+    A("a signed-up member meets no notes and no lock", !(await p.$(".sheet .fl-warn")) && !(await p.$('.sheet [data-lk]')) && !!(await p.$("#flea")),
+      await p.$$eval(".sheet .fl-warn", (w) => w.map((x) => x.textContent)));
     await p.fill("#flea", "TestEaName"); await next(p); await wait(250);
     await p.selectOption("#flf1", "Seattle Kraken"); await p.selectOption("#flf2", "Utah Mammoth"); await next(p); await wait(250);
     await p.fill("#flwhy", "I keep a full lineup every night."); await next(p); await wait(250);
@@ -283,6 +295,17 @@ function answers(o, reads, base) {
     const x = await open({ persona: "member", reads: Object.assign({ "from:owner_applications": () => ({ data: null, error: { message: "permission denied for table owner_applications", code: "42501" } }) }, noSurvey) }), p = x.p;
     await flow(p, "owner");
     A("a failed read of the application on file is said, with Try again, and no form that could overwrite it", /could not be read: permission denied/.test(await sheet(p)) && !!(await p.$(".sheet [data-retry]")) && !(await p.$("#flea")));
+    await done(x);
+  }
+  {
+    /* test fix, 2026-11-30: what every run met by accident from Nov 29, pinned on purpose: past the close the form says so,
+       and still opens (the database decides, guard on owner_app_deadline) */
+    const close = new Date(Date.now() - 36e5).toISOString();
+    const x = await open({ persona: "member", close, reads: Object.assign({ "from:owner_applications": () => ({ data: null }) }, noSurvey) }), p = x.p;
+    await flow(p, "owner");
+    const r = await p.evaluate((c) => ({ warn: [...document.querySelectorAll(".sheet .fl-warn")].map((w) => w.textContent), want: "Owner applications closed on " + S2.M.etFull(c) + ".",
+      form: !!document.querySelector("#flea"), lock: !!document.querySelector(".sheet [data-lk]") }), close);
+    A("after the close a signed-up member meets the one note that applications closed, and the form still opens", r.warn.length === 1 && r.warn[0] === r.want && r.form && !r.lock, r);
     await done(x);
   }
 
