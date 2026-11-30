@@ -19,7 +19,7 @@ const MODE = "live";
 const DOORS = ["assign_case", "action_requests.update", "action_messages.insert", "decide_position_change", "decide_forfeit_appeal", "discipline_from_case",
   "suspend_player", "extend_suspension", "lift_suspension", "ban_player", "unban_player", "request_suspension", "decide_suspension_request", "withdraw_suspension_request",
   "application_ballots.upsert", "application_ballots.delete", "application_messages.insert", "override_application_decision",
-  "feature_flags.upsert", "apply_committee_seat", "withdraw_committee_application", "reverse_trade", "resend_trade"];
+  "feature_flags.upsert", "apply_committee_seat", "withdraw_committee_application", "appoint_committee_manager", "reverse_trade", "resend_trade"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the desk's personas on the harness's: a committee manager is the staff persona with a seat (the session option) */
@@ -163,6 +163,9 @@ function rpcs(db, reads) {
     can_vote_committee_app: r("can_vote_committee_app", (a) => mock.ok(!!db.cmVote[a.p_app])),
     staff_voter_count: r("staff_voter_count", () => mock.ok(db.voters)),
     s2_desk: r("s2_desk", () => (G().is_staff || G().is_commissioner ? mock.ok(JSON.parse(JSON.stringify(db.s2_desk))) : mock.fail("42501", "staff only"))),
+    /* v4.69: the Rule 7.7 headings the discipline form offers, in public.conduct_reasons()'s own shape and order */
+    conduct_reasons: r("conduct_reasons", () => mock.ok([{ code: "vulgar", label: "Vulgar language" }, { code: "slurs", label: "Slurs" },
+      { code: "inappropriate", label: "Posting inappropriate content" }, { code: "spam", label: "Spamming" }, { code: "other", label: "Other" }])),
     s2_league: (a) => mock.ok(league(a)),
     /* js/survey.js asks at sign-in; the survey stays shut over the desk */
     season_survey_done: () => mock.ok(true)
@@ -206,6 +209,17 @@ function apply(db, me, myTag, rpc, a) {
     case "withdraw_committee_application": { const r = db.committee_applications.filter((x) => x.id === a.p_app)[0];
       if (!r || r.profile_id !== me) fail("42501", "WITHDRAW: Only the applicant may withdraw their committee application.");
       r.status = "withdrawn"; return { ok: true, id: r.id, status: "withdrawn" }; }
+    /* v4.69: the commissioner's appointment (appoint_committee_manager), in its own shape and words: a held seat and a
+       member with a pending application for the seat are refused; the seat's other pending applications lapse */
+    case "appoint_committee_manager": { const c = db.committees.filter((x) => x.key === a.p_committee)[0], s = staffOf(a.p_profile);
+      if (!c) fail("P0001", "COMMITTEE: That committee was not found.");
+      if (c.manager_profile_id) fail("P0001", "COMMITTEE: The " + c.name + " committee already has a manager. A manager is appointed only to an open seat.");
+      if (!s || s.role !== "staff") fail("P0001", "COMMITTEE: Only a member of the league staff may manage a committee.");
+      if (db.committee_applications.some((x) => x.committee_key === c.key && x.profile_id === a.p_profile && x.status === "pending"))
+        fail("P0001", "COMMITTEE: " + s.gamertag + " has applied for this seat. Decide that application on the Staff Desk instead.");
+      c.manager_profile_id = a.p_profile; c.manager = { gamertag: s.gamertag, role: "staff" };
+      db.committee_applications.forEach((x) => { if (x.committee_key === c.key && x.status === "pending") { x.status = "lapsed"; x.response = "The seat was filled by " + s.gamertag + "."; } });
+      return { ok: true, committee: c.key, manager: a.p_profile, status: "appointed" }; }
     /* the league office's trade doors (reverse_trade, resend_trade), on the office's trades */
     case "reverse_trade": { const t = (db.trades || []).filter((x) => x.id === a.p_trade)[0];
       if (!t || t.status !== "accepted") fail("P0001", "Only a completed trade can be reversed (this one is " + (t ? t.status : "missing") + ").");

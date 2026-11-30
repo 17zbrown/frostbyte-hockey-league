@@ -95,6 +95,14 @@
   function detailsChanged(d, p) { return trim(d.ea) !== trim(p.ea_id) || (d.console || "") !== (p.platform || "") || trim(d.tag) !== trim(p.platform_gamertag); }
   function committeeKey(name) { var c = S2.COMMITTEE_DEFS.filter(function (x) { return x.name === name || x.key === name; })[0]; return c ? c.key : null; }
   function committeeName(key) { var c = S2.COMMITTEE_DEFS.filter(function (x) { return x.key === key; })[0]; return c ? c.name : null; }
+  /* the Staff Desk's live read (js/pages/desk.js: the seats, the applications, the staff list) once it has landed, else null */
+  function deskLV() { return S2._desk && S2._desk.LV.state === "ready" ? S2._desk.LV : null; }
+  /* the six seats, each with its holder or "open", from the desk's read of public.committees (the apply and appoint forms) */
+  function seatOpts() {
+    var L = deskLV();
+    return S2.COMMITTEE_DEFS.map(function (c) { var r = (L && L.coms || []).filter(function (x) { return x.key === c.key; })[0];
+      return [c.key, c.name + (r ? (r.manager_profile_id ? ", managed by " + ((r.manager && r.manager.gamertag) || "a staff member") : ", open") : "")]; });
+  }
   /* a { data } answer from a door that confirms in its payload (withdraw_owner_application, withdraw_staff_application) */
   function confirmed(r, status) {
     var d = r && r.data;
@@ -183,43 +191,14 @@
      staffer may still issue a formal warning.
      route(d) -> "issue" (in force now) | "approval" (waits for a commissioner) | "request" (waits for a manager or a
      commissioner) | "ban" (a commissioner's; the form's lock catches it first). Who holds a committee manager seat is the
-     database's (public.committees, read into S2.session.committees and by the Staff Desk), never a list here ---------- */
-  var DISC = { days: 14, games: 18 };
-  /* calendar days from the league's today (Eastern) to the last day: a date exactly fourteen days on counts as fourteen
-     (review 2026-11-23: rounding the hours up made it fifteen and sent it to a commissioner) */
-  function discDays(until) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(until || "")); if (!m) return 0;
-    var today = M() && M().now ? M().etDay(M().now.toISOString()) : new Date().toISOString().slice(0, 10), t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
-    return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(+t[1], +t[2] - 1, +t[3])) / 864e5);
-  }
-  /* the length as a manager may issue it alone, or not: one definition for a new form and for a request a manager acts on */
-  function withinManager(d) {
-    if (d.kind === "season") return false;
-    if (d.kind === "games") return +d.games <= DISC.games;
-    if (d.kind === "date") return discDays(d.until) <= DISC.days;
-    return true;
-  }
-  function discRoute(d) {
-    if (!d || d.kind === "warn") return "issue";
-    if (d.kind === "ban") return S2.has("commish") ? "issue" : "ban";
-    if (S2.has("commish")) return "issue";
-    if (!S2.has("manager")) return "request";
-    return withinManager(d) ? "issue" : "approval";
-  }
-  function an(n) { return /^(8|11|18|8\d)$/.test(String(n)) ? "an " : "a "; }
-  function readable(iso) { return M() && /^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? M().etLong(iso + "T17:00:00Z") : String(iso || "a date"); }
-  function discWhat(d) {
-    return d.kind === "warn" ? "a formal warning" : d.kind === "ban" ? "a ban" : d.kind === "season" ? "a suspension through the season" :
-      d.kind === "games" ? an(d.games) + (d.games || "?") + "-game suspension" : d.kind === "date" ? "a suspension of " + discDays(d.until) + " days, to " + readable(d.until) : "discipline";
-  }
-  S2.discipline = {
-    LIMITS: DISC, days: discDays, route: discRoute, what: discWhat, within: withinManager,
-    /* the suspension requests and applications waiting on a decision: public.suspension_requests, which the held staffing
-       flip (db/s2-committees) creates; the Staff Desk reads it (desk.js). Production has no such table yet, so nothing
-       waits. shortcut: none are counted here; read the pending rows when the flip lands */
-    waiting: function () { return []; },
-    ROUTE_SAY: { issue: "In force now", approval: "Waiting for a commissioner's approval", request: "Waiting for a committee manager or a commissioner" }
-  };
+     database's (public.committees, read into S2.session.committees and by the Staff Desk), never a list here
+     v4.69 (commissioner, 2026-11-29): past those limits, through a season and bans now go to a vote of league staff and
+     the commissioners (Rule 7.2). The concept's in-page model of this (S2.discipline: route, ROUTE_SAY and the limits) is
+     removed: nothing read it, and it still said a commissioner approves alone. The definitions are the database's
+     (_issue_suspension, decide_suspension_request, suspension_decided_by_vote) and the Staff Desk's (reqInCeiling). The
+     trap it recorded stays true wherever days are counted: count calendar days from the league's today (Eastern) to the
+     last day, so a date exactly fourteen days on counts as fourteen (review 2026-11-23: rounding the hours up made it
+     fifteen and sent it to a commissioner) ---------- */
   /* CG.ACTION_META (part_live.js:9004) and the complaint and appeal subjects of the Action Center modal */
   var CASE_TYPES = [
     ["complaint", "Complaint", "Conduct, cheating, no-shows or anything else the league office should know about."],
@@ -557,7 +536,7 @@
        (js/pages/desk.js loadComs and loadApps, S2._desk.LV) when it has one; the door decides either way */
     committee: {
       title: "Apply for a committee manager seat", who: "staff",
-      lede: "A seat that has no manager is filled by staff applying and all the other staff voting. It passes when more than half of the staff and commissioners approve (Rule S2.8).",
+      lede: "A seat that has no manager is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to it directly. An application passes when more than half of the staff and commissioners approve (Rule S2.8).",
       notes: function (d) {
         var L = S2._desk && S2._desk.LV.state === "ready" ? S2._desk.LV : null, out = [], c = (L && L.coms || []).filter(function (x) { return x.key === d.seat; })[0];
         if (S2.session.isCommissioner) out.push("Commissioners already hold every committee power, so they do not apply for a seat.");
@@ -569,16 +548,43 @@
         return out;
       },
       steps: [{ t: "The seat", fields: [
-        { k: "seat", label: "The committee", type: "select", req: true, refresh: true, opts: function () {
-            var L = S2._desk && S2._desk.LV.state === "ready" ? S2._desk.LV : null;
-            return S2.COMMITTEE_DEFS.map(function (c) { var r = (L && L.coms || []).filter(function (x) { return x.key === c.key; })[0];
-              return [c.key, c.name + (r ? (r.manager_profile_id ? ", managed by " + ((r.manager && r.manager.gamertag) || "a staff member") : ", open") : "")]; }); },
+        { k: "seat", label: "The committee", type: "select", req: true, refresh: true, opts: seatOpts,
           help: "A seat that already has a manager opens when its manager steps down or leaves the staff." },
         { k: "why", label: "Why you?", type: "textarea", rows: 4, req: true, max: 2000, ph: "What you would put first on this committee" } ] }],
       submit: "Apply",
       send: function (d) { signedIn(); return S2.write("apply_committee_seat", { p_committee: d.seat, p_pitch: trim(d.why) }).then(function (r) { return confirmed(r, "pending"); }); },
       done: function (d) { var c = S2.COMMITTEE_DEFS.filter(function (x) { return x.key === d.seat; })[0];
-        return { t: "Application filed", lines: ["The other staff and the commissioners vote on it on the Staff Desk. If more than half of them approve, you manage " + (c ? c.name : "the committee") + "."], go: ["#/desk?tab=applications", "See it on the desk"] }; }
+        return { t: "Application filed", lines: ["The other staff and the commissioners vote on it on the Staff Desk. If more than half of them approve, you manage " + (c ? c.name : "the committee") + ". If the seat is filled first, by another application or by a commissioner's appointment, your application is closed and you are told."], go: ["#/desk?tab=applications", "See it on the desk"] }; }
+    },
+    /* v4.69 (commissioner, 2026-11-29: "Make [a staff member] the Community committee manager", then "Appoint now + rule"):
+       a commissioner seats a member of league staff on an OPEN seat directly, without an application (Rule S2.8). The door
+       is appoint_committee_manager (sql/2026-11-29-committee-appoint-v469.sql): a commissioner only; it refuses a held seat,
+       a member who is not on the staff, a banned member, one suspended from staff duties, and one who has applied for that
+       seat (that application is decided instead, so it is approved rather than lapsed). The notes say the two refusals the
+       desk can see first; the door decides either way. The staff list is the desk's (s2_desk, LV.staff), commissioners left
+       out because they already hold every committee power */
+    committeeAppoint: {
+      title: "Appoint a committee manager", who: "commish",
+      lede: "A commissioner may seat a member of league staff on an open seat directly, without an application. Every other pending application for that seat is then closed. The new manager, the staff and the other commissioners are told on the site (Rule S2.8).",
+      notes: function (d) {
+        var L = deskLV(), out = [], c = (L && L.coms || []).filter(function (x) { return x.key === d.seat; })[0];
+        if (c && c.manager_profile_id) out.push("The " + (committeeName(d.seat) || c.name) + " committee already has a manager. A manager is appointed only to an open seat.");
+        if (L && d.member && (L.apps || []).some(function (a) { return a.type === "committee" && a.seat === d.seat && a.profile_id === d.member && a.outcome === "pending"; }))
+          out.push("This staff member has applied for this seat. Decide that application on the Staff Desk instead.");
+        return out;
+      },
+      steps: [{ t: "The seat", fields: [
+        { k: "seat", label: "The committee", type: "select", req: true, refresh: true, opts: seatOpts },
+        { k: "member", label: "Staff member", type: "select", req: true, refresh: true, opts: function () {
+            var L = deskLV();
+            return (L && L.staff || []).filter(function (s) { return s.role !== "commissioner"; })
+              .map(function (s) { return [s.id, s.gamertag || "Staff member"]; }); },
+          help: "Only a member of league staff who is not banned or suspended from staff duties may be appointed." } ] }],
+      submit: "Appoint",
+      send: function (d) { signedIn(); return S2.write("appoint_committee_manager", { p_committee: d.seat, p_profile: d.member }).then(function (r) { return confirmed(r, "appointed"); }); },
+      done: function (d) {
+        var L = deskLV(), s = (L && L.staff || []).filter(function (x) { return x.id === d.member; })[0];
+        return { t: "Manager appointed", lines: [(s && s.gamertag ? s.gamertag : "The staff member") + " now manages the " + (committeeName(d.seat) || "chosen") + " committee. They, the staff and the other commissioners were told on the site."], go: ["#/desk?tab=committees&c=" + d.seat, "See the committee"] }; }
     },
     /* the news writer above (S2.news, shared with the Control Center): the review step is the confirm before the Discord post */
     story: {

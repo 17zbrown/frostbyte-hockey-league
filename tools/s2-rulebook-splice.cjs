@@ -42,6 +42,9 @@ function splice(text, spec) {
     const nNew = count(joined, e.new), nOld = count(joined, e.old);
     /* already applied: the new text once, and the old text only inside it (an edit may extend a sentence) */
     if (nNew === 1 && nOld === (e.new.includes(e.old) ? 1 : 0)) { skipped++; return; }
+    /* v4.69 (2026-11-29): a later version replaced the flip's text (e.now, the text in force now, with e.nowNote naming the
+       ruling): in place when that text is there once and the old text is gone; new stays as the flip wrote it */
+    if (e.now && count(joined, e.now) === 1 && nOld === 0) { skipped++; return; }
     if (nOld !== 1) { errors.push(where + ": the old text matched " + nOld + " times (expected once): " + JSON.stringify(e.old.slice(0, 90))); return; }
     const i = arr.findIndex((p) => p.includes(e.old));
     arr[i] = arr[i].split(e.old).join(e.new);   // split/join: no `$` patterns in a replacement

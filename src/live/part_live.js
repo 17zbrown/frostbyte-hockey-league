@@ -4957,7 +4957,7 @@ CG.ROUTES.legal = function(){
   }
   return head + '<div class="shell" style="max-width:820px;padding-bottom:48px">'+
     sec("Terms of play", [
-      "Chel Gaming Hockey League is a free, community-run competitive EA Sports NHL league. Registering commits you to the rulebook — availability, conduct, and game-night procedures included. The commissioners may suspend or remove accounts that break it.",
+      "Chel Gaming Hockey League is a free, community-run competitive EA Sports NHL league. Registering commits you to the rulebook, availability, conduct and game-night procedures included. League staff and the commissioners may suspend or remove accounts that break it (Chapter 7).",
       "League decisions (rulings, forfeits, suspensions, roster moves) follow the <a href='#/rulebook' style='font-weight:700;border-bottom:2px solid var(--chrome)'>rulebook</a> and are made by league staff and commissioners. The complaint and appeal process is in Chapter 7.",
       "The league is not affiliated with EA Sports, the NHL, Discord, or Twitch. Club names and marks belong to their owners."
     ])+
@@ -8835,6 +8835,7 @@ CG.CONDUCT_REASONS = [
   { code:"vulgar",        label:"Vulgar language" },
   { code:"slurs",         label:"Slurs" },
   { code:"inappropriate", label:"Posting inappropriate content" },
+  { code:"spam",          label:"Spamming" },   /* v4.69 (commissioner, 2026-11-29): the spamming rule passed (Rule 7.7) */
   { code:"other",         label:"Other" }
 ];
 /* v3.51 (commissioner, 2026-09-28): "Game suspensions can be issued in intervals of 3, up to 18.
@@ -8878,11 +8879,13 @@ CG.disciplineLengthFields = function(ctx, withWarning, withSeasons){
       '<option value="play">Playing: he may not be scheduled or play</option>'+
       '<option value="staff">Staff duties: his desks and staff powers are switched off</option>'+
       '<option value="both">Both</option></select></label>' : '')+
-    (ctx.prior ? '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer"><input type="checkbox" id="dlKeep">'+
-      '<span class="small">This is his <b>second suspension this season</b>, so it runs for the <b>rest of the season</b> (Rule 7.2). Tick to keep the length set above instead.</span></label>' : '')+
+    (ctx.prior ? '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer"><input type="checkbox" id="dlKeep" checked>'+
+      /* v4.69 (commissioner, 2026-11-29): the rest of the season takes effect only by the vote of Rule 7.2, and the database no
+         longer imposes it by itself, so the box starts ticked */
+      '<span class="small">This is their <b>second suspension this season</b>. It presumptively runs for the <b>rest of the season</b>, which takes effect only by a vote of league staff and the commissioners (Rule 7.2). Keep the length set above, or untick only to enter a season the vote has passed.</span></label>' : '')+
     '<p class="caption" style="margin-top:8px">'+(commish
-      ? 'As a commissioner you may set any length.'
-      : 'Staff set 3 to 18 games in steps of three, or a date up to 30 days away for a member with no roster spot. Anything longer, a ban, or anything about league staff is a commissioner ruling.')+
+      ? 'As a commissioner you enter up to 18 games, or a date up to 14 days away, directly. A longer suspension, the rest of a season or a ban is entered here only once a vote of league staff and the commissioners has passed it (Rule 7.2).'
+      : 'Staff set 3 to 18 games in steps of three, or a date up to 14 days away for a member with no roster spot. Anything longer, the rest of a season or a ban goes to a vote of league staff and the commissioners (Rule 7.2), and anything about league staff is a commissioner ruling.')+
     ' Games are counted on the games of whichever club he is on and carry into the next season. Every suspension ends at 11:59 PM Eastern on its last day.'+
     /* v3.85 (Rule 7.2): say what a season-long suspension does before it is issued */
     ((withSeasons && commish) ? ' A suspension through a season also takes him off his club\u2019s roster and out of any front-office seat, and withdraws his sign-ups (Rule 7.2).' : '')+'</p>';
@@ -8994,8 +8997,8 @@ CG.extendSuspensionPrompt = function(susId, name){
     : s.mode==="date"
     ? '<label class="fld"><span>Add days (ends 11:59 PM ET on the new last day)</span><input id="exN" type="number" min="1" max="30" value="3"></label>'
     : '';
-  if (!field){ CG.toast("A suspension for the rest of a season is a commissioner ruling to change","err"); return; }
-  if (s.mode==="games" && !commish && (s.games||0) >= 18){ CG.toast("This one is already 18 games: anything longer goes to a commissioner","err"); return; }
+  if (!field){ CG.toast("A member suspended for the rest of a season has nothing to extend: further misconduct goes to a vote of league staff and the commissioners (Rule 7.2)","err"); return; }
+  if (s.mode==="games" && !commish && (s.games||0) >= 18){ CG.toast("This one is already 18 games: anything longer goes to a vote of league staff and the commissioners (Rule 7.2)","err"); return; }
   CG.modal("Extend "+esc(name)+"’s suspension",
     '<p class="caption" style="margin-bottom:10px">Now: '+esc(CG.suspensionText ? CG.suspensionText(s) : "")+'</p>'+field+
     '<label class="fld"><span>Why (the member is shown this)</span><textarea id="exWhy" rows="2" placeholder="e.g. appeared in a box score while suspended"></textarea></label>',

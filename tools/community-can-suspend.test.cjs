@@ -91,8 +91,9 @@ console.log("\n— the rulebook");
   /* v5.00 swap, the staffing flip (commissioner, 2026-10-19: "we will remove the different departments"; 2026-11-23: only
      committee managers or commissioners suspend, up to 14 days or 18 games): one staff group, so the v3.38 department split
      and its "a department rules on the conduct it sees" principle are gone; staff still warn, and suspend as managers */
-  A("...any staffer warns; a committee manager or a commissioner suspends within the limits of Rule 7.2 (v3.51, the flip)",
-    /Any member of league staff may give a formal warning; a committee manager or a commissioner suspends within the limits of Rule 7\.2, and any other member of league staff who finds a suspension warranted files a suspension request under that rule\./.test(s7["7.1"][1]));
+  /* v4.69 (commissioner, 2026-11-29): a suspension beyond the limits, or an expulsion, is decided by a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
+  A("...any staffer warns; a committee manager or a commissioner suspends within the limits of Rule 7.2 (v3.51, the flip); beyond them the vote (v4.69)",
+    /Any member of league staff may give a formal warning; a committee manager or a commissioner suspends within the limits of Rule 7\.2; any other member of league staff who finds a suspension warranted files a suspension request under that rule; and a suspension beyond those limits, or an expulsion, is decided by the vote of that rule\./.test(s7["7.1"][1]));
   A("...and a complaint reaches every member of staff, with no department routing",
     /A complaint is filed under the conduct it concerns, conduct on the ice or conduct in the Discord, and every member of league staff is notified the moment one is filed\./.test(s7["7.1"][1]) &&
     !/department/.test(s7["7.1"][1]));
@@ -100,8 +101,9 @@ console.log("\n— the rulebook");
     /Only a committee manager \(Rule S2\.8\) or a commissioner may issue a suspension\./.test(s7["7.2"][0]) &&
     /in steps of three \(3\), from three \(3\) to eighteen \(18\) games/.test(s7["7.2"][0]) &&
     /no more than fourteen \(14\) days from the start of the suspension/.test(s7["7.2"][0]) && !/thirty \(30\) days/.test(s7["7.2"][0]));
-  A("...and the heavier sanctions are still the commissioner's",
-    /are imposed only by a commissioner/.test(s7["7.2"][0]));
+  /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
+  A("...and the heavier sanctions go to a vote of staff and commissioners",
+    /shall be decided by a vote of the league staff and the commissioners/.test(s7["7.2"][0]) && /is imposed only by a commissioner\./.test(s7["7.2"][0]));
   A("7.2 says the member is told when it is imposed (now paragraph 6)",
     /A member is told of a sanction at the moment it is imposed, on the site and, where the member has linked their Discord account, by direct message/.test(s7["7.2"][5]));
   A("...and that the appeal clock runs from that notice",

@@ -295,7 +295,10 @@ console.log("\n— rulebook and changelog");
   /* review, 2026-11-28: the entry was first written with spaces after its colons, and src/live/build.cjs reads the
      site's version with this exact regex, so version.json would not have said 4.68 */
   const head = fs.readFileSync(REPO + "src/live/part3_content.js", "utf8").match(/"changelog":\[\{"version":"([0-9.]+)"/);
-  A("the build's own version regex reads 4.68 from the file", !!head && head[1] === "4.68", head && head[1]);
+  /* v4.69: pinned to "4.68" this check broke on the next release (the house rule finds an entry by version, never by
+     position); what it guards is that the build can read the newest entry, so it reads the highest version on file */
+  const newest = rb.changelog.map((x) => x.version).sort((a, b) => parseFloat(b) - parseFloat(a))[0];
+  A("the build's own version regex reads the newest version from the file", !!head && head[1] === newest, head && head[1]);
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

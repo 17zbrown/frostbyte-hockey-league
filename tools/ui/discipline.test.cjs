@@ -54,17 +54,21 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     const s = (id) => { const e = document.getElementById("rb-" + id); return { p: [...e.querySelectorAll(".lg-rb-p")].map((x) => x.textContent.slice(1)) }; };
     return { r72: s("7.2"), r77: s("7.7"), ch: !!document.getElementById("rbc-7"), body: document.getElementById("rbBody").textContent };
   });
-  A("Chapter 7 is in the edition with 7.2 and 7.7", r.ch && r.r72.p.length === 7 && r.r77.p.length === 4, [r.r72.p.length, r.r77.p.length]);
-  A("7.2: warnings by any staffer, suspensions by a manager or a commissioner, 18 games or 14 days, longer approved, requests, expulsion a commissioner's",
+  /* v4.69 (commissioner, 2026-11-29): longer suspensions, the rest of a season, extensions past the limits and bans go to a
+     vote of league staff and the commissioners (open 24 hours, at least three votes, a majority of those cast, anyone involved
+     left out), a commissioner enters the result, a voted sanction is appealed to a new vote, and Rule 7.7 gains spamming as
+     its last paragraph; the checks below follow the rulings */
+  A("Chapter 7 is in the edition with 7.2 and 7.7", r.ch && r.r72.p.length === 7 && r.r77.p.length === 5, [r.r72.p.length, r.r77.p.length]);
+  A("7.2: warnings by any staffer, suspensions by a manager or a commissioner, 18 games or 14 days, longer and bans by vote, requests, staff sanctions a commissioner's",
     /Any member of league staff may issue a formal warning\. Only a committee manager \(Rule S2\.8\) or a commissioner may issue a suspension\. A committee manager suspends a rostered member for a number of games in steps of three \(3\), from three \(3\) to eighteen \(18\) games, and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension\./.test(r.r72.p[0]) &&
-    /An expulsion, and any sanction against a commissioner or a member of league staff, are imposed only by a commissioner\. A member of league staff who is not a committee manager and believes a case warrants a suspension files a suspension request stating its grounds\./.test(r.r72.p[0]) &&
-    /only a commissioner decides a request beyond those limits or one about a commissioner or a member of league staff\. An approved request imposes exactly the suspension approved, and a request is denied only with a reason/.test(r.r72.p[0]), r.r72.p[0].slice(0, 400));
-  A("7.2: anything longer, and the rest of a season, only a commissioner imposes or approves (the departure suspension of paragraph 7 aside)", /A longer suspension, and any suspension for the remainder of a season other than under paragraph 7 of this rule, is imposed by a commissioner, or is applied for by a suspension request and takes effect only when a commissioner approves it\./.test(r.r72.p[0]) && /^No member is suspended for leaving the league Discord\./.test(r.r72.p[6]), r.r72.p[0].slice(0, 300));
-  A("7.2: a manager's second suspension in a season stays within the limits or goes to a commissioner as a request", /A committee manager imposing a second suspension in a season must set its length within the limits of paragraph 1 of this rule, or file a suspension request for the remainder of the season, which only a commissioner may approve; a commissioner's second suspension runs for the remainder of the season unless the commissioner sets a shorter length\./.test(r.r72.p[3]), r.r72.p[3].slice(0, 300));
-  A("7.7: a longer or season-long suspension under it is approved the same way", /A longer suspension, and any suspension for the remainder of a season, takes effect only when a commissioner approves it \(Rule 7\.2\)/.test(r.r77.p[1]), r.r77.p[1].slice(0, 300));
-  A("7.2's extensions follow the same limits, in the suspension's own terms", /extending it, in the suspension's own terms: games added in steps of three \(3\) to a suspension counted in games, or a later last day for a suspension to a date\. A committee manager may extend a suspension to a total of eighteen \(18\) games, or to a last day no more than fourteen \(14\) days from the day the suspension was issued; an extension past those limits is made only by a commissioner\./.test(r.r72.p[3]), r.r72.p[3].slice(0, 300));
-  A("7.2: a request against a member already serving is an extension request, with a written reason", /A suspension request filed against a member who is serving a suspension is a request to extend it: it states in writing why the suspension should be extended, the member is told that reason, and its approval extends the running suspension by exactly the games or days approved\. A committee manager may approve such a request only within those limits; past them, only a commissioner may\./.test(r.r72.p[3]), r.r72.p[3].slice(0, 300));
-  A("7.7: league staff rule on conduct in league spaces, suspending as 7.2 provides, with the same limits", /is ruled on by the league staff \(Rule 7\.1\)/.test(r.r77.p[0]) && /A suspension under this rule is imposed as Rule 7\.2 provides: a committee manager suspends a rostered member for three \(3\) to eighteen \(18\) games in steps of three \(3\), and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension\./.test(r.r77.p[1]), r.r77.p[1].slice(0, 300));
+    /A formal warning, or a suspension within the limits above, against a commissioner or a member of league staff is imposed only by a commissioner\. A member of league staff who is not a committee manager and believes a case warrants a suspension files a suspension request stating its grounds\./.test(r.r72.p[0]) &&
+    /a request beyond those limits goes to the vote above, and only a commissioner decides a request within them about a commissioner or a member of league staff\. An approved request imposes exactly the suspension approved, and a request is denied only with a reason/.test(r.r72.p[0]), r.r72.p[0].slice(0, 400));
+  A("7.2: anything longer, the rest of a season and a ban go to a vote of staff and commissioners, which a commissioner enters (the departure suspension of paragraph 7 aside)", /A longer suspension, any suspension for the remainder of a season other than under paragraph 7 of this rule, and any expulsion from the league \(a ban\) shall be decided by a vote of the league staff and the commissioners\./.test(r.r72.p[0]) && /The vote shall remain open for at least twenty-four \(24\) hours and until at least three \(3\) votes have been cast/.test(r.r72.p[0]) && !/takes effect only when a commissioner approves it/.test(r.r72.p[0]) && /^No member is suspended for leaving the league Discord\./.test(r.r72.p[6]), r.r72.p[0].slice(0, 300));
+  A("7.2: a second suspension presumptively runs for the season, which only the vote imposes", /A second suspension in the same season presumptively runs for the remainder of that season, including the playoffs: the official ruling on it refers it to the vote of paragraph 1 of this rule, which decides whether it does, unless the official sets a length within the limits of that paragraph instead\./.test(r.r72.p[3]), r.r72.p[3].slice(0, 300));
+  A("7.7: a longer or season-long suspension, or an expulsion, under it goes to the same vote", /A longer suspension, any suspension for the remainder of a season and an expulsion from the league are decided by the vote of Rule 7\.2/.test(r.r77.p[1]), r.r77.p[1].slice(0, 300));
+  A("7.2's extensions follow the same limits, in the suspension's own terms", /extending it, in the suspension's own terms: games added in steps of three \(3\) to a suspension counted in games, or a later last day for a suspension to a date\. A committee manager or a commissioner may extend a suspension to a total of eighteen \(18\) games, or to a last day no more than fourteen \(14\) days from the day the suspension was issued; an extension past those limits is decided by the vote of paragraph 1 of this rule\./.test(r.r72.p[3]), r.r72.p[3].slice(0, 300));
+  A("7.2: a request against a member already serving is an extension request, with a written reason", /A suspension request filed against a member who is serving a suspension is a request to extend it: it states in writing why the suspension should be extended, the member is told that reason, and its approval extends the running suspension by exactly the games or days approved\. A committee manager or a commissioner may approve such a request only within those limits; past them, the vote of paragraph 1 of this rule decides it\./.test(r.r72.p[3]), r.r72.p[3].slice(0, 300));
+  A("7.7: league staff rule on conduct in league spaces under five headings, spamming its last paragraph, suspending as 7.2 provides, with the same limits", /is ruled on by the league staff \(Rule 7\.1\)/.test(r.r77.p[0]) && /vulgar language; slurs; posting inappropriate content; spamming; and other/.test(r.r77.p[0]) && /^Spamming in any league space is a suspendable offense\./.test(r.r77.p[4]) && /A suspension under this rule is imposed as Rule 7\.2 provides: a committee manager suspends a rostered member for three \(3\) to eighteen \(18\) games in steps of three \(3\), and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension\./.test(r.r77.p[1]), r.r77.p[1].slice(0, 300));
   A("no thirty-day staff limit, no department, no ten-game cap anywhere in the book", !/thirty \(30\) days|department role|officiating department|community department|up to 10 games/.test(r.body) && (r.body.match(/department/gi) || []).length === 1 && /with no departments/.test(r.body));
   await done(p);
 
@@ -134,11 +138,18 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
     await ok(p);
     A("live: no last day is said, nothing sent", /Pick the last day/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
-    await p.fill(".sheet #dkLvDate", "2026-12-20"); await p.fill(".sheet #dkLvWhy", "Placeholder date grounds.");
+    /* v4.69: the Rule 7.7 headings, from public.conduct_reasons() (the mock answers in its shape); Other needs words */
+    A("v4.69: the form offers the five headings, spamming among them", JSON.stringify(await p.$$eval('.sheet input[name="dkLvHead"]', (l) => l.map((b) => b.value))) === JSON.stringify(["vulgar", "slurs", "inappropriate", "spam", "other"]));
+    await p.fill(".sheet #dkLvDate", "2026-12-20"); await p.check('.sheet input[name="dkLvHead"][value="other"]');
+    await ok(p);
+    A("v4.69: Other with no grounds is refused in the sheet, nothing sent", /says nothing on its own/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
+    await p.uncheck('.sheet input[name="dkLvHead"][value="other"]'); await p.check('.sheet input[name="dkLvHead"][value="spam"]');
+    await p.fill(".sheet #dkLvWhy", "Placeholder date grounds.");
     A("live: the keep-length choice is offered for a second suspension in a season (Rule 7.2)", !!(await p.$(".sheet #dkLvKeep")));
     await ok(p); await closed(p);
     c = await lastCall(L, "suspend_player");
     A("live: suspend_player to a date ends 11:59 PM ET that day, keep-length as chosen", c && c.args.p_mode === "date" && /^2026-12-21T04:59:00/.test(c.args.p_ends_at) && c.args.p_keep_length === false, c);
+    A("v4.69: the headings ticked go to the door as codes", c && JSON.stringify(c.args.p_codes) === '["spam"]', c && c.args.p_codes);
     lerr.push.apply(lerr, L.errors); await L.close();
 
     console.log("## live: after the flip, a staffer who manages no committee requests (request_suspension)");
@@ -177,10 +188,11 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
     A("live: a manager's form keeps the length set by default", await p.isChecked(".sheet #dkLvKeep"));
     await p.uncheck(".sheet #dkLvKeep"); await p.fill(".sheet #dkLvDate", "2026-12-18"); await p.fill(".sheet #dkLvWhy", "Placeholder second suspension.");
-    L.refuse("suspend_player", "P0001", "Member S was already suspended this season, so a second suspension runs for the rest of the season unless the official sets a shorter length (Rule 7.2). Keep the length you set, up to 14 days or 18 games, or file a suspension request for the rest of the season and a commissioner decides it.");
+    /* v4.69: the database's own words since the vote (sql/2026-11-29-discipline-vote-v469.sql) */
+    L.refuse("suspend_player", "P0001", "Member S was already suspended this season, so a second suspension presumptively runs for the rest of the season, and that takes effect only by a vote of league staff and the commissioners (Rule 7.2). Keep the length you set, up to 14 days or 18 games, or file a suspension request for the rest of the season, which goes to the vote.");
     await ok(p);
     await p.waitForSelector(".sheet [data-lv-apply]", { timeout: 8000 });
-    A("live: the database's second-suspension refusal offers the ruled way out: ask a commissioner for the rest of the season", /already suspended this season/.test(await T(p, ".sheet [data-lv-err]")));
+    A("live: the database's second-suspension refusal offers the ruled way out: send the rest of the season to the vote", /already suspended this season/.test(await T(p, ".sheet [data-lv-err]")));
     L.unrefuse("suspend_player");
     /* qa (nits 19): two requests a committee manager may not decide (decide_suspension_request in the staff powers record):
        one about a member of league staff, and one past the manager's ceiling of 18 games; the re-read after the request
@@ -192,7 +204,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: that request is request_suspension through the season on screen", c && c.args.p_mode === "seasons" && c.args.p_until_season === (await p.evaluate(() => S2.M.view.season)) && c.args.p_profile === sid, c);
     await p.evaluate(() => { location.hash = "#/desk"; }); await p.waitForSelector("#dkDiscWait");
     await p.waitForSelector('#dkDiscWait [data-wait="rq-long"]', { timeout: 8000 }).catch(() => null);
-    A("qa: a manager is offered no decision on a request about league staff or past 14 days or 18 games (a commissioner decides those)",
+    A("qa: a manager is offered no decision on a request about league staff (a commissioner decides it) or past 14 days or 18 games (the vote decides it, and a commissioner enters it)",
       !!(await p.$('#dkDiscWait [data-wait="rq-staff"]')) && !!(await p.$('#dkDiscWait [data-wait="rq-long"]')) &&
       !(await p.$('#dkDiscWait [data-wait="rq-staff"] [data-lv-req="approve"], #dkDiscWait [data-wait="rq-staff"] [data-lv-req="deny"]')) &&
       !(await p.$('#dkDiscWait [data-wait="rq-long"] [data-lv-req="approve"], #dkDiscWait [data-wait="rq-long"] [data-lv-req="deny"]')));
@@ -216,7 +228,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: on a running suspension a manager has Extend inside the limits and Request an extension past them", a3.indexOf("extend:sr-run") >= 0 && a3.indexOf("extend-request:sr-run") >= 0 && a3.indexOf("lift:sr-run") >= 0, a3);
     await p.click('.sheet [data-lv-tool="extend"][data-id="sr-run"]'); await p.waitForSelector(".sheet #dkLvGames");
     await p.fill(".sheet #dkLvGames", "15"); await p.fill(".sheet #dkLvWhy", "Placeholder: a long extension.");
-    L.refuse("extend_suspension", "P0001", "A committee manager extends in steps of three games, to a total of 18 at most. Anything longer is applied for: file a suspension request to extend it, and a commissioner approves it (Rule 7.2).");
+    L.refuse("extend_suspension", "P0001", "A committee manager extends in steps of three games, to a total of 18 at most. Anything longer is applied for: file a suspension request to extend it, and it goes to a vote of league staff and the commissioners (Rule 7.2).");
     await ok(p);
     await p.waitForSelector(".sheet [data-lv-apply]", { timeout: 8000 });
     A("live: the extension refusal offers to apply for the same extension", /Anything longer is applied for/.test(await T(p, ".sheet [data-lv-err]")) && (await T(p, ".sheet [data-lv-apply]")) === "Apply for this extension");
@@ -230,7 +242,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: with nothing running a manager may suspend for games and also request a suspension, never a season on their own", a4.indexOf("games") >= 0 && a4.indexOf("request") >= 0 && a4.indexOf("seasons") < 0 && a4.indexOf("ban") < 0, a4);
     await p.click('.sheet [data-lv-tool="games"]'); await p.waitForSelector(".sheet #dkLvGames");
     await p.fill(".sheet #dkLvGames", "21"); await p.fill(".sheet #dkLvWhy", "Placeholder: past the limit.");
-    L.refuse("suspend_player", "P0001", "A committee manager issues suspensions in steps of three games, up to 18 (3, 6, 9, 12, 15 or 18). Anything longer is applied for: file a suspension request and a commissioner approves it. A ban is a commissioner ruling (Rule 7.2).");
+    L.refuse("suspend_player", "P0001", "A committee manager issues suspensions in steps of three games, up to 18 (3, 6, 9, 12, 15 or 18). Anything longer is applied for: file a suspension request, and it goes to a vote of league staff and the commissioners. A ban is decided by that vote too (Rule 7.2).");
     await ok(p);
     await p.waitForSelector(".sheet [data-lv-apply]", { timeout: 8000 });
     A("live: a 21-game suspension is refused and the same terms are offered as a request", (await T(p, ".sheet [data-lv-apply]")) === "Apply for these terms" && (await p.inputValue(".sheet #dkLvWhy")) === "Placeholder: past the limit.");
@@ -240,7 +252,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: that request carries the 21 games and the grounds", c && c.args.p_profile === sid && c.args.p_mode === "games" && c.args.p_games === 21 && c.args.p_reason === "Placeholder: past the limit.", c);
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="request"]'); await p.waitForSelector(".sheet #dkLvMode");
-    A("live: a manager's request form explains a commissioner approves it and offers a season-long suspension", /a commissioner approves it/.test(await T(p, ".sheet")) && (await p.$$eval(".sheet #dkLvMode option", (l) => l.map((o) => o.value))).indexOf("seasons") >= 0);
+    A("live: a manager's request form says it goes to the vote of staff and commissioners and offers a season-long suspension", /it goes to the vote of league staff and the commissioners/.test(await T(p, ".sheet")) && !/a commissioner approves it/.test(await T(p, ".sheet")) && (await p.$$eval(".sheet #dkLvMode option", (l) => l.map((o) => o.value))).indexOf("seasons") >= 0);
     await p.selectOption(".sheet #dkLvMode", "seasons"); await p.fill(".sheet #dkLvWhy", "Placeholder: the rest of the season.");
     await ok(p); await closed(p);
     c = await lastCall(L, "request_suspension");

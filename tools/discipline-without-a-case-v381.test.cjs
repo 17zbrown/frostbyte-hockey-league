@@ -24,7 +24,8 @@ A("the officiating desk offers it to a commissioner", /\(commishNow \? '<button 
 console.log("— the book");
 global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, s72 = rb.chapters.flatMap((c) => c.sections || []).find((s) => s.id === "7.2");
-A("Rule 7.2: a commissioner may impose any sanction directly, without a case", /A commissioner may impose any of these sanctions directly, from the Staff Desk or the Control Center, without a case being filed/.test(s72.paragraphs[0]));
+/* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
+A("Rule 7.2: a commissioner may impose a warning or a suspension within the limits directly, without a case, and enters a voted sanction the same way", /A commissioner may impose a formal warning or a suspension within the limits above directly, from the Staff Desk or the Control Center, without a case being filed, and enters a sanction decided by vote the same way/.test(s72.paragraphs[0]));
 A("changelog 3.81", !!rb.changelog.find((c) => c.version === "3.81"));
 
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");

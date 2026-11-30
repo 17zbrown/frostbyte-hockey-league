@@ -104,7 +104,8 @@ const s72 = sec("7.2").paragraphs.join("\n");
 A("7.2 ladder", /in steps of three \(3\), from three \(3\) to eighteen \(18\) games/.test(s72));
 A("7.2 since v4.25: no lock in place, no waiver by the club (v4.27)", /The suspension does not hold the player in place on the roster/.test(s72) && /The club may not waive a suspended player until the suspension is served/.test(s72) && !/locked in place/.test(s72));
 A("7.2 carries over and ends 11:59 PM", /carries into the next season/.test(s72) && /ends at 11:59 PM Eastern Time on its last day/.test(s72));
-A("7.2 one at a time + second in season", /A member is under one suspension at a time/.test(s72) && /suspended a second time in the same season is suspended for the remainder of that season/.test(s72));
+/* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
+A("7.2 one at a time + second in season", /A member is under one suspension at a time/.test(s72) && /A second suspension in the same season presumptively runs for the remainder of that season/.test(s72));
 A("7.2 appearing while suspended", /recorded as a forfeit loss for the player's club/.test(s72) && /each receive a written warning/.test(s72));
 A("7.2 public record", /public record of a suspension shows its length, its headings/.test(s72));
 A("7.6 once, routed, issuer barred", /Each sanction may be appealed once/.test(sec("7.6").paragraphs[0]) && /never decides its appeal/.test(sec("7.6").paragraphs[1]) && !/decided by a panel/.test(sec("7.6").paragraphs[1]));

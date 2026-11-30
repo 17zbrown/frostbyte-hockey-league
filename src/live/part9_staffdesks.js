@@ -918,11 +918,12 @@ CG.deskCommunity = function(){
   h += '<div class="card" style="margin-bottom:18px"><div class="card-h"><h3>Moderation</h3>'+
     '<button class="btn btn-ink btn-sm" id="commSuspend">Suspend a member</button></div>'+
     '<div class="card-b"><p class="small" style="color:var(--steel);margin:0">Conduct in the Discord is this desk\u2019s to rule on (Rule 7.1). '+
-      'A ruling is written under one or more headings \u2014 <b>vulgar language</b>, <b>slurs</b>, <b>posting inappropriate content</b>, <b>other</b> \u2014 '+
+      'A ruling is written under one or more headings (<b>vulgar language</b>, <b>slurs</b>, <b>posting inappropriate content</b>, <b>spamming</b>, <b>other</b>) '+
       'and runs <b>3 to 18 games in steps of three</b>, or to a date for a member with no roster spot (Rule 7.7). Tick everything that applies: one outburst is often more than one thing. '+
       'The member is told the headings and what you write, on the site and by direct message, and has 48 hours to appeal (Rule 7.6). '+
-      'A further offense while a suspension runs is added to its end with Extend. A second suspension in the same season runs for the rest of the season unless you keep the length. '+
-      'Anything longer than 18 games, an outright ban, or anything about a commissioner or a staff member is a commissioner ruling: leave the case open and hand it up.</p></div>'+
+      'A further offense while a suspension runs is added to its end with Extend. A second suspension in the same season keeps the length you set; the rest of the season takes a vote of league staff and the commissioners (Rule 7.2). '+
+      /* v4.69 (commissioner, 2026-11-29): longer sanctions and bans go to the vote; within the limits, staff are a commissioner's */
+      'Anything longer than 18 games, the rest of a season or an outright ban goes to a vote of league staff and the commissioners, and anything about a commissioner or a staff member is a commissioner ruling: leave the case open and hand it up.</p></div>'+
     (disc.length || warns.length
       ? disc.concat(warns).map(function(s){
           /* v3.51: community decides Discord-conduct appeals, so it may lift any Discord-conduct

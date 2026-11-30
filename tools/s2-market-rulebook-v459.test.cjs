@@ -58,11 +58,13 @@ const NEW = {
   "S2.8": [
     "Season 2 has six (6) staff committees: Officiating; Statistics and imports; Applications; Community; Transactions; and Draft and Bidding.",
     "Each committee has one committee manager, who prioritizes the committee's work and is the first point of contact for it.",
+    /* v4.69 (commissioner, 2026-11-29): a committee manager's powers stop at the limits of Rule 7.2 and at a sanction decided
+       by vote, which goes to a vote of league staff and the commissioners (Rules 7.2 and 7.6) */
     /* v5.00 swap, the staffing flip: the held S2.8 sentences, released with the flip records (one group, the all-staff
        vote, one staff channel, the managers' suspension powers) */
     "The league staff is one group, with no departments: every member of league staff may do the work of any committee, and every member of league staff and every commissioner votes on an owner, staff, General Manager or Assistant General Manager application (Rule 2.6).",
     "Every automated notice to league staff, the notice of a ban, of the lifting of a ban and of the lifting of a suspension included, goes to one staff notifications channel in the league Discord.",
-    "A committee manager holds no power beyond that of any other member of league staff, save that a committee manager may issue a suspension within the limits of Rule 7.2, extend or lift one, and decide a suspension request or an appeal (Rules 7.2 and 7.6), and save the manager of Draft and Bidding, who, like a commissioner, may pause and resume a Saturday bidding event (Rule S2.6)",
+    "A committee manager holds no power beyond that of any other member of league staff, save that a committee manager may issue a suspension within the limits of Rule 7.2, extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote (Rules 7.2 and 7.6), and save the manager of Draft and Bidding, who, like a commissioner, may pause and resume a Saturday bidding event (Rule S2.6)",
     "A member of league staff may apply for a committee manager seat that is vacant.",
     "it is approved once more than half of all league staff and commissioners approve it",
   ],

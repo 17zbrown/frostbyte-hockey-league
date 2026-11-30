@@ -1906,14 +1906,15 @@
   var RULINGS = [
     /* n: every voter, the staff and the commissioners (commissioner, 2026-11-23), from staff_voter_count() (the Staff Desk reads it, S2._desk.LV.voters); eleven on 2026-11-24, six to pass */
     ["Every staffer votes, commissioners too", function (n) { return "On owner, staff, GM or AGM and committee manager applications. One passes when more than half of them approve" + (n ? ": " + (Math.floor(n / 2) + 1) + " of " + n + " today" : "") + ". You vote like everyone, and may also decide one alone from its page on the Staff Desk (Rule 2.6)."; }],
-    ["Who suspends", function () { return "A committee manager or a commissioner. A manager issues up to 14 days, or up to 18 games in steps of three; anything longer is applied for and you approve it or not. Other staff may request a suspension. Bans are yours alone."; }],
-    ["How a manager is chosen", function () { return "Staff apply for an open manager seat, and the other staff and the commissioners vote, at more than half. Until a Draft and Bidding manager is seated, only a commissioner pauses and resumes Saturday bidding."; }]];
+    ["Who suspends", function () { return "A committee manager or a commissioner suspends up to 14 days, or up to 18 games in steps of three. Anything longer, a suspension for the rest of a season, an extension past those limits and a ban go to a vote of the staff and the commissioners, with anyone involved left out: open at least 24 hours, at least three votes, a majority of the votes cast. You then enter the result. Other staff may request a suspension (Rule 7.2)."; }],
+    ["How a manager is chosen", function () { return "Staff apply for an open manager seat, and the other staff and the commissioners vote, at more than half. You may also appoint a staff member to an open seat from the Staff Desk (Rule S2.8). Until a Draft and Bidding manager is seated, only a commissioner pauses and resumes Saturday bidding."; }]];
   var ADDS = [["The committee's priorities", "The manager decides what its topic takes on first."], ["The go-to person", "Questions and conversations about the topic go to them."],
-    ["No extra vote", "Every staffer's vote counts the same, the manager's included."], ["Suspensions and appeals", "Every manager may suspend within Rule 7.2 and decide appeals (Rule 7.6)."],
+    ["No extra vote", "Every staffer's vote counts the same, the manager's included."], ["Suspensions and appeals", "Every manager may suspend within the limits of Rule 7.2 and decide appeals of sanctions not decided by vote; an appeal of a voted sanction goes to a new vote (Rule 7.6)."],
     ["Draft and Bidding", "Its manager, or a commissioner, also pauses and resumes Saturday bidding and runs the draft room (Rule S2.8)."]];
   /* who holds each seat and who is on staff: the Staff Desk's own reads of public.committees and s2_desk() (js/pages/desk.js
      S2._desk.LV), one definition. The Control Center shows the holders and appoints nobody: a seat is filled by staff
-     applying and the other staff voting (RULING 2026-11-23). Until the desk has read them, the tab says so */
+     applying and the other staff voting (RULING 2026-11-23). v4.69 (2026-11-29): or by a commissioner's appointment, made on
+     the Staff Desk (Rule S2.8). Until the desk has read them, the tab says so */
   function deskLV() { return S2._desk && S2._desk.LV.state === "ready" ? S2._desk.LV : null; }
   function managers() {
     var m = {}, L = deskLV();
@@ -1936,9 +1937,11 @@
       var q = queueOf(c[0]), who = m[c[0]];
       return '<li class="cc-cmt"><div class="cc-cmt-t"><h5 class="cc-cmt-n">' + esc(c[1]) + "</h5><p>" + esc(c[2]) + "</p></div>" +
         '<p class="cc-cmt-q"><span class="cc-k">On the desk</span>' + (!ready ? '<span class="cc-calm">Reading the desk</span>' : q.length ? q.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") : '<span class="cc-calm">Nothing waiting</span>') + "</p>" +
-        /* the holder, read-only: no Change, because no one appoints a manager (RULING 2026-11-23) */
+        /* the holder, read-only: no Change, because no one appoints a manager (RULING 2026-11-23). v4.69 (commissioner,
+           2026-11-29): a commissioner may appoint a staffer to an open seat (Rule S2.8), from the Staff Desk's Committees tab, so
+           this row stays read-only and says so */
         '<div class="cc-mgr" role="group" aria-label="' + esc(!ready ? "Reading who manages " + c[1] : (who ? who + " manages " : "No manager yet for ") + c[1]) + '">' + avatar(who) +
-          '<span class="grow"><span class="title">' + esc(!ready ? "Reading the seat" : who || "No manager yet") + '</span><span class="sub">' + (!ready ? "From the league's committees" : who ? "Manager, chosen by a staff vote" : "Open: staff apply and the other staff vote") + "</span></span></div></li>";
+          '<span class="grow"><span class="title">' + esc(!ready ? "Reading the seat" : who || "No manager yet") + '</span><span class="sub">' + (!ready ? "From the league's committees" : who ? "Committee manager" : "Open: staff apply, or a commissioner appoints") + "</span></span></div></li>";
     }).join("") + "</ul>";
   }
   function staffListHtml() {
@@ -1965,16 +1968,16 @@
     var L = deskLV();
     return '<h2 class="sr" id="ccPaneTitle">Staff</h2>' +
       band("a", secHead("Season 2 staffing", staffHeadText(), "Departments are gone for Season 2. Every staffer can work the whole Staff Desk, and each committee has one manager who sets its priorities; anyone may still pick up its work.", arrowLink("#/desk", "Open the Staff Desk"), "ccStaffHead") +
-        lead(mgrHead(), "A seat is filled by staff applying and all the other staff voting; the Control Center shows who holds each, and appoints no one.", "", "ccMgrHead") + committeesHtml(), first) +
-      band("w", '<div class="cc-cols"><div>' + lead("What a manager adds", "Your ruling of November 23: priorities and questions, no extra vote, suspensions within Rule 7.2 and appeals for every manager, and the bidding pause and the draft room for the Draft and Bidding seat.", "") +
+        lead(mgrHead(), "A seat is filled by staff applying and the other staff voting, or by a commissioner's appointment from the Staff Desk (Rule S2.8); the Control Center shows who holds each.", "", "ccMgrHead") + committeesHtml(), first) +
+      band("w", '<div class="cc-cols"><div>' + lead("What a manager adds", "Your ruling of November 23: priorities and questions, no extra vote, suspensions within the limits of Rule 7.2 and appeals of sanctions not decided by vote for every manager, and the bidding pause and the draft room for the Draft and Bidding seat.", "") +
           '<ul class="cc-adds">' + ADDS.map(function (a) { return "<li><b>" + a[0] + "</b><span>" + a[1] + "</span></li>"; }).join("") + "</ul></div>" +
         "<div>" + lead("The staff group", groupText(), arrowLink("#/desk?tab=applications", "Applications"), "ccGroupHead") + staffListHtml() + "</div></div>" + rolesHtml(), first) +
-      band("a", secHead("Your rulings, November 23", "One vote each, and who suspends", "Rule S2.8 holds each committee's charter and Rule 7.2 who may suspend.") +
+      band("a", secHead("Your rulings, November 23 and 29", "One vote each, and who suspends", "Rule S2.8 holds each committee's charter and Rule 7.2 who may suspend.") +
         '<ul class="cc-decs">' + RULINGS.map(function (d) { return '<li><h4 class="d-3">' + esc(d[0]) + "</h4><p>" + esc(d[1](L && L.voters != null ? L.voters : null)) + "</p></li>"; }).join("") + "</ul>" +
         about([["The staff", "The staff list is s2_desk()'s and the seats are public.committees', both as the Staff Desk reads them."],
           ["On the desk", "Waiting items are the Staff Desk's own queue (its cases, applications, suspension requests and the games waiting on it), tagged to a committee by topic. Trade requests are not staff work: they go to the club's front office (Rule 2.3)."],
-          ["Seats", "A seat changes only when a committee manager application is approved by the staff vote on the Staff Desk."],
-          ["The rulings", "Season 2 staffing, commissioner, October 19, 2026: no departments, one staff group, committee managers by topic. November 23, 2026: six committees with their charters, every staffer's vote equal, managers chosen by a staff vote, the Draft and Bidding seat's powers, and who may suspend."]]), first);
+          ["Seats", "A seat changes when a committee manager application is approved on the Staff Desk, or when a commissioner appoints a staff member to an open seat there (Rule S2.8)."],
+          ["The rulings", "Season 2 staffing, commissioner, October 19, 2026: no departments, one staff group, committee managers by topic. November 23, 2026: six committees with their charters, every staffer's vote equal, managers chosen by a staff vote, the Draft and Bidding seat's powers, and who may suspend. November 29, 2026: longer suspensions, suspensions for the rest of a season and bans decided by a vote of the staff and the commissioners, a voted sanction appealed by a new vote, a spamming heading, and a commissioner may appoint a staff member to an open manager seat."]]), first);
   }
   function repaintStaff(root) {   /* in place: the committee list, the staff list and the count; nothing else moves */
     var a = S2.$("#ccCmts", root), b = S2.$("#ccStaffList", root), h = S2.$("#ccMgrHead", root);
@@ -1987,7 +1990,7 @@
     if (dl) S2.$$("p", dl).forEach(function (p, i) { p.textContent = RULINGS[i][1](L && L.voters != null ? L.voters : null); });
     bindStaff(root);
   }
-  function bindStaff() {}   /* nothing to bind: the seats are read-only here (2026-11-23) */
+  function bindStaff() {}   /* nothing to bind: the seats are read-only here (2026-11-23; v4.69: appointing is on the Staff Desk) */
 
   /* ====================================================================================================== SYSTEM */
   function every(sched) {

@@ -167,7 +167,7 @@
      dashes (house style), split into the two pages a footer links to */
   var LEGAL = {
     terms: { k: "League office", t: "Terms of play", lede: "What you agree to by playing in the league.", secs: [
-      ["Terms of play", ["Chel Gaming Hockey League is a free, community-run competitive EA Sports NHL league. Registering commits you to the rulebook, availability, conduct and game-night procedures included. The commissioners may suspend or remove accounts that break it.",
+      ["Terms of play", ["Chel Gaming Hockey League is a free, community-run competitive EA Sports NHL league. Registering commits you to the rulebook, availability, conduct and game-night procedures included. League staff and the commissioners may suspend or remove accounts that break it (Chapter 7).",
         "League decisions (rulings, forfeits, suspensions, roster moves) follow the <a href=\"#/rulebook\">rulebook</a> and are made by league staff and commissioners. The complaint and appeal process is in Chapter 7.",
         "The league is not affiliated with EA Sports, the NHL, Discord, or Twitch. Club names and marks belong to their owners."]]] },
     privacy: { k: "League office", t: "Privacy", lede: "Exactly what the league stores about you, where it lives, and how to have it deleted.", secs: [

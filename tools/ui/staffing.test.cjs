@@ -86,7 +86,9 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     callsT: document.querySelector(".dk-calls").textContent, page: document.getElementById("page").textContent }));
   A("the Staff Desk's committees are the six, each with its charter", JSON.stringify(r.cards) === JSON.stringify(SIX) && /Lineups and late changes|lineups and late changes/.test(r.covers), r);
   A("a plain staffer manages none of them", r.you === 0, r.you);
-  A("the open decisions became the rulings", r.calls === "How the committees work" && /Every staffer and every commissioner, on owner, staff, GM or AGM and committee manager applications\. One passes when more than half of them approve, and a commissioner, who votes like everyone, may also decide one alone \(Rule 2\.6\)/.test(r.callsT) && /Staff apply for an open manager seat, and the other staff and the commissioners vote on it\. No one appoints a manager/.test(r.callsT) && !/is open\.|Your call/.test(r.callsT), r.callsT.slice(0, 300));
+  /* v4.69 (commissioner, 2026-11-29, "Appoint now + rule"): the ruling changed, so "No one appoints a manager" became the
+     appointment sentence of Rule S2.8 */
+  A("the open decisions became the rulings", r.calls === "How the committees work" && /Every staffer and every commissioner, on owner, staff, GM or AGM and committee manager applications\. One passes when more than half of them approve, and a commissioner, who votes like everyone, may also decide one alone \(Rule 2\.6\)/.test(r.callsT) && /Staff apply for an open manager seat, and the other staff and the commissioners vote on it\. A commissioner may also appoint a staff member to an open seat directly\./.test(r.callsT) && !/No one appoints a manager/.test(r.callsT) && !/is open\.|Your call/.test(r.callsT), r.callsT.slice(0, 300));
   A("no Game operations, no old name, no reviewers", !OLD.test(r.page), (r.page.match(OLD) || [])[0]);
   await p.click('#dkLineup [data-committee="statistics"]'); await p.waitForFunction(() => /Statistics and imports/.test((document.getElementById("dkFocusH") || {}).textContent || ""));
   A("Statistics' focus links its home (the Games pane) and the pickup tools (g5's hand-over)", await p.evaluate(() => !!document.querySelector('#dkFocus a[href^="#/desk?tab=games"]') && !!document.querySelector('#dkFocus a[href="#/pickups"]')));
@@ -107,9 +109,11 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
   /* qa (function 9): every manager suspends within Rule 7.2 and decides appeals (Rule 7.6); "powers for Draft and Bidding
      only" contradicted the "Who suspends" ruling on the same pane */
   A("what a manager adds: priorities, the go-to person, no extra vote, suspensions and appeals for every manager, and the bidding pause and draft room for Draft and Bidding",
-    /The committee's priorities/.test(r.t) && /The go-to person/.test(r.t) && /No extra vote/.test(r.t) && /Every manager may suspend within Rule 7\.2 and decide appeals \(Rule 7\.6\)/.test(r.t) &&
+    /The committee's priorities/.test(r.t) && /The go-to person/.test(r.t) && /No extra vote/.test(r.t) && /Every manager may suspend within the limits of Rule 7\.2 and decide appeals of sanctions not decided by vote; an appeal of a voted sanction goes to a new vote \(Rule 7\.6\)/.test(r.t) &&
     /pauses and resumes Saturday bidding and runs the draft room \(Rule S2\.8\)/.test(r.t) && !/Draft and Bidding only|Draft and Bidding seat only/.test(r.t), null);
-  A("a seat is filled by a staff vote: the Control Center appoints no one", /A seat is filled by staff applying and all the other staff voting; the Control Center shows who holds each, and appoints no one/.test(r.t) &&
+  /* v4.69 (commissioner, 2026-11-29, "Appoint now + rule"): a commissioner may appoint, from the Staff Desk, so the Control
+     Center's seats stay read-only (no button) and say so */
+  A("a seat is filled by a staff vote or a commissioner's appointment on the Staff Desk; the Control Center itself has no button", /A seat is filled by staff applying and the other staff voting, or by a commissioner's appointment from the Staff Desk \(Rule S2\.8\); the Control Center shows who holds each\./.test(r.t) && !/appoints no one/.test(r.t) &&
     r.btns === 0 && !/a commissioner names|Name managers/i.test(r.t), r);
   A("the Staff tab carries no open-questions count, and the page no old names", r.count === "" && !OLD.test(r.t), r.count);
   await done(p);
@@ -175,10 +179,10 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     /^Season 2 has six \(6\) staff committees: Officiating; Statistics and imports; Applications; Community; Transactions; and Draft and Bidding\./.test(r.s28.p[0]) &&
     /The league staff is one group, with no departments: every member of league staff may do the work of any committee, and every member of league staff and every commissioner votes on an owner, staff, General Manager or Assistant General Manager application \(Rule 2\.6\)\./.test(r.s28.p[0]) &&
     /Every automated notice to league staff, the notice of a ban, of the lifting of a ban and of the lifting of a suspension included, goes to one staff notifications channel in the league Discord\./.test(r.s28.p[0]), r.s28.p[0].slice(0, 300));
-  A("S2.8: one manager each, chosen by a staff vote, powers only to suspend within 7.2 and the Draft and Bidding manager's",
+  A("S2.8: one manager each, chosen by a staff vote or a commissioner's appointment, powers only within the limits of 7.2 and the Draft and Bidding manager's",
     /Each committee has one committee manager, who prioritizes the committee's work and is the first point of contact for it\./.test(r.s28.p[0]) &&
-    /A committee manager holds no power beyond that of any other member of league staff, save that a committee manager may issue a suspension within the limits of Rule 7\.2, extend or lift one, and decide a suspension request or an appeal \(Rules 7\.2 and 7\.6\), and save the manager of Draft and Bidding, who, like a commissioner, may pause and resume a Saturday bidding event \(Rule S2\.6\) and may pause and resume the draft, reset its clock, skip a selection and make the selection on the clock \(Rule 2\.8\); until a manager of Draft and Bidding is seated, only a commissioner may\./.test(r.s28.p[0]) &&
-    /^A member of league staff may apply for a committee manager seat that is vacant\. The application is decided by a vote of the league staff and the commissioners, the applicant excepted: it is approved once more than half of all league staff and commissioners approve it/.test(r.s28.p[1]) && !/commissioner names/.test(r.s28.p.join(" ")), r.s28.p[1].slice(0, 300));
+    /A committee manager holds no power beyond that of any other member of league staff, save that a committee manager may issue a suspension within the limits of Rule 7\.2, extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote \(Rules 7\.2 and 7\.6\), and save the manager of Draft and Bidding, who, like a commissioner, may pause and resume a Saturday bidding event \(Rule S2\.6\) and may pause and resume the draft, reset its clock, skip a selection and make the selection on the clock \(Rule 2\.8\); until a manager of Draft and Bidding is seated, only a commissioner may\./.test(r.s28.p[0]) &&
+    /^A member of league staff may apply for a committee manager seat that is vacant\. The application is decided by a vote of the league staff and the commissioners, the applicant excepted: it is approved once more than half of all league staff and commissioners approve it/.test(r.s28.p[1]) && /A commissioner may instead appoint a member of league staff to a vacant seat directly, without an application/.test(r.s28.p[1]) && !/commissioner names/.test(r.s28.p.join(" ")), r.s28.p[1].slice(0, 300));
   A("S2.3: a skipped selection is filled at random after the draft, at its salary, keeping the minimums reachable",
     /filled once the draft ends by a random assignment: a player who registered for the draft and was not selected, drawn at random from those who keep the club able to meet the minimums of Rule S2\.4, and signed at the league minimum salary, \$750,000/.test(r.s23.p[1]), r.s23.p[1]);
   A("S2.2 and 2.6: every staffer and commissioner votes, more than half of all of them, never reviewers",
@@ -388,7 +392,8 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     await openCase(L, "c-appeal-staff");
     A("live: before the flip an appeal is decided by the department it went to (here officiating)", (await p.$$('#dkCaseDetail [data-act="resolve"]')).length === 1);
     await p.evaluate(() => { location.hash = "#/desk?tab=committees&c=officiating"; }); await p.waitForSelector("#dkFocus");
-    A("live: the committee seats come from public.committees", /Official Two/.test(await txtOf(p, '#dkLineup [data-committee="officiating"]')) && /Open: staff apply and vote/.test(await txtOf(p, '#dkLineup [data-committee="community"]')) &&
+    /* v4.69: an open seat says a commissioner may appoint too (Rule S2.8) */
+    A("live: the committee seats come from public.committees", /Official Two/.test(await txtOf(p, '#dkLineup [data-committee="officiating"]')) && /Open: staff apply, or a commissioner appoints/.test(await txtOf(p, '#dkLineup [data-committee="community"]')) &&
       !/Case titles are|Guidance notes/.test(await txtOf(p, "#dkFocus")));
     A("live: the sidebar's Games count is the Game desk's own list (S2._gamedesk.waiting)", await p.evaluate(() => +document.querySelector('[data-count-of="games"]').textContent === S2._gamedesk.waiting().length));
     lerr.push.apply(lerr, L.errors); await L.close();
@@ -510,6 +515,36 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     await p.evaluate(() => { location.hash = "#/desk?tab=transactions"; }); await p.waitForSelector("#dkTrades");
     A("gaps: before the flip a staffer outside the transactions department is told trades are not shown to them, and none is read (never an empty ledger)",
       /transactions staff and the commissioners only/.test(await txtOf(p, "#dkTrades")) && L.reads().indexOf("from:trades") < 0 && !(await p.$("#dkTrades .dk-trow")));
+    lerr.push.apply(lerr, L.errors); await L.close();
+
+    /* v4.69 (commissioner, 2026-11-29: "Make [a staff member] the Community committee manager", then "Appoint now + rule"):
+       a commissioner appoints a staffer to an open committee seat through appoint_committee_manager (Rule S2.8); the
+       form says first what the door refuses (a held seat, a member who applied for that seat), and the desk reads the
+       seats again and repaints in place */
+    console.log("## v4.69: a commissioner appoints a staff member to an open committee seat");
+    L = await live.open(b, BASE, { persona: "commissioner", hash: "#/desk?tab=committees", allow: /^S2\.flow: committeeAppoint was refused/ }); p = L.p;
+    const shTxt2 = () => p.evaluate(() => { const s = [...document.querySelectorAll(".sheet")].pop(); return s ? s.textContent.replace(/\s+/g, " ") : ""; });
+    A("v4.69: a commissioner's door on the Committees pane is Appoint, never Apply", !!(await p.$('[data-flow="committeeAppoint"]')) && !(await p.$('[data-flow="committee"]')));
+    await p.click('[data-flow="committeeAppoint"]'); await p.waitForSelector(".sheet #flseat");
+    const memOpts = await p.$$eval(".sheet #flmember option", (l) => l.map((o) => o.value));
+    A("v4.69: the staff list offers the staff, never a commissioner", memOpts.indexOf("u-off2") >= 0 && memOpts.indexOf("u-off3") >= 0 && memOpts.every((v) => v === "" || /^u-off/.test(v)), memOpts);
+    await p.selectOption(".sheet #flseat", "officiating"); await wait(200);
+    A("v4.69: a held seat is said first, in the door's own words", /already has a manager\. A manager is appointed only to an open seat\./.test(await shTxt2()));
+    await p.selectOption(".sheet #flseat", "community"); await p.selectOption(".sheet #flmember", "u-off2"); await wait(200);
+    A("v4.69: a member who applied for the seat is told to decide that application instead", /has applied for this seat\. Decide that application on the Staff Desk instead\./.test(await shTxt2()));
+    await p.selectOption(".sheet #flseat", "statistics"); await p.selectOption(".sheet #flmember", "u-off3"); await wait(200);
+    await p.click('.sheet .fl-form button[type="submit"]'); await p.waitForSelector(".sheet [data-send]");
+    await p.click(".sheet [data-send]"); await p.waitForSelector(".sheet .fl-done", { timeout: 8000 });
+    let ac = (await L.calls()).filter((c) => c.rpc === "appoint_committee_manager");
+    A("v4.69: Appoint is appoint_committee_manager with the seat's key and the member's id, confirmed",
+      ac.length === 1 && ac[0].args.p_committee === "statistics" && ac[0].args.p_profile === "u-off3" && /Manager appointed/.test(await shTxt2()) && /Official Three now manages the Statistics and imports committee/.test(await shTxt2()), ac);
+    await p.click(".sheet [data-cancel]"); await gone(p);
+    /* the reads land while the receipt is still open, so the repaint is owed and runs on live.js's interval once the
+       sheet closes: wait for the card itself, not only the read */
+    await p.waitForFunction(() => /Official Three/.test((document.querySelector('#dkLineup [data-committee="statistics"]') || {}).textContent || ""), null, { timeout: 8000 }).catch(() => null);
+    A("v4.69: the desk reads the seats again and the card names the new manager in place",
+      await p.evaluate(() => S2._desk.LV.coms.some((c) => c.key === "statistics" && c.manager_profile_id === "u-off3")) && /Official Three/.test(await txtOf(p, '#dkLineup [data-committee="statistics"]')));
+    A("v4.69: the rulings say a commissioner may appoint", /A commissioner may also appoint a staff member to an open seat directly\./.test(await txtOf(p, ".dk-calls")) && !/No one appoints a manager/.test(await txtOf(p, ".dk-calls")));
     lerr.push.apply(lerr, L.errors); await L.close();
 
     console.log("## live: a member (the one who files a case) reaches no staff tools");

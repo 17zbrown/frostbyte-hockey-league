@@ -15,9 +15,10 @@ console.log("\n— the four headings, in one list with a named twin");
 {
   const m = live.match(/CG\.CONDUCT_REASONS = \[([\s\S]*?)\];/);
   A("CG.CONDUCT_REASONS exists", !!m);
-  ["vulgar", "slurs", "inappropriate", "other"].forEach((c) =>
+  /* v4.69 (commissioner, 2026-11-29): the spamming rule passed, so spamming is a fifth heading (Rule 7.7) */
+  ["vulgar", "slurs", "inappropriate", "spam", "other"].forEach((c) =>
     A("...carries " + c, !!m && new RegExp('code:"' + c + '"').test(m[1])));
-  ["Vulgar language", "Slurs", "Posting inappropriate content", "Other"].forEach((l) =>
+  ["Vulgar language", "Slurs", "Posting inappropriate content", "Spamming", "Other"].forEach((l) =>
     A('...labelled "' + l + '"', !!m && m[1].indexOf(l) >= 0));
   A("it names its SQL twin", /The SQL twin is\s*\n?\s*public\.conduct_reasons\(\)/.test(live) || /public\.conduct_reasons\(\)/.test(live));
   A("the record names the twin too", /There is a JS twin/.test(flat) && /if one changes, change the other/.test(flat));
@@ -85,8 +86,9 @@ console.log("\n— Rule 7.7");
   /* v5.00 swap, the staffing flip: 7.7 suspends as 7.2 provides (a committee manager, 3 to 18 games or 14 days; anything
      longer, and the rest of a season, only on a commissioner's approval) */
   A("...sets the scale at 3 to 18 in steps of three, by a committee manager (v3.51, the flip)", !!s77 && /A suspension under this rule is imposed as Rule 7\.2 provides: a committee manager suspends a rostered member for three \(3\) to eighteen \(18\) games in steps of three \(3\), and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension\./.test(s77[1]));
-  A("...and reserves longer, expulsion and staff to a commissioner",
-    !!s77 && /A longer suspension, and any suspension for the remainder of a season, takes effect only when a commissioner approves it \(Rule 7\.2\); an expulsion from the league, and any sanction against a commissioner or a member of league staff, are imposed only by a commissioner/.test(s77[1]));
+  /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
+  A("...and sends longer, rest-of-season and expulsion to the vote, staff sanctions within the limits to a commissioner",
+    !!s77 && /A longer suspension, any suspension for the remainder of a season and an expulsion from the league are decided by the vote of Rule 7\.2, and any sanction within those limits against a commissioner or a member of league staff is imposed only by a commissioner/.test(s77[1]));
   A("...tells the member the headings", !!s77 && /told the headings recorded against them/.test(s77[2]));
   A("...and settles the two-department case", !!s77 && /whichever rule fits the conduct they are ruling on/.test(s77[2]));
   A("7.1 points at the limits of 7.2 (v3.51; \"limits\" since the flip)", /suspends within the limits of Rule 7\.2/.test(ch7.sections.find((x) => x.id === "7.1").paragraphs[1]));

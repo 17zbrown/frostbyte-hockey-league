@@ -57,9 +57,9 @@ spec.edits.forEach((e) => {
      text; a full array binds in the full format */
   const fmts = e.field === "full" ? ["full"] : sec(secsA, e.id).full ? ["basic"] : ["basic", "full"];
   fmts.forEach((fmt) => {
-    const text = bound(books[fmt], e.id);
-    A(fmt + ": Rule " + e.id + " says \"" + e.new.slice(0, 70) + "\"", text.indexOf(e.new) >= 0);
-    if (!e.new.includes(e.old)) A(fmt + ": Rule " + e.id + " no longer says \"" + e.old.slice(0, 70) + "\"", text.indexOf(e.old) < 0);
+    const text = bound(books[fmt], e.id), cur = e.now || e.new;   /* v4.69: now, where a later ruling replaced the flip's text */
+    A(fmt + ": Rule " + e.id + " says \"" + cur.slice(0, 70) + "\"", text.indexOf(cur) >= 0);
+    if (!cur.includes(e.old)) A(fmt + ": Rule " + e.id + " no longer says \"" + e.old.slice(0, 70) + "\"", text.indexOf(e.old) < 0);
   });
 });
 
@@ -81,24 +81,32 @@ for (const f of Object.keys(books)) {
 const b = (id) => bound(books[f], id);
 A(f + ": Rule 7.2: only a committee manager or a commissioner suspends", /Only a committee manager \(Rule S2\.8\) or a commissioner may issue a suspension\./.test(b("7.2")));
 A(f + ": Rule 7.2: eighteen games in steps of three, or fourteen days from the start", /steps of three \(3\), from three \(3\) to eighteen \(18\) games, and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension/.test(b("7.2")));
-A(f + ": Rule 7.2: anything longer, and every suspension for the rest of a season, is a commissioner's or waits for one", /A longer suspension, and any suspension for the remainder of a season other than under paragraph 7 of this rule, is imposed by a commissioner, or is applied for by a suspension request and takes effect only when a commissioner approves it\./.test(b("7.2")));
+/* v4.69 (commissioner, 2026-11-29): "All bans and suspensions over the time allowed to be handed out by staff at default are
+   to be voted on by all participating commissioners and staff", no one involved voting, "minimum of 3 but the poll to vote
+   must be available for at least 24 hours", and a voted sanction's appeal is a new vote. The flip's commissioner-only
+   sentences below became the vote; the checks follow the ruling (tools/discipline-vote-and-appoint-v469.test.cjs pins it) */
+A(f + ": Rule 7.2: anything longer, every suspension for the rest of a season and every ban goes to a vote of staff and commissioners", /A longer suspension, any suspension for the remainder of a season other than under paragraph 7 of this rule, and any expulsion from the league \(a ban\) shall be decided by a vote of the league staff and the commissioners\./.test(b("7.2"))
+  && /The vote shall remain open for at least twenty-four \(24\) hours and until at least three \(3\) votes have been cast, and it closes when a commissioner enters its result\./.test(b("7.2")) && !/takes effect only when a commissioner approves it/.test(b("7.2")));
 A(f + ": Rule 7.2: other staff file a suspension request", /files a suspension request stating its grounds/.test(b("7.2")));
 A(f + ": Rule 7.2: an approved request imposes exactly what was approved", /An approved request imposes exactly the suspension approved/.test(b("7.2")));
 /* staff powers draft: _issue_suspension refuses a manager's second suspension unless p_keep_length; a commissioner's still
    defaults to the rest of the season */
-A(f + ": Rule 7.2: a committee manager's second suspension keeps its length or goes to a commissioner for the rest of the season",
-  /A committee manager imposing a second suspension in a season must set its length within the limits of paragraph 1 of this rule, or file a suspension request for the remainder of the season, which only a commissioner may approve; a commissioner's second suspension runs for the remainder of the season unless the commissioner sets a shorter length\./.test(b("7.2")));
+/* v4.69: the second suspension presumptively runs for the season, and that length takes the vote */
+A(f + ": Rule 7.2: a second suspension presumptively runs for the season; the official may set a length within the limits; the season takes the vote",
+  /A second suspension in the same season presumptively runs for the remainder of that season, including the playoffs: the official ruling on it refers it to the vote of paragraph 1 of this rule, which decides whether it does, unless the official sets a length within the limits of that paragraph instead\./.test(b("7.2")) && !/which only a commissioner may approve/.test(b("7.2")));
 /* staff powers draft: a request against a member serving a suspension is an extension in its own terms, with a written
    reason; approval extends the running one; a manager approves within 18 games or 14 days from the day it was issued */
 A(f + ": Rule 7.2: an extension is in the suspension's own terms, games in steps of three or a later last day",
   /extending it, in the suspension's own terms: games added in steps of three \(3\) to a suspension counted in games, or a later last day for a suspension to a date\./.test(b("7.2")));
-A(f + ": Rule 7.2: a committee manager extends to eighteen games, or fourteen days from the day it was issued; past that, a commissioner",
-  /A committee manager may extend a suspension to a total of eighteen \(18\) games, or to a last day no more than fourteen \(14\) days from the day the suspension was issued; an extension past those limits is made only by a commissioner\./.test(b("7.2")));
+A(f + ": Rule 7.2: a committee manager extends to eighteen games, or fourteen days from the day it was issued; past that, the vote",
+  /A committee manager or a commissioner may extend a suspension to a total of eighteen \(18\) games, or to a last day no more than fourteen \(14\) days from the day the suspension was issued; an extension past those limits is decided by the vote of paragraph 1 of this rule\./.test(b("7.2")));
 A(f + ": Rule 7.2: a request against a member already suspended asks to extend it, with a written reason, and approval extends the running one",
-  /A suspension request filed against a member who is serving a suspension is a request to extend it: it states in writing why the suspension should be extended, the member is told that reason, and its approval extends the running suspension by exactly the games or days approved\. A committee manager may approve such a request only within those limits; past them, only a commissioner may\./.test(b("7.2")));
-A(f + ": Rule 7.2: a suspension for the rest of a season has nothing to extend", /A member serving a suspension for the remainder of a season has none to extend, and a commissioner rules on further misconduct\./.test(b("7.2")));
-A(f + ": Rules 7.2 and 7.7: bans stay a commissioner's alone", /An expulsion, and any sanction against a commissioner or a member of league staff, are imposed only by a commissioner\./.test(b("7.2")) && /an expulsion from the league, and any sanction against a commissioner or a member of league staff, are imposed only by a commissioner/.test(b("7.7")));
-A(f + ": Rule 7.6: a committee manager or a commissioner decides an appeal", /An appeal is decided by a committee manager \(Rule S2\.8\) or a commissioner;/.test(b("7.6")));
+  /A suspension request filed against a member who is serving a suspension is a request to extend it: it states in writing why the suspension should be extended, the member is told that reason, and its approval extends the running suspension by exactly the games or days approved\. A committee manager or a commissioner may approve such a request only within those limits; past them, the vote of paragraph 1 of this rule decides it\./.test(b("7.2")));
+A(f + ": Rule 7.2: a suspension for the rest of a season has nothing to extend", /A member serving a suspension for the remainder of a season has none to extend, and further misconduct is ruled on under paragraph 1 of this rule, by a formal warning or by its vote, which may lengthen the suspension or expel the member\./.test(b("7.2")));
+A(f + ": Rules 7.2 and 7.7: bans go to the vote; a sanction within the limits against staff or a commissioner is a commissioner's alone",
+  /A formal warning, or a suspension within the limits above, against a commissioner or a member of league staff is imposed only by a commissioner\./.test(b("7.2"))
+  && /A longer suspension, any suspension for the remainder of a season and an expulsion from the league are decided by the vote of Rule 7\.2, and any sanction within those limits against a commissioner or a member of league staff is imposed only by a commissioner/.test(b("7.7")));
+A(f + ": Rule 7.6: a voted sanction's appeal is a new vote; any other appeal is a committee manager's or a commissioner's", /An appeal of a sanction decided by vote under Rule 7\.2 is decided by a new vote under that rule, from which the members excluded from the first vote are excluded again\. Any other appeal is decided by a committee manager \(Rule S2\.8\) or a commissioner;/.test(b("7.6")));
 /* staff powers draft: guard_appeal_decider sends an appeal by, or about, a staffer or a commissioner to a commissioner */
 A(f + ": Rule 7.6: an appeal by or about league staff or a commissioner is a commissioner's alone",
   /an appeal made by a member of league staff or a commissioner, or against a sanction imposed on one, is decided only by a commissioner\./.test(b("7.6"))
@@ -117,10 +125,10 @@ console.log("\n# the register");
 const DASHES = new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]| - ");
 spec.edits.forEach((e, i) => {
   A("edit " + (i + 1) + " (Rule " + e.id + "): no dash as punctuation, no gendered pronoun, American spelling, no version number",
-    !DASHES.test(e.new) && !/\b(he|his|him|she|her|hers)\b/i.test(e.new) && !/defence|centre|cancelled|colour|honour|prioritis|organis|licence/i.test(e.new) && !/\bv?\d+\.\d\d\b/.test(e.new));
+    [e.new].concat(e.now ? [e.now] : []).every((t) => !DASHES.test(t) && !/\b(he|his|him|she|her|hers)\b/i.test(t) && !/defence|centre|cancelled|colour|honour|prioritis|organis|licence/i.test(t) && !/\bv?\d+\.\d\d\b/.test(t)));
 });
 A("the limits are written as the book writes figures: fourteen (14) days, eighteen (18) games, never a bare numeral",
-  spec.edits.every((e) => !/(^|[^(])\b\d+ (days?|games?)\b/.test(e.new)));
+  spec.edits.every((e) => [e.new].concat(e.now ? [e.now] : []).every((t) => !/(^|[^(])\b\d+ (days?|games?|hours?|votes?)\b/.test(t))));
 
 console.log("\n# a drifted book stops the splice, and nothing is written");
 const drifted = source.split(JSON.stringify(spec.edits[0].old).slice(1, -1)).join("a sentence someone changed;");
