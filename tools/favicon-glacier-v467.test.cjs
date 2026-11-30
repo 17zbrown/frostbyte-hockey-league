@@ -82,7 +82,11 @@ for (const [file, size] of [["apple-touch-icon.png", 180], ["icon-192.png", 192]
 
 console.log("the links fetch the new icons past the week-long cache");
 const head = R("src/s2/head.html"), mani = JSON.parse(R("site.webmanifest"));
-A("the tab icon link carries ?v=2", head.includes('<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">'), "");
+/* v4.71: the tab icon link moved to ?v=3. The v4.67 favicon.svg was not well-formed XML (two hyphens in a row inside
+   its comment), so browsers held a file they could not draw under ?v=2 for the week netlify.toml caches it; the new
+   number fetches the repaired file at once. The three PNG icons were never broken and stay on ?v=2.
+   tools/svg-well-formed-v471.test.cjs pins the repair. */
+A("the tab icon link carries ?v=3", head.includes('<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">'), "");
 A("the home-screen icon link carries ?v=2", head.includes('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">'), "");
 A("every manifest icon carries ?v=2", mani.icons.length === 3 && mani.icons.every((i) => /\.png\?v=2$/.test(i.src)), JSON.stringify(mani.icons));
 A("the manifest still names a maskable 512 icon", mani.icons.some((i) => i.purpose === "maskable" && i.sizes === "512x512"), "");

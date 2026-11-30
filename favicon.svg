@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <!-- v4.67: the Season 2 header mark (S2.mark in src/s2/js/core.js) in its light Glacier colors, ink tile, white C,
-       the Glacier crossbar (--accent-2). Commissioner, 2026-11-26: "change the logo that appears in the search engine
-       tab to be the correct glacier colors". The Season 1 yellow crossbar is retired. apple-touch-icon.png, icon-192.png
-       and icon-512.png are this mark on a full-bleed tile; redraw them whenever this file changes. -->
+       the Glacier crossbar (the accent-2 token). Commissioner, 2026-11-26: "change the logo that appears in the search
+       engine tab to be the correct glacier colors". The Season 1 yellow crossbar is retired. apple-touch-icon.png,
+       icon-192.png and icon-512.png are this mark on a full-bleed tile; redraw them whenever this file changes.
+       v4.71: never write two hyphens in a row inside a comment in this file, not even a CSS token's own name. XML
+       forbids it, a browser then refuses the whole file, and the tab shows no icon: v4.67 through v4.70 shipped the
+       token's name here and the icon was blank. tools/svg-well-formed-v471.test.cjs holds the line. -->
   <rect width="32" height="32" rx="8" fill="#1d1d1f"/>
   <path d="M22.5 10.2A8.4 8.4 0 1016 24.4a8.4 8.4 0 006.5-3.1" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
   <path d="M15.5 16.2h8" stroke="#5ac8fa" stroke-width="3.2" stroke-linecap="round"/>
