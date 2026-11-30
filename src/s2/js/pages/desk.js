@@ -608,6 +608,10 @@
   /* every ballot, this reader's counting one first; mine marks it */
   function ballotsOf(a) { var mb = lvMine(a); return (mb ? [{ who: myName(), v: mb.vote, note: mb.note || "", h: (Date.now() - Date.parse(mb.updated_at)) / 36e5, mine: true }] : []).concat(appX(a).ballots.map(function (b) { return Object.assign({ mine: false }, b); })); }
   function tallyOf(a) { var lb = lvBallots(a), of = lvOf(a); return { ap: lb.filter(function (b) { return b.vote === "approve"; }).length, dn: lb.filter(function (b) { return b.vote === "deny"; }).length, n: lb.length, of: of, need: of ? Math.floor(of / 2) + 1 : null }; }
+  /* v4.70 (commissioner, 2026-11-30: "do not auto decide any owner applications. Commissioners will manually decide
+     those"): an owner application's ballots are the staff's advice and no tally decides it; a commissioner does
+     (resolve_application_if_ready, sql/2026-11-30-owner-apps-commissioner-only-v470.sql). The ONE reading of that here */
+  function commDecides(a) { return !!a && a.type === "owner"; }
   function appState(a) {
     if (a.stage === "decided") return a.outcome === "denied" ? ["Denied", "loss"] : ["Approved", "win"];
     var t = tallyOf(a);
@@ -640,20 +644,21 @@
   /* the vote as a scoreboard: approvals against denials, and one slot per reviewer filling in from each end. The
      middle slot is the deciding ballot: whichever side reaches it first decides the application */
   function appBand(a) {
-    var t = tallyOf(a), s = appState(a), slots = "";
-    for (var i = 0; i < (t.of || 0); i++) slots += '<span class="dk-ab-slot' + (i < t.ap ? " ap" : i >= t.of - t.dn ? " dn" : "") + (i === t.need - 1 ? " line" : "") + '"></span>';
+    var t = tallyOf(a), s = appState(a), slots = "", cd = commDecides(a);
+    /* v4.70: an owner application has no deciding slot, since no side's count decides it */
+    for (var i = 0; i < (t.of || 0); i++) slots += '<span class="dk-ab-slot' + (i < t.ap ? " ap" : i >= t.of - t.dn ? " dn" : "") + (i === t.need - 1 && !cd ? " line" : "") + '"></span>';
     var key = function (k) { return '<i class="dk-ab-key ' + k + '" aria-hidden="true"></i>'; };
-    var side = function (k, lbl) { return '<div class="dk-sb-side"><div class="dk-sb-name"><span class="d-3">' + (k === "ap" ? key(k) + lbl : lbl + key(k)) + '</span><span class="dk-sb-full">' + esc(t.need ? cap1(nw(t.need)) + (k === "ap" ? " to approve" : " to deny") : "A majority " + (k === "ap" ? "to approve" : "to deny")) + "</span></div></div>"; };
+    var side = function (k, lbl) { return '<div class="dk-sb-side"><div class="dk-sb-name"><span class="d-3">' + (k === "ap" ? key(k) + lbl : lbl + key(k)) + '</span><span class="dk-sb-full">' + esc(cd ? (k === "ap" ? "Advise approving" : "Advise denying") : t.need ? cap1(nw(t.need)) + (k === "ap" ? " to approve" : " to deny") : "A majority " + (k === "ap" ? "to approve" : "to deny")) + "</span></div></div>"; };
     var score = function (v, k) { return '<span class="d-num dk-sb-score" data-k="' + k + '">' + v + "</span>"; };
     /* qa (nits 10): an owner application is held until its season's owner applications close (guard_owner_app_hold,
        _owner_app_decidable), so no side decides it the moment it reaches the line before then */
     var od = a.type === "owner" && a.stage !== "decided" ? ownerAppClose(a) : null;
-    var when = a.stage === "decided" ? "Decided" : od ? "Decided once owner applications close on " + M.etDate(od) + ", by more than half of the voters"
+    var when = a.stage === "decided" ? "Decided" : cd ? "A commissioner decides it" + (od ? " after owner applications close on " + M.etDate(od) : "") + "; the ballots are advice"
       : t.need ? "Decided the moment a side reaches " + nw(t.need) : "Decided by more than half of the applications reviewers";
     return '<section class="band ink dk-sb dk-ab ' + R + '" id="dkAB" aria-label="Ballots" data-theme="dark" data-look-scope data-finish="' + esc(S2.state.finish) + '">' +
       '<div class="dk-sb-top"><span class="kicker">CGHL · ' + esc(AKIND[a.kind]) + "</span>" + tag("applications") + "</div>" +
       '<div class="dk-sb-row">' + side("ap", "Approve") + '<div class="dk-sb-mid">' + score(t.ap, "ap") + '<span class="dk-sb-dash" aria-hidden="true"></span>' + score(t.dn, "dn") + "</div>" + side("dn", "Deny") + "</div>" +
-      (t.of ? '<div class="dk-ab-meter" style="--n:' + t.of + '" role="img" aria-label="' + esc(t.ap + " to approve, " + t.dn + " to deny, " + (t.of - t.n) + " still to vote, of " + t.of + " voters; " + t.need + " decide it") + '">' + slots + "</div>" : "") +
+      (t.of ? '<div class="dk-ab-meter" style="--n:' + t.of + '" role="img" aria-label="' + esc(t.ap + " to approve, " + t.dn + " to deny, " + (t.of - t.n) + " still to vote, of " + t.of + " voters; " + (cd ? "a commissioner decides it" : t.need + " decide it")) + '">' + slots + "</div>" : "") +
       '<div class="dk-sb-foot"><span class="dk-sb-state" data-k="state">' + esc(s[0]) + '</span><span class="dk-sb-when">' + esc(votedText(t) + " · " + when) + "</span></div></section>";
   }
 
@@ -930,7 +935,7 @@
     ["What a manager adds", "A manager sets the committee's priorities and is the go-to person for its topic. Every staffer has the same vote. Every manager may suspend within the limits of Rule 7.2 and decide appeals of sanctions not decided by vote; an appeal of a voted sanction goes to a new vote (Rule 7.6). The Draft and Bidding manager also pauses Saturday bidding and runs the draft room (Rule S2.8)."],
     /* v4.69 (commissioner, 2026-11-29): past the limits, through a season and bans go to a vote of league staff and the commissioners (Rule 7.2) */
     ["Who suspends", "Only a committee manager or a commissioner, up to 14 days, or up to 18 games in steps of three. Anything longer, a suspension for the rest of a season, an extension past those limits and a ban go to a vote of the staff and the commissioners, with anyone involved left out: open at least 24 hours, at least three votes, a majority of the votes cast. A commissioner then enters the result. Other staff may request a suspension (Rule 7.2)."],
-    ["Who votes on applications", "Every staffer and every commissioner, on owner, staff, GM or AGM and committee manager applications. One passes when more than half of them approve, and a commissioner, who votes like everyone, may also decide one alone (Rule 2.6)."],
+    ["Who votes on applications", "Every staffer and every commissioner, on owner, staff, GM or AGM and committee manager applications. A staff, GM or AGM or committee manager application passes when more than half of them approve, and a commissioner, who votes like everyone, may also decide one alone. On an owner application the votes are advice: only a commissioner decides it (Rule 2.6)."],
     /* v4.69 (commissioner, 2026-11-29): a commissioner may also appoint a staffer to an open seat (Rule S2.8) */
     ["How a manager is chosen", "Staff apply for an open manager seat, and the other staff and the commissioners vote on it. A commissioner may also appoint a staff member to an open seat directly."]
   ];
@@ -1788,7 +1793,7 @@
   function lvDecide(v) {
     var a = curApp(); if (!a || a.stage === "decided" || !may("override")) return; var ok = v === "approve";
     writeSheet({ title: ok ? "Approve this application?" : "Deny this application?", ok: ok ? "Approve" : "Deny", danger: !ok,
-      why: a.who + "'s " + AKIND[a.kind].toLowerCase() + " is " + (ok ? "approved" : "denied") + " now, without waiting for a majority. Every ballot stays on the record, and " + a.who + " sees the decision, never the votes.",
+      why: a.who + "'s " + AKIND[a.kind].toLowerCase() + " is " + (ok ? "approved" : "denied") + (commDecides(a) ? " now. A commissioner decides an owner application, and the ballots are advice (Rule 2.6)." : " now, without waiting for a majority.") + " Every ballot stays on the record, and " + a.who + " sees the decision, never the votes.",
       read: function () { return {}; }, run: function () { return S2.write("override_application_decision", { p_type: a.type, p_id: a.uuid, p_approve: ok }, { sections: a.type === "management" ? ["teams", "rosters"] : [] }); },
       done: function () { lvAfterApp(a, (ok ? "Approved" : "Denied") + " by commissioner decision").then(function () { landOn($("#dkAMineH")); }); } });
   }
@@ -1870,7 +1875,7 @@
     var rows = [
       ["Staff cases", nOpen ? plural(nOpen, "One case is open", "cases are open") + (unc ? ", " + (unc === nOpen ? (nOpen === 1 ? "not yet claimed" : "none of them claimed") : (unc === 1 ? "one" : unc) + " unclaimed") : ", every one claimed") + (oldest ? ". The oldest was filed " + ago(oldest) : "") + "." : "No staff case is open.",
         plural(answered, "One case answered in all.", "cases answered in all.")],
-      ["Applications", ap.length ? "Waiting on the staff vote: " + apParts.join(", ") + "." : "No owner, staff or front office application is waiting on the staff vote.", "Committee seat applications are on the Applications tab."],
+      ["Applications", ap.length ? "Waiting on a decision: " + apParts.join(", ") + "." : "No owner, staff or front office application is waiting on a decision.", "Committee seat applications are on the Applications tab."],
       ["Discipline", "In force now: " + lvDiscCounts() + ".", warns ? plural(warns, "One warning is on record.", "warnings are on record.") : "No warning is on record."],
       ["EA imports", um || ms ? [um ? plural(um, "One EA match", "EA matches") + " could not be matched to a league game" : "", ms ? plural(ms, "one final has", "finals have") + " no box score" : ""].filter(Boolean).join(", and ") + "." : "Every EA match found its game, and every final has its box score.",
         "The Games tab works each one."],
@@ -1884,7 +1889,7 @@
   /* -------- APPLICATIONS, live: the lead sentence and your part -------- */
   function lvAppsLead() {
     var n = LV.voters, need = n ? Math.floor(n / 2) + 1 : null;
-    return (LV.flip ? "Every staffer and every commissioner votes on owner, staff and front office applications and on committee seats; one is approved when more than half of them approve it" + (need ? " (" + need + " of " + n + " today)" : "") + ", and denied once that can no longer happen."
+    return (LV.flip ? "Every staffer and every commissioner votes on owner, staff and front office applications and on committee seats. A staff, front office or committee seat application is approved when more than half of them approve it" + (need ? " (" + need + " of " + n + " today)" : "") + ", and denied once that can no longer happen; on an owner application the votes are advice, and only a commissioner decides it."
       : "The applications reviewers vote on owner, staff and front office applications, and every staffer and commissioner on a committee seat" + (need ? " (" + need + " of " + n + " decide a seat today)" : "") + ".") +
       " A commissioner may also decide one alone. The applicant only ever sees the decision.";
   }
@@ -1907,7 +1912,7 @@
           '<div class="dk-actions"><button class="btn" data-act="a-cast">' + (mb ? "Update ballot" : "Cast ballot") + "</button>" + (mb ? '<button class="btn secondary" data-act="a-retract">Withdraw my ballot</button>' : "") + "</div>" +
           '<p class="dk-a-err" id="dkAErr" role="alert">' + esc(x.err) + '</p><p class="t-foot dk-a-fine">You may change or withdraw it until the application is decided.</p>';
       } else { h = "No ballot from this account"; p = "The league does not count a ballot from this account on this application."; }
-      if (may("override")) body += '<p class="t-cap dk-mt">Decide now</p><p class="t-foot">A commissioner may decide without waiting for a majority. Every ballot stays on the record.</p>' +
+      if (may("override")) body += '<p class="t-cap dk-mt">Decide now</p><p class="t-foot">' + (commDecides(a) ? "Only a commissioner decides an owner application; the ballots are advice." : "A commissioner may decide without waiting for a majority.") + ' Every ballot stays on the record.</p>' +
         '<div class="dk-actions"><button class="btn secondary" data-act="a-decide" data-v="approve">' + S2.ic("check") + 'Approve now</button><button class="btn danger" data-act="a-decide" data-v="deny">' + S2.ic("x") + "Deny now</button></div>";
     }
     return '<section class="dk-gsec dk-a-mine ' + R + '" id="dkAMine" aria-labelledby="dkAMineH">' + secHead({ lvl: 2, id: "dkAMineH", k: k, h: h, p: p, focus: true, swap: "mine" }) + body + "</section>";

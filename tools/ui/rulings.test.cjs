@@ -177,8 +177,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   /* v5.00 swap, the staffing flip (2026-11-25): S2.2 has the staff and the commissioners vote, not the reviewers (the
      all-staff vote of Rule 2.6; staffing.test.cjs pins it beside 2.6) */
-  A("S2.2: no owner application is decided before applications close, the staff and commissioners vote, the clubs assigned by Saturday, December 5",
-    /^No owner application is decided before applications close\. League staff and the commissioners may vote while applications are open; the league office decides every application and assigns the clubs in the week that follows, by Saturday, December 5\./.test(r.s22.p[1]) && !/Reviewers/i.test(r.s22.p[1]), r.s22.p[1].slice(0, 200));
+  /* v4.70 (commissioner, 2026-11-30: "do not auto decide any owner applications. Commissioners will manually decide those"): the
+     votes are advice and a commissioner decides every owner application */
+  A("S2.2: no owner application is decided before applications close, the staff and commissioners vote as advice, a commissioner decides, the clubs assigned by Saturday, December 5",
+    /^No owner application is decided before applications close\. League staff and the commissioners may vote on an application until it is decided, as advice to the commissioners; a commissioner decides every application \(Rule 2\.6\), and the clubs are assigned in the week that follows the close, by Saturday, December 5\./.test(r.s22.p[1]) && !/Reviewers/i.test(r.s22.p[1]), r.s22.p[1].slice(0, 200));
   A("S2.5: a request is seen by the club's management, the player and staff until the night's lineup lock, then by everyone; the pool's channel is staff, management and the pool only",
     /Until the night's lineup lock, a request is visible only to the requesting club's management, the player requested and league staff; from the lock it is visible to everyone\./.test(r.s25.p[2]) &&
     /Management may ask pool players informally in the training camp channel of the league Discord, which is open only to league staff, club management and the training camp pool, whether they can play, but only a request made on the site counts\./.test(r.s25.p[0]), r.s25 && r.s25.p[2]);

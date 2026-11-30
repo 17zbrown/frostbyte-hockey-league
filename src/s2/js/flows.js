@@ -297,7 +297,7 @@
          applications until they remove themselves or are removed from their seat." The database refuses it
          (guard_app_role_conflict); the form says so first in its notes, below */
       /* "the review board" was the Season 1 Applications department; Season 2: every staffer votes (2026-11-23) */
-      lede: "Every club is decided again for Season 2, so current Owners apply too. Only a member signed up to play in Season 2 may apply. The staff may vote while applications are open, and none is decided before they close (Rule S2.2).",
+      lede: "Every club is decided again for Season 2, so current Owners apply too. Only a member signed up to play in Season 2 may apply. The staff may weigh in, and a commissioner decides each application after they close (Rule S2.2).",
       /* the real site reads the application on file first (mine): an edit starts from it, and the one edit (v4.20) is
          asked about before it is spent */
       prep: function (d, ctx) {
@@ -343,7 +343,7 @@
       submit: "Submit application",
       /* a pending application can be withdrawn after the close too (ownWithdrawable, part_live.js:4182) */
       /* the dates come from the Season 2 calendar (M.s2cal, v4.31), never typed here */
-      done: function (d, ctx) { var a = ctx && ctx.prev, edit = a && a.status === "pending"; return { t: edit ? "Application saved" : "Application submitted", lines: [(edit && ownerChanged(d, a) && !a.edited_at ? "That was your one edit. " : "") + "Every staffer and commissioner votes on it, and owners are decided by " + s2Day("ownersDecided") + ". Your first choice: " + d.f1 + ".",
+      done: function (d, ctx) { var a = ctx && ctx.prev, edit = a && a.status === "pending"; return { t: edit ? "Application saved" : "Application submitted", lines: [(edit && ownerChanged(d, a) && !a.edited_at ? "That was your one edit. " : "") + "The staff may weigh in, and a commissioner decides it by " + s2Day("ownersDecided") + ". Your first choice: " + d.f1 + ".",
         (edit ? "You may withdraw it at any time until it is decided." : "You may edit it once before applications close on " + s2Day("ownersClose") + ", and withdraw it at any time until it is decided.")], go: ["#/you?tab=applications", "See it in Applications"] }; }
     },
 

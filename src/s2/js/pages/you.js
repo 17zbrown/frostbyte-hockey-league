@@ -396,7 +396,7 @@
     if (owner) {
       var picks = [r.preferred_club, r.franchise_2, r.franchise_3].filter(Boolean);
       return wrap(esc(pend ? (r.preferred_club ? r.preferred_club + ", in review" : "In review") : word),
-        pend ? "Every staffer and commissioner votes on each application; more than half of them must approve." + (open ? "" : " " + esc(closed).replace(/ \(Rule 2\.6\)\.$/, ", so it can no longer be changed.")) :
+        pend ? "The staff may weigh in, and a commissioner decides each application (Rule 2.6)." + (open ? "" : " " + esc(closed).replace(/ \(Rule 2\.6\)\.$/, ", so it can no longer be changed.")) :
           /* filing again updates this same row (one per member and season), so a used edit holds: guard_owner_app_one_edit
              (v4.20) refuses a changed refiling once edited_at is set (QA round 2 nit, 2026-11-25: "file a new one" promised
              a fresh application) */
