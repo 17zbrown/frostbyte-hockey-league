@@ -141,7 +141,14 @@ async function dApi(method, path, body) {
       if (oneShot) { const err = new Error(`${method} ${path} -> delivery unknown (${r.status})`); err.unknown = true; throw err; }
       await new Promise((res) => setTimeout(res, 600 * (attempt + 1))); continue;
     }
-    if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${(await r.text()).slice(0, 120)}`);
+    if (!r.ok) {
+      /* v4.75: the status and Discord's own error code ride on the error (the message is unchanged), so a caller can tell
+         a refusal (403, code 50013 Missing Permissions) from a failure worth trying again on the next tick */
+      const tx = await r.text(), err = new Error(`${method} ${path} -> ${r.status} ${tx.slice(0, 120)}`);
+      err.status = r.status;
+      try { err.code = JSON.parse(tx).code; } catch (e) { err.code = null; }
+      throw err;
+    }
     const t = await r.text();
     return t ? JSON.parse(t) : null;
   }
@@ -1850,14 +1857,132 @@ const MEMBER_PASS_BUDGET_MS = 18000;
 const TIMEOUT_MAX_MS = 28 * 864e5 - 5 * 60e3;
 const TIMEOUT_RENEW_MS = 21 * 864e5;
 const TIMEOUT_OPEN = "open";
+/* v4.75: an account Discord refuses to time out (the server owner, an Administrator such as the Commissioner role, a top
+   role at or above the bot's, or no Moderate Members) is asked again this often, and said once, not every tick */
+const TIMEOUT_REFUSAL_RETRY_MS = 6 * 3600e3;
+const TIMEOUTS_KEY = "discord_timeouts_applied";
+
+/* v4.75 (the v4.74 review, commissioner 2026-12-01: "Yes, send fixes"): the timeout ledger, keyed by MEMBER then account.
+   v4.74 keyed it by the linked Discord account alone, so a member who switched accounts (switch_discord_account) left
+   the old one muted, never renewed and never cleared (review #6). Shape: { v: 2, byProfile: { <profile_id>: {
+   <discord_id>: { until, prior, refused? } } } }. until is the timeout the job set (or is about to set: it is written
+   first); prior is a moderator's timeout that was already on the account the first time, put back at the end (#20);
+   refused is Discord's last refusal (#9). A v4.74 ledger ({ <discord_id>: until }) is read into this shape: each entry
+   goes to the member linked to that account now, else to "?" (no member, so it is cleared like a lifted one). */
+function readTimeoutLedger(raw, links) {
+  const parsed = JSON.parse(raw || "{}") || {};
+  if (parsed.v === 2) return { v: 2, byProfile: parsed.byProfile || {} };
+  const pidOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [String(l.discord_id), l.profile_id]));
+  const out = { v: 2, byProfile: {} };
+  for (const [did, until] of Object.entries(parsed)) {
+    const pid = pidOf.get(did) || "?";
+    (out.byProfile[pid] = out.byProfile[pid] || {})[did] = { until: String(until), prior: null };
+  }
+  return out;
+}
+/* a CHECKED write (sbPost throws on any non-2xx). v4.74 saved it through sbUpsertCfg, which never reads the answer, once
+   after the whole pass: a refused save reported ok and the job lost track of a timeout it had set (review #5) */
+async function saveTimeoutLedger(ledger) {
+  await sbPost("app_config", { key: TIMEOUTS_KEY, value: JSON.stringify(ledger), updated_at: new Date().toISOString() },
+    "resolution=merge-duplicates,return=minimal");
+}
+/* v3.51 + v4.74 + v4.75: the Discord-conduct timeout (Rule 7.7), its own pass. In v4.74 it was the first write inside each
+   member's sync, so a refusal threw past that member's name, avatar and role sync every tick (review #9). Here:
+   1) every member on discord_timeout_board(): the account linked now AND every account the ledger holds for them is
+      timed out, renewed once less than TIMEOUT_RENEW_MS is left, to the suspension's end or TIMEOUT_MAX_MS;
+   2) every member in the ledger no longer on the board (served or lifted): each account's timeout the job set is put
+      back to the moderator's earlier one if it still runs, else cleared; a later, longer one a moderator set is left.
+   An account not in the server keeps its entry (Discord keeps a timeout across leave and rejoin) and is handled when it
+   is back. A refusal is recorded and asked again after TIMEOUT_REFUSAL_RETRY_MS; any other failure is said and retried
+   next tick. ctx.timeoutUntil or ctx.timeoutLedger null (a failed read, said where it happened) skips the pass. */
+async function syncTimeouts(ctx, sum) {
+  const { links, memberById, memberListOk, timeoutUntil, timeoutLedger: L } = ctx;
+  if (!timeoutUntil || !L) return;
+  const now = Date.now(), book = L.byProfile;
+  const linkOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [l.profile_id, String(l.discord_id)]));
+  const member = async (did) => {
+    if (memberListOk) return memberById.get(did) || null;
+    const m = await dApi("GET", `/guilds/${GUILD}/members/${did}`);
+    return m && !m.__notfound ? m : null;
+  };
+  const untilOf = (mem) => (mem.communication_disabled_until ? Date.parse(mem.communication_disabled_until) : 0);
+  const patch = (did, iso) => dApi("PATCH", `/guilds/${GUILD}/members/${did}`, { communication_disabled_until: iso });
+  const isRefusal = (err) => !!err && err.status >= 400 && err.status < 500;
+  const said = (did, r) => (sum.timeoutRefused = sum.timeoutRefused || []).push({ discord_id: did, status: r.status, code: r.code, since: r.at });
+  const waiting = (e) => !!(e && e.refused && now - Date.parse(e.refused.at) < TIMEOUT_REFUSAL_RETRY_MS);
+  let dirty = false;
+  const refuse = (pid, did, err) => {
+    const e = book[pid][did] = book[pid][did] || {}, first = !e.refused;
+    e.refused = { at: new Date(now).toISOString(), status: err.status, code: err.code == null ? null : err.code };
+    said(did, e.refused);
+    if (first) sum.errors.push({ timeoutRefused: did, error: String(err.message || err).slice(0, 200) });
+    dirty = true;
+  };
+
+  for (const [pid, want] of timeoutUntil) {
+    const accounts = new Set(Object.keys(book[pid] || {}));
+    if (linkOf.has(pid)) accounts.add(linkOf.get(pid));
+    for (const did of accounts) {
+      const had = book[pid] && book[pid][did] ? { ...book[pid][did] } : null;
+      if (waiting(had)) { said(did, had.refused); continue; }
+      let mem;
+      try { mem = await member(did); } catch (err) { sum.errors.push({ timeout: did, error: String(err.message || err) }); continue; }
+      if (!mem) continue;
+      const cur = untilOf(mem), end = want === TIMEOUT_OPEN ? Infinity : Date.parse(want);
+      if (!(cur < Math.min(end, now + TIMEOUT_RENEW_MS) - 60e3)) continue;
+      const until = new Date(Math.min(end, now + TIMEOUT_MAX_MS)).toISOString();
+      /* written BEFORE the call, so a lost answer or a worker stopped mid-run still leaves the job knowing its own
+         timeout. The timeout already on the account the first time is a moderator's: kept as prior, put back at the end */
+      (book[pid] = book[pid] || {})[did] = { until, prior: had ? had.prior || null : cur > now ? new Date(cur).toISOString() : null };
+      try { await saveTimeoutLedger(L); dirty = false; }
+      catch (err) {
+        if (had) book[pid][did] = had; else delete book[pid][did];
+        sum.errors.push({ timeoutsLedger: String(err.message || err) });
+        return;   // nothing more is set until the ledger can record it
+      }
+      try {
+        const res = await patch(did, until);
+        if (!(res && res.__notfound)) sum.timedOut = (sum.timedOut || 0) + 1;   // a 404: left just now; the entry waits for their return
+      } catch (err) {
+        if (isRefusal(err)) { if (had) book[pid][did] = had; else delete book[pid][did]; refuse(pid, did, err); }
+        else sum.errors.push({ timeout: did, error: String(err.message || err) });   // may have landed: the entry stands
+      }
+    }
+  }
+
+  /* served or lifted: clear the timeout this sync set, and only that one (v3.51), or put back the moderator's it replaced (v4.75) */
+  for (const pid of Object.keys(book)) {
+    if (timeoutUntil.has(pid)) continue;
+    for (const did of Object.keys(book[pid])) {
+      const e = book[pid][did], mine = e.until ? Date.parse(e.until) : 0;
+      if (!(mine > now)) { delete book[pid][did]; dirty = true; continue; }   // ran out on its own, or was never set
+      if (waiting(e)) { said(did, e.refused); continue; }
+      try {
+        const mem = await member(did);
+        if (!mem) continue;
+        const cur = untilOf(mem);
+        if (cur > now && cur <= mine + 60e3) {
+          const prior = e.prior && Date.parse(e.prior) > now + 60e3 ? e.prior : null;
+          const res = await patch(did, prior);
+          if (res && res.__notfound) continue;
+          if (prior) sum.timeoutRestored = (sum.timeoutRestored || 0) + 1; else sum.timeoutCleared = (sum.timeoutCleared || 0) + 1;
+        }
+        delete book[pid][did]; dirty = true;
+      } catch (err) {
+        if (isRefusal(err)) refuse(pid, did, err); else sum.errors.push({ timeout: did, error: String(err.message || err) });
+      }
+    }
+  }
+  for (const pid of Object.keys(book)) if (!Object.keys(book[pid]).length) { delete book[pid]; dirty = true; }
+  if (dirty) { try { await saveTimeoutLedger(L); } catch (err) { sum.errors.push({ timeoutsLedger: String(err.message || err) }); } }
+}
 function cutShort(sum, left) {
   sum.partial = true;
   sum.membersLeft = (sum.membersLeft || 0) + left;
 }
 async function syncLinkedMembers(ctx, sum, outOfTime) {
   const { links, bannedIds, guildBans, memberById, memberListOk, markGuild, avatarById, tagOwner, inputsOk,
-    roleId, teamRoleId, registered, playing, regOpen, mgmtRoleByProfile, deptByProfile, posOf, rfa, rookies, camp, managedIds, pool, committeesOn, committeeSeats,
-    timeoutUntil, timeoutsApplied } = ctx;
+    roleId, teamRoleId, registered, playing, regOpen, mgmtRoleByProfile, deptByProfile, posOf, rfa, rookies, camp, managedIds, pool, committeesOn, committeeSeats } = ctx;
   const linked = links.filter((m) => m.discord_id);
   for (let i = 0; i < linked.length; i++) {
     if (outOfTime()) { cutShort(sum, linked.length - i); return; }
@@ -1886,31 +2011,7 @@ async function syncLinkedMembers(ctx, sum, outOfTime) {
       sum.checked++;
       await markGuild(m.profile_id, true);
 
-      /* v3.51: the Discord-conduct timeout (Q7). v4.74: any length (Rule 7.7), see discord_timeout_board below. */
-      if (timeoutUntil && timeoutsApplied) {
-        const did = String(m.discord_id), want = timeoutUntil.get(m.profile_id);
-        const cur = mem.communication_disabled_until ? Date.parse(mem.communication_disabled_until) : 0;
-        if (want) {
-          const now = Date.now(), end = want === TIMEOUT_OPEN ? Infinity : Date.parse(want);
-          /* v4.74: renewed only when the timeout on the member ends before the suspension does AND within
-             TIMEOUT_RENEW_MS. The v3.51 test (cur < the 28-day ceiling) moved with the clock, so a suspension longer than
-             28 days would have been re-sent every tick, two minutes apart; now it is one request a week. */
-          if (cur < Math.min(end, now + TIMEOUT_RENEW_MS) - 60e3) {
-            const until = new Date(Math.min(end, now + TIMEOUT_MAX_MS)).toISOString();
-            const res = await dApi("PATCH", `/guilds/${GUILD}/members/${did}`, { communication_disabled_until: until });
-            if (!(res && res.__notfound)) { timeoutsApplied[did] = until; sum.timedOut = (sum.timedOut || 0) + 1; }
-          }
-        } else if (timeoutsApplied[did]) {
-          /* the suspension ended or was lifted: clear the timeout this sync set, and only that one (v4.74: a longer
-             timeout a moderator set over it since is left alone too) */
-          const mine = Date.parse(timeoutsApplied[did]);
-          if (mine > Date.now() && cur <= mine + 60e3) {
-            await dApi("PATCH", `/guilds/${GUILD}/members/${did}`, { communication_disabled_until: null });
-            sum.timeoutCleared = (sum.timeoutCleared || 0) + 1;
-          }
-          delete timeoutsApplied[did];
-        }
-      }
+      /* the Discord-conduct timeout (v3.51, v4.74) is its own pass since v4.75: syncTimeouts, run before this one */
 
       // (1) username sync — site gamertag follows Discord display name. Two refusals: never an
       // empty name (a nick of spaces would blank the tag the whole site keys on), and never a
@@ -3279,19 +3380,20 @@ export async function runSweep(opts = {}) {
   try {
     for (const r of await sbGet("rpc/discord_timeout_board")) timeoutUntil.set(r.profile_id, r.ends_at || TIMEOUT_OPEN);
   } catch (e) { timeoutUntil = null; sum.errors.push({ timeouts: String(e.message || e) }); }
-  let timeoutsApplied = null;
+  /* v4.75: the ledger is keyed by member then account (readTimeoutLedger reads a v4.74 one into that shape) and is
+     written by syncTimeouts itself, ahead of each call, with a checked write; the save after the member pass is gone */
+  let timeoutLedger = null;
   try {
-    const row = (await sbGet("app_config?key=eq.discord_timeouts_applied&select=value"))[0];
-    timeoutsApplied = JSON.parse((row && row.value) || "{}") || {};
+    const row = (await sbGet(`app_config?key=eq.${TIMEOUTS_KEY}&select=value`))[0];
+    timeoutLedger = readTimeoutLedger(row && row.value, links);
   } catch (e) { sum.errors.push({ timeoutsLedger: String(e.message || e) }); }
-  const timeoutsBefore = JSON.stringify(timeoutsApplied);
   const ctx = { links, bannedIds, guildBans, memberById, memberListOk, markGuild, avatarById, tagOwner, inputsOk,
     roleId, teamRoleId, registered, playing, regOpen, mgmtRoleByProfile, deptByProfile, posOf, rfa, rookies, camp, managedIds, pool, committeesOn, committeeSeats,
-    timeoutUntil, timeoutsApplied };
+    timeoutUntil, timeoutLedger };
+  /* v4.75: before the member passes, which the budget may cut short: a timeout is enforcement, and the pass is small */
+  try { await syncTimeouts(ctx, sum); }
+  catch (e) { sum.errors.push({ timeoutPass: String(e.message || e) }); }
   await syncLinkedMembers(ctx, sum, outOfTime);
-  if (timeoutsApplied && JSON.stringify(timeoutsApplied) !== timeoutsBefore) {
-    await sbUpsertCfg("discord_timeouts_applied", JSON.stringify(timeoutsApplied)).catch((e) => sum.errors.push({ timeoutsLedger: String(e.message || e) }));
-  }
   try { await syncUnlinkedMembers(ctx, sum, outOfTime); }
   catch (e) { sum.errors.push({ unlinkedPass: String(e.message || e) }); }
   sum.elapsedMs = Date.now() - T0;
@@ -3359,7 +3461,7 @@ export const _internals = { ensureOnboarding, applyOnboarding, buildOnboarding, 
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
   removeDepartedSignups, SIGNUP_REMOVAL_GRACE_HOURS,
   dApi, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
-  TIMEOUT_MAX_MS, TIMEOUT_RENEW_MS, TIMEOUT_OPEN,
+  TIMEOUT_MAX_MS, TIMEOUT_RENEW_MS, TIMEOUT_OPEN, TIMEOUT_REFUSAL_RETRY_MS, TIMEOUTS_KEY, syncTimeouts, readTimeoutLedger,
   enforceRoleBits, rolePermissionsAtBirth, ROLE_STRIP_BITS, EVERYONE_STRIP_BITS, CREATE_THREAD_BITS, CREATE_EVENTS,
   CREATE_GUILD_EXPRESSIONS, MANAGE_CHANNELS, ROLE_BITS_KEEP,
   ensureMgmtCategory, MGMT_ROOMS, MGMT_CFG_KEY, MGMT_CAT_KEY, MGMT_CHAT_ALLOW, MGMT_CHAT_DENY, MGMT_FEED_ALLOW, MGMT_FEED_DENY, MGMT_OFFICE_ALLOW,

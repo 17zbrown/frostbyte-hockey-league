@@ -96,6 +96,8 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
       await wait(120); return id;
     };
     const ok = (p) => p.click('.sheet [data-cf="ok"]');
+    /* v4.75 (the v4.74 review #7): every discipline form asks where the conduct took place */
+    const where = (p, v) => p.check('.sheet input[name="dkLvVenue"][value="' + v + '"]');
     const closed = async (p) => { await p.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 8000 }); await wait(200); };
     const lastCall = async (L, rpc) => (await L.calls()).filter((c) => c.rpc === rpc).pop() || null;
 
@@ -107,7 +109,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: a member serving a suspension is extended, never suspended twice (one at a time, Rule 7.2)", acts.indexOf("games") < 0 && acts.indexOf("date") < 0 && /serving a suspension now/.test(await T(p, ".sheet [data-lv-rec]")));
     A("live: a staffer meets Warn and no Ban (bans are a commissioner's)", acts.indexOf("warn") >= 0 && acts.indexOf("ban") < 0);
     await p.click('.sheet [data-lv-tool="warn"]'); await p.waitForSelector(".sheet #dkLvWhy");
-    await p.fill(".sheet #dkLvWhy", "Placeholder grounds for a warning.");
+    await p.fill(".sheet #dkLvWhy", "Placeholder grounds for a warning."); await where(p, "ice");
     L.refuse("suspend_player", "P0001", "Only a commissioner, the officiating department or the community department can discipline members.");
     await ok(p);
     await p.waitForFunction(() => /community department can discipline/.test((document.querySelector(".sheet [data-lv-err]") || {}).textContent || ""), null, { timeout: 8000 });
@@ -120,9 +122,12 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     await p.click('.sheet [data-lv-tool="extend"][data-id="sr-run"]'); await p.waitForSelector(".sheet #dkLvGames");
     A("live: Extend asks for games to add, in steps of three, in the suspension's own terms", /Games to add/.test(await T(p, ".sheet .dk-lv-form")) && !(await p.$(".sheet #dkLvDate")));
     await p.fill(".sheet #dkLvGames", "3"); await p.fill(".sheet #dkLvWhy", "Placeholder: a second incident.");
+    A("v4.75: an extension asks where its conduct took place, the headings hidden until a league space is chosen", /What is this extension for\?/.test(await T(p, ".sheet .dk-lv-form")) && await p.$eval(".sheet .dk-lv-heads", (e) => e.hidden));
+    await where(p, "discord"); await p.check('.sheet input[name="dkLvHead"][value="vulgar"]');
     await ok(p); await closed(p);
     c = await lastCall(L, "extend_suspension");
     A("live: the extension is extend_suspension on that suspension, games added", c && c.args.p_id === "sr-run" && c.args.p_games === 3 && c.args.p_days === null, c);
+    A("v4.75: an extension for conduct in a league space carries its headings", c && JSON.stringify(c.args.p_codes) === '["vulgar"]', c && c.args.p_codes);
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="lift"][data-id="sr-run"]'); await p.waitForSelector('.sheet [data-cf="ok"]');
     await ok(p); await closed(p);
@@ -137,7 +142,12 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: the tool is Suspend until a date (the live split: games for a rostered member, a date otherwise)", !!(await p.$('.sheet [data-lv-tool="date"]')) && !(await p.$('.sheet [data-lv-tool="games"]')));
     await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
     await ok(p);
+    A("v4.75: no choice of where is said first, nothing sent", /Choose where the conduct took place/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
+    await where(p, "discord"); await ok(p);
+    A("v4.75: a league space with no heading is refused in the sheet", /Pick at least one heading/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
+    await p.check('.sheet input[name="dkLvHead"][value="vulgar"]'); await ok(p);
     A("live: no last day is said, nothing sent", /Pick the last day/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
+    await p.uncheck('.sheet input[name="dkLvHead"][value="vulgar"]');
     /* v4.69: the Rule 7.7 headings, from public.conduct_reasons() (the mock answers in its shape); Other needs words */
     A("v4.69: the form offers the five headings, spamming among them", JSON.stringify(await p.$$eval('.sheet input[name="dkLvHead"]', (l) => l.map((b) => b.value))) === JSON.stringify(["vulgar", "slurs", "inappropriate", "spam", "other"]));
     await p.fill(".sheet #dkLvDate", "2026-12-20"); await p.check('.sheet input[name="dkLvHead"][value="other"]');
@@ -160,7 +170,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     await p.click('.sheet [data-lv-tool="extend-request"]'); await p.waitForSelector(".sheet #dkLvGames");
     await ok(p);
     A("live: an extension request needs a written reason, and nothing is sent without one", /Write the grounds/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "request_suspension")));
-    await p.fill(".sheet #dkLvGames", "3"); await p.fill(".sheet #dkLvWhy", "Placeholder: missed the next game too.");
+    await p.fill(".sheet #dkLvGames", "3"); await p.fill(".sheet #dkLvWhy", "Placeholder: missed the next game too."); await where(p, "ice");
     await ok(p); await closed(p);
     c = await lastCall(L, "request_suspension");
     A("live: the extension request is request_suspension in the suspension's own terms (games to add)", c && c.args.p_profile === sid && c.args.p_mode === "games" && c.args.p_games === 3 && c.args.p_reason === "Placeholder: missed the next game too.", c);
@@ -168,14 +178,14 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     L.db.suspension_record = L.db.suspension_record.filter((r) => r.id !== "sr-run"); await p.evaluate((s) => { delete S2._desk.LV.rec[s]; }, L.subject);
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="request"]'); await p.waitForSelector(".sheet #dkLvMode");
-    await p.selectOption(".sheet #dkLvMode", "games"); await p.fill(".sheet #dkLvGames", "6"); await p.fill(".sheet #dkLvWhy", "Placeholder request grounds.");
+    await p.selectOption(".sheet #dkLvMode", "games"); await p.fill(".sheet #dkLvGames", "6"); await p.fill(".sheet #dkLvWhy", "Placeholder request grounds."); await where(p, "ice");
     await ok(p); await closed(p);
     c = await lastCall(L, "request_suspension");
     A("live: a new request carries its own terms, in steps of three", c && c.args.p_mode === "games" && c.args.p_games === 6, c);
     await p.evaluate(() => { location.hash = "#/desk?tab=cases&case=c-complaint-1"; }); await p.waitForSelector('[data-lv-case="c-complaint-1"]');
     A("live: on a complaint a staffer who manages no committee may warn or request a suspension", !!(await p.$('[data-act="lv-disc"]')) && !!(await p.$('[data-act="lv-disc-req"]')));
     await p.click('[data-act="lv-disc-req"]'); await p.waitForSelector(".sheet #dkLvMode");
-    await p.selectOption(".sheet #dkLvMode", "games"); await p.fill(".sheet #dkLvGames", "3"); await p.fill(".sheet #dkLvWhy", "Placeholder grounds from the case.");
+    await p.selectOption(".sheet #dkLvMode", "games"); await p.fill(".sheet #dkLvGames", "3"); await p.fill(".sheet #dkLvWhy", "Placeholder grounds from the case."); await where(p, "ice");
     await ok(p); await closed(p);
     c = await lastCall(L, "request_suspension");
     A("live: a request from a case names the case and the member it is about", c && c.args.p_case === "c-complaint-1" && c.args.p_profile === "u-memb" && c.args.p_games === 3, c);
@@ -187,7 +197,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
     A("live: a manager's form keeps the length set by default", await p.isChecked(".sheet #dkLvKeep"));
-    await p.uncheck(".sheet #dkLvKeep"); await p.fill(".sheet #dkLvDate", "2026-12-18"); await p.fill(".sheet #dkLvWhy", "Placeholder second suspension.");
+    await p.uncheck(".sheet #dkLvKeep"); await p.fill(".sheet #dkLvDate", "2026-12-18"); await p.fill(".sheet #dkLvWhy", "Placeholder second suspension."); await where(p, "ice");
     /* v4.69: the database's own words since the vote (sql/2026-11-29-discipline-vote-v469.sql) */
     L.refuse("suspend_player", "P0001", "Member S was already suspended this season, so a second suspension presumptively runs for the rest of the season, and that takes effect only by a vote of league staff and the commissioners (Rule 7.2). Keep the length you set, up to 14 days or 18 games, or file a suspension request for the rest of the season, which goes to the vote.");
     await ok(p);
@@ -227,7 +237,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     const a3 = await p.$$eval(".sheet [data-lv-tool]", (l) => l.map((e) => e.dataset.lvTool + (e.dataset.id ? ":" + e.dataset.id : "")));
     A("live: on a running suspension a manager has Extend inside the limits and Request an extension past them", a3.indexOf("extend:sr-run") >= 0 && a3.indexOf("extend-request:sr-run") >= 0 && a3.indexOf("lift:sr-run") >= 0, a3);
     await p.click('.sheet [data-lv-tool="extend"][data-id="sr-run"]'); await p.waitForSelector(".sheet #dkLvGames");
-    await p.fill(".sheet #dkLvGames", "15"); await p.fill(".sheet #dkLvWhy", "Placeholder: a long extension.");
+    await p.fill(".sheet #dkLvGames", "15"); await p.fill(".sheet #dkLvWhy", "Placeholder: a long extension."); await where(p, "ice");
     L.refuse("extend_suspension", "P0001", "A committee manager extends in steps of three games, to a total of 18 at most. Anything longer is applied for: file a suspension request to extend it, and it goes to a vote of league staff and the commissioners (Rule 7.2).");
     await ok(p);
     await p.waitForSelector(".sheet [data-lv-apply]", { timeout: 8000 });
@@ -241,7 +251,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     const a4 = await p.$$eval(".sheet [data-lv-tool]", (l) => l.map((e) => e.dataset.lvTool));
     A("live: with nothing running a manager may suspend for games and also request a suspension, never a season on their own", a4.indexOf("games") >= 0 && a4.indexOf("request") >= 0 && a4.indexOf("seasons") < 0 && a4.indexOf("ban") < 0, a4);
     await p.click('.sheet [data-lv-tool="games"]'); await p.waitForSelector(".sheet #dkLvGames");
-    await p.fill(".sheet #dkLvGames", "21"); await p.fill(".sheet #dkLvWhy", "Placeholder: past the limit.");
+    await p.fill(".sheet #dkLvGames", "21"); await p.fill(".sheet #dkLvWhy", "Placeholder: past the limit."); await where(p, "ice");
     L.refuse("suspend_player", "P0001", "A committee manager issues suspensions in steps of three games, up to 18 (3, 6, 9, 12, 15 or 18). Anything longer is applied for: file a suspension request, and it goes to a vote of league staff and the commissioners. A ban is decided by that vote too (Rule 7.2).");
     await ok(p);
     await p.waitForSelector(".sheet [data-lv-apply]", { timeout: 8000 });
@@ -253,7 +263,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="request"]'); await p.waitForSelector(".sheet #dkLvMode");
     A("live: a manager's request form says it goes to the vote of staff and commissioners and offers a season-long suspension", /it goes to the vote of league staff and the commissioners/.test(await T(p, ".sheet")) && !/a commissioner approves it/.test(await T(p, ".sheet")) && (await p.$$eval(".sheet #dkLvMode option", (l) => l.map((o) => o.value))).indexOf("seasons") >= 0);
-    await p.selectOption(".sheet #dkLvMode", "seasons"); await p.fill(".sheet #dkLvWhy", "Placeholder: the rest of the season.");
+    await p.selectOption(".sheet #dkLvMode", "seasons"); await p.fill(".sheet #dkLvWhy", "Placeholder: the rest of the season."); await where(p, "ice");
     await ok(p); await closed(p);
     c = await lastCall(L, "request_suspension");
     A("live: a season-long request names the final season", c && c.args.p_mode === "seasons" && c.args.p_until_season === (await p.evaluate(() => +S2.M.view.season)) && c.args.p_profile === sid, c);
@@ -261,6 +271,16 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
 
     console.log("## live: the commissioner: a ban, its lift, and discipline from a case");
     L = await live.open(b, BASE, { persona: "commissioner", subject: "rostered", hash: "#/desk?tab=people" }); p = L.p;
+    sid = await record(L);
+    /* v4.75 (review #7): a commissioner corrects where a ruling's conduct took place, audited by the door */
+    A("v4.75: a commissioner meets Correct where on a record row", !!(await p.$('.sheet [data-lv-tool="venue"][data-id="sr-run"]')));
+    await p.click('.sheet [data-lv-tool="venue"][data-id="sr-run"]'); await p.waitForSelector('.sheet input[name="dkLvVenue"]');
+    A("v4.75: the correction starts from the record (ice) and says the member is not told", await p.isChecked('.sheet input[name="dkLvVenue"][value="ice"]') && /The member is not told by this correction/.test(await T(p, ".sheet .cf")));
+    await where(p, "discord"); await p.check('.sheet input[name="dkLvHead"][value="slurs"]'); await ok(p);
+    A("v4.75: a correction needs its reason", /Say why the record is being corrected/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "correct_suspension_venue")));
+    await p.fill(".sheet #dkLvWhy", "Placeholder: the conduct was in the Discord."); await ok(p); await closed(p);
+    c = await lastCall(L, "correct_suspension_venue");
+    A("v4.75: correct_suspension_venue with the row, the place, the headings and the reason", c && c.args.p_id === "sr-run" && c.args.p_venue === "discord" && JSON.stringify(c.args.p_codes) === '["slurs"]' && c.args.p_reason === "Placeholder: the conduct was in the Discord.", c);
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="ban"]'); await p.waitForSelector(".sheet #dkLvWhy");
     await ok(p);
@@ -275,7 +295,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     await p.evaluate(() => { location.hash = "#/desk?tab=cases&case=c-complaint-1"; }); await p.waitForSelector('[data-lv-case="c-complaint-1"]');
     await p.click('[data-act="lv-disc"]'); await p.waitForSelector(".sheet #dkLvKind");
     A("live: from a case the sanction is chosen in the form, a commissioner's season-long one among them", (await p.$$eval(".sheet #dkLvKind option", (l) => l.map((o) => o.value))).join() === "warn,games,date,seasons");
-    await p.selectOption(".sheet #dkLvKind", "games"); await p.fill(".sheet #dkLvGames", "6"); await p.fill(".sheet #dkLvWhy", "Placeholder case grounds.");
+    await p.selectOption(".sheet #dkLvKind", "games"); await p.fill(".sheet #dkLvGames", "6"); await p.fill(".sheet #dkLvWhy", "Placeholder case grounds."); await where(p, "ice");
     await ok(p);
     A("live: discipline from a case needs the final decision statement", /final decision statement/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "discipline_from_case")));
     await p.fill(".sheet #dkStmt", "Placeholder: the complaint was upheld."); await ok(p); await closed(p);

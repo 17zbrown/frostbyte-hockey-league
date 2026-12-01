@@ -1280,7 +1280,7 @@
       .then(function (r) { LV.reqs = r ? r.v || [] : null; });
   }
   /* a member's discipline record (suspension_record: staff read reasons, issuers and warnings) and whether they are banned */
-  var REC_COLS = "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason,created_by,grounds";
+  var REC_COLS = "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds";
   function loadRecord(pid) {
     return Promise.all([rd(function (c) { return c.from("suspension_record").select(REC_COLS).eq("profile_id", pid).order("created_at", { ascending: false }); }),
       rd(function (c) { return c.from("profiles").select("id,banned,ban_reason").eq("id", pid).maybeSingle(); })]).then(function (r) {
@@ -1510,8 +1510,11 @@
       /* a committee manager has both: Extend inside their limits, Request an extension past them */
       var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
         (may("request") ? '<button type="button" class="btn sm secondary" data-lv-tool="extend-request" data-id="' + esc(r.id) + '">Request an extension</button>' : "") : "";
+      /* v4.75 (review #7): a commissioner corrects where the conduct took place (correct_suspension_venue, audited); a
+         suspension for leaving the Discord (Rule 1.1) is not a ruling on conduct */
+      var fix = cm && r.grounds !== "departure" ? '<button type="button" class="btn sm secondary" data-lv-tool="venue" data-id="' + esc(r.id) + '">Correct where</button>' : "";
       return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(recWhat(r)) + '</span><span class="t-foot">' + esc([r.status === "active" ? (r.mode === "warning" ? "On record" : r.running ? "In force" : "Not running") : r.status === "lifted" ? "Lifted" : r.status, M.etDate(r.created_at), r.reason].filter(Boolean).join(" · ")) +
-        "</span>" + (lift || ext ? '<span class="dk-lv-acts">' + ext + lift + "</span>" : "") + "</li>";
+        "</span>" + (lift || ext || fix ? '<span class="dk-lv-acts">' + ext + lift + fix + "</span>" : "") + "</li>";
     }).join("") + "</ol>" : '<p class="t-foot">No warning or suspension on file.</p>';
     var tools = [];
     if (may("warn")) tools.push(["Warn", "warn", "A formal warning on their record; it is not a suspension."]);
@@ -1550,13 +1553,40 @@
   function dateField(id, label) { return '<label class="dk-a-lbl" for="' + id + '">' + esc(label) + '<span class="t-foot">Through 11:59 PM ET</span></label><input class="input" id="' + id + '" type="date">'; }
   /* v4.69 (commissioner, 2026-11-29: "the vote on the new spamming rule passed"): a ruling on conduct in a league space is
      written under one or more headings (Rule 7.7), spamming among them. The list is the database's, public.conduct_reasons()
-     (read with the desk, LV.reasons), never a list here; the doors check every code against it and refuse a bare Other. No
-     heading ticked is a ruling on conduct on the ice (Rules 7.3 and 7.4) */
+     (read with the desk, LV.reasons), never a list here; the doors check every code against it and refuse a bare Other.
+     v4.75 (the v4.74 review #7, commissioner 2026-12-01: "Yes, send fixes"): no heading ticked USED to mean conduct on the
+     ice, so a forgotten heading recorded a Discord ruling as an ice one, with no timeout and no bar. Where the conduct took
+     place is now asked every time (venueField), and the headings show, and one is required, only for a league space */
   function headingField() {
-    return '<div class="dk-lv-heads" role="group" aria-labelledby="dkLvHeadsL"><p class="dk-a-lbl" id="dkLvHeadsL">Headings<span class="t-foot">For conduct in the Discord or another league space (Rule 7.7). Leave them clear for conduct on the ice</span></p>' +
+    return '<div class="dk-lv-heads" role="group" aria-labelledby="dkLvHeadsL" hidden><p class="dk-a-lbl" id="dkLvHeadsL">Headings<span class="t-foot">Pick every one that applies (Rule 7.7)</span></p>' +
       (LV.reasons || []).map(function (r) { return '<label class="dk-lv-check"><input type="checkbox" name="dkLvHead" value="' + esc(r.code) + '"> ' + esc(r.label) + "</label>"; }).join("") + "</div>";
   }
   function headCodes(el) { return $$('input[name="dkLvHead"]', el).filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+  function venueField(ext) {
+    return '<div class="dk-lv-venue" role="radiogroup" aria-labelledby="dkLvVenueL"><p class="dk-a-lbl" id="dkLvVenueL">' + (ext ? "What is this extension for?" : "Where did it happen?") +
+      '<span class="t-foot">Required. Conduct in a league space also times the member out in the Discord and bars their sign-ups and applications while it runs (Rule 7.7)</span></p>' +
+      '<label class="dk-lv-check"><input type="radio" name="dkLvVenue" value="discord"> In the league Discord or another league space (Rule 7.7)</label>' +
+      '<label class="dk-lv-check"><input type="radio" name="dkLvVenue" value="ice"> On the ice (Rules 7.3 and 7.4)</label></div>';
+  }
+  /* the headings follow the choice; pre ({ venue, codes }) fills both in for a correction */
+  function wireVenue(el, pre) {
+    var heads = $(".dk-lv-heads", el), show = function () { var v = $('input[name="dkLvVenue"]:checked', el); if (heads) heads.hidden = !(v && v.value === "discord"); };
+    if (pre) {
+      $$('input[name="dkLvVenue"]', el).forEach(function (b) { b.checked = b.value === (pre.venue === "discord" ? "discord" : "ice"); });
+      $$('input[name="dkLvHead"]', el).forEach(function (b) { b.checked = (pre.codes || []).indexOf(b.value) >= 0; });
+    }
+    show();
+    el.addEventListener("change", function (e) { if (e.target.name === "dkLvVenue") show(); });
+  }
+  /* { codes: [...] } for a league space, { codes: null } for the ice, or null with the reason said */
+  function readVenue(el, err) {
+    var v = $('input[name="dkLvVenue"]:checked', el);
+    if (!v) { err("Choose where the conduct took place: the league Discord or another league space, or the ice."); return null; }
+    if (v.value === "ice") return { codes: null };
+    var codes = headCodes(el);
+    if (!codes.length) { err("Pick at least one heading: conduct in a league space is written under the headings of Rule 7.7."); return null; }
+    return { codes: codes };
+  }
   function reasonField(req) { return '<label class="dk-a-lbl" for="dkLvWhy">Grounds<span class="t-foot">' + (req ? "Required. " : "") + 'The member and league staff see them</span></label><textarea class="input" id="dkLvWhy" rows="3" placeholder="What happened, and the rule it breaks"></textarea>'; }
   function memberPick(pid) {
     if (pid) return "";
@@ -1589,7 +1619,8 @@
       .filter(function (x) { return x[2]; }).map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === kind ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>" +
       gamesField("dkLvGames", "Games") + dateField("dkLvDate", "Last day") + '<label class="dk-a-lbl" for="dkLvSeason">Final season</label><input class="input dk-lv-num" id="dkLvSeason" type="number" min="1" value="' + esc(curSeasonNo()) + '">';
     var reqWhy = kind === "request" || kind === "extend-request" || kind === "extend";
-    if (kind !== "extend" && kind !== "extend-request") fields += headingField();
+    /* v4.75: where it happened is asked of every ruling, an extension's included (it may carry the headings) */
+    fields += venueField(kind === "extend" || kind === "extend-request") + headingField();
     fields += reasonField(reqWhy);
     /* Rule 7.2 paragraph 3: a second suspension in a season runs for the rest of it unless the official sets a shorter
        length; the database takes that choice as p_keep_length (after the flip a committee manager must keep the length or
@@ -1612,29 +1643,30 @@
         : kind === "extend-request" ? "They are serving a suspension, so this asks to extend it, in its own terms. " + (may("suspend") ? "Past your limits the vote of league staff and the commissioners decides it (Rule 7.2)." : "A committee manager or a commissioner decides it within the limits of Rule 7.2; past them, the vote decides it.")
         : pick ? "This resolves the case, tells the member disciplined (with appeal instructions, Chapter 7) and posts to the staff channel." : "The member is told at once, with their right to appeal (Rule 7.6).",
       html: '<div class="dk-lv-form">' + fields + "</div>", busy: "Saving…",
-      mounted: function (el) { showFor(el); el.addEventListener("change", function (e) { if (e.target.id === "dkLvKind" || e.target.id === "dkLvMode") showFor(el); }); },
+      mounted: function (el) { showFor(el); wireVenue(el, null); el.addEventListener("change", function (e) { if (e.target.id === "dkLvKind" || e.target.id === "dkLvMode") showFor(el); }); },
       read: function (el, err) {
         var pid = o.pid || val(el, "dkLvWho"); if (!pid && !s0) { err("Choose the member."); return null; }
         var why = val(el, "dkLvWhy").trim();
         if (reqWhy && !why) { err("Write the grounds: the member is told the reason (Rule 7.6)."); return null; }
+        var vx = readVenue(el, err); if (!vx) return null;
+        if (vx.codes && vx.codes.indexOf("other") >= 0 && !why) { err("\"Other\" says nothing on its own. Write what happened in the grounds (Rule 7.7)."); return null; }
         if (kind === "extend" || kind === "extend-request") {
           var add = { p_games: null, p_days: null, p_ends_at: null };
           if (s0.mode === "games") { var g = parseInt(val(el, "dkLvGames"), 10); if (!(g >= 1)) { err("Enter how many games to add."); return null; } add.p_games = g; }
           else { var d = val(el, "dkLvDate"); if (!d) { err("Pick the new last day."); return null; } add.p_ends_at = S2.CG.etISO(d, "23:59");
             add.p_days = Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(S2.CG.etYMD(s0.ends_at) + "T12:00:00Z")) / 864e5);
             if (!(add.p_days >= 1)) { err("Pick a last day after " + M.etDate(s0.ends_at) + "."); return null; } }
-          return Object.assign({ pid: s0.profile_id, why: why }, add);
+          return Object.assign({ pid: s0.profile_id, why: why, codes: vx.codes }, add);
         }
         var k = kind === "request" ? val(el, "dkLvMode") : ask(el) ? ask(el).value : kind;
         var len = k === "warn" ? { p_mode: "warning", p_games: null, p_ends_at: null, p_until_season: null } : readLength(el, k, err); if (!len) return null;
         var stmt = null; if (pick) { stmt = readStmt(el, err); if (!stmt) return null; }
-        var kp = $("#dkLvKeep", el), codes = headCodes(el);
-        if (codes.indexOf("other") >= 0 && !why) { err("\"Other\" says nothing on its own. Write what happened in the grounds (Rule 7.7)."); return null; }
-        return { pid: pid, why: why, len: len, keep: !!(kp && !kp.closest("[hidden]") && kp.checked), stmt: stmt, codes: codes.length ? codes : null };
+        var kp = $("#dkLvKeep", el);
+        return { pid: pid, why: why, len: len, keep: !!(kp && !kp.closest("[hidden]") && kp.checked), stmt: stmt, codes: vx.codes };
       },
       run: function (x) {
-        if (kind === "extend") return S2.write("extend_suspension", { p_id: s0.id, p_games: x.p_games, p_days: x.p_days, p_reason: x.why || null }, { sections: ["suspensions"] });
-        if (kind === "extend-request") return S2.write("request_suspension", { p_profile: x.pid, p_mode: s0.mode, p_games: x.p_games, p_ends_at: x.p_ends_at, p_until_season: null, p_reason: x.why, p_codes: null, p_scope: s0.scope || "play", p_case: o.caseId || null });
+        if (kind === "extend") return S2.write("extend_suspension", { p_id: s0.id, p_games: x.p_games, p_days: x.p_days, p_reason: x.why || null, p_codes: x.codes }, { sections: ["suspensions"] });
+        if (kind === "extend-request") return S2.write("request_suspension", { p_profile: x.pid, p_mode: s0.mode, p_games: x.p_games, p_ends_at: x.p_ends_at, p_until_season: null, p_reason: x.why, p_codes: x.codes, p_scope: s0.scope || "play", p_case: o.caseId || null });
         if (kind === "request") return S2.write("request_suspension", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: "play", p_case: o.caseId || null }, x.len));
         if (pick) return S2.write("discipline_from_case", Object.assign({ p_request: o.caseId, p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: "play", p_keep_length: x.keep, p_statement: x.stmt }, x.len), { sections: DSECTIONS });
         return S2.write("suspend_player", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: "play", p_keep_length: x.keep }, x.len), { sections: DSECTIONS });
@@ -1677,6 +1709,21 @@
     if (st.psheet) st.psheet.sh.close();   /* every tool's form replaces the record, as every Issue door does (one sheet at a time) */
     if (t === "warn" || t === "games" || t === "date" || t === "seasons" || t === "request") { if (st.psheet) st.psheet.sh.close(); lvDiscSheet({ pid: pid, kind: t }); return; }
     if ((t === "extend" || t === "extend-request") && row) { if (st.psheet) st.psheet.sh.close(); lvDiscSheet({ pid: pid, kind: t, susp: row }); return; }
+    /* v4.75 (review #7): the commissioner's correction of where the conduct took place, with its headings */
+    if (t === "venue" && row) {
+      writeSheet({ title: "Correct where it happened", ok: "Save the correction", danger: false,
+        why: recWhat(row) + ", recorded as " + (row.venue === "discord" ? "conduct in a league space" : "conduct on the ice") + ". Made one for a league space, a running suspension times the member out in the Discord and bars their sign-ups and applications; made one for the ice, it ends both. The member is not told by this correction, and the audit log keeps what it replaced (Rule 7.7).",
+        html: '<div class="dk-lv-form">' + venueField(false) + headingField() + reasonField(true) + "</div>", busy: "Saving…",
+        mounted: function (el) { wireVenue(el, { venue: row.venue, codes: row.reason_codes }); },
+        read: function (el, err) {
+          var v = readVenue(el, err); if (!v) return null;
+          var w = val(el, "dkLvWhy").trim(); if (!w) { err("Say why the record is being corrected."); return null; }
+          return { venue: v.codes ? "discord" : "ice", codes: v.codes, why: w };
+        },
+        run: function (x) { return S2.write("correct_suspension_venue", { p_id: row.id, p_venue: x.venue, p_codes: x.codes, p_reason: x.why }, { sections: DSECTIONS }); },
+        done: function () { lvAfterDisc(pid, "Record corrected"); } });
+      return;
+    }
     if (t === "lift" && row) {
       writeSheet({ title: row.mode === "warning" ? "Withdraw this warning?" : "Lift this suspension?", ok: row.mode === "warning" ? "Withdraw" : "Lift", danger: true, why: recWhat(row) + ". The member is told at once.",
         read: function () { return {}; }, run: function () { return S2.write("lift_suspension", { p_id: row.id }, { sections: DSECTIONS }); },

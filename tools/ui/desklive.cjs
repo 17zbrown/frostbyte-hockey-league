@@ -17,7 +17,7 @@
 const mock = require(process.env.S2_MOCK);
 const MODE = "live";
 const DOORS = ["assign_case", "action_requests.update", "action_messages.insert", "decide_position_change", "decide_forfeit_appeal", "discipline_from_case",
-  "suspend_player", "extend_suspension", "lift_suspension", "ban_player", "unban_player", "request_suspension", "decide_suspension_request", "withdraw_suspension_request",
+  "suspend_player", "extend_suspension", "correct_suspension_venue", "lift_suspension", "ban_player", "unban_player", "request_suspension", "decide_suspension_request", "withdraw_suspension_request",
   "application_ballots.upsert", "application_ballots.delete", "application_messages.insert", "override_application_decision",
   "feature_flags.upsert", "apply_committee_seat", "withdraw_committee_application", "appoint_committee_manager", "reverse_trade", "resend_trade"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,7 +43,7 @@ const COLS = {
   application_ballots: "app_type,application_id,voter_id,vote,note,updated_at,voter",
   application_messages: "id,app_type,application_id,sender_id,body,created_at,deleted_at,sender",
   suspension_requests: "id,profile_id,mode,games,ends_at,until_season,days,extends_id,reason,filed_by,case_id,status,created_at,member,filer",
-  suspension_record: "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason,created_by,grounds",
+  suspension_record: "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds",
   profiles: "id,gamertag,display_name,avatar_url,role,banned,ban_reason,discord_id,discord_username,in_guild",
   committees: "key,name,sort,manager_profile_id,manager",
   trades: "id,season_id,from_team_id,to_team_id,from_profile_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at"
@@ -187,6 +187,8 @@ function apply(db, me, myTag, rpc, a) {
     case "discipline_from_case": { const c = caseOf(a.p_request); c.status = "resolved"; c.response = a.p_statement; db.suspension_record.unshift({ id: "sr-" + Date.now(), profile_id: a.p_profile, mode: a.p_mode, games_total: a.p_games, status: "active", running: a.p_mode !== "warning", created_at: at(), reason: a.p_reason, created_by: me }); return "sr-new"; }
     case "suspend_player": db.suspension_record.unshift({ id: "sr-" + Date.now(), profile_id: a.p_profile, mode: a.p_mode, games_total: a.p_games, ends_at: a.p_ends_at, until_season: a.p_until_season, status: "active", running: a.p_mode !== "warning", created_at: at(), reason: a.p_reason, created_by: me }); return "sr-new";
     case "extend_suspension": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; if (a.p_games) r.games_total += a.p_games; return null; }
+    /* v4.75: the commissioner's correction of where the conduct took place (correct_suspension_venue) */
+    case "correct_suspension_venue": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; r.venue = a.p_venue; r.reason_codes = a.p_codes; return { id: a.p_id, venue: a.p_venue, codes: a.p_codes }; }
     case "lift_suspension": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; r.status = "lifted"; r.running = false; return null; }
     case "ban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = true; x.ban_reason = a.p_reason; } }); return null;
     case "unban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = false; x.ban_reason = null; } }); return null;

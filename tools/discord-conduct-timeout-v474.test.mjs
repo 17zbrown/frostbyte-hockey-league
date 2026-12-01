@@ -40,21 +40,21 @@ const { _internals: I } = await import(new URL("../jobs/discord-sync.js", import
 A("the constants: Discord's 28-day ceiling less five minutes, renewal under 21 days, an open-ended marker",
   I.TIMEOUT_MAX_MS === 28 * DAY - 5 * 60e3 && I.TIMEOUT_RENEW_MS === 21 * DAY && typeof I.TIMEOUT_OPEN === "string");
 
+/* v4.75 moved the timeout out of the member pass into its own pass (syncTimeouts) and keyed the ledger by member, then
+   account (tools/discord-conduct-fixes-v475.test.mjs). These v4.74 cases hold unchanged: pass() hands the new pass the
+   v4.74 ledger shape ({ <discord_id>: until }, read by readTimeoutLedger) and reads the member's accounts back in it */
+const links1 = [{ profile_id: "p1", gamertag: "Frosty", role: "member", discord_id: "d1", team_id: null, discord_username: "frosty" }];
+const accountsOf = (L) => Object.fromEntries(Object.entries(L.byProfile.p1 || {}).map(([d, e]) => [d, e.until]));
 async function pass(want, cur, ledger, board = true) {
   sent = [];
   const mem = { user: { id: "d1", username: "frosty", global_name: "Frosty" }, roles: [],
                 communication_disabled_until: cur ? new Date(cur).toISOString() : null };
-  const ctx = {
-    links: [{ profile_id: "p1", gamertag: "Frosty", role: "member", discord_id: "d1", team_id: null, discord_username: "frosty" }],
-    bannedIds: new Set(), guildBans: new Set(), memberById: new Map([["d1", mem]]), memberListOk: true,
-    markGuild: async () => {}, avatarById: {}, tagOwner: new Map([["frosty", "p1"]]), inputsOk: false,
-    roleId: {}, teamRoleId: {}, registered: new Set(), playing: new Set(), regOpen: false, mgmtRoleByProfile: {},
-    deptByProfile: {}, posOf: {}, rfa: new Set(), rookies: new Set(), camp: new Set(), pool: new Set(), managedIds: new Set(),
-    timeoutUntil: board ? new Map(want ? [["p1", want]] : []) : null, timeoutsApplied: ledger,
-  };
+  const L = I.readTimeoutLedger(JSON.stringify(ledger), links1);
+  const ctx = { links: links1, memberById: new Map([["d1", mem]]), memberListOk: true,
+    timeoutUntil: board ? new Map(want ? [["p1", want]] : []) : null, timeoutLedger: L };
   const sum = { checked: 0, renamed: 0, roleUpdated: 0, notInServer: 0, errors: [] };
-  await I.syncLinkedMembers(ctx, sum, () => false);
-  return { sent: sent.slice(), ledger, sum };
+  await I.syncTimeouts(ctx, sum);
+  return { sent: sent.slice(), ledger: accountsOf(L), sum };
 }
 const near = (iso, t) => iso && Math.abs(Date.parse(iso) - t) < 5000;
 {
@@ -84,9 +84,8 @@ const near = (iso, t) => iso && Math.abs(Date.parse(iso) - t) < 5000;
   A("...one that already ran out costs no request", r.sent.length === 0 && !("d1" in r.ledger));
   r = await pass(null, Date.parse(mine), {});
   A("...a timeout this sync never set is never cleared", r.sent.length === 0);
-  const led = { d1: mine };
-  r = await pass(null, Date.parse(mine), led, false);
-  A("a failed board read (timeoutUntil null) touches no timeout at all", r.sent.length === 0 && led.d1 === mine);
+  r = await pass(null, Date.parse(mine), { d1: mine }, false);
+  A("a failed board read (timeoutUntil null) touches no timeout at all", r.sent.length === 0 && r.ledger.d1 === mine);
 }
 
 const sync = R("jobs/discord-sync.js");
@@ -95,9 +94,11 @@ A("the sweep reads the board, not its own filter on suspensions",
   && !/suspensions\?status=eq\.active&venue=eq\.discord/.test(sync));
 A("a failed board read nulls the map and says so", /\} catch \(e\) \{ timeoutUntil = null; sum\.errors\.push\(\{ timeouts: /.test(sync));
 A("the ledger is read with sbGet (which throws), never sbCfgMany (which swallows), and a failed read is said",
-  /await sbGet\("app_config\?key=eq\.discord_timeouts_applied&select=value"\)/.test(sync) && !/sbCfgMany\(\["discord_timeouts_applied"\]\)/.test(sync)
+  /await sbGet\(`app_config\?key=eq\.\$\{TIMEOUTS_KEY\}&select=value`\)/.test(sync) && /const TIMEOUTS_KEY = "discord_timeouts_applied";/.test(sync)
+  && !/sbCfgMany\(\[(TIMEOUTS_KEY|"discord_timeouts_applied")\]\)/.test(sync)
   && /sum\.errors\.push\(\{ timeoutsLedger: /.test(sync));
-A("the ledger is written only when it was read", /if \(timeoutsApplied && JSON\.stringify\(timeoutsApplied\) !== timeoutsBefore\)/.test(sync));
+/* v4.75: the pass that writes the ledger stops at once when it was not read */
+A("the ledger is written only when it was read", /if \(!timeoutUntil \|\| !L\) return;/.test(sync));
 A("the ruling is quoted in the job", sync.includes('"If a player is suspended due to discord violations like [a member] is, the should\n     be set in timeout on the discord server until their suspension is complete"'));
 
 /* ---------------- 2. the SQL record and its rehearsal ---------------- */
@@ -163,8 +164,9 @@ for (const fmt of ["basic", "full"]) {
   A(fmt + ": ...and bars sign-ups, applications and front-office nominations while it runs",
     sec("7.7").includes("While such a suspension runs, the member may not sign up for a season, may not file an owner, staff or committee manager application, and may not be nominated as a General Manager or Assistant General Manager (Rules 1.1 and 2.6)."));
   A(fmt + ": the old date-only, no-roster-spot timeout sentence is gone", !sec("7.7").includes("A member who holds no roster spot is also placed, while the suspension runs, in a timeout"));
-  A(fmt + ": Rule 1.1 says no registration while it runs", sec("1.1").includes("A member serving a suspension for conduct in the league's Discord or another league space may not register while it runs (Rule 7.7)."));
-  A(fmt + ": Rule 2.6 says no application or nomination while it runs", sec("2.6").includes("While a suspension for conduct in the league's Discord or another league space runs (Rule 7.7), the member may not file an owner, staff or committee manager application, and may not be nominated as a General Manager or Assistant General Manager."));
+  /* v4.75 (review #12, the wording of a sentence v4.75 touches): "from playing", as Rule 7.7 and the database have it */
+  A(fmt + ": Rule 1.1 says no registration while it runs", sec("1.1").includes("A member serving a suspension from playing for conduct in the league's Discord or another league space may not register while it runs (Rule 7.7)."));
+  A(fmt + ": Rule 2.6 says no application or nomination while it runs", sec("2.6").includes("While a suspension from playing for conduct in the league's Discord or another league space runs (Rule 7.7), or while the member is expelled from the league (Rule 7.2), the member may not file an owner, staff or committee manager application, and may not be nominated as a General Manager or Assistant General Manager."));
 }
 const added = [rb.chapters.flatMap((c) => c.sections).find((s) => s.id === "7.7").paragraphs[1]];
 A("the new text keeps the house register: no dashes, they/them, no bare numerals", added.every((t) => !/—|–| - /.test(t) && !/\b(he|his|him|she|her)\b/i.test(t) && !/(^|[^(])\b\d+ (days?|games?|hours?)\b/.test(t)));

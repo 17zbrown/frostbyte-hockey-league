@@ -153,9 +153,12 @@ A("the record and its probe have no dashes and no gendered pronouns", !DASHES.te
 
 console.log("\n6. The headings on the Staff Desk, the copy, and the rest of the rules");
 A("the desk reads the headings from public.conduct_reasons() with its other reads", /rpcRd\("conduct_reasons"\)\.then\(function \(r\) \{ LV\.reasons = r \|\| \[\]; \}\)/.test(desk));
-A("the discipline form offers them (not on an extension), refuses a bare Other, and sends the codes to every door that takes them",
-  /if \(kind !== "extend" && kind !== "extend-request"\) fields \+= headingField\(\);/.test(desk) && /says nothing on its own\. Write what happened in the grounds \(Rule 7\.7\)/.test(desk)
-  && count(desk, "p_codes: x.codes") === 4 && count(desk, "p_codes: null") === 1);
+/* v4.75 (the v4.74 review #7, commissioner 2026-12-01: "Yes, send fixes"): the headings are offered on an extension too, and
+   an extension and an extension request send them (extend_suspension takes p_codes); the commissioner's correction sends
+   them as well. So every door that takes headings sends the form's, and none sends null */
+A("the discipline form offers them (an extension included), refuses a bare Other, and sends the codes to every door that takes them",
+  /fields \+= venueField\(kind === "extend" \|\| kind === "extend-request"\) \+ headingField\(\);/.test(desk) && /says nothing on its own\. Write what happened in the grounds \(Rule 7\.7\)/.test(desk)
+  && count(desk, "p_codes: x.codes") === 7 && count(desk, "p_codes: null") === 0);
 A("the keep-length box starts ticked for everyone, a commissioner included", /\(LV\.flip \? " checked" : ""\) \+ "> If this is their second suspension this season, keep the length set here\. The rest of the season needs the vote \(Rule 7\.2\)\./.test(desk));
 const ctl = R("src/s2/js/pages/control.js");
 /* the code only: comments that record a ruling keep its old words on purpose (never delete a comment that records a ruling) */
