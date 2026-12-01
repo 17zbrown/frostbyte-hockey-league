@@ -59,14 +59,27 @@ for (const fmt of ["basic", "full"]) {
     p72.length === 7 && /^A member is notified of a sanction at the moment it is imposed, by a notification on the league's website;/.test(p72[5]) && !/direct message/.test(p72.join(" ")));
   A(fmt + ": Rule 1.3 delivers disciplinary notices on the website", sec("1.3").join(" ").includes("disciplinary notices are delivered by notification on the league's website")
     && !sec("1.3").join(" ").includes("disciplinary notices, and game codes are delivered through Discord"));
+  /* v4.89 (review of v4.84, item A3): a reworded promise of discipline by DM passed the line above; paragraph 1 of Rule
+     1.3 names no direct message at all (paragraph 5's "A direct message may be changed" is about the site's messages) */
+  A(fmt + ": ...and Rule 1.3 paragraph 1 promises no direct message", !/direct message|\bDMs?\b/i.test(sec("1.3")[0]) && /A direct message may be changed/.test(sec("1.3")[4]), sec("1.3")[0]);
 }
+/* v4.89 (review of v4.84, item A3): the classic hub caption v4.84 changed, pinned (its version now in a comment) */
+const hub = R("src/live/part6_hub.js");
+A("the classic hub caption says discipline updates are in-app only, with no DM and no version in the copy",
+  hub.includes("discipline updates are in-app only. Preferences here") && !/and by Discord DM, discipline updates included/.test(hub) && !/in-app only \(v4\.84\)/.test(hub)
+  && hub.includes('/* v4.84 (commissioner, 2026-12-01: "do not send DMs about suspensions. It should be a notification via the site."); v4.89'));
 const s2 = R("src/s2/js/rulebook.js");
 A("the Season 2 site's copy is rebuilt", s2.includes("by a notification on the league's website; the notice states") && s2.includes("disciplinary notices are delivered by notification on the league's website"));
 A("the classic desk caption no longer promises a direct message", !/by direct message/.test(R("src/live/part9_staffdesks.js")) && /by a notification on the site/.test(R("src/live/part9_staffdesks.js")));
 const log = rb.changelog.find((e) => e.version === "4.84");
 A("the changelog has v4.84 (found by version), plain words, no dashes", log && log.dateIso === "2026-12-01" && log.items.some((i) => /Rules 1\.3 and 7\.2/.test(i))
   && [log.summary].concat(log.items).every((t) => !/—|–| - /.test(t)));
-A("...and the older entries keep their history (v3.38 and v4.75 as written)", !!rb.changelog.find((e) => e.version === "4.75") && !!rb.changelog.find((e) => e.version === "3.38"));
+/* v4.89 (review of v4.84, item A3): this only checked that the two entries exist; it now pins the words that record the
+   DM history, which no later ruling rewrites */
+const e338 = rb.changelog.find((e) => e.version === "3.38"), e475 = rb.changelog.find((e) => e.version === "4.75");
+A("...and the older entries keep their history (v3.38 and v4.75 as written)", !!e338 && !!e475
+  && /^The suspended member is now told\. Before today a suspension issued from a case notified them/.test(e338.items[3])
+  && e475.items[3].includes("is now told, in the suspension notice and the DM, that they are timed out in the Discord"), [e338 && e338.items[3], e475 && e475.items[3]]);
 
 console.log("\n" + (n - fail) + "/" + n + " passed");
 if (fail) { console.log("FAILED"); process.exit(1); }

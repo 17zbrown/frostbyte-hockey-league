@@ -1506,14 +1506,16 @@
       /* shortcut: a committee manager is offered Lift on a sanction decided by vote (past the limits, entered on or after
          2026-11-30), and lift_suspension refuses it in the rule's words (suspension_decided_by_vote); carry that test in
          REC_COLS and hide the button if managers trip on it */
-      var lift = live0 && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
+      /* v4.89 (review of v4.84, item B7): Rule 7.1, no official rules on their own matter; lift_suspension refuses a
+         self-lift for anyone but a commissioner, so the button is not offered on the reader's own record */
+      var lift = live0 && (cm || p.id !== myId()) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
       /* a committee manager has both: Extend inside their limits, Request an extension past them */
       var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
         (may("request") ? '<button type="button" class="btn sm secondary" data-lv-tool="extend-request" data-id="' + esc(r.id) + '">Request an extension</button>' : "") : "";
       /* v4.75 (review #7): a commissioner corrects where the conduct took place (correct_suspension_venue, audited); a
          suspension for leaving the Discord (Rule 1.1) is not a ruling on conduct */
       var fix = cm && r.grounds !== "departure" ? '<button type="button" class="btn sm secondary" data-lv-tool="venue" data-id="' + esc(r.id) + '">Correct where</button>' : "";
-      return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(recWhat(r)) + '</span><span class="t-foot">' + esc([r.status === "active" ? (r.mode === "warning" ? "On record" : r.running ? "In force" : "Not running") : r.status === "lifted" ? "Lifted" : r.status, M.etDate(r.created_at), r.reason].filter(Boolean).join(" · ")) +
+      return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(recWhat(r)) + '</span><span class="t-foot">' + esc([r.status === "active" ? (r.mode === "warning" ? "On record" : r.running ? "In force" : "Not running") : r.status === "lifted" ? (r.mode === "warning" ? "Withdrawn" : "Lifted") /* v4.89: a withdrawn warning was never a suspension */ : r.status, M.etDate(r.created_at), r.reason].filter(Boolean).join(" · ")) +
         "</span>" + (lift || ext || fix ? '<span class="dk-lv-acts">' + ext + lift + fix + "</span>" : "") + "</li>";
     }).join("") + "</ol>" : '<p class="t-foot">No warning or suspension on file.</p>';
     var tools = [];
@@ -1903,7 +1905,10 @@
   var ACTION_LABEL = { season_rollover: "Season rolled over", role_change: "Role changed", trade_request_deleted: "Trade request deleted",
     club_season_closed: "Club season closed", owner_app_withdrawn: "Owner application withdrawn", playoff_round_drawn: "Playoff round drawn",
     application_message_removed: "Application message removed", box_score_goals_removed: "Goals removed from a box score",
-    manager_departure_flagged: "Manager departure reported", case_assign: "Case assigned" };
+    manager_departure_flagged: "Manager departure reported", case_assign: "Case assigned",
+    /* v4.89 (review of v4.84, item A3): lift_suspension logs a withdrawn warning as warning_withdrawn, as _issue_suspension
+       logs warning_issued; the fallback read every lift as "Suspension lifted" */
+    suspension_lifted: "Suspension lifted", warning_withdrawn: "Warning withdrawn", warning_issued: "Warning issued" };
   /* gaps (2026-11-25): the Reports band, in plain words from the league office's own counts (s2_desk(), read with the rest of
      the desk): it said the figures were "not in s2_league", engineering text a staffer cannot use. Staff cases leave the
      club's trade requests out (Rule 2.3), as the queue does; the counts are the ones RLS lets this reader see */

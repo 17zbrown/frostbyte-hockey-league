@@ -102,7 +102,12 @@ async function postWebhook(url, content, opts = {}) {
      Split on line boundaries and post every part; the first part decides ok/failed. */
   const text = String(content == null ? "" : content);
   /* v4.39: `roles` pings exactly the listed role ids and nothing else in the copy; `ping` keeps the broad parse */
-  const mentions = (opts.roles && opts.roles.length) ? { parse: [], roles: opts.roles.map(String) }
+  /* v4.89: `users` pings exactly the listed member ids and nothing else in the copy (the casework nudge, whose lines carry
+     member-written case subjects).
+     shortcut: Discord honors at most 100 listed users, so past 100 the rest are named but not pinged; revisit if the
+     office ever owes more than 100 people in one nudge */
+  const mentions = opts.users ? { parse: [], users: opts.users.slice(0, 100).map(String) }
+    : (opts.roles && opts.roles.length) ? { parse: [], roles: opts.roles.map(String) }
     : opts.ping ? { parse: ["users", "roles"] } : { parse: [] };
   if (text.length <= 1990) {
     return postWithRetry(url, { "Content-Type": "application/json" }, { content: text, allowed_mentions: mentions });
@@ -624,7 +629,11 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
   const oa = oaAll.filter((a) => !(appsClose[a.season_id] > Date.now()));
   const did = Object.fromEntries(links.filter((l) => l.discord_id).map((l) => [l.profile_id, l.discord_id]));
   const gt = Object.fromEntries(profs.map((p) => [p.id, p.gamertag || "a member"]));
-  const mention = (pid) => (did[pid] ? `<@${did[pid]}>` : `**${gt[pid] || "a reviewer"}**`);
+  /* v4.89 (review of v4.84, item B5): the post pings exactly the people it names (allowed_mentions users), never by parse.
+     A case subject is the filer's own text, and with parse ["users", "roles"] a subject holding a role or member mention
+     pinged it in the staff channel (CLAUDE.md: user-supplied text cannot ping everyone, here or roles) */
+  const pinged = new Set();
+  const mention = (pid) => { if (!did[pid]) return `**${gt[pid] || "a reviewer"}**`; pinged.add(String(did[pid])); return `<@${did[pid]}>`; };
   /* v463 (commissioner, 2026-11-23: "Every staff member votes on owner, staff and front-office applications"): who owes
      a vote is the database's answer, public.is_app_reviewer, never a list rebuilt here. Today it is the applications
      department (the same set this line used to compute); once the all-staff voting record applies it is every staff
@@ -663,9 +672,9 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
   if (caseLines.length) { lines.push("", "__Claimed cases awaiting a ruling__", ...caseLines); }
   lines.push("", "Open the Staff Desk to act: https://chelgamingleague.com/#/hub/staffdesk");
   const content = lines.join("\n");
-  if (dry) return { would_post: content, apps: appLines.length, cases: caseLines.length };
+  if (dry) return { would_post: content, apps: appLines.length, cases: caseLines.length, pings: Array.from(pinged) };
   if (!(await claim("casework_nudge", et.ymd))) return "already posted today";
-  const res = await postWebhook(url, content, { ping: true });
+  const res = await postWebhook(url, content, { users: Array.from(pinged) });
   if (!res.ok) { errors.push(`casework nudge: ${res.error}`); if (!res.ambiguous) await release("casework_nudge", et.ymd); return `post failed: ${res.error}`; }
   return `nudged (${appLines.length} apps, ${caseLines.length} cases)`;
 }

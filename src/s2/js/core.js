@@ -1132,7 +1132,10 @@
       /* a trade notice (completed, reversed): the league's trades, public to every recipient (the live site opened its home,
          which says nothing about the trade; health links 4, 2026-11-25) */
       transactions: "#/clubs?view=moves&kind=trade", automations: "#/admin/automations", preseason: "#/admin/preseason", rulebook: "#/rulebook",
-      stafftasks: "#/hub/staffdesk", actions: caseUrl || "#/hub/complaints", complaints: caseUrl || "#/hub/complaints",
+      /* v4.89 (review of v4.84, item A2): "actions" with no case id is the member's own notice ("You have been suspended"
+         says to use File a case in your inbox), so it opens the reader's own cases for every role (hub/actions); through
+         hub/complaints a staffer landed on the desk's case queue instead */
+      stafftasks: "#/hub/staffdesk", actions: caseUrl || "#/hub/actions", complaints: caseUrl || "#/hub/complaints",
       admin: caseUrl || (p ? "#/admin/" + encodeURIComponent(p) : "#/hub/staffdesk"), application: appUrl || "#/hub/staffdesk", staffdesk: appUrl || "#/hub/staffdesk",
       users: appUrl || "#/admin/users", hub: p === "staffdesk" ? "#/hub/staffdesk" : "#/hub", offers: "#/hub", ownerapp: "#/owner", staffapp: "#/staffapply",
       forum: isId ? "#/thread?id=" + encodeURIComponent(p) : "#/forums"

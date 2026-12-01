@@ -150,13 +150,16 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   r = await p.evaluate((u) => ({ complaints: S2.notifRoute("complaints", u), actions: S2.notifRoute("actions", u), admin: S2.notifRoute("admin", u), bare: S2.alias("#/hub/complaints"), archive: S2.alias("#/hub/archive"),
     owner: S2.notifRoute("application", "id=" + u + "&type=owner"), mgmt: S2.notifRoute("application", "id=" + u + "&type=management"), staff: S2.notifRoute("staffdesk", "id=" + u + "&type=staff"),
     committee: S2.notifRoute("users", "id=" + u + "&type=committee"), odd: S2.notifRoute("application", "id=" + u + "&type=bogus"), noId: S2.alias("#/hub/application?type=owner"),
-    trade: S2.notifRoute("transactions", ""), held: ["hub/complaint", "hub/complaints", "hub/application", "hub/lineups", "hub/lineup", "hub/lines", "hub/newsroom"].every((k) => typeof S2.ALIASES[k] === "function" && S2.ALIASES[k].byRole === true) }), U);
+    trade: S2.notifRoute("transactions", ""), ownNotice: S2.notifRoute("actions", null), held: ["hub/complaint", "hub/complaints", "hub/application", "hub/lineups", "hub/lineup", "hub/lines", "hub/newsroom"].every((k) => typeof S2.ALIASES[k] === "function" && S2.ALIASES[k].byRole === true) }), U);
   A("staff: a case notification (complaints, actions, admin) opens that case on the desk; the id-less old pages open the Cases tab",
     [r.complaints, r.actions, r.admin].every((h) => h === "#/desk?tab=cases&case=" + U) && r.bare === "#/desk?tab=cases" && r.archive === "#/desk?tab=cases", r);
   A("staff: an application notification opens that application's desk page for each of the four types; an unknown type or no id stays on the board",
     r.owner === "#/desk/application/owner-" + U && r.mgmt === "#/desk/application/management-" + U && r.staff === "#/desk/application/staff-" + U && r.committee === "#/desk/application/committee-" + U &&
     r.odd === "#/desk?tab=applications" && r.noId === "#/desk?tab=applications", r);
   A("a trade notification opens the league's trades (public to every recipient)", r.trade === "#/clubs?view=moves&kind=trade", r.trade);
+  /* v4.89 (review of v4.84, item A2): the suspension notice (link_view 'actions', no id) tells the member to use File a case
+     in their inbox; a staffer who is suspended must land on their own cases, not the desk's queue */
+  A("staff: an 'actions' notice with no case id opens the reader's own cases", r.ownNotice === "#/you?tab=inbox&show=cases", r.ownNotice);
   A("every alias that depends on the reader is held until the role is known (the router's role-guess hold)", r.held, r.held);
   await done(p);
   p = await page("#/today", "office");

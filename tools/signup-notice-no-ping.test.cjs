@@ -30,7 +30,9 @@ A("the notice still carries the deadline and the sign-up link",
   /sign-ups are open/.test(body) && /#\/register/.test(body));
 
 console.log("\n— what must NOT have changed");
-A("the staff casework nudge keeps its ping", /postWebhook\(url, content, \{ ping: true \}\)/.test(sched));
+/* v4.89 (review of v4.84, item B5): the nudge still pings, but only the members it names; the broad { ping: true } let a
+   member-written case subject ping a role (tools/staff-desk-guards-v489.test.mjs drives it) */
+A("the staff casework nudge keeps its ping, to the people it names only", /postWebhook\(url, content, \{ users: Array\.from\(pinged\) \}\)/.test(sched) && !/postWebhook\(url, content, \{ ping: true \}\)/.test(sched));
 A("the Not Signed Up role is still provisioned by discord-sync", /discord_not_signed_up_role_id/.test(sync));
 A("...and still used for channel permissions", /Not Signed Up/.test(sync));
 

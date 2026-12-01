@@ -3152,7 +3152,9 @@ CG.hubNotifications = function(){
       return '<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-soft)">'+
         '<span style="flex:1;font-size:14px">'+p[0]+'</span><button class="toggle'+(on?" on":"")+'" data-pref="nf_'+p[1]+'" role="switch" aria-checked="'+on+'" aria-label="'+p[0]+'"></button></div>';
     }).join("")+
-    '<p class="caption" style="margin-top:12px">Notifications are delivered in-app, and some by Discord DM; discipline updates are in-app only (v4.84). Preferences here are wired to the demo store.</p></div></div>';
+    /* v4.84 (commissioner, 2026-12-01: "do not send DMs about suspensions. It should be a notification via the site."); v4.89
+       moved the version out of the caption members read and into this comment */
+    '<p class="caption" style="margin-top:12px">Notifications are delivered in-app, and some by Discord DM; discipline updates are in-app only. Preferences here are wired to the demo store.</p></div></div>';
 };
 
 /* ---------- settings ---------- */
