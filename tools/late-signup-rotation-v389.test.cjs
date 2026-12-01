@@ -80,13 +80,17 @@ console.log("— the book");
 global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = (id) => rb.chapters.flatMap((c) => c.sections || []).find((x) => x.id === id);
 const p8 = sec("2.8").paragraphs[7];
-A("Rule 2.8: after the first post-draft round, every placement goes round the league, every club once before any twice", /once that first round of placement after the draft is done, every player the league office places goes round the league in turn/.test(p8) && /so that every club receives one before any club receives a second/.test(p8));
-A("Rule 2.8: passed over for no room keeps its place; an office undo within a day does not use the turn; a waiver does", /keeps its place in line and is the first to receive one once it has room/.test(p8) && /A placement the league office undoes within a day does not use up the club's turn; a player the club later waives, or who leaves, or whom the league office removes after that, does/.test(p8));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 2.8: after the first post-draft round, every placement goes round the league, every club once before any twice", /once that first round of placement after the draft is complete, the league office places every player by rotation among the clubs\. For each player, the receiving club is drawn at random from the clubs that have received the fewest placements under this rotation that season/.test(p8) && /so that every club receives one placement before any club receives a second/.test(p8));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 2.8: passed over for no room keeps its place; an office undo within a day does not use the turn; a waiver does", /keeps its turn and is the first to receive a placement once it has room/.test(p8) && /A placement the league office undoes within a day does not use up the club's turn; a player the club later waives, or who leaves, or whom the league office removes after that, does/.test(p8));
 A("Rule 2.8: the count begins again each season", /The count begins again each season\./.test(p8));
-A("Chapter 0, step two: the clubs take turns", /assigns each late registrant to a club as depth, the clubs taking turns/.test(sec("0.3").paragraphs[1]));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Chapter 0, step two: the clubs take turns", /assigns each late registrant to a club as depth, by rotation among the clubs, at the league minimum salary/.test(sec("0.3").paragraphs[1]));
 const cl = rb.changelog.find((c) => c.version === "3.89");
 A("changelog 3.89, with this season's starting counts", !!cl && /Rule 2\.8/.test(cl.summary) && cl.items.some((i) => /Boston and Vancouver 2, Utah 3/.test(i)));
-A("no em dash in what v3.89 added", !/—/.test(JSON.stringify(cl)) && !/—/.test(p8.slice(p8.indexOf("with one difference"))) && !/—/.test(fnSrc("raRotationHtml")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("no em dash in what v3.89 added", !/—/.test(JSON.stringify(cl)) && p8.indexOf("except that, once that first round") > 0 && !/—/.test(p8.slice(p8.indexOf("except that, once that first round"))) && !/—/.test(fnSrc("raRotationHtml")));
 
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");
 process.exit(fail ? 1 : 0);

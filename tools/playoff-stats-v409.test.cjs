@@ -244,7 +244,7 @@ console.log("\n— the rulebook and the changelog");
   const sec = (id) => { for (const ch of rb.chapters) for (const s of (ch.sections || [])) if (s.id === id) return s; };
   const p61 = sec("6.1").paragraphs.find((p) => /^Playoff games are part of the official record/.test(p)) || "";
   A("Rule 6.1: each player has a playoff line, kept apart and never added into the regular season's", /Each player has a playoff line/.test(p61) && /never added into it/.test(p61));
-  A("...regular-season totals, the titles (9.2) and the floor (8.3) count regular-season games only", /Regular-season totals, the statistical titles of Rule 9\.2 and the games-played floor of Rule 8\.3 count regular-season games only/.test(p61));
+  A("...regular-season totals, the titles (9.2) and the floor (8.3) count regular-season games only", /Regular-season totals, the statistical titles of Rule 9\.2 and the playoff eligibility floor of Rule 8\.3 count regular-season games only/.test(p61)); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...and the overall still counts the playoffs, as the rule's rating paragraph says", /playoff games count toward the overall rating/.test(p61) && /regular-season and playoff box scores/.test(sec("6.1").paragraphs[1]));
   const e = rb.changelog.find((c) => c.version === "4.09");
   A("the changelog has its 4.09 entry", !!e && /Playoffs view of Stat Central/.test(e.summary));

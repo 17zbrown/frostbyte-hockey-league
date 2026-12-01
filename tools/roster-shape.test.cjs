@@ -42,23 +42,29 @@ console.log("— the rulebook is the authority, and it says 'beyond'");
   A("camp is carried outside the active roster, in addition to it, up to ten (v3.58)",
     /A club may carry up to ten \(10\) training-camp players in addition to its active roster/.test(r21) &&
     !/camp is unlimited/.test(r21) &&
-    /in addition to its active roster, and no player joins a camp that already holds ten, by any route\. A training-camp player's salary counts against the club's salary cap exactly as an active player's does \(Rule 2\.5\)\./.test(r21));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /in addition to its active roster, and no player joins a camp that already holds ten, by any means\. A training-camp player's salary counts against the club's salary cap as an active player's does \(Rule 2\.5\)\./.test(r21));
   /* v3.26: the shape is still a published season setting; what changed is that 2.1 now states the
      IN-FORCE form (complete lines plus flex players) instead of leading with the full format's
      per-group quota and offering lines-plus-flex as an alternative. */
   A("...and the active-roster shape is a season setting the commissioner publishes, per group (7 F / 5 D / 3 G since v3.64)",
     /commissioner shall determine, for each season, the size and composition of the active roster/.test(r21) &&
     /The composition is published as the greatest number of forwards, defensemen and goaltenders a club may carry/.test(r21) &&
-    /the forward group may hold centers, left wings and right wings in any mix/.test(r21) &&
-    /the defense group may hold left and right defensemen in any mix/.test(r21) &&
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /the forward group may hold centers, left wings and right wings in any combination/.test(r21) &&
+    /the defense group may hold left and right defensemen in any combination/.test(r21) &&
     /the goaltending group holds only goaltenders/.test(r21));
   /* v3.40 split the two questions apart: what a club may CARRY (this rule, unchanged) and where it
      may DRESS him (the position lock, now a setting and lifted for Season 1). */
   A("...and composition is now distinguished from dressing",
-    /Where a club may dress each of those players is a separate question, governed by the position lock/.test(r21));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /Where a club may dress each of those players is governed by the position lock of the next paragraph\./.test(r21));
   A("the shelved full-format text still carries the seventeen-man, 2-goaltender shape (v2.41)",
     /up to three \(3\) training-camp players beyond its seventeen active spots/.test(r21f) &&
-    /two \(2\) goaltenders, the one position locked to its exact role/.test(r21f));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the aside on the goaltender
+       group went; the operative sentence that the listed position binds only in goal stays */
+    /and two \(2\) goaltenders\. A club short of left defensemen may carry an extra right defenseman, and a club short of centers an extra wing; the listed position binds only in goal\./.test(r21f) &&
+    !/the one position locked to its exact role/.test(r21f));
 }
 
 console.log("\n— every client roster count excludes training camp");
@@ -132,7 +138,7 @@ console.log("\n— training-camp salaries COUNT against the cap (Rule 2.5, commi
   }
   A("Rule 2.5 says a camp salary IS part of the payroll",
     /A training-camp player's salary forms part of that payroll, even though camp is carried outside the active roster\. A club that carries a player in camp bears that player's full salary against the cap from the moment they are placed there/.test(sec("2.5")));
-  A("Rule 2.1 agrees", /salary counts against the club's salary cap exactly as an active/.test(sec("2.1")));
+  A("Rule 2.1 agrees", /salary counts against the club's salary cap as an active player's does/.test(sec("2.1")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("...and camp still does not consume an active roster spot",
     /training-camp players in addition to its active roster/.test(sec("2.1")) && /Camp is not counted against the published composition\./.test(sec("2.1")));
 }
@@ -145,9 +151,9 @@ console.log("\n— the rulebook carries the cap ruling, and the reversal is on t
     /training-camp player's salary forms part of that payroll/.test(sec("2.5")));
   A("...and that it counts from placement, not from call-up",
     /from the moment they are placed there/.test(sec("2.5")) &&
-    /recalling the player to the active roster changes nothing about their cost/.test(sec("2.5")));
+    /calling the player up to the active roster does not change their cap hit/.test(sec("2.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("Rule 2.1 repeats it where camp is defined",
-    /salary counts against the club's salary cap exactly as an active player's does/.test(sec("2.1")));
+    /salary counts against the club's salary cap as an active player's does/.test(sec("2.1")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("no paragraph anywhere still claims the exemption",
     !rb.chapters.some((ch) => ch.sections.some((x) => {
       const t = x.paragraphs.join(" ");

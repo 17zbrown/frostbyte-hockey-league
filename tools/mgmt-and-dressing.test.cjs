@@ -20,7 +20,8 @@ console.log("— management salaries: Owner $0 / GM $3M / AGM $3M, everywhere");
   const r26 = sec("2.6");
   /* v2.62: Owner $0, GM $0, AGM $2,000,000 */
   A("Rule 2.6 puts the AGM at a flat $2,000,000", /Assistant General Manager \(and any additional tertiary management contract\) counts a flat \$2,000,000/.test(r26));
-  A("...with the Owner and GM at $0", /the Owner and the General Manager each count \$0 against the cap/.test(r26));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...with the Owner and GM at $0", /the Owner and the General Manager each count \$0 against the salary cap/.test(r26));
   A("...and no longer says the GM counts $0", !/the Owner and the General Manager count \$0/.test(r26));
   if (briefing) A("the owners' briefing agrees (Owner $0, GM $3M, AGM $3M)", /Owner counts \$0 against the cap, GM \$3M, AGM \$3M/.test(briefing));
   A("the Control Center defaults a new Owner salary to $0, not $3M", /s\.owner_salary==null\?0:s\.owner_salary/.test(live));
@@ -42,7 +43,8 @@ console.log("\n— new-season defaults match the real league shape");
 console.log("\n— the dressing rule is group-based");
 {
   const r21 = sec("2.1");
-  A("Rule 2.1 lets a player dress anywhere in his group", /Each club ices from an active roster shaped by position group/.test(r21));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("Rule 2.1 lets a player dress anywhere in his group", /Each club ices its lineup from an active roster organized by position group/.test(r21));
   /* v3.40 lifted the position lock and made it a season setting, so the group-dressing rule moved
      from "what is in force" to "what is in force WHEN THE LOCK IS ON", and now lives in Rule 5.2. */
   A("...the lock is a season setting now", /Whether that assignment governs where the player may be dressed is a season setting, the position lock/.test(r21));
@@ -52,7 +54,8 @@ console.log("\n— the dressing rule is group-based");
   A("...while the group rule survives for a season that turns the lock back on",
     /a rostered forward may be dressed at any forward position, a rostered defenseman at either defense position, a goaltender only in goal/.test(r52));
   A("...and the appearance limits were not touched by any of it",
-    /the appearance limits of this rule apply to that player unchanged/.test(r52) && /the appearance limits of Rule 5\.2 were not touched by that decision/.test(r21));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /the appearance limits of this rule apply to that player unchanged/.test(r52) && /the appearance limits of Rule 5\.2 were not changed by that decision/.test(r21));
   A("...and the old 'only at an assigned position' wording is gone (v4.15: in any pronoun)", !/only at (?:his|her|their|the player's|that player's|its) assigned position/.test(r21));
   A("the changelog records v2.26", rb.changelog.some((c) => c.version === "2.26" && /any position within their group/.test(c.summary)));
 }

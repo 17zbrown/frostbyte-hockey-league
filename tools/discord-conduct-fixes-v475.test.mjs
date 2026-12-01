@@ -211,15 +211,17 @@ const rb = ctx.CG.CONTENT.rulebook;
 for (const fmt of ["basic", "full"]) {
   const book = ctx.CG.rulebookForFormat(rb, fmt);
   const sec = (id) => (book.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === id) || { paragraphs: [] }).paragraphs.join(" ");
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A(fmt + ": Rule 7.7 tells the member, records where, lets an extension carry headings and a commissioner correct",
-    ["The member is told of the timeout and of these limits in the notice of the suspension (Rule 7.2).",
+    ["The member is notified of the timeout and of these limits in the notice of the suspension (Rule 7.2).",
      "Every ruling records whether the conduct took place in a league space or on the ice",
      "An extension of a running suspension under Rule 7.2 may record headings of this rule",
-     "A commissioner may correct where the conduct of a ruling took place"].every((t) => sec("7.7").includes(t)));
+     "A commissioner may correct a ruling's record of where the conduct took place"].every((t) => sec("7.7").includes(t)));
   A(fmt + ": Rule 1.1: only a commissioner moves a sign-up", sec("1.1").includes("A sign-up is made for one season, and only a commissioner may move it to another season or to another member."));
   A(fmt + ": Rule 2.6: an expelled member files nothing either", sec("2.6").includes("or while the member is expelled from the league (Rule 7.2), the member may not file"));
 }
-A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes("may correct where the conduct of a ruling took place"));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes("may correct a ruling's record of where the conduct took place"));
 const log = rb.changelog.find((e) => e.version === "4.75");
 A("the changelog has v4.75 (found by version), plain words, no dashes", log && log.dateIso === "2026-12-01" && log.items.some((i) => /Rules 1\.1, 2\.6 and 7\.7/.test(i))
   && [log.summary].concat(log.items).every((t) => !/—|–| - /.test(t)));

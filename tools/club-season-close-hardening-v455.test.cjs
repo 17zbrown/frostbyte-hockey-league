@@ -43,9 +43,10 @@ A("the sweep and the bot read season_over", /discord_links\?select=profile_id,ga
   A("Rule 0.9: front offices no longer continue between seasons", !/Clubs and their front offices continue/.test(book) &&
     /Clubs continue\. Every front-office seat ends with the club's season \(Rule 2\.6\)/.test(secs["0.9"].paragraphs[1]));
   A("Rule 0.2: Owners are appointed for the coming season, not renewed", !/to renew or appoint each club's Owner/.test(book) &&
-    ["paragraphs", "full"].every((k) => /to appoint each club's Owner for the coming season/.test((secs["0.2"][k] || [])[0] || "")));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    ["paragraphs", "full"].every((k) => /the league office appoints each club's Owner for the coming season/.test((secs["0.2"][k] || [])[0] || "")));
   A("Rule 2.6: a corrected result moves the clock, and a closed club can be reopened", ["paragraphs", "full"].every((k) =>
-    /A ruling that changes who lost a playoff series, or a playoff round drawn again, moves the clock to the club now out/.test(secs["2.6"][k][2])));
+    /A ruling that changes who lost a playoff series, or a playoff round drawn again, moves the clock to the club that is then out of the playoffs/.test(secs["2.6"][k][2])));
   const e = rb.changelog.find((c) => c.version === "4.55");
   A("changelog records 4.55, keys in order", !!e && Object.keys(e).join(",") === "version,dateIso,summary,items");
   A("no em dashes or spaced hyphens in 4.55 or the rule text", !!e && !/—|–| - /.test(JSON.stringify(e)) && !/—| - /.test(secs["0.9"].paragraphs[1] + secs["2.6"].paragraphs[2]));

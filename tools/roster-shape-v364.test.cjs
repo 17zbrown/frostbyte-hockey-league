@@ -34,7 +34,7 @@ const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.64");
 A("changelog records 3.64", !!e);
-A("2.1.1: 7/5/3 in force, and what an over club may do", /seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders, fifteen \(15\) in all/.test(secs["2.1"].paragraphs[0]) && /it may not add a player to a group it is over in/.test(secs["2.1"].paragraphs[0]));
+A("2.1.1: 7/5/3 in force, and what an over club may do", /seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders, fifteen \(15\) in all/.test(secs["2.1"].paragraphs[0]) && /it may not add a player to a group in which it exceeds the composition/.test(secs["2.1"].paragraphs[0]) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 A("no 'complete lines plus additional players' left in 2.1 or 10.1", !/complete lines/.test(secs["2.1"].paragraphs[0]) && !/complete lines plus additional players/.test(secs["10.1"].paragraphs[2]));
 A("no em dashes or spaced hyphens in the 3.64 entry", !/—| - /.test(JSON.stringify(e)));
 

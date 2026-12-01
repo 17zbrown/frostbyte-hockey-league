@@ -88,11 +88,13 @@ eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb
 const r14 = sec("1.4");
 A("Rule 1.4, both formats, three paragraphs", r14.title === "Requests and final decisions" && !r14.full && r14.paragraphs.length === 3);
 const t14 = r14.paragraphs.join(" ");
-A("...no decision without one", /No filing may be approved, denied, resolved, upheld, overturned or otherwise closed without one, and the site refuses a decision that carries none\./.test(t14));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("...no decision without one", /No filing may be approved, denied, resolved, upheld, overturned or otherwise closed without a final decision statement, and the site refuses a decision that carries none\./.test(t14));
 A("...the club's seats read theirs", /also shown to that club's Owner, General Manager and Assistant General Manager/.test(t14));
 A("...a complaint's statement keeps Rule 7.2's privacy", /shall not disclose a formal warning or the written grounds of a sanction/.test(t14));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("six rules point to it", ["2.3", "2.9", "5.2", "6.3", "7.1", "7.6"].every((k) => /\(Rule 1\.4\)/.test(sec(k).paragraphs.join(" ")))
-  && /Staff decide it with a final decision statement \(Rule 1\.4\)/.test((sec("2.9").full || []).join(" ")));
+  && /Staff decide the request with a final decision statement \(Rule 1\.4\)/.test((sec("2.9").full || []).join(" ")));
 for (const fmt of ["basic", "full"]) {
   const b = JSON.stringify(CG.rulebookForFormat(rb, fmt).chapters);
   A("the rendered " + fmt + " book has Rule 1.4 and its references", /Requests and final decisions/.test(b) && (b.match(/\(Rule 1\.4\)/g) || []).length >= 6);

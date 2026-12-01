@@ -42,12 +42,12 @@ const rb = CG.CONTENT.rulebook, sec = (id) => { const x = rb.chapters.flatMap((c
 /* v4.52: the same five places now state six, and none of them the thirty percent */
 const thirty = /thirty percent \(30%\) of (a club's|the season's) regular-season/;
 A("Rule 8.3 fixes the floor at six whatever the length", /\(the playoff eligibility floor\) is six \(6\)/.test(sec("8.3")) &&
-  /The figure holds whatever length a season is given/.test(sec("8.3")) && !thirty.test(sec("8.3")) && !/The commissioner shall determine, for each season, the number of regular-season games/.test(sec("8.3")));
+  /The figure applies regardless of the length of a season\./.test(sec("8.3")) && !thirty.test(sec("8.3")) && !/The commissioner shall determine, for each season, the number of regular-season games/.test(sec("8.3"))); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rules 0.1 and 10.1 still do not call it a season setting", /\(Rule 2\.8\) are season settings rather than fixed provisions/.test(sec("0.1")) && /is not a setting: it is six \(6\) regular-season games/.test(sec("0.1")) &&
   /The playoff eligibility floor is not a season setting: Rule 8\.3 fixes it at six \(6\) regular-season games/.test(sec("10.1")));
 A("Rule 0.8 and Rule 2.8 say what it is", /at least six \(6\) regular-season games, the playoff eligibility floor \(Rule 8\.3\)/.test(sec("0.8")) &&
   /the playoff eligibility floor of six \(6\) regular-season games that Rule 8\.3 sets/.test(sec("2.8")) && !thirty.test(sec("0.8")));
-A("Chapter S2.7 says six, not sixteen or seventeen", /the playoff eligibility floor of Rule 8\.3, six \(6\) regular-season games/.test(sec("S2.7")) && !/sixteen|seventeen/.test(sec("S2.7")));
+A("Chapter S2.7 says six, not sixteen or seventeen", /the playoff eligibility floor of Rule 8\.3: six \(6\) regular-season games/.test(sec("S2.7")) && !/sixteen|seventeen/.test(sec("S2.7"))); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 const cl = rb.changelog.find((c) => c.version === "4.01");
 A("changelog 4.01 is in the book", !!cl);
 A("no em dash in what v4.01 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql));

@@ -16,11 +16,14 @@ const p21 = sec["2.1"].paragraphs.join(" "), p24 = sec["2.4"].paragraphs.join(" 
 console.log("— the rulebook says it");
 A("Rule 2.1 states squad changes are unlimited in number", /move a player between the active roster and training camp without limit, in either direction/.test(p21));
 /* v3.40 added the ONE restriction: a weekly window, not a count. "at any time" had to go. */
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("...but not at any time: the weekly freeze is the one restriction",
-  /the roster freezes each week from Wednesday at 7:30 PM Eastern Time/.test(p21) &&
-  /until midnight Eastern at the end of Friday, and no player may be called up or sent down in that window/.test(p21));
+  /They are restricted only by the weekly roster freeze, which runs from Wednesday at 7:30 PM Eastern Time/.test(p21) &&
+  /until midnight Eastern Time at the end of Friday, and no player may be called up or sent down in that window/.test(p21));
 /* v3.72: trades stay open through the freeze, so the reason is the call-up/send-down stop, not a fixed roster */
-A("...with the reason stated", /so a club's roster may change during the week by those means, but never by its own call-up or send-down/.test(p21));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the explanatory tail ("so a club's roster may
+   change during the week by those means, but never by its own call-up or send-down") was removed; the operative sentence stays */
+A("...and trades and signings of waived players stay open through it", /Trades and the signing of waived players stay open during the freeze until the movement deadline \(Rules 2\.2, 2\.3 and 2\.4\)\./.test(p21) && !/but never by its own call-up or send-down/.test(p21));
 A("...and a league-office door for a club that cannot ice a lineup",
   /* v3.76: the freeze binds the club's management; a commissioner moves players at any time */ /The freeze binds the club's own management only: a commissioner may move a player between any club's active roster and its training camp at any time, the window included/.test(p21));
 A("...and no longer caps them at three", !/three \(3\) times/.test(p21) && !/swap cap/.test(p21));

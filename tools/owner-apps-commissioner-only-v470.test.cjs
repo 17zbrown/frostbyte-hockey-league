@@ -40,7 +40,7 @@ const book = K.rulebookForFormat(rb, "basic");
 const sec = (id) => [].concat(...book.chapters.map((c) => c.sections || [])).find((x) => x.id === id) || { paragraphs: [] };
 const p26 = sec("2.6").paragraphs[0] || "", p22 = sec("S2.2").paragraphs[1] || "";
 A("Rule 2.6: the vote decides staff, GM and AGM applications, by the same majority", p26.includes("A staff, General Manager or Assistant General Manager application is decided by a vote of every member of league staff and every commissioner, each vote counting the same;")
-  && p26.includes("The application is approved once more than half of all of them approve it, and denied once that can no longer happen. Only a commissioner decides one alone."));
+  && p26.includes("The application is approved once more than half of all of them approve it, and is denied once approval by more than half is no longer possible. Only a commissioner decides such an application alone.")); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 2.6: only a commissioner decides an owner application, and the votes on it are advice", p26.includes("An owner application is decided only by a commissioner: league staff and the commissioners may vote on it, and their votes advise the commissioners but neither approve nor deny it.")
   && p26.includes("An owner application approved for a franchise the league does not yet field founds no club until a commissioner gives the go-ahead (paragraph 4 of this rule)."));
 A("Rule 2.6: the stale sentence (an owner application decided by the vote) is gone", !/An owner, staff, General Manager or Assistant General Manager application is decided by a vote/.test(JSON.stringify(book)) && !/An owner application so approved/.test(p26));

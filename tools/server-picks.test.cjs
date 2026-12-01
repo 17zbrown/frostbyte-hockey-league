@@ -153,8 +153,10 @@ console.log("\n— the rulebook carries the procedure it is cited for");
   A("4.2 says a player's suggestion is advisory", /Those answers are advisory/.test(body));
   A("10.1 defines the standard server", /Standard server/.test(s101.paragraphs.join(" ")));
   A("10.1 defines the veto", /the one server the Away club declares it/.test(s101.paragraphs.join(" ")));
-  A("4.2 records the notice the office owes each club", /the league office posts each club, in its own club room, a single notice/.test(body));
-  A("...and that none of it goes out early", /Nothing of that notice is sent before the night\s+locks/.test(body.replace(/\s+/g, " ")) || /Nothing of that notice is sent before the night locks/.test(body));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the moment is named as the picks freeze
+     (the same moment the codes are released), and the "because until then" explanation was removed */
+  A("4.2 records the notice the office owes each club", /When the picks freeze, the league office posts in each club's own club room a single notice setting out every game that club plays that night/.test(body));
+  A("...and that none of it goes out early", /No part of that notice is sent before the picks freeze\./.test(body) && !/because until then the codes are not released/.test(body));
 }
 
 console.log("\n" + (fail ? "FAIL " + fail + " of " + n : "PASS " + n));

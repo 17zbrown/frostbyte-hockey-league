@@ -32,7 +32,8 @@ A("the office sees when the edit was used", /fields \+= row\("Edited", a\.edited
 console.log("\n3. Rule 2.6 and the changelog");
 global.window = global; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, p3 = (([].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "2.6") || {}).paragraphs || [])[3] || "";
-A("Rule 2.6 [4]: one edit while applications are open; a withdrawal is not an edit", /An applicant may edit a submitted owner application once while applications are open; withdrawing it is not an edit, and after the one edit only the league office may change it\./.test(p3) && /^An owner application is made for one season, and only a member signed up to play in that season may make one;/.test(p3) && /the award admits it as a new club/.test(p3));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 2.6 [4]: one edit while applications are open; a withdrawal is not an edit", /An applicant may edit a submitted owner application once while applications are open; withdrawing it is not an edit, and after the one edit only the league office may change it\./.test(p3) && /^An owner application is made for one season, and only a member signed up to play in that season may make one;/.test(p3) && /the award admits the franchise as a new club/.test(p3));
 const e = rb.changelog.find((c) => c.version === "4.20") || {};
 A("the changelog has its 4.20 entry, right before 4.19", e.version === "4.20" && (rb.changelog[rb.changelog.indexOf(e) + 1] || {}).version === "4.19");
 A("...with no em dash or gendered pronoun", !/[—–]/.test(JSON.stringify(e)) && !/\b(he|his|him|she|her)\b/i.test(JSON.stringify(e)) && (e.items || []).some((i) => /may change it once while applications are open/.test(i)));

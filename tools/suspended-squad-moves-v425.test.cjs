@@ -80,12 +80,14 @@ eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb
 /* the chapters only: older changelog entries (v3.85, v4.18) describe the lock as it stood then, and history stays */
 const book = (fmt) => JSON.stringify(CG.rulebookForFormat(rb, fmt).chapters);
 const r72 = sec("7.2").paragraphs.join(" "), r21 = sec("2.1").paragraphs.join(" "), r22 = sec("2.2").paragraphs.join(" ");
-A("7.2: no lock in place; moved and traded like any other player", /The suspension does not hold the player in place on the roster: the player's club may move the player between its active roster and its training camp under Rule 2\.1, and may trade the player under Rule 2\.3, like any other player, and any club may trade for a suspended player\./.test(r72));
-A("7.2: the club may not waive; a commissioner may (v4.27)", /The club may not waive a suspended player until the suspension is served; a commissioner may, as a commissioner may move, remove or edit any player at any time \(Rule 2\.6\)\./.test(r72));
-A("7.2: the suspension still travels, and a season-long one still removes", /serves the rest of the suspension on that club's games\./.test(r72) && /expelled, does not stay on the roster but is removed:/.test(r72));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("7.2: no lock in place; moved and traded like any other player", !/does not hold the player in place/.test(r72) && /While the suspension runs, the player's club may move the player between its active roster and its training camp under Rule 2\.1, and may trade the player under Rule 2\.3, like any other player, and any club may trade for a suspended player\./.test(r72));
+A("7.2: the club may not waive; a commissioner may (v4.27)", /The club may not waive a suspended player until the suspension is served; a commissioner may waive the player, as a commissioner may move, remove or edit any player at any time \(Rule 2\.6\)\./.test(r72));
+A("7.2: the suspension still travels, and a season-long one still removes", /The suspension follows the player, who joins the new club by the placement rule of Rule 2\.1 and serves the rest of the suspension on that club's games\./.test(r72) && /expelled, is removed from their club's roster and from any front-office seat they hold;/.test(r72));
 A("7.2: the scheduling bar stands", /A suspended player may not be scheduled on a lineup or a line, dress, appear in a league lobby/.test(r72));
 A("2.1 says it", /A suspended player may be called up, sent down and traded like any other player, but may not be waived by their club until their suspension is served \(Rule 7\.2\)\./.test(r21));
-A("2.2 carves the waiver out", /A club may waive a player at any time, whether or not the player has played \(Rule 2\.4\), save a player whose suspension is running, who may not be waived until it is served \(Rule 7\.2\)\./.test(r22));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("2.2 carves the waiver out", /A club may waive a player at any time, whether or not the player has played \(Rule 2\.4\), except a player whose suspension is running, who may not be waived until it is served \(Rule 7\.2\)\./.test(r22));
 A("2.6 in both formats: the office exception is gone and the bar named", [sec("2.6").paragraphs[6], sec("2.6").full[6]].every((p) => /a commissioner may, for example, waive a suspended player, whom the club itself may not waive \(Rule 7\.2\)\./.test(p) && !/may also move a suspended player/.test(p)));
 for (const fmt of ["basic", "full"]) {
   const b = book(fmt);

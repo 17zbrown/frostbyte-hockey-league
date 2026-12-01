@@ -67,8 +67,9 @@ A("the casework reminder skips owner applications that cannot be decided yet",
 console.log("— the rulebook and changelog");
 global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, r24 = rb.chapters.flatMap((c) => c.sections || []).find((x) => x.id === "2.4");
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 2.4 says the deadline is fixed when it passes, in both formats",
-  [r24.paragraphs[0], r24.full[0]].every((p) => /The deadline is fixed at the moment it passes: rescheduling a game afterwards neither moves it nor reopens movement\./.test(p)));
+  [r24.paragraphs[0], r24.full[0]].every((p) => /The deadline is fixed at the moment it passes: rescheduling a game afterward neither moves it nor reopens movement\./.test(p)));
 const cl = rb.changelog.find((c) => c.version === "3.98");
 A("changelog 3.98 is in the book", !!cl && cl.items.length >= 8);
 A("no em dash in what v3.98 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql) &&

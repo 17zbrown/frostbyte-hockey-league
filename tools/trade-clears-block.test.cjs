@@ -59,10 +59,11 @@ console.log("\n— the rule");
 {
   A("2.3 says a listing ends when the player leaves",
     /A listing ends the moment the player leaves the club, by trade or by any other means/.test(r23[4]));
-  A("...with the reasoning in the book too",
-    /it is one club's statement that it will hear offers on its own player/.test(r23[4]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...and binds neither club afterward (the reasoning aside is gone, the rule stays)",
+    /by trade or by any other means, and neither the club that made it nor the club that receives the player is bound by it afterward\./.test(r23[4]) && !/it is one club's statement/.test(r23[4]));
   A("...and what an acquiring club must do instead",
-    /A club that wants a player it has acquired on the block lists the player itself/.test(r23[4]));
+    /A club that wants a player it has acquired to appear on the trade block lists the player itself\./.test(r23[4]));
   A("the rest of the trade-block paragraph survived", /A club may list any of its players on the league's trade block/.test(r23[4]));
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.43"));
 }

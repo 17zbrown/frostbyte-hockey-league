@@ -219,7 +219,7 @@ console.log("\n— the record, the rulebook and the changelog");
   const r61 = sec("6.1").paragraphs.join(" ");
   A("Rule 6.1: every line is credited to the club played for; profile main page = season, Honors and history = by club",
     /Every line is credited to the club the player played that game for\./.test(r61) && /the Honors and history tab of that profile divides it by club/.test(r61) &&
-    /Eligibility \(Rules 2\.4 and 8\.3\) and the statistical titles \(Rule 9\.2\) count a player's games at every club, and the weekly limits \(Rule 5\.2\) count every club's games in that week\./.test(r61) &&
+    /Eligibility \(Rules 2\.4 and 8\.3\) and the statistical titles \(Rule 9\.2\) count a player's games at every club, and the weekly limits \(Rule 5\.2\) count the player's games at every club in that week\./.test(r61) && /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     /its players to watch for a game are drawn from its current roster by their games for that club/.test(r61) && /a Player of the Week to the club of the winner's last game that week/.test(r61));
   A("...and the playoff paragraph of v4.09 is still there", /Playoff games are part of the official record and are kept apart from the regular season\./.test(r61));
   const e413 = rb.changelog.find((c) => c.version === "4.13");

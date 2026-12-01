@@ -61,7 +61,8 @@ A("4.2.3: the position check only where the lock is in force", /Where the positi
 A("4.3.2: the early restart", /within the first ten \(10\) minutes of the first period, the game is not resumed/.test(secs["4.3"].paragraphs[1]));
 /* v4.50: the sixty-minute test is the import's; staff filing by hand publish a decided score at any clock */
 A("4.3.3: published only at a full, decided game", /The league's import publishes a game as a result only once its sittings together make a full game of sixty \(60\) minutes of game clock with a decided score/.test(secs["4.3"].paragraphs[2]));
-A("4.3.6: the overtime drop", /A disconnection in overtime is dealt with the same way/.test(secs["4.3"].paragraphs[5]));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("4.3.6: the overtime drop", /A disconnection in overtime is dealt with in the same way as a disconnection early in the third period:/.test(secs["4.3"].paragraphs[5]));
 A("4.3.9: a commissioner reverses", /a commissioner reverses the ruling/.test(secs["4.3"].paragraphs[8]) && !/the officials reverse the ruling/.test(secs["4.3"].paragraphs[8]));
 A("4.5: restart from the beginning, stats removed", /restarted from the beginning, the statistics of the stopped sitting are removed/.test(secs["4.5"].paragraphs[0]) && /re-file the game from the restarted sitting alone/.test(secs["4.5"].paragraphs[4]));
 A("8.3.2: held in the playoffs too", /A playoff game split by a disconnection is held/.test(secs["8.3"].paragraphs[1]));

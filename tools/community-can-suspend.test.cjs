@@ -104,8 +104,9 @@ console.log("\n— the rulebook");
   /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
   A("...and the heavier sanctions go to a vote of staff and commissioners",
     /shall be decided by a vote of the league staff and the commissioners/.test(s7["7.2"][0]) && /is imposed only by a commissioner\./.test(s7["7.2"][0]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("7.2 says the member is told when it is imposed (now paragraph 6)",
-    /A member is told of a sanction at the moment it is imposed, on the site and, where the member has linked their Discord account, by direct message/.test(s7["7.2"][5]));
+    /A member is notified of a sanction at the moment it is imposed, on the site and, where the member has linked their Discord account, by direct message/.test(s7["7.2"][5]));
   A("...and that the appeal clock runs from that notice",
     /The appeal window of Rule 7\.6 runs from that notice/.test(s7["7.2"][5]));
   A("7.6 still gives 48 hours", /forty-eight \(48\) hours/.test(s7["7.6"][0]));

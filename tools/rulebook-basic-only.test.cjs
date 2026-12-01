@@ -33,13 +33,13 @@ console.log("\n— six places the book was FALSE, not merely out of format");
 
   A("0.5 no longer says the office drafts off a club's board when its clock expires",
     !/the league office selects the highest-ranked available player on that club's own board/.test(sec("0.5"))
-    && /Nobody drafts for a club/.test(sec("0.5")) && /the selection is skipped/.test(sec("0.5")));
+    && /No one drafts on behalf of a club\./.test(sec("0.5")) && /the selection is skipped/.test(sec("0.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("...and 2.8 agrees", /the selection is skipped and goes empty: no player is selected on the club's behalf/.test(sec("2.8")));
 
   A("0.6 no longer denies the first placement pass, which fills an ACTIVE roster",
     !/The active roster remains the players the club drafted and its management\./.test(sec("0.6"))
-    && /onto its active roster rather than into its camp/.test(sec("0.6")));
-  A("...and 2.8 describes that pass", /onto its active roster at the league minimum salary/.test(sec("2.8")));
+    && /in that pass the player is placed on the club's active roster rather than in its training camp/.test(sec("0.6")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+  A("...and 2.8 describes that pass", /and placed on its active roster at the league minimum salary\./.test(sec("2.8")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 
   A("1.1 no longer sends a registration to a free agent pool the basic format does not have",
     !/assigned them to a club or to the free agent pool/.test(sec("1.1")));
@@ -120,7 +120,7 @@ console.log("\n— the forfeit ruling reached the shelved text too");
   A("...and carries the current one", /Ice time is the test/.test((find("5.2").full || []).join(" ")));
   A("the in-force 5.2 does too", /Ice time is the test/.test(sec("5.2")));
   A("Chapter 0 answers the question a member actually asks",
-    /counts toward no player's weekly six on either club/.test(sec("0.7")));
+    /a forfeit in which no player took the ice counts toward no player's weekly limit of six games on either club \(Rule 5\.2\)\./.test(sec("0.7")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 }
 
 console.log("\n— nothing in force names a shelved institution as if it existed");

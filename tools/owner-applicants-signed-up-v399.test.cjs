@@ -47,7 +47,8 @@ const rb = CG.CONTENT.rulebook, secs = rb.chapters.flatMap((c) => c.sections || 
 const r26 = secs.find((x) => x.id === "2.6"), s22 = secs.find((x) => x.id === "S2.2");
 A("Rule 2.6 says only a signed-up member applies, in both formats",
   [r26.paragraphs[3], r26.full[3]].every((p) => /^An owner application is made for one season, and only a member signed up to play in that season may make one;/.test(p)));
-A("Chapter S2.2 says Season 1 players sign up for Season 2 like anyone else", /a player still playing out Season 1 signs up for Season 2 like anyone else/.test(s22.paragraphs[0]));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Chapter S2.2 says Season 1 players sign up for Season 2 like anyone else", /A player still playing out Season 1 signs up for Season 2 like any other member, and doing so does not affect their Season 1 club\./.test(s22.paragraphs[0]) && !/The seasons do not overlap/.test(s22.paragraphs[0]));
 const cl = rb.changelog.find((c) => c.version === "3.99");
 A("changelog 3.99 is in the book", !!cl && cl.items.length === 5);
 A("no em dash in what v3.99 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql));

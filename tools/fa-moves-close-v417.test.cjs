@@ -105,14 +105,18 @@ console.log("\n3. Rule 2.4, the rendered book and the changelog");
 global.window = global; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "2.4");
 const p3 = sec.paragraphs[3] || "";
-A("the extension covers trades and the trade block only", /extended the movement deadline for Season 1 to 11:59 PM Eastern Time on Sunday, 18 October 2026, for trades and the trade block only\./.test(p3) && !/club-initiated signings, trades and releases and for the trade block/.test(p3));
-A("signings and releases closed at the original deadline, with the Rule 2.4 replacement exception", /Signings and releases were not extended either: they closed at the same moment, and no club may sign or waive a player for Season 1 after it, except that a club whose rostered player's sign-up is removed after the original deadline may sign one free agent to replace that player under this Rule, before or after the extended deadline\./.test(p3));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("the extension covers trades and the trade block only", /extended the movement deadline for Season 1 to 11:59 PM Eastern Time on Sunday, October 18, 2026, for trades and the trade block only\./.test(p3) && !/club-initiated signings, trades and releases and for the trade block/.test(p3));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("signings and releases closed at the original deadline, with the Rule 2.4 replacement exception", /Signings and releases were not extended either: they closed at the same moment, and no club may sign or waive a player for Season 1 after it, except that a club whose rostered player's sign-up is removed after the original deadline may sign one free agent to replace that player under this rule, before or after the extended deadline\./.test(p3));
 A("a trade places an arrival in camp and is refused past the roster and camp limits", /a player acquired by trade for whom the active roster or the player's position group has no place joins the training camp, and a trade that would leave either club with more players than its active roster and training camp can hold shall not be completed \(Rule 2\.1\)\./.test(p3));
 A("the cancelled offers stay cancelled", /A trade offer that closed at the original deadline remains closed and may be made again until the extended deadline/.test(p3));
-A("the Friday trades' reversal is on record", /every trade completed on Friday, 16 October 2026, the day of the original deadline, was reversed on 17 October 2026, and its players returned to the clubs that traded them/.test(p3));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("the Friday trades' reversal is on record", /every trade completed on Friday, October 16, 2026, the day of the original deadline, was reversed on October 17, 2026, and its players returned to the clubs that traded them/.test(p3));
 A("no lapse sentence, no em dash, no gendered pronoun", !/lapses at the extended deadline/.test(p3) && !/[—–]/.test(p3) && !/\b(he|his|him|she|her)\b/i.test(p3));
 const s22 = [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "S2.2") || { paragraphs: [] };
-A("Season 2's text says registration opened at Season 1's original deadline", /Registration for Season 2 and owner applications opened at Season 1's original movement deadline, midnight Eastern Time at the end of Friday, 16 October 2026, and remain open \(Rule 2\.4\)\./.test(s22.paragraphs[0] || ""));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Season 2's text says registration opened at Season 1's original deadline", /Registration for Season 2 and owner applications opened at Season 1's original movement deadline, midnight Eastern Time at the end of Friday, October 16, 2026, and remain open \(Rule 2\.4\)\./.test(s22.paragraphs[0] || ""));
 {
   const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForFormat = function");
   const K = {}; new Function("CG", pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)))(K);

@@ -120,8 +120,8 @@ console.log("— the rulebook says the same thing");
   A("Rule 2.5 states the $250,000 lattice", /multiple of \$250,000/.test(sec("2.5")));
   A("...and still states the $750,000 minimum", /league minimum salary is \$750,000/.test(sec("2.5")));
   A("...and says an off-lattice figure is refused, not rounded",
-    /refused where it is entered rather than rounded/.test(sec("2.5")));
-  A("Rule 2.8 pays by round, not by pick", /A drafted player is paid according to the round of their selection and not their position within it/.test(sec("2.8")));
+    /A figure that is neither the league minimum salary nor a multiple of \$250,000 above it is refused where it is entered and is not rounded\./.test(sec("2.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+  A("Rule 2.8 pays by round, not by pick", /A drafted player is paid according to the round of their selection and not the place of that selection within the round\./.test(sec("2.8")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   {
     /* basic: the round count is a season setting (v2.50), so the pay table is stated as a
        formula on the minimum and increment rather than fifteen figures spelled out by hand.
@@ -146,7 +146,7 @@ console.log("— the rulebook says the same thing");
       missingFull.length === 0, "wrong or missing: " + missingFull.join(", "));
   }
   A("...states the scale follows the round count rather than assuming ten (full)",
-    /set by the number of rounds the commissioner calls/.test(secFull("2.8")));
+    /The scale therefore depends on the number of rounds the commissioner sets for that season\./.test(secFull("2.8")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("...and says a replacement placement for an unused pick is not a selection and pays the minimum (v2.70)",
     /for a selection it never used is not a selection and is paid the league minimum/.test(sec("2.8")));
   A("...states every pick in a round costs the same",

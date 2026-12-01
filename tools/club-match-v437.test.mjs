@@ -411,7 +411,9 @@ console.log("\n# the changelog");
   A("...house style: no dashes as punctuation", !/[–—]| - /.test(txt));
   A("...and it names the rule it changed", /Rule 4\.6 now says that once a sitting of the fixture has been filed or is held, only a commissioner may change or withdraw its substitution/.test(txt) && !/No rule changed/.test(txt));
   const r46 = JSON.parse(line.slice(line.indexOf("{"), line.lastIndexOf("}") + 1)).rulebook.chapters.flatMap((c) => c.sections).find((x) => x.id === "4.6");
-  A("Rule 4.6: after a sitting is filed or held, only a commissioner changes or withdraws the substitution (the database's line)", /Once a sitting of that fixture has been filed, or is held under Rule 4\.3, only a commissioner may change or withdraw the substitution, because which club a box score belonged to is then a ruling\./.test(r46.paragraphs[1]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("Rule 4.6: after a sitting is filed or held, only a commissioner changes or withdraws the substitution (the database's line)", /Once a sitting of that fixture has been filed, or is held under Rule 4\.3, only a commissioner may change or withdraw the substitution\./.test(r46.paragraphs[1])
+    && !/because which club a box score belonged to is then a ruling/.test(r46.paragraphs[1]));
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

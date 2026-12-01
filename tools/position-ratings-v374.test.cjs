@@ -55,7 +55,7 @@ rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const p61 = secs["6.1"].paragraphs[1], e = rb.changelog.find((c) => c.version === "3.74");
 A("6.1.2: rated separately at each position, from the games there", /A player is rated separately at each position they play \(center, wing, defense and goal\), and each rating is drawn only from the games the player played there/.test(p61));
 A("...held until the sixth game at that position", /held toward the middle until a player's sixth league game at that position/.test(p61));
-A("...the overall is the signed-up position's; the profile shows the others", /The rating shown as a player's overall throughout the site is the one at the position the player declared at sign-up/.test(p61));
+A("...the overall is the signed-up position's; the profile shows the others", /The rating shown as a player's overall rating throughout the site is the rating at the position the player declared at sign-up/.test(p61)); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("...and these are not the roster groups of Rule 2.1", /These rating positions are not the position groups of Rule 2\.1/.test(p61));
 A("changelog records 3.74", !!e && e.dateIso === "2026-09-29");
 A("no em dashes or spaced hyphens in the 3.74 entry", !/—| - /.test(JSON.stringify(e)));

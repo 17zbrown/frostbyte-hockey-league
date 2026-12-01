@@ -73,7 +73,8 @@ const sec = (id) => (rb.chapters.flatMap((c) => c.sections || []).find((s) => s.
 A("S2.3: ten rounds, the Owner and GM before the draft, the AGM after it (v4.58, superseding v4.52's nine)", /^The draft is ten \(10\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: .*so that the Owner, the General Manager and the club's ten \(10\) selections make up its twelve \(12\) players \(Rule S2\.4\)\. An Owner may nominate their Assistant General Manager only after the draft is complete/.test(sec("S2.3")), sec("S2.3"));
 A("S2.4: twelve for the whole of Season 2, the minimums 3/2/1 (v4.58)", /^A club's roster limit is twelve \(12\) players for the whole of Season 2, from the draft through the end of the playoffs\./.test(sec("S2.4")) &&
   /at least three \(3\) forwards, two \(2\) defensemen and one \(1\) goaltender/.test(sec("S2.4")));
-A("S2.7: six games, prorated", /the playoff eligibility floor of Rule 8\.3, six \(6\) regular-season games, prorated for a player first placed after opening night/.test(sec("S2.7")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("S2.7: six games, prorated", /the playoff eligibility floor of Rule 8\.3: six \(6\) regular-season games, prorated for a player first placed after opening night/.test(sec("S2.7")));
 A("8.3: six, why, and the rounding worked on six", /\(the playoff eligibility floor\) is six \(6\), the number of league games at a position after which a player's rating is no longer held toward the middle \(Rule 6\.1\)/.test(sec("8.3")) &&
   /forty-five \(45\) of the club's fifty-four \(54\) games left needs five \(5\)/.test(sec("8.3")) && /For Season 1 the commissioner set the floor at fourteen \(14\) games in place of that figure/.test(sec("8.3")));
 A("...and 6 x 45 / 54 is 5", 6 * 45 / 54 === 5);

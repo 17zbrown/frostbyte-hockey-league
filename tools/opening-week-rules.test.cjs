@@ -24,11 +24,14 @@ console.log("\n— 1. position locks are lifted, as a setting");
   A("...records that it is off for Season 1, with the date",
     /The lock is not in force for Season 1; it was lifted by announcement of the league office on September 26, 2026/.test(sec("2.1")));
   A("...and that the appearance limits survived it",
-    /the appearance limits of Rule 5\.2 were not touched by that decision/.test(sec("2.1")));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /the appearance limits of Rule 5\.2 were not changed by that decision/.test(sec("2.1")));
   A("composition is now a separate question from dressing",
-    /Where a club may dress each of those players is a separate question, governed by the position lock/.test(sec("2.1")));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /Where a club may dress each of those players is governed by the position lock of the next paragraph\./.test(sec("2.1")));
   A("5.2 conditions the group rule on the lock",
-    /Where the position lock is in force \(Rule 2\.1\) position assignment operates by group/.test(sec("5.2")));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /Where the position lock is in force \(Rule 2\.1\), position assignment operates by group/.test(sec("5.2")));
   A("...and says the caps apply unchanged when it is off",
     /the appearance limits of this rule apply to that player unchanged/.test(sec("5.2")));
   A("5.3 only reports an out-of-group box score while the lock is on",
@@ -59,7 +62,8 @@ console.log("\n— 2. a trade no longer waits on three games; a waiver still doe
   A("...and records both liftings and their order", /the trade first and the waiver the same day/.test(sec("2.4")));
   A("...while keeping the setting for a later season", /Minimum service remains a season setting/.test(sec("2.4")) && /The figure in force for the current season is zero/.test(sec("2.4")));
   A("10.1 redefines minimum service (v3.41: a setting at zero)",
-    /it is a season setting and the figure in force is zero, so it restricts nothing at present/.test(sec("10.1")));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /it is a season setting and the figure in force is zero\./.test(sec("10.1")) && !/so it restricts nothing at present/.test(sec("10.1")));
   A("the record names all four callers and which two went",
     /accept_trade/.test(flat) && /guard_trade_insert/.test(flat) && /waive_player/.test(flat));
   A("...and why accept_trade was edited by text replace", /rather than by re-typing a hundred lines/.test(flat));
@@ -72,11 +76,13 @@ console.log("\n— 3. the weekly roster freeze");
   A("...covering Thursday and Friday whole", /dow==="Thu" \|\| dow==="Fri"/.test(live));
   A("the roster buttons go dead in the window", /var fz = CG\.rosterFreeze \? CG\.rosterFreeze\(\) : \{ on:false \};/.test(hub) && /frozen<\/span>/.test(hub));
   A("...for both directions, from the one button", /\(p\.squad==="tc" \? "Call up" : "To camp"\)\+'<\/button>'\+/.test(hub));
-  A("2.1 carries the freeze", /the roster freezes each week from Wednesday at 7:30 PM Eastern Time/.test(sec("2.1")));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("2.1 carries the freeze", /They are restricted only by the weekly roster freeze, which runs from Wednesday at 7:30 PM Eastern Time/.test(sec("2.1")));
   A("...naming the availability hour it starts at", /the hour availability is due under Rule 5\.1/.test(sec("2.1")));
   /* v3.72: trades stay open through the freeze, so "the roster a club held when the week's first puck dropped"
      stopped being true; the reason is now that the freeze stops call-ups and send-downs, not trades. */
-  A("...with the reason", /so a club's roster may change during the week by those means, but never by its own call-up or send-down/.test(sec("2.1")));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...with trades and signings left open while call-ups and send-downs stop", /no player may be called up or sent down in that window\. Trades and the signing of waived players stay open during the freeze until the movement deadline \(Rules 2\.2, 2\.3 and 2\.4\)\./.test(sec("2.1")) && !/but never by its own call-up or send-down/.test(sec("2.1")));
   A("...and the league-office door", /* v3.76: the freeze binds the club's management; a commissioner moves players at any time */ /The freeze binds the club's own management only: a commissioner may move a player between any club's active roster and its training camp at any time, the window included/.test(sec("2.1")));
   A("the record puts it on the trigger, not the two doors",
     /enforced on the TRIGGER, guard_squad_move, and not on set_roster_squad and swap_roster_squad/.test(flat));

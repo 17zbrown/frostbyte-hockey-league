@@ -75,7 +75,7 @@ console.log("\n— Rule 3.3 and the changelog, as published");
   const rb = CG.CONTENT.rulebook;
   const r33 = rb.chapters.find((c) => c.num === 3).sections.find((s) => s.id === "3.3");
   A("Rule 3.3: a moved game is played on top of that week's schedule and never displaces another",
-    /A game moved into another week is played on top of that week's schedule: it never replaces or removes any of the clubs' other games, and each club still plays every game on its schedule\./.test(r33.paragraphs[0]));
+    /A game moved into another week is played in addition to that week's schedule: it never replaces or removes any of the clubs' other games\./.test(r33.paragraphs[0])); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...in both formats (3.3 has no separate full text)", !r33.full);
   A("the changelog has its 4.07 entry", rb.changelog.some((c) => c.version === "4.07"));
 }

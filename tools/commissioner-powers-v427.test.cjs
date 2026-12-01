@@ -35,8 +35,9 @@ global.window = global; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = (id) => [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === id) || { paragraphs: [] };
 eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb, fmt\)\{[\s\S]*?\n\};/)[0]);
 const r72 = sec("7.2").paragraphs.join(" "), r21 = sec("2.1").paragraphs.join(" ");
-A("7.2: the club may not waive; a commissioner may", /The club may not waive a suspended player until the suspension is served; a commissioner may, as a commissioner may move, remove or edit any player at any time \(Rule 2\.6\)\./.test(r72) && !/binds the league office as it binds the club/.test(r72));
-A("2.6, both formats: the principle and the example", [sec("2.6").paragraphs[6], sec("2.6").full[6]].every((p) => /A commissioner may move, remove or edit any player at any time and holds, in a club's Team HQ, every power the club's own management holds and more: a commissioner may, for example, waive a suspended player, whom the club itself may not waive \(Rule 7\.2\)\./.test(p) && !/Neither the club nor the league office may waive/.test(p)));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("7.2: the club may not waive; a commissioner may", /The club may not waive a suspended player until the suspension is served; a commissioner may waive the player, as a commissioner may move, remove or edit any player at any time \(Rule 2\.6\)\./.test(r72) && !/binds the league office as it binds the club/.test(r72));
+A("2.6, both formats: the principle and the example", [sec("2.6").paragraphs[6], sec("2.6").full[6]].every((p) => /A commissioner may move, remove or edit any player at any time and holds, in a club's Team HQ, every power the club's own management holds, and further powers: a commissioner may, for example, waive a suspended player, whom the club itself may not waive \(Rule 7\.2\)\./.test(p) && !/Neither the club nor the league office may waive/.test(p)));
 A("2.1: by their club", /but may not be waived by their club until their suspension is served \(Rule 7\.2\)\./.test(r21));
 for (const fmt of ["basic", "full"]) {
   const b = JSON.stringify(CG.rulebookForFormat(rb, fmt).chapters);

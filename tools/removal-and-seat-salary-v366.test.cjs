@@ -31,7 +31,7 @@ rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.66");
 A("changelog records 3.66", !!e);
 A("2.5.4: an office removal is a free agent", /A player the league office removes from a club's roster is a free agent on the same terms as a waived player/.test(secs["2.5"].paragraphs[3]));
-A("2.6.3: the old salary comes back when higher", /has that salary back when the seat ends, if it is higher than the seat's figure/.test(secs["2.6"].paragraphs[2]));
+A("2.6.3: the old salary comes back when higher", /has that salary restored when the seat ends, if it is higher than the seat's figure/.test(secs["2.6"].paragraphs[2])); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("no em dashes or spaced hyphens in the 3.66 entry", !/—| - /.test(JSON.stringify(e)));
 
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

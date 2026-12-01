@@ -193,7 +193,8 @@ A("9.2: it closes when owner applications for the following season close, citing
   && /owner applications close Saturday, November 28, 2026 at 11:59 PM/.test(JSON.stringify(ctx.CG.CONTENT.rulebook)));
 A("9.2 keeps no second copy of the date S2.1 publishes", !/28 November 2026/.test(p92));
 A("9.2: the league office then decides and announces each award, to the eligible player with the most votes", p92.includes("At that moment the league office decides and announces each award: the award goes to the playoff-eligible player with the most votes."));
-A("9.2: a tie, or no eligible vote, waits for a commissioner, who decides nothing else", p92.includes("A tie among the leaders, or an award with no vote for a playoff-eligible player, waits for a commissioner, and a commissioner decides only such an award."));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("9.2: a tie, or no eligible vote, is decided by a commissioner, who decides nothing else", p92.includes("A tie among the leaders, or an award with no vote for a playoff-eligible player, is decided by a commissioner, and a commissioner decides no other award."));
 A("9.2: the stale sentences are gone from the rendered book", !/until the award is decided/.test(bookT) && !bookT.includes("The league office announces each winner with the award."));
 A("9.2 carries no full-format text (the basic paragraphs are the whole rule)", !raw92.full && !(book.chapters.find((c) => c.num === "A") || { sections: [] }).sections.some((x) => x.of === "9.2"));
 A("9.2 keeps the house register: no dashes, neutral pronouns, the rule's second paragraph untouched",

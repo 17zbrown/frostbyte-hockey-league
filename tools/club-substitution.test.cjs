@@ -59,14 +59,16 @@ console.log("\n— the published rule");
   A("a club's own EA club is never repointed", /never repointed/.test(body));
   A("every player is still held to the roster, position, limit and lineup rules",
     /Rule 2\.1/.test(body) && /Rule 5\.2/.test(body) && /Rule 5\.3/.test(body));
-  A("...and a borrowed club cannot dress a player the club does not hold", /may not use the borrowed club to dress a player it does not hold/.test(body));
-  A("playing under another club unannounced is not a result until the office rules", /is not a result until the office rules on it/.test(body));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...and a borrowed club cannot dress a player the club does not hold", /may not use the borrowed club to dress a player the substituted club does not hold/.test(body));
+  A("playing under another club unannounced is not a result until the office rules", /is not a result until the league office rules on it/.test(body));
 
   const r62 = obj.rulebook.chapters.find((c) => c.num === 6).sections.find((s) => s.id === "6.2");
   A("Rule 6.2 was amended in the same pass, not left contradicting 4.6",
     /or under a club substitution recorded for that fixture under Rule 4\.6/.test(r62.paragraphs.join(" ")),
     r62.paragraphs[0].slice(0, 200));
-  A("...and 6.2 says what happens when the office was not told", /without the office recording it under Rule 4\.6/.test(r62.paragraphs.join(" ")));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...and 6.2 says what happens when the office was not told", /without the league office recording the substitution under Rule 4\.6/.test(r62.paragraphs.join(" ")));
   /* pin that the entry EXISTS, never that it is newest: the next release makes "newest" false and
      the assertion would fail for a reason that has nothing to do with Rule 4.6 */
   A("the changelog records it", obj.rulebook.changelog.some((e) => e.version === "3.20"));

@@ -171,7 +171,8 @@ const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const p61 = secs["6.1"].paragraphs[secs["6.1"].paragraphs.length - 1];
 A("Rule 6.1: a completed season stays published, final and read-only", /A completed season remains part of the official record and stays published, final and read-only, after the next season becomes the season in play/.test(p61));
-A("Rule 6.1: every profile lists every season, on a roster or not", /A player’s profile lists every season the player played, with the regular season, the playoffs and the pre-season kept apart and career totals across seasons, whether or not the player is on a roster at the time\./.test(p61));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 6.1: every profile lists every season, on a roster or not", /A player's profile lists every season the player played, with the regular season, the playoffs and the pre-season kept apart and career totals across seasons, whether or not the player is on a roster at the time\./.test(p61));
 const e = rb.changelog.find((c) => c.version === "4.54");
 A("changelog records 4.54, keys in order", !!e && Object.keys(e).join(",") === "version,dateIso,summary,items");
 A("4.54 names the switch, the Career card and Rule 6.1", !!e && /Season switch/.test(e.summary + e.items.join(" ")) && /Career card/.test(e.items.join(" ")) && /Rule 6\.1/.test(e.items.join(" ")));

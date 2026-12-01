@@ -17,8 +17,9 @@ A("...and the platform chip shows the console, not the stored code", /CG\.platLa
 A("the account-only profile fetches and shows it", /select\("gamertag,ea_id,platform"\)/.test(pub) && /CG\.eaIdChip\(r\.data\.ea_id\)/.test(pub));
 A("the directory has an EA ID column for rostered and unrostered rows", (pub.match(/<td class="tleft mono" style="font-size:12px">'\+\((p|u)\.eaId\?esc\((p|u)\.eaId\)/g) || []).length === 2 && /<th class="tleft">EA ID<\/th>/.test(pub));
 A("...and the search box matches it", /\(u\.eaId\|\|""\)\.toLowerCase\(\)\.indexOf\(fQ\)<0/.test(pub) && /\(p\.eaId\|\|""\)\.toLowerCase\(\)\.indexOf\(fQ\)<0/.test(pub));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 1.1 says a registration needs the EA ID and that it is public",
-  /A registration is not accepted unless the player has given three things: their EA ID/.test(book)
+  /A registration is not accepted unless the player has provided three items: their EA ID/.test(book)
   && /shown on the player's public profile/.test(book));
 A("...and the console and console name as well (v3.21)",
   /the console they play on \(Xbox or PlayStation\)/.test(book)

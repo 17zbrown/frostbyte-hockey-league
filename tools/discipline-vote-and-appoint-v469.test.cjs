@@ -88,27 +88,32 @@ const rb = CG.CONTENT.rulebook, ch7 = rb.chapters[7].sections, s28 = rb.chapters
 const r71 = ch7[0].paragraphs.join(" "), r72 = ch7[1].paragraphs.join(" "), r75 = ch7[4].paragraphs.join(" "), r76 = ch7[5].paragraphs.join(" "), r77 = ch7[6].paragraphs;
 A("the sections are the ones named (7.1, 7.2, 7.5, 7.6, 7.7, S2.8)", ch7[0].title === "Disciplinary authority" && ch7[1].title === "Classes of sanction" && ch7[4].title === "Repeat offenses"
   && ch7[5].title === "Appeals" && ch7[6].title === "Conduct in league spaces" && s28.title === "Staff committees");
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule S2.8: a commissioner may appoint a staffer to a vacant seat directly; an applicant is seated by deciding their application",
-  /A commissioner may instead appoint a member of league staff to a vacant seat directly, without an application, save a member who is banned or suspended from staff duties; a member who has applied for that seat is seated by approving that application instead\. When a seat is filled, by either route, every other pending application for it is closed and each applicant is told\./.test(s28.paragraphs[1]));
+  /A commissioner may instead appoint a member of league staff to a vacant seat directly, without an application, except a member who is banned or suspended from staff duties; to seat a member who has applied for that seat, the commissioner approves that application instead\. When a seat is filled, by either route, every other pending application for it is closed and each applicant is notified\./.test(s28.paragraphs[1]));
 A("Rule 7.2: longer suspensions, rest-of-season suspensions and expulsions go to a vote of staff and commissioners",
   /A longer suspension, any suspension for the remainder of a season other than under paragraph 7 of this rule, and any expulsion from the league \(a ban\) shall be decided by a vote of the league staff and the commissioners\./.test(r72));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 7.2: no one involved in the matter in any way may vote",
   /A commissioner not involved in the matter puts the vote, on one stated sanction with its length and grounds, when an official refers the matter or on the commissioner's own motion\./.test(r72)
-  && /save a member who is banned or suspended from staff duties, and save that no one involved in the matter in any way may vote, including the member to be sanctioned, anyone who took part in or was subjected to the conduct, and anyone who filed or is named in the complaint or the suspension request\./.test(r72));
+  && /Every member of league staff and every commissioner may vote, except a member who is banned or suspended from staff duties\. No one involved in the matter in any way may vote, including the member to be sanctioned, anyone who took part in or was subjected to the conduct, and anyone who filed or is named in the complaint or the suspension request\./.test(r72));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 7.2: open at least twenty-four (24) hours, at least three (3) votes, a majority of the votes cast",
   /The vote shall remain open for at least twenty-four \(24\) hours and until at least three \(3\) votes have been cast, and it closes when a commissioner enters its result\. The sanction is imposed if a majority of the votes cast approve it; a tied vote, or one that does not approve it, imposes nothing/.test(r72)
-  && /A commissioner not involved in the matter enters the result on the league's website, and the league office keeps a record of the tally and of the members left out of the vote/.test(r72)
-  && /A sanction decided by vote is shortened or lifted only by a new vote, on appeal under Rule 7\.6 or under this paragraph; a sanction a commissioner imposed before November 30, 2026 was not decided by vote\./.test(r72)
+  && /A commissioner not involved in the matter enters the result on the league's website, and the league office keeps a record of the tally and of the members excluded from the vote/.test(r72)
+  && /A sanction decided by vote is shortened or lifted only by a new vote, on appeal under Rule 7\.6 or under this paragraph; a sanction a commissioner imposed before November 30, 2026, was not decided by vote\./.test(r72)
   && /where every commissioner is involved, a commissioner puts the vote and enters its result exactly as the vote decided\./.test(r72));
 A("Rule 7.2: requests and extensions past the limits go to the vote; a commissioner alone imposes only within the limits",
   /a request beyond those limits goes to the vote above/.test(r72) && /an extension past those limits is decided by the vote of paragraph 1 of this rule\./.test(r72)
   && /past them, the vote of paragraph 1 of this rule decides it\./.test(r72) && /A commissioner may impose a formal warning or a suspension within the limits above directly/.test(r72));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 7.2: a second suspension presumptively runs for the season, which takes the vote",
-  /A second suspension in the same season presumptively runs for the remainder of that season, including the playoffs: the official ruling on it refers it to the vote of paragraph 1 of this rule, which decides whether it does, unless the official sets a length within the limits of that paragraph instead\./.test(r72));
+  /A second suspension in the same season presumptively runs for the remainder of that season, including the playoffs\. The official who rules on the second suspension refers it to the vote of paragraph 1 of this rule, which decides whether the suspension runs for the remainder of that season, including the playoffs, unless the official sets a length within the limits of that paragraph instead\./.test(r72));
 A("Rule 7.2: the commissioner-only sentences are gone", !/takes effect only when a commissioner approves it/.test(r72) && !/An expulsion, and any sanction against a commissioner or a member of league staff, are imposed only by a commissioner/.test(r72)
   && !/an extension past those limits is made only by a commissioner/.test(r72) && !/which only a commissioner may approve/.test(r72) && !/A commissioner may impose any of these sanctions directly/.test(r72));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 7.1 and Rule 7.5 follow the vote", /a suspension beyond those limits, or an expulsion, is decided by the vote of that rule\./.test(r71)
-  && /presumptively runs for the remainder of that season, which the vote of Rule 7\.2 decides, unless the official ruling on it sets a length within the limits of that rule/.test(r75));
+  && /A second suspension in the same season presumptively runs for the remainder of that season\. The vote of Rule 7\.2 decides whether the second suspension runs for the remainder of that season, unless the official ruling on the second suspension sets a length within the limits of that rule\./.test(r75));
 A("Rule 7.6: an appeal of a voted sanction is decided by a new vote without the same members",
   /^An appeal of a sanction decided by vote under Rule 7\.2 is decided by a new vote under that rule, from which the members excluded from the first vote are excluded again\. Any other appeal is decided by a committee manager/.test(ch7[5].paragraphs[1])
   && /The decision on an appeal may uphold, reduce, or vacate a sanction/.test(r76) && !/The deciding official may uphold/.test(r76));
@@ -117,7 +122,8 @@ A("Rule 7.7: the spamming rule is its last paragraph (every earlier paragraph ke
   r77.length === 5 && /^Spamming in any league space is a suspendable offense\. Spamming is any posting or other activity that, in the judgment of league staff, floods a space, disrupts its use or misuses its features/.test(r77[4])
   && /League staff shall determine the sanction case by case, weighing the severity of the spam and any warnings league staff have already given the member, whether formal \(Rule 7\.2\) or informal\./.test(r77[4])
   && /A sanction for spamming is recorded under the heading of spamming and is imposed under Rule 7\.2\.$/.test(r77[4]));
-A("Rule 7.7: longer suspensions and expulsions follow the vote", /are decided by the vote of Rule 7\.2, and any sanction within those limits against a commissioner or a member of league staff is imposed only by a commissioner;/.test(r77[1])
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 7.7: longer suspensions and expulsions follow the vote", /are decided by the vote of Rule 7\.2, and any sanction within those limits against a commissioner or a member of league staff is imposed only by a commissioner\./.test(r77[1])
   && !/takes effect only when a commissioner approves it/.test(r77.join(" ")));
 const cl = rb.changelog.find((c) => c.version === "4.69");
 A("the changelog has 4.69, found by version, naming the appointment, the vote and spamming", !!cl && /appoint committee managers/.test(cl.summary) && /vote/.test(cl.summary) && /spamming/i.test(cl.summary) && cl.items.length >= 5 && !DASHES.test(JSON.stringify(cl)), cl && cl.summary);
@@ -171,8 +177,9 @@ A("the terms of play name league staff and the commissioners", /League staff and
 const r13 = rb.chapters[1].sections[2].paragraphs.join(" "), r14 = rb.chapters[1].sections[3].paragraphs.join(" ");
 A("Rule 1.3: a club's own mentions in its club room are not spamming", /and a mention made there for the club’s business is not spamming under Rule 7\.7/.test(r13));
 A("Rule 1.4: the commissioner who enters a vote's result writes the statement", /Where a vote under Rule 7\.2 decides a complaint or an appeal, the commissioner who enters the result writes the statement\./.test(r14));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 7.7: a referral goes to a commissioner, who puts it to the vote; an unlinked Discord account's ban needs no vote",
-  /refers it, with what they have found and the sanction they propose, to a commissioner not involved in the matter, who imposes it where it is within those limits and otherwise puts it to the vote\./.test(r77[1]) && /such as an advertising bot, is not an expulsion under Rule 7\.2 and needs no vote\./.test(r77[3]));
+  /leaves the case open and refers the case, with their findings and the sanction they propose, to a commissioner not involved in the matter\. That commissioner imposes the proposed sanction where it is within those limits and otherwise puts it to the vote\./.test(r77[1]) && /such as an advertising bot, is not an expulsion under Rule 7\.2 and needs no vote\./.test(r77[3]));
 A("Rule S2.8: a committee manager's powers stop at the limits and at a voted sanction",
   /extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote/.test(s28.paragraphs[0]));
 

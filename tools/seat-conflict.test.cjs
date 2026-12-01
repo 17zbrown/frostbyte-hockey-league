@@ -162,13 +162,16 @@ console.log("\n— the rulebook says it, so the site and the book agree");
   const rb = JSON.parse(content.match(/CG\.CONTENT = (\{[\s\S]*?\});\n/)[1]).rulebook;
   const sec = (id) => { for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === id) return s.paragraphs.join(" "); };
   const r26 = sec("2.6");
-  A("Rule 2.6 says a seat is held by one person", /Each seat is held by one person and one person only/.test(r26));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("Rule 2.6 says a seat is held by one person", /Each seat is held by one person only, and one person holds/.test(r26));
   A("...and one club seat per person league-wide", /one person holds at most one club seat league-wide/.test(r26));
   A("...and that appointing into a held seat is refused",
     /appointment through the application process into a seat that is already held is refused/.test(r26));
-  A("...and that the incumbent goes first, so nobody is displaced silently",
-    /steps down, or is removed by the Owner or the league office, before a successor can be approved/.test(r26) &&
-    /no manager is displaced by an appointment without being told/.test(r26));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the closing aside ("so no manager is
+     displaced by an appointment without being told") was removed as explanation; the operative sentence is pinned whole */
+  A("...and that the incumbent goes first, before a successor can be approved",
+    /An appointment through the application process into a seat that is already held is refused: the sitting General Manager or Assistant General Manager steps down, or is removed by the Owner or the league office, before a successor can be approved\./.test(r26) &&
+    !/no manager is displaced by an appointment without being told/.test(r26));
   A("the changelog records it", rb.changelog.some((c) => c.version === "2.23" && /refused rather than applied/.test(c.summary)));
   A("...in American spelling", !rb.changelog.some((c) => /practis|colour|centre|organis/i.test(c.summary)));
   A("Rule 2.6 keeps the office's own power to seat and unseat, which set_team_manager still does",

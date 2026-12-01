@@ -44,10 +44,11 @@ global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook;
 const p = rb.chapters[2].sections[7].paragraphs[7];
 A("Rule 2.8 counts placements under the rotation and says earlier ones do not count",
-  /fewest placements under this rotation that season, so that every club receives one before any club receives a second; a placement made before the rotation took effect on October 8, 2026 is not counted\./.test(p));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  /fewest placements under this rotation that season, so that every club receives one placement before any club receives a second; a placement made before the rotation took effect on October 8, 2026 is not counted\./.test(p));
 const cl = rb.changelog.find((c) => c.version === "3.92");
 A("changelog 3.92 says what changed", !!cl && /Rule 2\.8/.test(cl.summary) && cl.items.some((i) => /Dallas, Detroit, the Islanders, Pittsburgh and Seattle/.test(i)));
-A("no em dash in what v3.92 added", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql) && !/—/.test(p.slice(p.indexOf("with one difference"))));
+A("no em dash in what v3.92 added", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql) && p.indexOf("except that, once that first round") > 0 && !/—/.test(p.slice(p.indexOf("except that, once that first round"))) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the anchor "with one difference" became "except that"; a missing anchor now fails instead of slicing one character */);
 
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");
 process.exit(fail ? 1 : 0);

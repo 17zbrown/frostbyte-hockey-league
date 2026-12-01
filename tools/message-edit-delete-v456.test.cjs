@@ -143,9 +143,11 @@ console.log("\n4. The rulebook and the changelog");
   const rb = CG.CONTENT.rulebook, r13 = rb.chapters[1].sections.find((x) => x.id === "1.3");
   const p = (r13 && r13.paragraphs[4]) || "";
   A("Rule 1.3 states who may change a message and until when", /may be edited or deleted by the member who sent them\. A direct message may be changed at any time\./.test(p)
-    && /may be changed by its author only until that filing or application is decided; from then on it stands as the record\./.test(p));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    && /may be changed by its author only until that filing or application is decided; from then on the message stands as the record\./.test(p));
   A("...the marks, the office's power and its limit, and the copy kept", /An edited message is marked as edited, and a deleted message is removed from the conversation for its members\./.test(p)
-    && /save that a staff member shall not do so on a filing they made or in which they are named, or on their own application\./.test(p)
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    && /except that a staff member shall not do so on a filing they made or in which they are named, or on their own application\./.test(p)
     && /The league office keeps the earlier text of every edited message and the whole of every deleted message/.test(p)
     && /is kept in the league’s records and is not shown to anyone on the website\./.test(p));
   A("...in the rendered book", fs.existsSync(path.join(root, "index.html")) ? R("index.html").indexOf("may be changed by its author only until that filing or application is decided") >= 0 : true);

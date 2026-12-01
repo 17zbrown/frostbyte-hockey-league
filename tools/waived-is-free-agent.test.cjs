@@ -88,11 +88,13 @@ console.log("\n— the published rule says where he goes");
     /A player becomes a free agent at the moment they are waived\./.test(r22[2]));
   A("...and that they enter a pool every club can see",
     /they enter the league's pool of free agents, where every club can see them and any club may sign them/.test(r22[2]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...and what does NOT happen to them",
-    /The player is not returned to the draft or placed on a club by the league office, and nothing happens to them automatically/.test(r22[2]));
+    /The player is not returned to the draft or placed on a club by the league office; they remain a free agent until a club signs them or the season ends\./.test(r22[2]));
   A("...and that they stay there until signed", /they remain a free agent until a club signs them or the season ends/.test(r22[2]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("the 'no free-agency period' line no longer reads as 'no free agents'",
-    /It does, however, have free agents; the paragraph after next defines them/.test(r22[0]));
+    /Free agents, and the manner in which a club signs one, are governed by the paragraph after next\./.test(r22[0]));
   A("...while still ruling out a window and a bidding market",
     /no window in the calendar during which contracts are negotiated, and no open market/.test(r22[0]));
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.33"));

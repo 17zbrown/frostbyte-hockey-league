@@ -113,7 +113,8 @@ console.log("\n— the rewrite stops at the end of the first sentence (v4.15; it
   A("the rewrite did happen", /eight \(8\) game-weeks/.test(out));
   A("the binding sentence after the clause survives", /binding on all clubs/.test(out));
   A("...the holiday sentence survives", /does not shorten the season/.test(out));
-  A("...and the playoff sentence", /playoffs open the game week/.test(out));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...and the playoff sentence", /playoffs open in the game-week/.test(out));
   const stored = clauseOf(CG.CONTENT.rulebook), sentences = (x) => (x.match(/\.(\s|$)/g) || []).length;
   A("the rewrite replaced exactly one sentence (the paragraph keeps its sentence count)", sentences(out) === sentences(stored),
     sentences(stored) + " -> " + sentences(out));

@@ -228,7 +228,8 @@ console.log("\n— the record, the rulebook and the changelog");
   const rb = C.CONTENT.rulebook;
   const sec = (id) => { for (const ch of rb.chapters) for (const s of (ch.sections || [])) if (s.id === id) return s; };
   A("Rule 6.1 keeps two lines for a two-way player and counts a disconnected line", /two season lines, one from the games skated and one from the games played in goal/.test(sec("6.1").paragraphs[1]) && /including a line cut short by a disconnection/.test(sec("6.1").paragraphs[1]));
-  A("Rule 9.2 requires the floor at the title's position", /games-played floor of Rule 8\.3 that applies to the player at the title's position/.test(sec("9.2").paragraphs[1]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("Rule 9.2 requires the floor at the title's position", /playoff eligibility floor of Rule 8\.3 that applies to the player at the title's position/.test(sec("9.2").paragraphs[1]));
   A("...and breaks a tie at the same rate toward more games at that position", /A tie at the same rate goes to the player with more games played at that position\./.test(sec("9.2").paragraphs[1]) &&
     !/A tie goes to the higher total/.test(sec("9.2").paragraphs[1]));
   /* by version, never by position: a later release takes changelog[0] */

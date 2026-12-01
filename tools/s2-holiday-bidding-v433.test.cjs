@@ -15,13 +15,14 @@ eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb
 console.log("\n1. Rule S2.6");
 const s26 = sec("S2.6"), t = (s26.paragraphs || []).join(" ");
 A("the general rule: no event on the Saturday of a holiday week Rule 3.1 skips",
-  /No bidding event is held on the Saturday of a week skipped for an observed holiday \(Rule 3\.1\), because no games are played that week;/.test(t));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the reason (no games that week) went; the rule runs straight into the Season 2 dates */
+  /No bidding event is held on the Saturday of a week skipped for an observed holiday \(Rule 3\.1\); for Season 2,/.test(t) && !/because no games are played that week/.test(t));
 A("...naming the two Season 2 Saturdays", /for Season 2, no bidding event is held on Saturday, December 26, 2026 or Saturday, January 2, 2027\./.test(t));
 /* v4.59 re-pin (commissioner, 2026-11-24: "Can you do the requests per game instead of per night?"): after the deadline
    clubs use requests for single games (Rule S2.5), so the sentence before the holiday rule no longer says "nightly" */
 A("...next to the sentence on which Saturdays are held", /after it, clubs use requests for single games only \(Rule S2\.5\)\. No bidding event is held on the Saturday of a week skipped/.test(s26.paragraphs[1] || ""));
 A("an unbid player carries over to the next event held, not the next Saturday", /stays eligible for the next bidding event without playing six more games\./.test(t) && !/next Saturday's event/.test(t));
-A("the weekly opening is unchanged (the v3.95 pin)", /every Saturday at 9:00 PM Eastern and runs for one hour/.test(t));
+A("the weekly opening is unchanged (the v3.95 pin)", /A bidding event opens every Saturday at 9:00 PM Eastern Time and runs for one hour\./.test(t) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 A("both formats: S2.6 has no full text of its own", !s26.full && s26.paragraphs.length === 2);
 A("the running Saturdays stay out of the book (the v4.31 pin)", !/December 19|January 9|January 16/.test(JSON.stringify(rb.chapters.find((c) => String(c.num) === "S2"))));
 for (const fmt of ["basic", "full"]) {

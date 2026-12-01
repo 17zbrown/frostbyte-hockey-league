@@ -165,7 +165,8 @@ console.log("\n— the sweep wiring and the places the rule is told to humans");
     /"changelog":\[/.test(content) &&
     /leaves the league Discord has their pending sign-up withdrawn automatically/.test(content));
   A("the season-walkthrough chapter mentions it where self-withdrawal is described",
-    /leaving the league Discord does the same thing automatically after a day's grace \(Rule 1\.1\)/.test(content));
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /a registered player who leaves the league Discord is withdrawn automatically after a day's grace \(Rule 1\.1\)/.test(content));
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

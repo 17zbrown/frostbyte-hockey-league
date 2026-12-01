@@ -165,7 +165,8 @@ for (const fmt of ["basic", "full"]) {
     sec("7.7").includes("While such a suspension runs, the member may not sign up for a season, may not file an owner, staff or committee manager application, and may not be nominated as a General Manager or Assistant General Manager (Rules 1.1 and 2.6)."));
   A(fmt + ": the old date-only, no-roster-spot timeout sentence is gone", !sec("7.7").includes("A member who holds no roster spot is also placed, while the suspension runs, in a timeout"));
   /* v4.75 (review #12, the wording of a sentence v4.75 touches): "from playing", as Rule 7.7 and the database have it */
-  A(fmt + ": Rule 1.1 says no registration while it runs", sec("1.1").includes("A member serving a suspension from playing for conduct in the league's Discord or another league space may not register while it runs (Rule 7.7)."));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A(fmt + ": Rule 1.1 says no registration while it runs", sec("1.1").includes("A member serving a suspension from playing for conduct in the league's Discord or another league space may not register while the suspension runs (Rule 7.7)."));
   A(fmt + ": Rule 2.6 says no application or nomination while it runs", sec("2.6").includes("While a suspension from playing for conduct in the league's Discord or another league space runs (Rule 7.7), or while the member is expelled from the league (Rule 7.2), the member may not file an owner, staff or committee manager application, and may not be nominated as a General Manager or Assistant General Manager."));
 }
 const added = [rb.chapters.flatMap((c) => c.sections).find((s) => s.id === "7.7").paragraphs[1]];

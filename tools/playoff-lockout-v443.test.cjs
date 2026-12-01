@@ -80,7 +80,7 @@ A("8.3 states Season 1's fourteen and its prorated share", book.indexOf("For Sea
 /* v4.52 (commissioner, 2026-11-17): the general floor is six games, so these two now pin six where they pinned v4.01's
    thirty percent and Season 2's sixteen; Season 1's fourteen above is unchanged */
 A("...the general rule is six games", book.indexOf("(the playoff eligibility floor) is six (6)") > -1 && book.indexOf("is thirty percent (30%) of a club's regular-season schedule") < 0 && book.indexOf("sixteen (16) in a season of fifty-four (54) games") < 0);
-A("...and Season 2 takes the six", book.indexOf("the playoff eligibility floor of Rule 8.3, six (6) regular-season games, prorated") > -1 && book.indexOf("sixteen (16) games while Season 2 is fifty-four (54) games long") < 0);
+A("...and Season 2 takes the six", book.indexOf("the playoff eligibility floor of Rule 8.3: six (6) regular-season games, prorated") > -1 && book.indexOf("sixteen (16) games while Season 2 is fifty-four (54) games long") < 0); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("the worked share is right: 14 x 45 / 54 = 11.67, above .4, so 12", Math.abs(14 * 45 / 54 - 11.67) < 0.01 && (14 * 45 / 54) % 1 > 0.4);
 
 console.log("\n7. The changelog");

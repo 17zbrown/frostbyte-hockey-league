@@ -30,9 +30,10 @@ A("Rule 2.9 (basic): position changes close at the same cutoff", /Position chang
 /* v4.31 (commissioner, 2026-10-24): "Lets push the season 2 start up to what we discussed the other day where we play on vetrans day week so we can get season 2 week 1 in before christmas and the new year." The Season 2 draft moved up to Saturday, December 12. */
 A("Chapter S2.1 already says the same, so the general rule and Season 2 agree", /Player registration for the draft closes at 11:59 PM Eastern the day before the draft\./.test(bound(basic, "S2.1")) &&
   /registration for the draft closes Friday, December 11 at 11:59 PM; the draft is Saturday, December 12, 2026 at 9:00 PM;/.test(bound(basic, "S2.1")));
-A("the full format says it too: 0.3, 0.4, 1.1 and 2.8", /the sign-up deadline, 11:59 PM Eastern on the day before the draft, is a draft-eligibility cutoff/.test(bound(full, "0.3")) &&
-  /sign-ups stay open right through it, until 11:59 PM Eastern on the day before the draft \(Rule 1\.1\)\./.test(bound(full, "0.4")) &&
-  /Each season's draft-eligibility deadline is 11:59 PM Eastern on the day before that season's draft \(Chapter 0, Step two\)\./.test(bound(full, "1.1")) &&
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("the full format says it too: 0.3, 0.4, 1.1 and 2.8", /The sign-up deadline, 11:59 PM Eastern on the day before the draft, is a draft-eligibility cutoff/.test(bound(full, "0.3")) &&
+  /sign-ups remain open throughout the pre-season, until 11:59 PM Eastern on the day before the draft \(Rule 1\.1\)\./.test(bound(full, "0.4")) &&
+  /Each season's draft-eligibility deadline is 11:59 PM Eastern Time on the day before that season's draft \(Chapter 0, Step two\)\./.test(bound(full, "1.1")) &&
   /The deadline is 11:59 PM Eastern on the day before the draft \(Chapter 0\.3\);/.test(bound(full, "2.8")));
 /* every sentence of every chapter, binding and Appendix A, in both renderings */
 const sentences = [].concat(...[basic, full].map((b) => b.chapters.flatMap((c) => c.sections).flatMap((s) => s.paragraphs).flatMap((p) => p.split(/(?<=\.)\s+/))));

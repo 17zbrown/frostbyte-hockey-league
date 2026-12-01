@@ -148,13 +148,15 @@ for (const fmt of ["basic", "full"]) {
 const p11 = sec("1.1").paragraphs;
 A("1.1.5: the front office is still left to the office", /\(Owner, General Manager or Assistant General Manager\) is never removed automatically;/.test(p11[4]));
 const p72 = sec("7.2").paragraphs, p76 = sec("7.6").paragraphs;
-A("7.2: paragraph 7 keeps its place, now the transitional paragraph", p72.length === 7 && /^A member is told of a sanction at the moment it is imposed/.test(p72[5]) && /^No member is suspended for leaving the league Discord\./.test(p72[6]));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("7.2: paragraph 7 keeps its place, now the transitional paragraph", p72.length === 7 && /^A member is notified of a sanction at the moment it is imposed/.test(p72[5]) && /^No member is suspended for leaving the league Discord\./.test(p72[6]));
 A("7.2.7 still says how a running departure suspension is lifted", /It is lifted only when the league office grants the member's appeal under Rule 7\.6, and lifting it restores no roster spot or sign-up by itself\./.test(p72[6]));
 /* v5.00 swap, the staffing flip: paragraph 4 left paragraph 1's exception, because a committee manager's second
    suspension stays within the limits or goes to a commissioner as a request for the rest of the season */
 /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("7.2: paragraph 7 is named in paragraph 1 as outside the vote, and the one exception to one at a time", /any suspension for the remainder of a season other than under paragraph 7 of this rule, and any expulsion from the league \(a ban\) shall be decided by a vote/.test(p72[0])
-  && /the official ruling on it refers it to the vote of paragraph 1 of this rule, which decides whether it does/.test(p72[3])
+  && /The official who rules on the second suspension refers it to the vote of paragraph 1 of this rule, which decides whether the suspension runs for the remainder of that season, including the playoffs, unless the official sets a length within the limits of that paragraph instead\./.test(p72[3])
   && /A member is under one suspension at a time/.test(p72[3]) && /is the one exception to holding one suspension at a time/.test(p72[3]));
 A("7.6: appended; 48 hours and once still stand for every other sanction", p76.length === 3 && /forty-eight \(48\) hours/.test(p76[0]) && /Each sanction may be appealed once/.test(p76[0]) && /It may still be appealed only once/.test(p76[2]));
 A("0.3 in both formats keeps the day of grace", /withdrawn automatically after one day's grace \(Rule 1\.1\)\./.test(sec("0.3").paragraphs.join(" ")) && /after a day's grace \(Rule 1\.1\)\./.test((sec("0.3").full || []).join(" ")));

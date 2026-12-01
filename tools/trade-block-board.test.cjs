@@ -185,11 +185,13 @@ console.log("\n— the record, and the rule");
   const rb = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)).rulebook;
   const r23 = rb.chapters.find((c) => c.num === 2).sections.find((s) => s.id === "2.3").paragraphs;
   A("Rule 2.3 now describes the trade block", /A club may list any of its players on the league's trade block/.test(r23[4]));
-  A("...as the one public part of a trade before it is made",
-    /the one thing about a trade that is public before it is made/.test(r23[4]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...as public, without the old 'one thing about a trade' aside",
+    /A listing is public: it is posted to the league's trade-block channel/.test(r23[4]) && !/the one thing about a trade/.test(r23[4]));
   A("...naming both places it appears",
     /posted to the league's trade-block channel and appears to every club's front office on the trade block in the Trade Hub/.test(r23[4]));
-  A("...and that it obliges nobody", /It obliges nobody/.test(r23[4]) && /may take a player off the block at any time/.test(r23[4]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...and that it creates no obligation", /A listing creates no obligation\./.test(r23[4]) && /may remove a player from the trade block at any time/.test(r23[4]));
   A("the v3.35 privacy sentence is still there, unharmed", /Only a completed trade is published/.test(r23[0]));
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.36"));
 }

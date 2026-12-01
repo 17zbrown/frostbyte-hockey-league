@@ -129,13 +129,15 @@ console.log("\n— Rule 6.3 and the changelog");
   const rb = C.CONTENT.rulebook;
   const sec = (id) => { for (const ch of rb.chapters) for (const s of (ch.sections || [])) if (s.id === id) return s; };
   const p = sec("6.3").paragraphs[1];
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("Rule 6.3: credited automatically only with one matching member who played for that club at the time of the game",
     /credited automatically only when exactly one member matches that name and the member played for the club the line was recorded for at the time of the game/.test(p) &&
     /the league's record of the clubs each player has been on shows the member on that club within the game's window \(Rule 6\.2\), or that club's own lineup for the game names the member/.test(p) &&
-    /A traded or waived player's line for the club the player has since left is credited the same way\. Any other line waits for the league office\./.test(p));
+    /A traded or waived player's line for the club the player has since left is credited the same way\. Any other line is credited only by the league office\./.test(p));
   A("...and a member can hold one line in each role in a restarted game (as v4.11 built it)", /or one in each role where the same EA account skated in one sitting of a restarted game and played goal in another \(Rule 4\.3\)/.test(p));
   A("Rule 4.2: rosters are checked as they stood when the game was played", /checked against the two clubs' rosters as they stood when the game was played, read from the league's record of the clubs each player has been on \(Rule 6\.3\)/.test(sec("4.2").paragraphs[2]));
-  A("Rule 5.2: the forfeited game is found by counting the week up to it, at the squad held then", /found by counting the player's games of the game-week in schedule order up to and including that game, at the cap of the squad the player held with the club when it was played/.test(sec("5.2").paragraphs[1]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("Rule 5.2: the forfeited game is found by counting the week up to it, at the squad held then", /found by counting the player's games of the game-week in schedule order up to and including that game, at the cap of the player's squad with the club when that game was played/.test(sec("5.2").paragraphs[1]));
   A("Rule 6.3: the position group is the one held with that club at the time (roster or lineup place), camp excepted",
     /The line must also be in the position group the member held with that club at the time, on the roster or in the place the lineup gave the member, unless the member was in training camp\./.test(p));
   A("...and the paragraph guesses no pronoun", !/\b(he|his|him)\b/.test(p));

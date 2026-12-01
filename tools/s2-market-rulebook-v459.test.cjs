@@ -31,25 +31,30 @@ const NEW = {
   "S2.5": [
     "A club's management may request a pool player to play one specific game for the club.",
     "The request is made on the site, for that one game, and the player accepts or declines it on the site.",
-    "Management may ask pool players informally in the training camp channel of the league Discord, which is open only to league staff, club management and the training camp pool, whether they can play, but only a request made on the site counts.",
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    "In the training camp channel of the league Discord, which is open only to league staff, club management and the training camp pool, management may ask pool players informally whether they can play, but only a request made on the site counts.",
     "An accepted request covers that game alone and ends with it: the player takes no roster spot, signs no contract, and counts against neither the salary cap nor the roster limit.",
-    "Several clubs may request the same player, and the player's first acceptance wins: a pool player plays for only one club a night, so once the player accepts a club's game, the other clubs' requests for that night close and no other club may request the player that night, while the same club may request the player for more of its games that night.",
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    "Several clubs may request the same player, and the player's first acceptance governs. A pool player plays for only one club a night, so once the player accepts a club's request for a game, the other clubs' requests for that night close and no other club may request the player that night, while the same club may request the player for more of its games that night.",
     "A club may use at most three (3) different training camp pool players across a night, and no game lineup may include more than three (3), because at least half of every game lineup, three (3) of its six (6) players, must be the club's own rostered players; a lineup with four (4) or more pool players is refused.",
     "Requests and answers close at the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop, when the server picks of Rule 4.2 freeze, and a request not answered by then lapses.",
     "Until that lock, the club may withdraw a request or release a player who has accepted, and the player may withdraw their acceptance;",
     "A pool player who has accepted plays only in the game accepted, may play any position in it, and receives that game's lobby code by direct message, with no access to the club's room.",
-    "A pool player's statistics count in full, including toward the six (6) games of Rule S2.6, and a pool player in a game they accepted is never treated as an unrostered player (Rules 4.2 and 5.3).",
+    "A pool player's statistics count in full, including toward the six (6) games of Rule S2.6, and a pool player in a game they accepted is never treated as a non-rostered player (Rules 4.2 and 5.3).", /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     "No pool player plays in the playoffs (Rule S2.7).",
     "A club that has not set a full lineup of six (6) for a game by that game's lineup lock forfeits the game (Rule 3.2).",
   ],
   "S2.6": [
     "Only a pool player who has played at least six (6) games may be bid on.",
-    "Any club may open the bidding on an eligible player at $750,000, and every bid after it raises the last by exactly $250,000.",
-    "A club may not bid twice in a row on the same player: once it holds the top bid on a player, it may bid on that player again only after another club has raised it.",
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    "Any club may open the bidding on an eligible player at $750,000, and every bid after the opening bid raises the preceding bid by exactly $250,000.",
+    "A club may not bid twice in succession on the same player: once it holds the top bid on a player, it may bid on that player again only after another club has raised that bid.",
     "Every bid starts a five-minute countdown, and a raise before it ends starts it again.",
-    "The bidding is open, but the clubs bidding are not shown until the bidding on that player is over.",
-    "No bidding opens on a new player after 10:00 PM; a countdown already running then runs to its end",
-    "A club may bid only while it has an open roster spot and room under the salary cap for the bid, counting every player on whom it then holds the top bid, so that no bid may take a club over its roster limit or the salary cap;",
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the "so that no bid may take a club
+       over" purpose clause went; the condition itself is pinned through the refusal that follows it */
+    "The bidding is open, but the clubs bidding on a player are not shown until the bidding on that player is over.",
+    "No bidding opens on a new player after 10:00 PM; a countdown already running at that time runs to its end",
+    "A club may bid only while it has an open roster spot and room under the salary cap for the bid, counting every player on whom it then holds the top bid; a bid that would leave the club no room to reach the minimums of Rule S2.4 is refused.",
     "The manager of the Draft and Bidding committee (Rule S2.8), or a commissioner, may pause a bidding event and resume it: a pause freezes every countdown, each resumes with the time it had left, and the 10:00 PM close moves later by the length of the pause.",
     "Until a manager of Draft and Bidding is seated, only a commissioner may pause or resume a bidding event.",
     "after it, clubs use requests for single games only (Rule S2.5).",
@@ -64,11 +69,12 @@ const NEW = {
        vote, one staff channel, the managers' suspension powers) */
     "The league staff is one group, with no departments: every member of league staff may do the work of any committee, and every member of league staff and every commissioner votes on an owner, staff, General Manager or Assistant General Manager application (Rule 2.6).",
     "Every automated notice to league staff, the notice of a ban, of the lifting of a ban and of the lifting of a suspension included, goes to one staff notifications channel in the league Discord.",
-    "A committee manager holds no power beyond that of any other member of league staff, save that a committee manager may issue a suspension within the limits of Rule 7.2, extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote (Rules 7.2 and 7.6), and save the manager of Draft and Bidding, who, like a commissioner, may pause and resume a Saturday bidding event (Rule S2.6)",
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    "A committee manager holds no power beyond that of any other member of league staff, with two exceptions. First, a committee manager may issue a suspension within the limits of Rule 7.2, extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote (Rules 7.2 and 7.6). Second, the manager of Draft and Bidding, like a commissioner, may pause and resume a Saturday bidding event (Rule S2.6)",
     "A member of league staff may apply for a committee manager seat that is vacant.",
     "it is approved once more than half of all league staff and commissioners approve it",
   ],
-  "3.2": ["For Season 2, a club that has not set a full lineup of six (6) for a game by that game's lineup lock, thirty (30) minutes before its scheduled puck drop (Rule 5.3), forfeits the game; if neither club has set one, the game is voided. The forfeit, or the void, is ruled once, at the lock, and a lineup filed after the lock does not undo it. This applies in every stage of the season, the playoffs included (Rule S2.5)."],
+  "3.2": ["For Season 2, a club that has not set a full lineup of six (6) for a game by that game's lineup lock, thirty (30) minutes before its scheduled puck drop (Rule 5.3), forfeits the game; if neither club has set a full lineup, the game is voided. The forfeit, or the void, is ruled once, at the lock, and a lineup filed after the lock does not undo it. This provision applies in every stage of the season, the playoffs included (Rule S2.5)."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   "4.2": ["For Season 2, a training camp pool player who has accepted a club's request for a game also receives that game's code, at the same moment, by direct message (Rule S2.5)."],
   "5.3": [
     "For Season 2 the lineup lock is also the lineup deadline: a club that has not set a full lineup of six (6) for a game by its lock forfeits the game (Rule 3.2).",
@@ -111,7 +117,7 @@ const S2 = rb.chapters.find((c) => c.num === "S2");
 A("Chapter S2 has eight sections, S2.8 last, titled Staff committees", S2.sections.length === 8 && S2.sections[7].id === "S2.8" && S2.sections[7].title === "Staff committees");
 A("no section of Chapter S2 has a full text", S2.sections.every((s) => !s.full));
 A("S2.6 keeps two paragraphs (the v4.33 pin)", raw("S2.6").paragraphs.length === 2);
-A("S2.5 has three paragraphs: requests, waivers, then the game rules", raw("S2.5").paragraphs.length === 3 && /^A waived player|^A player on a club's roster joins the pool only by being placed on waivers/.test(raw("S2.5").paragraphs[1]));
+A("S2.5 has three paragraphs: requests, waivers, then the game rules", raw("S2.5").paragraphs.length === 3 && /^A waived player|^A player on a club's roster joins the training camp pool only by being placed on waivers/.test(raw("S2.5").paragraphs[1]) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 A("3.2, 4.2 and 5.3 have no full text, so Appendix A is untouched", ["3.2", "4.2", "5.3"].every((id) => !raw(id).full));
 A("the paragraphs other tests read by index stay where they were (3.2[5], 4.2[2], 4.2[5])",
   /ten \(10\) forfeits in a season/.test(raw("3.2").paragraphs[5]) && /Where the position lock is in force/.test(raw("4.2").paragraphs[2]) && /Away club's preferred server/.test(raw("4.2").paragraphs[5]));

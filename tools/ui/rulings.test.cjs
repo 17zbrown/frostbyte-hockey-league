@@ -146,15 +146,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /^1The draft is ten \(10\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: the Owner must nominate a General Manager in time for the nomination to be decided before the draft \(Rule 2\.6\), so that the Owner, the General Manager and the club's ten \(10\) selections make up its twelve \(12\) players \(Rule S2\.4\)\. An Owner may nominate their Assistant General Manager only after the draft is complete, from the players then on the club's roster, never from another club's roster or the training camp pool \(Rule 2\.6\)\. From the start of the draft, a General Manager is likewise nominated only from the players on the club's own roster\.$/.test(r.s23), r);
   r = await p.evaluate(() => document.querySelector('#rb-2\\.6 .lg-rb-p').textContent);
   /* the published 2.6 keeps the standing windows and hands Season 2's to Rule S2.3 in its last sentence (v4.58) */
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("2.6: the Owner and GM seats before the draft, the AGM's later, and Season 2's windows from Rule S2.3: the AGM only after the draft, from the club's own roster",
     /Every club must hold its Owner and General Manager seats before the entry draft begins; the Assistant General Manager's seat may be filled later \(Rule 2\.8\)\./.test(r) &&
     /For Season 2, Rule S2\.3 governs the windows: once the draft starts, a General Manager is nominated only from the players on the club's own active roster, and the Assistant General Manager only after the draft is complete and only from that roster, never from another club or the training camp pool\.$/.test(r) &&
-    /Between the end of the playoffs and the next entry draft, the Owner may name anyone signed up for the coming season/.test(r), r.slice(-400));
+    /Between the end of the playoffs and the next entry draft, the Owner may nominate anyone signed up for the coming season/.test(r), r.slice(-400));
   await done(p);
   console.log("## 10. the waiver, in the book");
   p = await page("#/rulebook?rule=S2.5");
   r = await p.evaluate(() => ({ t: document.querySelectorAll('#rb-S2\\.5 .lg-rb-p')[1].textContent }));
-  A("S2.5: 24 hours, the first valid claim, and the waiving club may not claim, only bid once eligible", /A waived player stays on waivers for twenty-four \(24\) hours, during which any other club may claim them at the salary they carried, if the claiming club has an open roster spot and room under the salary cap for that salary; the first valid claim is accepted at once\. The club that placed the player on waivers may not claim them: it may get them back only by bidding, once they have cleared waivers and are eligible in a bidding event \(Rule S2\.6\)/.test(r.t), r);
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("S2.5: 24 hours, the first valid claim, and the waiving club may not claim, only bid once eligible", /A waived player stays on waivers for twenty-four \(24\) hours, during which any other club may claim them at the salary they carried, if the claiming club has an open roster spot and room under the salary cap for that salary; the first valid claim is accepted at once\. The club that placed the player on waivers may not claim them: it may reacquire the player only by bidding, once the player has cleared waivers and is eligible in a bidding event \(Rule S2\.6\)/.test(r.t), r);
   await done(p);
 
   console.log("## ten rounds: the Owner and GM before the draft, the AGM from the twelve after it (2026-11-23)");
@@ -181,26 +183,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
      votes are advice and a commissioner decides every owner application */
   A("S2.2: no owner application is decided before applications close, the staff and commissioners vote as advice, a commissioner decides, the clubs assigned by Saturday, December 5",
     /^No owner application is decided before applications close\. League staff and the commissioners may vote on an application until it is decided, as advice to the commissioners; a commissioner decides every application \(Rule 2\.6\), and the clubs are assigned in the week that follows the close, by Saturday, December 5\./.test(r.s22.p[1]) && !/Reviewers/i.test(r.s22.p[1]), r.s22.p[1].slice(0, 200));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.5: a request is seen by the club's management, the player and staff until the night's lineup lock, then by everyone; the pool's channel is staff, management and the pool only",
     /Until the night's lineup lock, a request is visible only to the requesting club's management, the player requested and league staff; from the lock it is visible to everyone\./.test(r.s25.p[2]) &&
-    /Management may ask pool players informally in the training camp channel of the league Discord, which is open only to league staff, club management and the training camp pool, whether they can play, but only a request made on the site counts\./.test(r.s25.p[0]), r.s25 && r.s25.p[2]);
+    /In the training camp channel of the league Discord, which is open only to league staff, club management and the training camp pool, management may ask pool players informally whether they can play, but only a request made on the site counts\./.test(r.s25.p[0]), r.s25 && r.s25.p[2]);
   A("S2.5: a request is for one game and the player accepts or declines it; the first acceptance wins; one club a night; the site request is what counts",
     /A club's management may request a pool player to play one specific game for the club\. The request is made on the site, for that one game, and the player accepts or declines it on the site\./.test(r.s25.p[0]) &&
     /An accepted request covers that game alone and ends with it: the player takes no roster spot, signs no contract, and counts against neither the salary cap nor the roster limit\./.test(r.s25.p[0]) &&
-    /the player's first acceptance wins: a pool player plays for only one club a night/.test(r.s25.p[0]) && /A suspended player can be neither requested nor dressed\./.test(r.s25.p[2]) && !/first club that requests them/.test(r.s25.p.join(" ")), r.s25.p[0].slice(0, 300));
+    /Several clubs may request the same player, and the player's first acceptance governs\. A pool player plays for only one club a night, so once the player accepts a club's request for a game, the other clubs' requests for that night close/.test(r.s25.p[0]) && /A suspended player can be neither requested nor dressed\./.test(r.s25.p[2]) && !/first club that requests them/.test(r.s25.p.join(" ")), r.s25.p[0].slice(0, 300));
   A("S2.5: three different pool players a night and three in a game, close and lapse at the lock, withdraw before it, the one-game guest, the forfeit",
     /A club may use at most three \(3\) different training camp pool players across a night, and no game lineup may include more than three \(3\), because at least half of every game lineup, three \(3\) of its six \(6\) players, must be the club's own rostered players; a lineup with four \(4\) or more pool players is refused\./.test(r.s25.p[2]) &&
     /Requests and answers close at the night's lineup lock, thirty \(30\) minutes before the night's first scheduled puck drop, when the server picks of Rule 4\.2 freeze, and a request not answered by then lapses\./.test(r.s25.p[2]) &&
     /Until that lock, the club may withdraw a request or release a player who has accepted, and the player may withdraw their acceptance/.test(r.s25.p[2]) &&
-    /plays only in the game accepted, may play any position in it, and receives that game's lobby code by direct message, with no access to the club's room/.test(r.s25.p[2]) && /never treated as an unrostered player/.test(r.s25.p[2]) &&
+    /plays only in the game accepted, may play any position in it, and receives that game's lobby code by direct message, with no access to the club's room/.test(r.s25.p[2]) && /never treated as a non-rostered player/.test(r.s25.p[2]) &&
     /A club that has not set a full lineup of six \(6\) for a game by that game's lineup lock forfeits the game \(Rule 3\.2\)\.$/.test(r.s25.p[2]) && r.s25.p.length === 3, r.s25.p[2]);
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.3: a skipped selection that cannot be filled when the draft ends lapses, filled later only by a claim or bidding",
-    /A selection it cannot fill, because the club's roster is full or no player who was not selected keeps the club able to meet the minimums, lapses: it is not filled later, the commissioners are told, and the club fills the spot by a waiver claim or in a bidding event \(Rules S2\.5 and S2\.6\)\./.test(r.s23.p[1]), r.s23.p[1].slice(-300));
+    /A selection the assignment cannot fill, because the club's roster is full or no player who was not selected keeps the club able to meet the minimums, lapses: the selection is not filled later, the commissioners are notified, and the club fills the spot by a waiver claim or in a bidding event \(Rules S2\.5 and S2\.6\)\./.test(r.s23.p[1]), r.s23.p[1].slice(-300));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("3.2: no full lineup of six by the game's lock forfeits it, ruled once at the lock, in every stage",
-    /^For Season 2, a club that has not set a full lineup of six \(6\) for a game by that game's lineup lock, thirty \(30\) minutes before its scheduled puck drop \(Rule 5\.3\), forfeits the game; if neither club has set one, the game is voided\. The forfeit, or the void, is ruled once, at the lock, and a lineup filed after the lock does not undo it\. This applies in every stage of the season, the playoffs included \(Rule S2\.5\)\.$/.test(r.r32.p[r.r32.p.length - 1]), r.r32.p[r.r32.p.length - 1]);
+    /^For Season 2, a club that has not set a full lineup of six \(6\) for a game by that game's lineup lock, thirty \(30\) minutes before its scheduled puck drop \(Rule 5\.3\), forfeits the game; if neither club has set a full lineup, the game is voided\. The forfeit, or the void, is ruled once, at the lock, and a lineup filed after the lock does not undo it\. This provision applies in every stage of the season, the playoffs included \(Rule S2\.5\)\.$/.test(r.r32.p[r.r32.p.length - 1]), r.r32.p[r.r32.p.length - 1]);
   /* the staffing flip rewrites paragraph 2's first sentence (no staff department left to name); the sentence pinned here survives it */
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("Rule 2.7: no exception, the submission rule (staff never apply to own, seat holders never apply to the staff, until they leave the seat), and no sit-out for a member who leaves before the decision",
-    !!r.r27 && /may not be held at once, and there is no exception/.test(r.r27.p[0]) && /A commissioner or staff member shall not file an application to own a club, and a club's Owner, General Manager or Assistant General Manager shall not file an application to join the staff, until they step down from, or are removed from, the conflicting seat\./.test(r.r27.p[1]) &&
+    !!r.r27 && /may not be held at the same time, and there is no exception/.test(r.r27.p[0]) && /A commissioner or staff member shall not file an application to own a club, and a club's Owner, General Manager or Assistant General Manager shall not file an application to join the staff, until they step down from, or are removed from, the conflicting seat\./.test(r.r27.p[1]) &&
     !/loses their staff role|Media/.test(r.r27.p.join(" ")) && /The one-season wait does not apply to a member who leaves the staff before their owner application is decided\./.test(r.r27.p[3]), r.r27);
   await done(p);
 
@@ -216,9 +222,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /From Season 2, a player may also play in no more than two \(2\) of the first four \(4\) games of a series \(Rule S2\.7\)\.$/.test(r.r83.p[2]), r.r83 && r.r83.p[2].slice(-300));
   A("8.3: the floor is six, prorated by share, and from Season 2 only games at the signed-up group count",
     /\(the playoff eligibility floor\) is six \(6\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /From Season 2, only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.7: six games at the signed-up group, any position any night, two of the first four and four of a series",
-    /at least the playoff eligibility floor of Rule 8\.3, six \(6\) regular-season games, prorated for a player first placed after opening night, at the position group they signed up for that season: forward, defense or goaltender\./.test(r.s27.p[0]) &&
-    /may play any position on a given night, but only games at their signed-up group count toward the floor/.test(r.s27.p[0]) &&
+    /a player must have appeared, at the position group they signed up for that season \(forward, defense or goaltender\), in at least the playoff eligibility floor of Rule 8\.3: six \(6\) regular-season games, prorated for a player first placed after opening night\./.test(r.s27.p[0]) &&
+    /may play any position on a given night, but only games at their signed-up position group count toward the floor/.test(r.s27.p[0]) &&
     /^No player, goaltenders included, may play in more than four \(4\) games of a playoff series, nor in more than two \(2\) of its first four \(4\) games\./.test(r.s27.p[1]), r.s27);
   await done(p);
 

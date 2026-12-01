@@ -82,14 +82,17 @@ console.log("\n— Rule 7.7");
   ["vulgar language", "slurs", "posting inappropriate content"].forEach((h) =>
     A("...lists " + h, !!s77 && s77[0].indexOf(h) >= 0));
   A("...requires words when Other is used", !!s77 && /other, which requires the ruling to say in words what happened/.test(s77[0]));
-  A("...allows more than one heading, with a reason", !!s77 && /should not be narrowed to fit a single label/.test(s77[0]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the reason ("should not be narrowed to
+     fit a single label") was an explanation and was removed; the rule that every applicable heading is recorded stays */
+  A("...allows more than one heading, and records every one that applies", !!s77 && /More than one heading may be recorded against a single course of conduct, and where more than one applies, all of them are recorded\./.test(s77[0]) && !/should not be narrowed to fit a single label/.test(s77[0]));
   /* v5.00 swap, the staffing flip: 7.7 suspends as 7.2 provides (a committee manager, 3 to 18 games or 14 days; anything
      longer, and the rest of a season, only on a commissioner's approval) */
   A("...sets the scale at 3 to 18 in steps of three, by a committee manager (v3.51, the flip)", !!s77 && /A suspension under this rule is imposed as Rule 7\.2 provides: a committee manager suspends a rostered member for three \(3\) to eighteen \(18\) games in steps of three \(3\), and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension\./.test(s77[1]));
   /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
   A("...and sends longer, rest-of-season and expulsion to the vote, staff sanctions within the limits to a commissioner",
     !!s77 && /A longer suspension, any suspension for the remainder of a season and an expulsion from the league are decided by the vote of Rule 7\.2, and any sanction within those limits against a commissioner or a member of league staff is imposed only by a commissioner/.test(s77[1]));
-  A("...tells the member the headings", !!s77 && /told the headings recorded against them/.test(s77[2]));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...tells the member the headings", !!s77 && /notified of the headings recorded against them/.test(s77[2]));
   A("...and settles the two-department case", !!s77 && /whichever rule fits the conduct they are ruling on/.test(s77[2]));
   A("7.1 points at the limits of 7.2 (v3.51; \"limits\" since the flip)", /suspends within the limits of Rule 7\.2/.test(ch7.sections.find((x) => x.id === "7.1").paragraphs[1]));
   A("7.2 carries one staff ceiling for both departments (v3.51)",

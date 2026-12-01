@@ -73,7 +73,8 @@ const rb = CG.CONTENT.rulebook, sec = [].concat(...rb.chapters.map((c) => c.sect
 /* v4.58 re-pin (commissioner, 2026-11-23: "remove the waitlist entirely from the website and rulebook"): Rule 2.6 no longer
    carries the waitlist, so the rulebook checks here pin the text without it; the database and site checks are unchanged */
 A("Rule 2.6 [4]: withdraw at any time; filed again only while open; an approved one is given up through the office",
-  /An applicant may withdraw a pending owner application at any time, including after applications close; a withdrawn application may be filed again only while applications are open, and an approved application is not withdrawn but given up through the league office\./.test(p3) &&
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  /An applicant may withdraw a pending owner application at any time, including after applications close; a withdrawn application may be filed again only while applications are open, and an approved application is not withdrawn but is relinquished through the league office\./.test(p3) &&
   /withdrawing it is not an edit, and after the one edit only the league office may change it\. An applicant may withdraw/.test(p3));
 const e = rb.changelog.find((c) => c.version === "4.21") || {};
 A("the changelog has its 4.21 entry, right before 4.20", e.version === "4.21" && (rb.changelog[rb.changelog.indexOf(e) + 1] || {}).version === "4.20");

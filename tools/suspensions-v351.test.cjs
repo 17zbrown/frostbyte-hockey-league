@@ -104,7 +104,8 @@ const rb = JSON.parse((function(){ const c = R("src/live/part3_content.js"); ret
 const sec = (id) => rb.chapters.flatMap((c) => c.sections).find((s) => s.id === id);
 const s72 = sec("7.2").paragraphs.join("\n");
 A("7.2 ladder", /in steps of three \(3\), from three \(3\) to eighteen \(18\) games/.test(s72));
-A("7.2 since v4.25: no lock in place, no waiver by the club (v4.27)", /The suspension does not hold the player in place on the roster/.test(s72) && /The club may not waive a suspended player until the suspension is served/.test(s72) && !/locked in place/.test(s72));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("7.2 since v4.25: no lock in place, no waiver by the club (v4.27)", /While the suspension runs, the player's club may move the player between its active roster and its training camp under Rule 2\.1, and may trade the player under Rule 2\.3, like any other player/.test(s72) && /The club may not waive a suspended player until the suspension is served/.test(s72) && !/locked in place/.test(s72));
 A("7.2 carries over and ends 11:59 PM", /carries into the next season/.test(s72) && /ends at 11:59 PM Eastern Time on its last day/.test(s72));
 /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
 A("7.2 one at a time + second in season", /A member is under one suspension at a time/.test(s72) && /A second suspension in the same season presumptively runs for the remainder of that season/.test(s72));

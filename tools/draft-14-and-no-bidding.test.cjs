@@ -19,7 +19,8 @@ console.log("— round count is now a season setting (basic, v2.50)");
 A("Rule 2.8 makes the round count a season setting", /The commissioner shall determine the number of rounds for each season's draft and shall publish it to the clubs/.test(sec("2.8")));
 A("Chapter 0.5 defers to the number of rounds published for the season", /over the number of rounds published for the season \(Rule 2\.8\)/.test(sec("0.5")));
 A("the pay table is a formula on the $750,000 minimum and $250,000 increment", /round N pays \$750,000 and round one pays \$750,000 plus \$250,000 multiplied by \(N − 1\)/.test(sec("2.8")));
-A("...and says the scale follows the published round count", /the scale follows the number of rounds published for the season/.test(sec("2.8")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("...and ties the scale to the round count: the final round pays the minimum and each round above it adds one increment (the 'scale follows' aside is gone)", /The final round pays the league minimum salary, and each round above it adds one increment of \$250,000 \(Rule 2\.5\)\. In a draft of N rounds, round N pays \$750,000/.test(sec("2.8")) && !/so that the scale follows/.test(sec("2.8")));
 A("...and the full scale is published with the round count", /The full scale for the season is published with the round count, before the draft/.test(sec("2.8")));
 
 console.log("— fourteen rounds (full format, shelved)");
@@ -46,8 +47,10 @@ for (const id of ["0.6", "2.2", "2.5"]) A(`section ${id} no longer mentions rook
 A("basic Rule 2.2 says there is no free-agency period and no bidding market", /The basic format has no free-agency period: no window in the calendar during which contracts are negotiated, and no open market in which a club bids for a player who is not on a roster/.test(sec("2.2")));
 A("...every leftover and late registrant is placed as depth, not signed", /is placed on a club by the league office as depth at the league minimum/.test(sec("2.2")));
 A("...and there are no rights classes in the basic format", /The basic format recognizes no classes of player rights/.test(sec("2.2")) && /no player is restricted/.test(sec("2.2")));
-A("(full) Rule 2.2 says free agency is for ended contracts, not rookies", /for players whose contracts have ended/.test(secFull("2.2")) && /It is not for rookies/.test(secFull("2.2")));
-A("...and states the exclusive re-signing window as a tampering rule with a start AND an end", /may negotiate only with the club that holds it, at any point in that season, from the day that season's free agency opens until the free-agency period that FOLLOWS the contract's final season opens\. Either side may open the conversation\./.test(secFull("2.2")) && /is tampering under the paragraph above/.test(secFull("2.2")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("(full) Rule 2.2 says free agency is for ended contracts, not rookies", /Free agency is open to players whose contracts have ended and is not open to rookies: an undrafted first-year player is placed on a club by the league office/.test(secFull("2.2")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("...and states the exclusive re-signing window as a tampering rule with a start AND an end", /may negotiate only with the club that holds it, at any point in that season, from the day that season's free agency opens until the free-agency period that follows the contract's final season opens\. Either party may initiate negotiations\./.test(secFull("2.2")) && /Approaching, or being approached by, any other club in that window is tampering under this rule\./.test(secFull("2.2")));
 A("...says the club's right survives the rollover", /survives the contract's expiry at the season rollover/.test(secFull("2.2")));
 A("...and is honest that the Season 2 draft-or-free-agency path is still to be published", /published before that season's registration opens/.test(secFull("2.2")));
 A("...leaving the restricted-free-agent rights sentences in place (v2.35: the match mechanism is the office's to publish)", /RESTRICTED free agent until they have accrued four \(4\) off-seasons/.test(secFull("2.2")) && /exercises those rights when another club makes the player an offer is set by the league office/.test(secFull("2.2")));
@@ -58,17 +61,21 @@ A("no surviving copy still routes undrafted players to bidding", !/go to free ag
 A("the Draft Room channel topic no longer promises a bidding board", !/bidding board/.test(R("shared/roles.mjs")));
 
 console.log("— post-draft placement (v2.33)");
-A("Rule 2.8 P7 says everyone unplaced is seated ten minutes after the draft", /a ten \(10\) minute period, after which the league office places players in two passes/.test(sec("2.8")) && /every registered player still without a club is placed on one by the league office, in random order/.test(sec("2.8")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 2.8 P7 says everyone unplaced is seated ten minutes after the draft", /a ten \(10\) minute period, after which the league office places players in two passes/.test(sec("2.8")) && /Then the league office places every registered player still without a club, in random order, at the league minimum salary/.test(sec("2.8")));
 A("...in random order, no club choosing", /in random order/.test(sec("2.8")) && /No club selects/.test(sec("2.8")));
 A("...as a one-season contract", /on a contract for the season \(Rule 2\.5\)/.test(sec("2.8")));
 A("...and guarantees nobody is left without a club (basic has no unseatable case)", /No club selects, and no registered player is left without a club/.test(sec("2.8")));
-A("Rule 2.8 P3 makes the sign-up cutoff an explicit test", /A registration filed after the cutoff does not enter the pool/.test(sec("2.8")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 2.8 P3 makes the sign-up cutoff an explicit test", /A player who registers after the cutoff does not enter the pool/.test(sec("2.8")));
 A("Rule 2.5 says every contract has a term of exactly one season", /a term of one \(1\) season: the season in which it is signed/.test(sec("2.5")) && /A drafted player's contract carries the salary that Rule 2\.8 fixes for the round in which the player was drafted/.test(sec("2.5")));
 A("Chapter 0.6 says there is no free-agency week at all", /The basic format has no free-agency period/.test(sec("0.6")));
 A("(full) ...as a one-season contract, unseatable reported not dropped", /The placement is a one-season contract/.test(secFull("2.8")) && /A player the league office cannot seat, because every club with room at that player's position is at its cap or roster limit, is reported to the commissioners\./.test(secFull("2.8")));
-A("(full) Rule 2.8 P3 makes the deadline an explicit test", /a registration filed after it is never in the pool, however many pre-season games/.test(secFull("2.8")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("(full) Rule 2.8 P3 makes the deadline an explicit test", /a player who registers after the deadline does not enter the draft pool, however many pre-season games/.test(secFull("2.8")));
 A("(full) Rule 2.5 says a first contract runs one season", /runs exactly one season at the salary Rule 2\.8 fixes/.test(secFull("2.5")));
-A("(full) Chapter 0.6 says no rookie goes to free agency", /no rookie goes to free agency/.test(secFull("0.6")));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("(full) Chapter 0.6 says no rookie goes to free agency", /No club chooses the players placed with it, and no rookie enters free agency\./.test(secFull("0.6")));
 A("the client eligibility mirror tests the deadline first", /Date\.parse\(_reg\.created_at\) > Date\.parse\(_dl\)\) return false;/.test(live));
 A("the pool state names the transient as awaiting placement, not a free agent", /label:"Awaiting placement"/.test(live) && !/label:"Undrafted FA"/.test(live));
 A("the office button places everyone unplaced", /Place everyone unplaced/.test(live) && /CG\.sb\.rpc\("distribute_unproven_rookies"/.test(live));

@@ -49,6 +49,8 @@ A("no em dashes or spaced hyphens in the 3.76 entry or the new paragraph", !/—
 const freezeSql = R("sql/2026-09-29-freeze-followups-v375.sql");
 A("24/7: the freeze lets only a commissioner (or the league's own automation) through", /roster_freeze_at\(\) and not \(public\.is_commissioner\(\) or public\.trusted_writer\(\)\)/.test(freezeSql));
 A("24/7: the site keeps the office's buttons in the freeze, and only the office's", /var fzOffice = fz\.on && CG\.role\(\)==="commish";/.test(hub) && /as a commissioner you can still call players up and send them down/.test(hub));
-A("24/7: Rule 2.1 says the freeze binds only the club's management", /The freeze binds the club's own management only: a commissioner may move a player between any club's active roster and its training camp at any time, the window included/.test(secs["2.1"].paragraphs[3]) && /but never by its own call-up or send-down/.test(secs["2.1"].paragraphs[3]));
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the aside "but never by its own
+   call-up or send-down" restated the freeze and was removed; the freeze sentence itself carries the bar on the club */
+A("24/7: Rule 2.1 says the freeze binds only the club's management", /The freeze binds the club's own management only: a commissioner may move a player between any club's active roster and its training camp at any time, the window included/.test(secs["2.1"].paragraphs[3]) && /They are restricted only by the weekly roster freeze, which runs from Wednesday at 7:30 PM Eastern Time \(the hour availability is due under Rule 5\.1\) until midnight Eastern Time at the end of Friday, and no player may be called up or sent down in that window\./.test(secs["2.1"].paragraphs[3]) && !/but never by its own call-up or send-down/.test(secs["2.1"].paragraphs[3]));
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));
 process.exit(fail ? 1 : 0);

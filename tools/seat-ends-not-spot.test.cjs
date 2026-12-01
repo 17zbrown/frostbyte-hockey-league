@@ -31,7 +31,8 @@ console.log("\n— the published rule now says what happens when a seat is vacat
   A("the salary rule is stated as the commissioner gave it",
     /cap hit becomes the league minimum, unless the seat they held carried a higher figure, in which case they retain that figure/.test(r26));
   A("...with both cases worked", /Assistant General Manager therefore keeps their \$2,000,000/.test(r26) && /Owner or General Manager, whose seats count \$0, takes the league minimum/.test(r26));
-  A("...and the earned-salary case (v3.66: it comes back when the seat ends, if higher)", /a player who earned more before they took their first seat has that salary back when the seat ends, if it is higher than the seat's figure/.test(r26));
+  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("...and the earned-salary case (v3.66: it comes back when the seat ends, if higher)", /a player who earned more before they took their first seat has that salary restored when the seat ends, if it is higher than the seat's figure/.test(r26));
   A("the trade and waiver protection ends with the role", /the player may be waived or traded like any other player/.test(r26));
 }
 

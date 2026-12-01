@@ -64,9 +64,11 @@ A("the owner DM is the approved text", /\*\*Chel Gaming: please stay in your NHL
   rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
   A("Rule 2.6 (both formats): every seat ends 24 hours after the club's season, with the club role", ["paragraphs", "full"].every((k) =>
     /Every front-office seat, the Owner's included, ends with its management contract twenty-four \(24\) hours after the club's season ends: when the club does not qualify for the playoffs once the regular season ends, when it is eliminated, or when the final is played\./.test(secs["2.6"][k][2]) &&
-    /comes off every member of the club, since the club plays no more games that season \(Rule 1\.3\)/.test(secs["2.6"][k][2]) &&
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    /At the same moment the club's Discord role, and with it access to the club room, is removed from every member of the club \(Rule 1\.3\)\./.test(secs["2.6"][k][2]) &&
+    !/since the club plays no more games that season/.test(secs["2.6"][k][2]) &&
     !/The Owner's seat continues/.test(secs["2.6"][k][2]) && !/for what remains of the season/.test(secs["2.6"][k][2])));
-  A("Rule 1.3: the club role is worn while the club's season is in play", /A club's role, and with it the club room, is worn by the club's roster and management while the club's season is in play; twenty-four \(24\) hours after the club's season ends, it comes off every member of the club \(Rule 2\.6\)\./.test(secs["1.3"].paragraphs[2]));
+  A("Rule 1.3: the club role is worn while the club's season is in play", /A club's role, and with it access to the club room, is held by the club's roster and management while the club's season is in play; twenty-four \(24\) hours after the club's season ends, the role is removed from every member of the club \(Rule 2\.6\)\./.test(secs["1.3"].paragraphs[2]));
   const rendered = JSON.stringify(rb.chapters);
   A("the stale sentence is gone from the whole book", !/The Owner's seat continues/.test(rendered) && !/the Owner’s seat continues/.test(rendered));
   const e = rb.changelog.find((c) => c.version === "4.53");

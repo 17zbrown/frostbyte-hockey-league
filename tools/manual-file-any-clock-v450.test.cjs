@@ -65,14 +65,17 @@ console.log("\n— what people read");
 const sb = { CG: {} }; vm.runInNewContext(R("src/live/part3_content.js"), sb);
 const rb = sb.CG.CONTENT.rulebook, secs = [].concat.apply([], rb.chapters.map((c) => c.sections || []));
 const r43 = secs.find((s) => s.id === "4.3"), r62 = secs.find((s) => s.id === "6.2");
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 4.3.3: staff may publish a decided game at any clock, and it stands",
-  r43.paragraphs[2].indexOf("Statistics staff or a commissioner who file a game's sittings by hand, one or several, may publish the game on a decided score whatever game clock they add up to. A game so published stands as filed: the league's import shall not add a later sitting to it, though statistics staff or a commissioner may merge one by hand. No game is published on a level score (Rule 4.1).") >= 0);
+  r43.paragraphs[2].indexOf("Statistics staff or a commissioner who file a game's sittings by hand, whether one sitting or several, may publish the game on a decided score whatever the total game clock of those sittings. A game so published stands as filed: the league's import shall not add a later sitting to it, though statistics staff or a commissioner may merge one by hand. No game is published on a tied score (Rule 4.1).") >= 0);
 A("...and the sixty-minute test is the import's", r43.paragraphs[2].indexOf("The league's import publishes a game as a result only once its sittings together make a full game of sixty (60) minutes") >= 0);
-A("Rule 4.3.9: only a held game is ruled abandoned, and never a hand filing automatically", r43.paragraphs[8].indexOf("an unfinished game that is being held, and one of its clubs afterwards playing someone else. A game published by hand under Rule 4.3.3 is a result, and the league never rules it abandoned automatically.") >= 0
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 4.3.9: only a held game is ruled abandoned, and never a hand filing automatically", r43.paragraphs[8].indexOf("The league files the forfeit automatically when the record shows an unfinished game that is being held and one of its clubs afterward playing a different opponent. A game published by hand under Rule 4.3.3 is a result, and the league never rules it abandoned automatically.") >= 0
   && r43.paragraphs[8].indexOf("whether it was published or is being held") < 0);
 A("Rule 6.2: the import never resumes a hand filing; staff may merge into it by hand", r62.paragraphs[0].indexOf("the league's import never resumes a completed game or one published by hand under Rule 4.3.3, though statistics staff or a commissioner may merge a later sitting into the latter by hand.") >= 0);
 const r83 = secs.find((s) => s.id === "8.3");
-A("Rule 8.3: a split playoff game follows Rule 4.3.3", r83.paragraphs[1].indexOf("A playoff game split by a disconnection is held by the league's import until its sittings make a full game with a decided score, and statistics staff or a commissioner who file its sittings by hand may publish it on a decided score at any game clock, exactly as in the regular season (Rule 4.3.3).") >= 0
+/* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rule 8.3: a split playoff game follows Rule 4.3.3", r83.paragraphs[1].indexOf("A playoff game split by a disconnection is held by the league's import until its sittings make a full game with a decided score, and statistics staff or a commissioner who file its sittings by hand may publish it on a decided score at any game clock, as in the regular season (Rule 4.3.3).") >= 0
   && !/is held until its sittings make a full game/.test(r83.paragraphs[1]));
 A("the forfeit desk says a kept result on a final posts a Forfeit line", live.indexOf("A Forfeit line posts in #games with the score unchanged. Neither club is notified in its room.") >= 0 && live.indexOf("backend gap G1)") < 0);
 A("the desk's confirm says a short filing stands", live.indexOf("Filed here, the game stands as final anyway (Rule 4.3.3), and the import won’t add a later sitting to it on its own: merge one here if it turns up.") >= 0
