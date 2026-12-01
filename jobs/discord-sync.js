@@ -1844,6 +1844,12 @@ async function lockAudienceChannels(guildChannels, roleId, marketOn, sum) {
    pass cut short is recorded as partial with the count left; the next tick continues, and since
    a member who needs nothing costs no request, the passes converge across ticks. */
 const MEMBER_PASS_BUDGET_MS = 18000;
+/* v4.74, the Discord-conduct timeout (Rule 7.7): Discord refuses a timeout more than 28 days ahead, so the longest one set
+   is five minutes under that; it is renewed once less than 21 days are left (one request a week for a suspension with
+   no fixed end); TIMEOUT_OPEN marks a board row with no ends_at (a game count or a season). */
+const TIMEOUT_MAX_MS = 28 * 864e5 - 5 * 60e3;
+const TIMEOUT_RENEW_MS = 21 * 864e5;
+const TIMEOUT_OPEN = "open";
 function cutShort(sum, left) {
   sum.partial = true;
   sum.membersLeft = (sum.membersLeft || 0) + left;
@@ -1880,20 +1886,25 @@ async function syncLinkedMembers(ctx, sum, outOfTime) {
       sum.checked++;
       await markGuild(m.profile_id, true);
 
-      /* v3.51: the Discord-conduct timeout (Q7). */
+      /* v3.51: the Discord-conduct timeout (Q7). v4.74: any length (Rule 7.7), see discord_timeout_board below. */
       if (timeoutUntil && timeoutsApplied) {
         const did = String(m.discord_id), want = timeoutUntil.get(m.profile_id);
+        const cur = mem.communication_disabled_until ? Date.parse(mem.communication_disabled_until) : 0;
         if (want) {
-          const cap = Date.now() + 28 * 864e5 - 5 * 60e3;
-          const until = new Date(Math.min(Date.parse(want), cap)).toISOString();
-          const cur = mem.communication_disabled_until ? Date.parse(mem.communication_disabled_until) : 0;
-          if (cur < Date.parse(until) - 60e3) {
+          const now = Date.now(), end = want === TIMEOUT_OPEN ? Infinity : Date.parse(want);
+          /* v4.74: renewed only when the timeout on the member ends before the suspension does AND within
+             TIMEOUT_RENEW_MS. The v3.51 test (cur < the 28-day ceiling) moved with the clock, so a suspension longer than
+             28 days would have been re-sent every tick, two minutes apart; now it is one request a week. */
+          if (cur < Math.min(end, now + TIMEOUT_RENEW_MS) - 60e3) {
+            const until = new Date(Math.min(end, now + TIMEOUT_MAX_MS)).toISOString();
             const res = await dApi("PATCH", `/guilds/${GUILD}/members/${did}`, { communication_disabled_until: until });
             if (!(res && res.__notfound)) { timeoutsApplied[did] = until; sum.timedOut = (sum.timedOut || 0) + 1; }
           }
         } else if (timeoutsApplied[did]) {
-          /* the suspension ended or was lifted: clear the timeout this sync set, and only that one */
-          if (Date.parse(timeoutsApplied[did]) > Date.now()) {
+          /* the suspension ended or was lifted: clear the timeout this sync set, and only that one (v4.74: a longer
+             timeout a moderator set over it since is left alone too) */
+          const mine = Date.parse(timeoutsApplied[did]);
+          if (mine > Date.now() && cur <= mine + 60e3) {
             await dApi("PATCH", `/guilds/${GUILD}/members/${did}`, { communication_disabled_until: null });
             sum.timeoutCleared = (sum.timeoutCleared || 0) + 1;
           }
@@ -3254,24 +3265,31 @@ export async function runSweep(opts = {}) {
      timeout for the length of their suspension". The suspension ends at 11:59 PM ET on its last
      day; Discord caps a timeout at 28 days, so a longer one is renewed on a later tick. Only a
      timeout this sync set is ever cleared (a moderator's own is left alone): what it set is kept in
-     app_config.discord_timeouts_applied. */
-  const timeoutUntil = new Map();
+     app_config.discord_timeouts_applied.
+     v4.74 (commissioner, 2026-12-01: "If a player is suspended due to discord violations like [a member] is, the should
+     be set in timeout on the discord server until their suspension is complete"): every running Discord-conduct
+     suspension, of any length, from public.discord_timeout_board(), which reads suspensions.venue and
+     suspension_running_at (the one definition of running). The v3.51 read here took date suspensions only and judged
+     "running" by its own filter, so a game-count or rest-of-season one timed nobody out (the ledger was still empty on
+     2026-12-01). A board row with no ends_at has no fixed end (a game count or a season): TIMEOUT_OPEN.
+     A failed read of the board or the ledger now skips the timeouts for this tick (null) and says so. Before, a failed
+     board read left an empty map, which cleared every timeout this sync had set, and a failed ledger read (sbCfgMany
+     swallows errors) started an empty ledger that the save below then wrote over the real one. */
+  let timeoutUntil = new Map();
   try {
-    const nowIso = new Date().toISOString();
-    for (const r of await sbGet(`suspensions?status=eq.active&venue=eq.discord&mode=eq.date&ends_at=gt.${encodeURIComponent(nowIso)}&select=profile_id,ends_at`)) {
-      const prev = timeoutUntil.get(r.profile_id);
-      if (!prev || Date.parse(r.ends_at) > Date.parse(prev)) timeoutUntil.set(r.profile_id, r.ends_at);
-    }
-  } catch (e) { sum.errors.push({ timeouts: String(e.message || e) }); }
-  let timeoutsApplied = {};
-  try { timeoutsApplied = JSON.parse((await sbCfgMany(["discord_timeouts_applied"])).discord_timeouts_applied || "{}") || {}; }
-  catch (e) { timeoutsApplied = {}; }
+    for (const r of await sbGet("rpc/discord_timeout_board")) timeoutUntil.set(r.profile_id, r.ends_at || TIMEOUT_OPEN);
+  } catch (e) { timeoutUntil = null; sum.errors.push({ timeouts: String(e.message || e) }); }
+  let timeoutsApplied = null;
+  try {
+    const row = (await sbGet("app_config?key=eq.discord_timeouts_applied&select=value"))[0];
+    timeoutsApplied = JSON.parse((row && row.value) || "{}") || {};
+  } catch (e) { sum.errors.push({ timeoutsLedger: String(e.message || e) }); }
   const timeoutsBefore = JSON.stringify(timeoutsApplied);
   const ctx = { links, bannedIds, guildBans, memberById, memberListOk, markGuild, avatarById, tagOwner, inputsOk,
     roleId, teamRoleId, registered, playing, regOpen, mgmtRoleByProfile, deptByProfile, posOf, rfa, rookies, camp, managedIds, pool, committeesOn, committeeSeats,
     timeoutUntil, timeoutsApplied };
   await syncLinkedMembers(ctx, sum, outOfTime);
-  if (JSON.stringify(timeoutsApplied) !== timeoutsBefore) {
+  if (timeoutsApplied && JSON.stringify(timeoutsApplied) !== timeoutsBefore) {
     await sbUpsertCfg("discord_timeouts_applied", JSON.stringify(timeoutsApplied)).catch((e) => sum.errors.push({ timeoutsLedger: String(e.message || e) }));
   }
   try { await syncUnlinkedMembers(ctx, sum, outOfTime); }
@@ -3341,6 +3359,7 @@ export const _internals = { ensureOnboarding, applyOnboarding, buildOnboarding, 
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
   removeDepartedSignups, SIGNUP_REMOVAL_GRACE_HOURS,
   dApi, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
+  TIMEOUT_MAX_MS, TIMEOUT_RENEW_MS, TIMEOUT_OPEN,
   enforceRoleBits, rolePermissionsAtBirth, ROLE_STRIP_BITS, EVERYONE_STRIP_BITS, CREATE_THREAD_BITS, CREATE_EVENTS,
   CREATE_GUILD_EXPRESSIONS, MANAGE_CHANNELS, ROLE_BITS_KEEP,
   ensureMgmtCategory, MGMT_ROOMS, MGMT_CFG_KEY, MGMT_CAT_KEY, MGMT_CHAT_ALLOW, MGMT_CHAT_DENY, MGMT_FEED_ALLOW, MGMT_FEED_DENY, MGMT_OFFICE_ALLOW,

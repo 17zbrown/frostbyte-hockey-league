@@ -52,6 +52,17 @@
     if (!s || !id || !M().view || M().view.season !== s.number) return null;
     return M().signups.some(function (r) { return r.pid === id && r.status !== "declined"; });
   }
+  /* v4.74 (commissioner, 2026-12-01: a member suspended for Discord violations is "not able to sign up or apply for any
+     positions"; Rule 7.7): the member's own playing suspension for Discord conduct, running now, from the public record
+     (suspension_record.running is suspension_running_at, the twin of public.discord_conduct_running). The database
+     refuses the filing (guard_discord_suspended_filing); the sign-up and application forms say why first */
+  var DISCORD_SUSPENDED = "You are suspended for conduct in the league Discord. While the suspension runs you cannot sign up or apply for any position, and you are in a timeout in the Discord (Rule 7.7).";
+  function discordSuspended() {
+    var id = me(), m = M();
+    return !!(id && m && (m.suspensions || []).some(function (x) {
+      return x.profile_id === id && x.running && x.venue === "discord" && (x.scope === "play" || x.scope === "both");
+    }));
+  }
   /* RULING 2026-11-23 ("Trade requests should be removed following the passing of the trade deadline"): from Season 2 a
      trade request cannot be filed once moves lock. The database refuses it (guard_trade_request_deadline, hint
      trade_requests_closed, record on db/s2-deadline) and the door goes once the deadline passes, or once the database
@@ -266,7 +277,11 @@
       /* the database refuses a sign-up from outside the league Discord (require_registration_details, JOIN_DISCORD), as
          the current site checks first (CG.registerForSeason): the form says so before the member fills it in (QA nits
          2026-11-25) */
-      notes: function () { var pr = S2.auth && S2.auth.profile; return pr && pr.in_guild === false ? ["You must be in the Chel Gaming Discord server to register (Rule 1.1). Join it with the Discord account you signed in with, then re-check in Settings."] : []; },
+      notes: function () {
+        var pr = S2.auth && S2.auth.profile, out = discordSuspended() ? [DISCORD_SUSPENDED] : [];
+        if (pr && pr.in_guild === false) out.push("You must be in the Chel Gaming Discord server to register (Rule 1.1). Join it with the Discord account you signed in with, then re-check in Settings.");
+        return out;
+      },
       /* the details on file fill the first step (review 2026-11-24: a member with all three on file had to type their EA ID
          again, and the sign-up then wrote what they typed over the one the importer matches on) */
       prep: function (d, ctx) { return mine("profile").then(function (p) { ctx.onFile = p; detailsFrom(d, p); }); },
@@ -309,7 +324,7 @@
       /* what the database will say, said first (the words are guard_app_role_conflict's, ab_guard_owner_app_signed_up's and
          guard_owner_app_one_edit's); the form still files, and the database decides */
       notes: function (d, ctx) {
-        var out = [], s = regSeason(), a = ctx.prev, close = s && Date.parse(s.owner_app_deadline);
+        var out = discordSuspended() ? [DISCORD_SUSPENDED] : [], s = regSeason(), a = ctx.prev, close = s && Date.parse(s.owner_app_deadline);
         if (S2.session.isCommissioner) out.push("Commissioners cannot apply to own a club (Rule 2.7). Step down as commissioner first, then apply.");
         else if (S2.session.isStaff) out.push("Members of the league staff cannot apply to own a club (Rule 2.7). Leave the staff first, then apply.");
         if (signedUp() === false) out.push("Only a member signed up to play in " + (s.name || "Season " + s.number) + " may apply. Sign up first, then apply.");
@@ -359,7 +374,7 @@
         });
       },
       notes: function (d, ctx) {
-        var out = [], a = ctx.prev;
+        var out = discordSuspended() ? [DISCORD_SUSPENDED] : [], a = ctx.prev;
         if (S2.session.seat) out.push("Owners, General Managers and Assistant General Managers cannot apply to join the league staff (Rule 2.7). Step down from your club seat first, then apply.");
         if (S2.session.isCommissioner) out.push("As a commissioner you already have full staff access, so there is nothing to apply for.");
         else if (S2.session.isStaff) out.push("You're already on the league staff, so there is nothing to submit.");
@@ -538,7 +553,7 @@
       title: "Apply for a committee manager seat", who: "staff",
       lede: "A seat that has no manager is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to it directly. An application passes when more than half of the staff and commissioners approve (Rule S2.8).",
       notes: function (d) {
-        var L = S2._desk && S2._desk.LV.state === "ready" ? S2._desk.LV : null, out = [], c = (L && L.coms || []).filter(function (x) { return x.key === d.seat; })[0];
+        var L = S2._desk && S2._desk.LV.state === "ready" ? S2._desk.LV : null, out = discordSuspended() ? [DISCORD_SUSPENDED] : [], c = (L && L.coms || []).filter(function (x) { return x.key === d.seat; })[0];
         if (S2.session.isCommissioner) out.push("Commissioners already hold every committee power, so they do not apply for a seat.");
         var nm = committeeName(d.seat) || (c && c.name);
         if (c && c.manager_profile_id === me()) out.push("You already manage the " + nm + " committee.");

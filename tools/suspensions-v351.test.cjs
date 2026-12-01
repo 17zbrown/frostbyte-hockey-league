@@ -93,8 +93,10 @@ console.log("\n— the helpers, driven");
 }
 
 console.log("\n— the Discord timeout");
-A("timeouts from running Discord-conduct date suspensions", /suspensions\?status=eq\.active&venue=eq\.discord&mode=eq\.date/.test(sync));
-A("renewed under Discord's 28-day cap", /Date\.now\(\) \+ 28 \* 864e5/.test(sync));
+/* v4.74 (commissioner, 2026-12-01) widened the timeout from date suspensions to every running Discord-conduct suspension,
+   read from public.discord_timeout_board(); tools/discord-conduct-timeout-v474.test.mjs pins the rest */
+A("timeouts from running Discord-conduct suspensions (v4.74: the board, any length)", /sbGet\("rpc\/discord_timeout_board"\)/.test(sync) && !/venue=eq\.discord&mode=eq\.date/.test(sync));
+A("renewed under Discord's 28-day cap", /const TIMEOUT_MAX_MS = 28 \* 864e5 - 5 \* 60e3;/.test(sync) && /now \+ TIMEOUT_MAX_MS/.test(sync));
 A("clears only the timeouts it set", /discord_timeouts_applied/.test(sync) && /clear the timeout this sync set, and only that one/.test(sync));
 
 console.log("\n— the book");
