@@ -810,7 +810,8 @@ CG.searchIndex = function(){
   var lg = CG.lg, ix = [];
   ix.push({ cat:"Pages", label:"Brand & identity", sub:"Logos, color, type, and voice", route:"#/brand", key:"brand identity logo logos color colour typography font voice guidelines press kit" });
   ix.push({ cat:"Pages", label:"The draft room", sub:"Watch every pick live on draft night", route:"#/draft", key:"draft room draft night picks live board watch spectate" });
-  ix.push({ cat:"Pages", label:"Pickup import", sub:"Import an EASHL pickup box score", route:"#/pickup-import", key:"pickup import ea box score lobby stats" });
+  /* v4.72: the pickup import page is not offered in search; only the LFG bot's lobby rooms link it
+     (commissioner, 2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom Pickup Game lobby channels") */
   lg.players.forEach(function(p){
     ix.push({ cat:"Players", label:p.tag, sub:CG.TEAM[p.team].name+" · "+p.pos, route:CG.playerRoute(p), key:p.tag.toLowerCase() });
   });

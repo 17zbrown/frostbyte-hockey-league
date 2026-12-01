@@ -485,7 +485,7 @@
       { h: "Stats", links: [{ t: "Leaders", href: "#/stats?tab=leaders" }, { t: "Skaters", href: "#/stats?tab=skaters" }, { t: "Goaltenders", href: "#/stats?tab=goalies" },
         { t: "Club stats", href: "#/stats?tab=teams" }, { t: "Players", href: "#/stats?tab=players" }, { t: "Awards", href: "#/stats?tab=awards" }] },
       { h: "Clubs", fit: 1, draw: "crests", links: [{ t: "League moves", href: "#/clubs?view=moves" }, { t: "Trades", href: "#/clubs?view=moves&kind=trade" }] }] },
-    { id: "season", t: "Season", here: ["season", "draft", "bidding", "camp", "pickup-import"], cols: [
+    { id: "season", t: "Season", here: ["season", "draft", "bidding", "camp"], cols: [
       /* the current season, then each finished season's archive (QA functional 2026-11-25: "Season 1" opened Season 2's
          page with only its calendar switched, and the real archive was linked from nowhere) */
       { h: "Seasons", lead: 1, links: function () { return seasonLinks().concat([{ t: "Draft room", href: "#/draft" },
@@ -495,7 +495,9 @@
         /* only while owner applications are open (QA functional 2026-11-25: after the close the database refuses them) */
         { t: "Own a club", get href() { return seasonNow(); }, flow: "owner", not: "staff", when: function () { return !S2.forms || S2.forms.ownerAppsOpen(); } },
         { t: "Join the staff", get href() { return seasonNow(); }, flow: "staff", not: "staff" },
-        { t: "Saturday bidding", href: "#/hq?tab=bidding", hat: "office" }, { t: "Import a pickup game", href: "#/pickup-import", hat: "member" }] },
+        /* v4.72: #/pickup-import left the Season menu and claims no tab; the page stays, reached only from the LFG bot's
+           lobby rooms (commissioner, 2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom Pickup Game lobby channels") */
+        { t: "Saturday bidding", href: "#/hq?tab=bidding", hat: "office" }] },
       { h: "Key dates", wide: 1, draw: "dates", links: [{ t: "Full calendar", get href() { return seasonNow(); }, arrow: 1 }] }] },
     { id: "rulebook", t: "Rulebook", href: "#/rulebook", here: ["rulebook"] },
     { id: "work", side: "work", count: "work", here: ["hq", "trade", "desk", "control"],   /* trade: the Team HQ trade builder (js/pages/tradebuild.js) */

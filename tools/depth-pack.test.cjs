@@ -162,8 +162,10 @@ console.log("\n— the small lies");
   A("...and isReturning is untouched, since the pool + free-agency board depend on it",
     /lg\.isReturning = function\(pid\)\{ return !!\(draftedEver\[pid\] \|\| priorSeason\[pid\]\); \};/.test(live));
   A("...so it is no longer hardcoded false", !/rookie: false/.test(live));
-  A("the pickup-import page the bot links is findable", /route:"#\/pickup-import"/.test(ui));
-  A("...but not parked in the global nav — it writes stats onto other members' profiles",
+  /* v4.72 (commissioner, 2026-11-30): the page is no longer findable in search either; only the LFG bot's lobby rooms
+     link it (tools/pickup-import-links-v472.test.cjs pins the whole rule) */
+  A("the pickup-import page is not offered in search (v4.72: only the bot's lobby rooms link it)", !/route:"#\/pickup-import"/.test(ui));
+  A("...and not parked in the global nav: it writes stats onto other members' profiles",
     !/\["Pickup import","#\/pickup-import"/.test(ui));
 }
 

@@ -1103,7 +1103,9 @@ window.S2.fillModel = function (D) {
       ["Bid room", "#/bidding", "bolt", "saturday bidding auction bids lots live room season 2"], ["Training camp", "#/camp", "people", "camp pool requests waivers six games eligible"],
       /* brought back 2026-11-23 (the cutover list's live features) */
       ["News", "#/news", "doc", "stories recaps night recap power rankings articles"], ["Terms of play", "#/terms", "doc", "terms legal rules of play"],
-      ["Privacy", "#/privacy", "doc", "privacy data stored delete account"], ["Import a pickup game", "#/pickup-import", "scores", "pickup import ea club box score lobby"],
+      /* v4.72: no "Import a pickup game" here: the page is linked only from the LFG bot's lobby rooms
+         (commissioner, 2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom Pickup Game lobby channels") */
+      ["Privacy", "#/privacy", "doc", "privacy data stored delete account"],
       /* the pickup games on file and one game's box score (js/pages/pickups.js, g5): public, as on the current site */
       ["Pickup games", "#/pickups", "scores", "pickups pickup games lobby results box scores"],
       ["You", "#/you", "you", "profile account"]].forEach((p) => out.push({ label: p[0], hint: "Page", href: p[1], icon: p[2], kw: p[3] }));

@@ -104,8 +104,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await done(p);
   p = await page("#/pickup-import", { role: "player" });
   A("the page says pickup lines never touch the league record", await p.evaluate(() => /never count toward eligibility, standings, ratings or awards/.test(document.getElementById("page").textContent)));
-  r = await p.evaluate(() => S2.NAV.filter((g) => g.id === "season")[0].cols[1].links.some((l) => l.href === "#/pickup-import"));
-  A("Season's Take part offers Import a pickup game to members", r);
+  /* v4.72 (commissioner, 2026-11-30): "The only place a link to that page should be displayed is in the automated discord
+     messages to custom Pickup Game lobby channels": the page stays, but no menu, tab or search result offers it */
+  r = await p.evaluate(() => ({ menu: S2.NAV.some((g) => {
+      const cols = typeof g.cols === "function" ? g.cols() : (g.cols || []);   /* a menu's columns, or a column's links, may be built on open */
+      return cols.some((c) => (typeof c.links === "function" ? c.links() : (c.links || [])).some((l) => l.href === "#/pickup-import"));
+    }),
+    here: S2.NAV.some((g) => (g.here || []).indexOf("pickup-import") >= 0),
+    links: [].slice.call(document.querySelectorAll('a[href="#/pickup-import"]')).length }));
+  A("no menu offers Import a pickup game, no tab claims it, and nothing on the page links to it", !r.menu && !r.here && r.links === 0, r);
   await done(p);
 
   console.log("## retired: forums and staff tasks");
