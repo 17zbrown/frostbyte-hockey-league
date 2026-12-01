@@ -271,15 +271,17 @@ console.log("\n— P2-9: elevated bits come off the roles the sweep owns, every 
 console.log("\n— P2-0: the member passes stop at the budget and say so");
 {
   const linkOf = (i) => ({ profile_id: "p" + i, discord_id: "d" + i, gamertag: "Tag" + i, role: "player", team_id: null, discord_username: "u" + i });
-  const mem = (i, roles = []) => ({ user: { id: "d" + i, username: "u" + i, global_name: "Tag" + i, bot: false }, nick: null, roles });
+  /* v4.73: members carry joined_at, as Discord's member list does; the unlinked pass holds anyone inside the ten-minute join wait */
+  const mem = (i, roles = []) => ({ user: { id: "d" + i, username: "u" + i, global_name: "Tag" + i, bot: false }, nick: null, roles, joined_at: "2026-01-01T00:00:00.000Z" });
   const mkCtx = (n) => {
     const links = Array.from({ length: n }, (_, i) => linkOf(i));
     const memberById = new Map(links.map((l, i) => [l.discord_id, mem(i)]));
     const inGuild = {};
     return { links, bannedIds: new Set(), guildBans: new Set(), memberById, memberListOk: true,
       markGuild: async (pid, v) => { inGuild[pid] = v; }, avatarById: {}, tagOwner: new Map(links.map((l) => [l.gamertag.toLowerCase(), l.profile_id])),
-      inputsOk: true, roleId: { player: "r-play", "not signed up": "r-nsu" }, teamRoleId: {}, registered: new Set(links.map((l) => l.profile_id)), regOpen: true,
-      mgmtRoleByProfile: {}, deptByProfile: {}, posOf: {}, rfa: new Set(), rookies: new Set(), managedIds: new Set(["r-play", "r-nsu"]) };
+      /* v4.73: the server model carries Not Signed In too, as the live server does */
+      inputsOk: true, roleId: { player: "r-play", "not signed up": "r-nsu", "not signed in": "r-nsi" }, teamRoleId: {}, registered: new Set(links.map((l) => l.profile_id)), regOpen: true,
+      mgmtRoleByProfile: {}, deptByProfile: {}, posOf: {}, rfa: new Set(), rookies: new Set(), managedIds: new Set(["r-play", "r-nsu", "r-nsi"]) };
   };
   reset();
   const ctx = mkCtx(10);
@@ -301,6 +303,7 @@ console.log("\n— P2-0: the member passes stop at the budget and say so");
   await I.syncUnlinkedMembers(ctx2, sum, clock);
   A("pass 1 completes, pass 2 is cut short", sum.checked === 3 && sum.unlinkedSeen === 2 && sum.membersLeft === 3 && sum.partial === true, JSON.stringify(sum));
   A("...the unlinked it reached wear Not Signed Up", patchedMembers.filter((p) => p.id.startsWith("x")).every((p) => p.body.roles.includes("r-nsu")));
+  A("...and Not Signed In (v4.73)", patchedMembers.filter((p) => p.id.startsWith("x")).length === 2 && patchedMembers.filter((p) => p.id.startsWith("x")).every((p) => p.body.roles.includes("r-nsi")));
 
   /* with time to spare nothing is partial */
   reset();

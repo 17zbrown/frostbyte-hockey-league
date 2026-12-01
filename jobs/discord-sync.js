@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
    member's roles should be — they can only disagree about when. */
 import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   desiredRolesFor, applyManagedRoles, managedRoleIds, STAFF_MODEL_KEY, committeesLive, committeeRoleName,
-  NOT_SIGNED_UP, notSignedUpName, roleIdMap, notSignedUpStrays } from "../shared/roles.mjs";
+  NOT_SIGNED_UP, NOT_SIGNED_IN, notSignedUpName, roleIdMap, notSignedUpStrays } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
@@ -1204,6 +1204,11 @@ const POST_BITS = EMBED_LINKS | ATTACH_FILES;
    link they try is now refused as a MESSAGE (stronger than before, when it posted as plain text).
    ATTACH_FILES and invite creation stay stripped — the picker needs neither. */
 const POST_DENY = new Set(["not signed up"]);
+/* v4.73: label roles grant NOTHING. "Not Signed In" (every unlinked human, all year) only names who has never linked an
+   account; what its wearers may do comes from @everyone and their other roles, exactly as before the role existed. It is
+   born with no permissions and every sweep sets it back to none, so a bit added by hand is gone within two minutes, and a
+   later restriction on @everyone (a bot wave) still reaches every unlinked account. Not AUTOMOD_EXEMPT either. */
+const LABEL_ROLES = new Set([NOT_SIGNED_IN]);
 const DENY_STRIP_NAMED = ATTACH_FILES | CREATE_INSTANT_INVITE;   /* named deny roles: keep EMBED */
 const DENY_GRANT_NAMED = EMBED_LINKS;                            /* the GIF picker needs the bit ON */
 /* Roles that must ALWAYS carry them: earning any of these means a real registration or a league
@@ -1226,6 +1231,16 @@ async function enforcePostingPolicy(guildRoles, teams, sum, roleId) {
     const isEveryone = r.id === GUILD;
     /* integration roles belong to their app and Discord refuses to PATCH them */
     if (r.managed) continue;
+
+    if (LABEL_ROLES.has(name)) {
+      if (perms === 0n) continue;
+      try {
+        await dApi("PATCH", `/guilds/${GUILD}/roles/${r.id}`, { permissions: "0" });
+        sum.postingStripped = (sum.postingStripped || 0) + 1;
+        r.permissions = "0";
+      } catch (e) { sum.errors.push({ postingPolicy: r.name, error: String(e.message || e) }); }
+      continue;
+    }
 
     if (isEveryone || POST_DENY.has(name)) {
       /* @everyone loses everything; a NAMED deny role (Not Signed Up) keeps EMBED_LINKS for the
@@ -1292,6 +1307,7 @@ function rolePermissionsAtBirth(name, guildRoles) {
   try { perms = BigInt((everyone && everyone.permissions) || 0); } catch (e) { perms = 0n; }
   perms &= ~(ROLE_STRIP_BITS | MENTION_EVERYONE | CREATE_INSTANT_INVITE);
   const n = String(name || "").toLowerCase();
+  if (LABEL_ROLES.has(n)) return "0";   /* v4.73: a label grants nothing (LABEL_ROLES) */
   if (POST_DENY.has(n)) perms = (perms & ~DENY_STRIP_NAMED) | DENY_GRANT_NAMED;
   else perms |= POST_BITS;
   return perms.toString();
@@ -1640,6 +1656,17 @@ async function enforceReadOnlyCategories(guildChannels, roleId, sum) {
    re-asserted here so it cannot be quietly lowered. Never LOWERS a stricter setting the
    commissioner may have chosen (VERY HIGH = 4). */
 const MIN_VERIFICATION_LEVEL = 3;
+/* v4.73 (review of the Not Signed In role, 2026-11-30): Discord does not apply the verification level to a member who
+   holds a role while server onboarding is off, and onboarding is off (v4.68). A role the sweep gives a brand-new account
+   would let it post at once: Not Signed Up has opened that hole during every sign-up window since 2026-08, and Not Signed
+   In, worn all year, would open it for good. So the sweep gives an unlinked member no role until they have been in the
+   server as long as the gate makes them wait (HIGH and above: ten minutes), and never while Discord holds them as pending.
+   shortcut: the hold enforces the gate's wait, not its verified-email check (Discord does not show bots a member's email
+   status), so after ten minutes an account with an unverified email may post; revisit if ad accounts get through or if
+   onboarding is turned on (then the level applies to role holders and the hold is belt and braces). */
+const UNLINKED_ROLE_HOLD_MS = MIN_VERIFICATION_LEVEL >= 3 ? 10 * 60e3 : 0;
+const heldAtGate = (mem, now) => !!(mem && (mem.pending === true
+  || (UNLINKED_ROLE_HOLD_MS && !(Date.parse(mem.joined_at || "") <= now - UNLINKED_ROLE_HOLD_MS))));
 async function enforceVerificationLevel(guild, sum) {
   const cur = guild && guild.verification_level;
   if (typeof cur !== "number" || cur >= MIN_VERIFICATION_LEVEL) return;
@@ -1936,11 +1963,16 @@ async function syncLinkedMembers(ctx, sum, outOfTime) {
    why "Not Signed Up" held 18 members when it should have held roughly 85. They cannot be
    reached from the profiles side because there is nothing to join on — so walk the guild list
    and reconcile everyone the first pass did not cover. An unlinked member's managed roles are
-   exactly {Not Signed Up} while sign-ups are open (they have not signed up, by definition), and
-   none once the window closes. Their non-managed roles are left alone, same as pass 1. */
+   exactly {Not Signed In, Not Signed Up} while sign-ups are open (they have not signed up, by definition), and
+   {Not Signed In} once the window closes (v4.73). Their non-managed roles are left alone, same as pass 1. A member still
+   inside the server's join wait is left alone entirely (heldAtGate, above MIN_VERIFICATION_LEVEL's hold). */
 async function syncUnlinkedMembers(ctx, sum, outOfTime) {
   const { links, memberById, memberListOk, inputsOk, roleId, regOpen, managedIds } = ctx;
-  if (!(inputsOk && memberListOk && roleId["not signed up"])) return;
+  if (!(inputsOk && memberListOk && roleId[NOT_SIGNED_UP])) return;
+  /* v4.73: a missing Not Signed In (its creation failed this run) must not stop the sign-up role the reminder depends
+     on: the pass goes on without it and the run fails loudly, so the panel says what is missing */
+  if (!roleId[NOT_SIGNED_IN]) sum.errors.push({ unlinkedPass: "the Not Signed In role is missing; unlinked members get the sign-up role only" });
+  const now = Date.now();
   const linkedIds = new Set(links.filter((l) => l.discord_id).map((l) => String(l.discord_id)));
   sum.unlinkedSeen = 0;
   const todo = [...memberById].filter(([uid, mem]) => !linkedIds.has(uid) && !(mem.user && mem.user.bot));
@@ -1948,8 +1980,10 @@ async function syncUnlinkedMembers(ctx, sum, outOfTime) {
     if (outOfTime()) { cutShort(sum, todo.length - i); return; }
     const [uid, mem] = todo[i];
     sum.unlinkedSeen++;
+    if (heldAtGate(mem, now)) { sum.unlinkedHeld = (sum.unlinkedHeld || 0) + 1; continue; }
     const desired = new Set();
-    if (regOpen) desired.add(roleId["not signed up"]);
+    if (roleId[NOT_SIGNED_IN]) desired.add(roleId[NOT_SIGNED_IN]);
+    if (regOpen) desired.add(roleId[NOT_SIGNED_UP]);
     const { next, changed } = applyManagedRoles(mem.roles, desired, managedIds);
     if (!changed) continue;
     try {
@@ -2208,7 +2242,8 @@ export const ops = {
 
   // Ground truth for the office: does every member's PARTICIPATION role match the database?
   // Compares the live guild against season_registrations for the three roles the sweep manages
-  // around sign-ups (Not Signed Up / Player / Free Agent context). Read-only, names only.
+  // around sign-ups (Not Signed Up / Player / Free Agent context), and against discord_links for Not Signed In (v4.73).
+  // Read-only, names only.
   // "The sync reported no errors" is not the same as "the roles are right" — this proves it.
   async diagRolecheck() {
     const roles = await dApi("GET", `/guilds/${GUILD}/roles`);
@@ -2230,27 +2265,39 @@ export const ops = {
     const registered = new Set((await sbGet(`season_registrations?season_id=eq.${season.id}&select=profile_id&limit=10000`)).map((r) => r.profile_id));
     const linkRows = await sbGet("discord_links?select=profile_id,gamertag,discord_id");
     const byDiscord = {}; for (const l of linkRows) if (l.discord_id) byDiscord[String(l.discord_id)] = l;
-    const nsu = rid["not signed up"], player = rid["player"];
+    const nsu = rid["not signed up"], player = rid["player"], nsi = rid[NOT_SIGNED_IN];
     const out = {
-      guildMembers: members.length, linked: 0, registeredInDb: registered.size, regOpen,
+      guildMembers: members.length, linked: 0, registeredInDb: registered.size, regOpen, notSignedInRole: !!nsi,
       registeredWearingNotSignedUp: [], registeredMissingPlayer: [],
       unregisteredMissingNotSignedUp: [], unlinkedWearingNotSignedUp: [],
+      /* v4.73: Not Signed In means exactly "no site link": every unlinked human wears it, no linked member does */
+      unlinkedMissingNotSignedIn: [], linkedWearingNotSignedIn: [], unlinkedMissingNotSignedUp: [], unlinkedHeldAtGate: 0,
     };
+    const now = Date.now();
     for (const m of members) {
       if (m.user && m.user.bot) continue;
       const link = byDiscord[String(m.user.id)];
       const has = new Set(m.roles || []);
       const nm = discordName(m);   /* the same name the site shows, so an audit line is recognizable */
-      if (!link) { if (nsu && has.has(nsu)) out.unlinkedWearingNotSignedUp.push(nm); continue; }
+      if (!link) {
+        /* inside the server's join wait the sweep gives no role on purpose (heldAtGate): not a mismatch */
+        if (heldAtGate(m, now)) { out.unlinkedHeldAtGate++; continue; }
+        if (nsu && has.has(nsu)) out.unlinkedWearingNotSignedUp.push(nm);
+        if (!nsi || !has.has(nsi)) out.unlinkedMissingNotSignedIn.push(nm);
+        if (regOpen && nsu && !has.has(nsu)) out.unlinkedMissingNotSignedUp.push(nm);
+        continue;
+      }
       out.linked++;
+      if (nsi && has.has(nsi)) out.linkedWearingNotSignedIn.push(nm);
       const isReg = registered.has(link.profile_id);
       if (isReg && nsu && has.has(nsu)) out.registeredWearingNotSignedUp.push(nm);
       if (isReg && player && !has.has(player)) out.registeredMissingPlayer.push(nm);
       if (!isReg && regOpen && nsu && !has.has(nsu)) out.unregisteredMissingNotSignedUp.push(nm);
     }
-    out.verdict = (out.registeredWearingNotSignedUp.length || out.registeredMissingPlayer.length || out.unregisteredMissingNotSignedUp.length)
-      ? "MISMATCHES — the 2-minute sweep should clear these; if one persists, that member's top role likely outranks the bot"
-      : "clean — every linked member's participation roles match the database";
+    out.verdict = (out.registeredWearingNotSignedUp.length || out.registeredMissingPlayer.length || out.unregisteredMissingNotSignedUp.length
+      || out.unlinkedMissingNotSignedIn.length || out.linkedWearingNotSignedIn.length || out.unlinkedMissingNotSignedUp.length)
+      ? "MISMATCHES: the 2-minute sweep should clear these; if one persists, that member's top role likely outranks the bot"
+      : "clean: every member's participation roles and the Not Signed In role match the database";
     out.note = "unlinkedWearingNotSignedUp = in the Discord but never signed into the site; the role is telling them the truth";
     return out;
   },
@@ -3090,10 +3137,12 @@ export async function runSweep(opts = {}) {
 
   // managed role ids = static roles + position roles (by name) + every team's role (by stored id)
   // MANAGED_STATIC comes from shared/roles.mjs (imported at top)
-  // ensure the mentionable roles the automations depend on exist (created once, then reused):
+  // ensure the roles the automations depend on exist (created once, then reused; the flag is mentionable):
   //  Staff (members ping the officials), the front-office roles (gate the Team Management rooms),
   //  and "Not Signed Up" (the daily sign-up reminder pings this one role).
-  const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Restricted Free Agent", true], ["Rookie", true]];
+  const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Restricted Free Agent", true], ["Rookie", true],
+    /* v4.73: the unlinked member's role; not mentionable (only the league office, which may mention any role, can ping it) */
+    ["Not Signed In", false]];
   /* v463 (FLIP; commissioner 2026-11-23: "only committee managers also wear their committee manager role"): under the
      committee model, one role per public.committees row, mentionable like the department roles so staff can reach a
      committee's manager. Created when missing, never deleted (a retired committee's role is the office's to reap by id). */
@@ -3120,6 +3169,8 @@ export async function runSweep(opts = {}) {
     ["Restricted Free Agent", true, false], ["Rookie", true, false],
     /* v2.72: camp players, so management can address its camp at once; unhoisted, a badge not a rank */
     ["Training Camp", true, false],
+    /* v4.73: a label, not a rank: unhoisted, and not mentionable by members (about a hundred accounts wear it) */
+    ["Not Signed In", false, false],
   ];
   for (const [name, mentionable, hoist] of ROLE_PROPS) {
     const rid = roleId[name.toLowerCase()];
@@ -3139,7 +3190,7 @@ export async function runSweep(opts = {}) {
     /* "cghl management" is the one role that covers all three front-office seats; the weekly
        lineup reminder pings it instead of three separate roles (commissioner, 2026-09-22). It is
        published here with the rest so there is no second place that has to learn its id. */
-    const wanted = ["staff", "commissioner", "owner", "general manager", "assistant general manager", "player", "free agent", "not signed up", "cghl management"];
+    const wanted = ["staff", "commissioner", "owner", "general manager", "assistant general manager", "player", "free agent", "not signed up", "cghl management", NOT_SIGNED_IN];
     const map = {};
     for (const n of wanted) if (roleId[n]) map[n] = roleId[n];
     if (Object.keys(map).length) await sbUpsertCfg("discord_role_ids", JSON.stringify(map));
@@ -3235,7 +3286,7 @@ export async function runSweep(opts = {}) {
         at: new Date().toISOString(), ok: sum.errors.length === 0, checked: sum.checked,
         /* a run cut short by the time budget is a fact the panel must show, not an error */
         partial: !!sum.partial, membersLeft: sum.membersLeft || 0, elapsedMs: sum.elapsedMs,
-        unlinkedSeen: sum.unlinkedSeen, unlinkedTagged: sum.unlinkedTagged,
+        unlinkedSeen: sum.unlinkedSeen, unlinkedTagged: sum.unlinkedTagged, unlinkedHeld: sum.unlinkedHeld || 0, unlinkedSkipped: sum.unlinkedSkipped || 0,
         renamed: sum.renamed, renameCollisions: sum.renameCollisions || 0,
         roleBitsStripped: sum.roleBitsStripped || 0, disboardManageChannels: sum.disboardManageChannels || null,
         automodPruned: sum.automodPruned || 0, feedsLocked: sum.feedsLocked || 0,

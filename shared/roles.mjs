@@ -33,7 +33,7 @@ export const POSITION_ROLES = ["Center", "Left Wing", "Right Wing", "Left Defens
    managedRoleIds() because their ids are data, not names. */
 export const MANAGED_STATIC = ["Player", "Owner", "General Manager", "Assistant General Manager",
   "CGHL Management", "Commissioner", "Staff", "Free Agent", "Restricted Free Agent", "Rookie",
-  "Not Signed Up", "Training Camp", ...POSITION_ROLES];
+  "Not Signed Up", "Not Signed In", "Training Camp", ...POSITION_ROLES];
 
 /* v463 (FLIP; commissioner, 2026-10-19 and 2026-11-23): Season 2 has no staff departments. "Every staffer wears the plain
    Staff role (Media and the department roles go); only committee managers also wear their committee manager role." The
@@ -75,6 +75,18 @@ export function managedRoleIds(roleId, teams, committees) {
    THE TRAP (2026-10-25): the role was renamed by hand to "S2 Not Signed Up". Every lookup was by name, so the sweep
    found no "Not Signed Up", built a second one, and left the first frozen on every member who wore it that day. */
 export const NOT_SIGNED_UP = "not signed up";
+/* v4.73 (commissioner, 2026-11-30: "do we have a discord role for people who have not signed into the website yet?", then "Yes add that role."):
+   "Not Signed In" is worn by every human in the Discord with no site link, and by no one else. It sits BESIDE the season's
+   Not Signed Up, which those members also wear while sign-ups are open (so the sign-up reminder, which tags that role,
+   still reaches them), and unlike it does not depend on the sign-up window. Only the sweep's pass over unlinked members
+   (jobs/discord-sync.js syncUnlinkedMembers) grants it. desiredRolesFor below never does, and the role is managed, so a
+   member who signs in loses it on the next sweep, and the bot's instant sync strips it from any linked member it syncs.
+   It is a label: it grants no permission (jobs/discord-sync.js LABEL_ROLES), and the sweep gives it to no one still inside
+   the server's ten-minute join wait (UNLINKED_ROLE_HOLD_MS).
+   shortcut: found by its plain name, like Training Camp and the other fixed-name managed roles, so a hand rename leaves
+   the old copy on whoever wore it and the sweep builds a new one; store its id the way Not Signed Up does if it is ever
+   meant to be renamed. */
+export const NOT_SIGNED_IN = "not signed in";
 export const notSignedUpName = (seasonNumber) => (seasonNumber ? `S${seasonNumber} Not Signed Up` : "Not Signed Up");
 const NSU_LIKE = /^(s\d+ )?not signed up$/i;
 
@@ -120,6 +132,8 @@ export function notSignedUpStrays(guildRoles, roleId) {
      Free Agent    = registered, not on a roster, and free to sign anywhere
      Restricted FA = registered, not on a roster, but his former club still holds his rights
      Not Signed Up = linked but not registered while the window is open
+     Not Signed In = never from here: it is the unlinked member's role (the sweep's second pass), so a linked member's
+                     desired set leaves it out and the managed-role reconcile takes it off (v4.73)
 
    Rights follow SERVICE, the way the NHL's do (Rule 2.2). A player who has never held a roster
    spot is unrestricted — that is everyone in Season 1, because the league has no history yet.
