@@ -297,6 +297,19 @@
     return p.then(function (res) { return settle(res, opts); });
   }
   if (S2.LIVE && !S2._writeImpl) S2._writeImpl = writeImpl;
+  /* v4.77 (ruling 5, commissioner 2026-12-01: "everything else can go with your recommendations"): before an office door
+     seats a member (the Control Center seat picker and staff role, committee appointment, a Team HQ appointment), a
+     commissioner is warned when that member is banned, serving a Discord-conduct suspension, or shares an EA ID with an
+     account that is: public.filing_warnings, the same test the database holds everyone else to (_filing_bar), so every
+     door gives the same answer. Resolves { <profile id>: warning }; a failed read rejects, so no door goes ahead on silence */
+  S2.officeWarnings = function (pids) {
+    var ids = (pids || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; }), sb = S2.ensureSb && S2.ensureSb();
+    if (!ids.length || !sb) return Promise.resolve({});
+    return sb.rpc("filing_warnings", { p_profiles: ids }).then(function (r) {
+      if (r.error) throw fromDb(r.error);
+      var out = {}; (r.data || []).forEach(function (x) { out[x.profile_id] = x.warning; }); return out;
+    });
+  };
   function tableWrite(sb, table, op, a) {
     var q = sb.from(table), name = table + "." + op;
     if (op === "insert" || op === "upsert") {

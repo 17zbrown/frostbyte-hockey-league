@@ -601,6 +601,7 @@
     pinFoot(sh);
     var inp = S2.$('[data-x="q"]', sh.el), box = S2.$('[data-x="list"]', sh.el), err = function (m) { S2.$(".hqx-err", sh.el).textContent = m; };
     if (inp) inp.addEventListener("input", function () { q = inp.value.trim().toLowerCase(); box.innerHTML = list(); });   /* only the list repaints, never the field */
+    var warned = null;   /* v4.77: the member the commissioner was last warned about */
     sh.el.addEventListener("click", function (e) {
       var pk = e.target.closest("[data-pick]");
       if (pk) { chosen = pk.dataset.pick; keep(box, function () { box.innerHTML = list(); }); err(""); return; }
@@ -609,19 +610,24 @@
       if (!chosen) return err("Pick a player first.");
       var pitch = (S2.$("#hqxPitch", sh.el).value || "").trim() || null, nominee = M.player(chosen);
       b.disabled = true; err("");
-      /* office appointments are seated by the same insert (notify_mgmt_application), so the seats are read again too */
-      S2.write("management_applications.insert", { row: { team_id: tid, role: s.toLowerCase(), submitted_by: S2.session.profileId, nominee_id: chosen, pitch: pitch } },
-        { sections: office_ ? ["teams", "rosters"] : [], repaint: function () { reloadOffice(code); } }).then(function (res) {
-        var id = res && res.data && res.data[0] && res.data[0].id;
-        sh.close();
-        if (!office_) return S2.toast(tagOf(chosen) + " is nominated as " + SEAT_NAME[s] + ". The league office votes on it.", "ok");
-        /* the insert's RETURNING is the row as inserted; the office's appointment is decided after it, so read it back */
-        return loadOffice(code).then(function () {
-          var a = OFF.apps.filter(function (x) { return x.id === id; })[0];
-          if (a && a.status === "approved") S2.toast((nominee ? nominee.tag : "The nominee") + " is seated as " + SEAT_NAME[s] + ".", "ok");
-          else S2.toast("Filed, but not seated: " + (a ? a.seat_block || a.status : "its status could not be read back") + ". Check the nomination.", "err");
-        });
-      }, function (e2) { b.disabled = false; err(e2.message); });
+      /* v4.77 (ruling 5): an office appointment of a member barred from filing is the commissioner's call, after the warning
+         (S2.officeWarnings); pressing Appoint again goes ahead. An Owner's nomination is refused by the database instead */
+      (office_ ? S2.officeWarnings([chosen]) : Promise.resolve({})).then(function (w) {
+        if (w[chosen] && warned !== chosen) { warned = chosen; b.disabled = false; err(w[chosen] + " Press Appoint again to go ahead."); return; }
+        /* office appointments are seated by the same insert (notify_mgmt_application), so the seats are read again too */
+        S2.write("management_applications.insert", { row: { team_id: tid, role: s.toLowerCase(), submitted_by: S2.session.profileId, nominee_id: chosen, pitch: pitch } },
+          { sections: office_ ? ["teams", "rosters"] : [], repaint: function () { reloadOffice(code); } }).then(function (res) {
+          var id = res && res.data && res.data[0] && res.data[0].id;
+          sh.close();
+          if (!office_) return S2.toast(tagOf(chosen) + " is nominated as " + SEAT_NAME[s] + ". The league office votes on it.", "ok");
+          /* the insert's RETURNING is the row as inserted; the office's appointment is decided after it, so read it back */
+          return loadOffice(code).then(function () {
+            var a = OFF.apps.filter(function (x) { return x.id === id; })[0];
+            if (a && a.status === "approved") S2.toast((nominee ? nominee.tag : "The nominee") + " is seated as " + SEAT_NAME[s] + ".", "ok");
+            else S2.toast("Filed, but not seated: " + (a ? a.seat_block || a.status : "its status could not be read back") + ". Check the nomination.", "err");
+          });
+        }, function (e2) { b.disabled = false; err(e2.message); });
+      }, function (e3) { b.disabled = false; err("The warnings could not be read, so nothing was filed: " + e3.message); });
     });
   }
   function removeLive(code, s) {

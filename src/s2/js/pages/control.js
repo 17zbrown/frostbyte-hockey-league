@@ -1644,26 +1644,39 @@
       var picked = S2.$$("[data-cc-seat]", sh.el).map(function (sel) { return sel.value; }).filter(Boolean);
       if (picked.some(function (x, i) { return picked.indexOf(x) !== i; })) return say("One member can hold only one seat on a club: pick different people for Owner, GM and AGM (Rule 2.6).");
       if (!Object.keys(set).length && !seats.length && !file) { sh.close(); S2.toast("No changes to save: " + t.full + " is as it was"); return; }
+      /* v4.77 (ruling 5): a seat for a member barred from filing is the commissioner's call, after the warning; a second press
+         of Save changes goes ahead (the same warning twice is not asked again) */
+      var seatIds = seats.map(function (x) { return x.profile; }).filter(Boolean);
       save.disabled = true; save.setAttribute("aria-busy", "true");
-      var clubSaved = false;
-      (file ? uploadLogo(file, t.code).then(function (url) { set.logo_url = url; }) : Promise.resolve()).then(function () {
-        return Object.keys(set).length ? S2.write("teams.update", { set: set, match: { id: c.row.id } }, { sections: seats.length ? [] : ["teams"] }) : null;
-      }).then(function () {
-        clubSaved = true;
-        /* each seat in turn: the classic applies them one at a time, since each call clears the member's prior seat first */
-        return seats.reduce(function (p, ch, i) {
-          return p.then(function () { return S2.write("set_team_manager", { p_team_code: t.code, p_role: ch.role, p_profile: ch.profile }, { sections: i === seats.length - 1 ? ["teams", "rosters"] : [] }); });
-        }, Promise.resolve());
-      }).then(function () {
-        sh.close();
-        st.tx = null; loadTeams(root);
-        repaintPane(root);
-        S2.toast("Saved " + t.full + (set.logo_url ? ". The Discord role icon follows within a few minutes." : ""), "ok");
-      }, function (e) {
-        save.disabled = false; save.removeAttribute("aria-busy");
-        if (clubSaved && seats.length) { say("The club was saved, but a front office change was refused: " + e.message); st.tx = null; loadTeams(root); return; }
-        say("Not saved: " + e.message);
-      });
+      S2.officeWarnings(seatIds).then(function (w) {
+        var said = seatIds.map(function (id) { return w[id]; }).filter(Boolean);
+        if (said.length && save.dataset.warned !== said.join("|")) {
+          save.dataset.warned = said.join("|"); save.disabled = false; save.removeAttribute("aria-busy");
+          return say(said.join(" ") + " Press Save changes again to go ahead.");
+        }
+        go();
+      }, function (e) { save.disabled = false; save.removeAttribute("aria-busy"); say("The warnings could not be read, so nothing was saved: " + e.message); });
+      function go() {
+        var clubSaved = false;
+        (file ? uploadLogo(file, t.code).then(function (url) { set.logo_url = url; }) : Promise.resolve()).then(function () {
+          return Object.keys(set).length ? S2.write("teams.update", { set: set, match: { id: c.row.id } }, { sections: seats.length ? [] : ["teams"] }) : null;
+        }).then(function () {
+          clubSaved = true;
+          /* each seat in turn: the classic applies them one at a time, since each call clears the member's prior seat first */
+          return seats.reduce(function (p, ch, i) {
+            return p.then(function () { return S2.write("set_team_manager", { p_team_code: t.code, p_role: ch.role, p_profile: ch.profile }, { sections: i === seats.length - 1 ? ["teams", "rosters"] : [] }); });
+          }, Promise.resolve());
+        }).then(function () {
+          sh.close();
+          st.tx = null; loadTeams(root);
+          repaintPane(root);
+          S2.toast("Saved " + t.full + (set.logo_url ? ". The Discord role icon follows within a few minutes." : ""), "ok");
+        }, function (e) {
+          save.disabled = false; save.removeAttribute("aria-busy");
+          if (clubSaved && seats.length) { say("The club was saved, but a front office change was refused: " + e.message); st.tx = null; loadTeams(root); return; }
+          say("Not saved: " + e.message);
+        });
+      }
     });
     S2.$("[data-cc-cancel]", sh.el).addEventListener("click", function () { sh.close(); });
   }
@@ -1853,10 +1866,14 @@
       var sel = e.target.closest("[data-cc-role]"); if (!sel) return;
       var pid = sel.dataset.ccRole, role = sel.value, was = sel.dataset.was, r = rows.filter(function (x) { return x.id === pid; })[0] || {}, name = r.gamertag || "this member";
       sel.value = was;   /* the list shows the saved role until the league confirms a new one */
-      writeSheet({ title: "Make " + name + " " + (role === "commissioner" ? "a Commissioner" : role === "staff" ? "Staff" : "a Member") + "?", label: "Set role", refocus: function () { return S2.$('[data-cc-role="' + pid + '"]', root); },
-        why: [role === "commissioner" ? "Commissioners have full league control and can't hold a club seat. The last commissioner can't be demoted." : role === "staff" ? "Staff work the case queue and reviews, and can't own or manage a club." : "Member is a normal player account."],
-        send: function () { return S2.write("set_member_role", { p_target: pid, p_role: role, p_team_code: null }, { sections: ["people"] }); },
-        done: function () { S2.toast(name + " is now " + ROLE_NAMES[role], "ok"); search(); } });
+      /* v4.77 (ruling 5): making a member staff or a commissioner is an office door; the sheet opens with the warning when
+         that member is barred from filing (S2.officeWarnings), and the commissioner may still go ahead */
+      S2.officeWarnings(role === "member" ? [] : [pid]).then(function (w) {
+        writeSheet({ title: "Make " + name + " " + (role === "commissioner" ? "a Commissioner" : role === "staff" ? "Staff" : "a Member") + "?", label: "Set role", refocus: function () { return S2.$('[data-cc-role="' + pid + '"]', root); },
+          why: (w[pid] ? [w[pid]] : []).concat([role === "commissioner" ? "Commissioners have full league control and can't hold a club seat. The last commissioner can't be demoted." : role === "staff" ? "Staff work the case queue and reviews, and can't own or manage a club." : "Member is a normal player account."]),
+          send: function () { return S2.write("set_member_role", { p_target: pid, p_role: role, p_team_code: null }, { sections: ["people"] }); },
+          done: function () { S2.toast(name + " is now " + ROLE_NAMES[role], "ok"); search(); } });
+      }, function (e) { S2.toast("The warnings could not be read, so the role was not changed: " + e.message, "err"); });
     });
   }
   /* -- a game: reschedule (ops_reschedule_game, which re-derives the week, audits it and refuses a final) or re-open a

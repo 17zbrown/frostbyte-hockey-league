@@ -334,15 +334,21 @@
   function drCutoff() { var r = drRow(), c = r.signup_deadline_at || r.registration_deadline; return c ? Date.parse(c) : null; }
   function drPoolLive() {
     if (DR._pool) return DR._pool;
-    var taken = drTaken(), cut = drCutoff(), late = 0;
+    var taken = drTaken(), cut = drCutoff(), late = 0, held = 0;
+    /* v4.77 (ruling 2, commissioner 2026-12-01): a member serving a Discord-conduct suspension from playing keeps their
+       sign-up but is held out of the draft until it ends (is_draft_eligible, draft_make_pick); the room leaves them out of
+       the pool and says how many (suspension_record.running is suspension_running_at, the database's own test) */
+    var barred = {};
+    (M.suspensions || []).forEach(function (x) { if (x.running && x.venue === "discord" && (x.scope === "play" || x.scope === "both")) barred[x.profile_id] = true; });
     var list = (M.signups || []).filter(function (s) {
       var p = M.player(s.pid);
       if (s.status === "declined" || taken[s.pid] || (p && p.rostered)) return false;
       if (cut && s.at && Date.parse(s.at) > cut) { late++; return false; }
+      if (barred[s.pid]) { held++; return false; }
       return true;
     }).map(function (s) { return M.player(s.pid) || { id: s.pid, tag: s.tag, href: "#/player/" + s.pid, lines: {} }; });
     list.sort(function (a, b) { return ((b.ovr || {}).ovr || 0) - ((a.ovr || {}).ovr || 0) || String(a.tag).localeCompare(String(b.tag)); });
-    DR._late = late;
+    DR._late = late; DR._held = held;
     return (DR._pool = list);
   }
   /* _undrafted_left: is a player of this group still left to draft or to fill a skipped pick with? The pool, less anyone
@@ -464,9 +470,10 @@
     return drPoolLive().filter(function (p) { return (DR.unit === "all" || drUnitOf(p.id) === DR.unit) && (!q || String(p.tag).toLowerCase().indexOf(q) >= 0); });
   }
   function drPoolCountLive() {
-    var rows = drPoolRowsLive(), left = drPoolLive().length, late = DR._late || 0;
+    var rows = drPoolRowsLive(), left = drPoolLive().length, late = DR._late || 0, held = DR._held || 0;
     return esc((DR.status === "done" ? left + " players were not drafted and join the training camp pool (Rule S2.5). " : left + " players are still available. ") +
       (rows.length === left ? "" : rows.length + " match the filter. ") + (late ? plural(late, "player", "players") + " signed up after the cutoff and " + (late === 1 ? "joins" : "join") + " the training camp pool after the draft. " : "") +
+      (held ? plural(held, "player", "players") + " signed up but " + (held === 1 ? "is" : "are") + " held out of the draft while serving a suspension for conduct in the league Discord (Rule 7.7). " : "") +
       "Best rating first.");
   }
   /* who may draft now: the club on the clock while the draft is live, and a commissioner or the Draft and Bidding

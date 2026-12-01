@@ -581,8 +581,15 @@
     committeeAppoint: {
       title: "Appoint a committee manager", who: "commish",
       lede: "A commissioner may seat a member of league staff on an open seat directly, without an application. Every other pending application for that seat is then closed. The new manager, the staff and the other commissioners are told on the site (Rule S2.8).",
-      notes: function (d) {
+      /* v4.77 (ruling 5): the warnings for the staff list are read when the form opens (S2.officeWarnings), so the note for
+         the chosen member is there before the commissioner confirms */
+      prep: function (d, ctx) {
+        var L = deskLV();
+        return S2.officeWarnings((L && L.staff || []).map(function (x) { return x.id; })).then(function (w) { ctx.warn = w; });
+      },
+      notes: function (d, ctx) {
         var L = deskLV(), out = [], c = (L && L.coms || []).filter(function (x) { return x.key === d.seat; })[0];
+        if (d.member && ctx && ctx.warn && ctx.warn[d.member]) out.push(ctx.warn[d.member]);
         if (c && c.manager_profile_id) out.push("The " + (committeeName(d.seat) || c.name) + " committee already has a manager. A manager is appointed only to an open seat.");
         if (L && d.member && (L.apps || []).some(function (a) { return a.type === "committee" && a.seat === d.seat && a.profile_id === d.member && a.outcome === "pending"; }))
           out.push("This staff member has applied for this seat. Decide that application on the Staff Desk instead.");
@@ -594,7 +601,7 @@
             var L = deskLV();
             return (L && L.staff || []).filter(function (s) { return s.role !== "commissioner"; })
               .map(function (s) { return [s.id, s.gamertag || "Staff member"]; }); },
-          help: "Only a member of league staff who is not banned or suspended from staff duties may be appointed." } ] }],
+          help: "A member of league staff who is banned, or suspended from staff duties by a ruling, may not be appointed. One serving a suspension for conduct in the league Discord may be, after the warning, and the seat holds no power until it ends (Rule S2.8)." } ] }],
       submit: "Appoint",
       send: function (d) { signedIn(); return S2.write("appoint_committee_manager", { p_committee: d.seat, p_profile: d.member }).then(function (r) { return confirmed(r, "appointed"); }); },
       done: function (d) {

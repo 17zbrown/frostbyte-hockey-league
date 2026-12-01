@@ -213,6 +213,9 @@ function liveDefaults(s) {
       /* the survey's once-per-member read at sign-in: answered as done, so its pop-up never lands over a page under test
          (flows.test.cjs and the survey's own checks answer it themselves) */
       season_survey_done: ok(true),
+      /* v4.77 (ruling 5): the commissioner's warnings before an office door (public.filing_warnings): none, as for members
+         with no ban or Discord-conduct suspension; a suite that tests a warning answers its own */
+      filing_warnings: ok([]),
       /* the office's gates for this session, as production answers them before the staffing flip (tools/ui/desklive.cjs
          reads them the same way): a commissioner holds every department; staff review applications; 11 voters
          (2026-11-24); is_any_committee_manager does not exist yet (PGRST202, how the desk tells the two apart) */
