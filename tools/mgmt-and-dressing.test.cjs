@@ -19,7 +19,7 @@ console.log("— management salaries: Owner $0 / GM $3M / AGM $3M, everywhere");
 {
   const r26 = sec("2.6");
   /* v2.62: Owner $0, GM $0, AGM $2,000,000 */
-  A("Rule 2.6 puts the AGM at a flat $2,000,000", /Assistant General Manager \(and any additional tertiary management contract\) counts a flat \$2,000,000/.test(r26));
+  A("Rule 2.6 puts the AGM at a flat $2,000,000", /* v4.86 (commissioner, 2026-12-01: "remove the phrase"): the tertiary-contract words are gone */ /Assistant General Manager counts a flat \$2,000,000/.test(r26));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...with the Owner and GM at $0", /the Owner and the General Manager each count \$0 against the salary cap/.test(r26));
   A("...and no longer says the GM counts $0", !/the Owner and the General Manager count \$0/.test(r26));

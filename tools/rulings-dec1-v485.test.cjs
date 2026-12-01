@@ -12,8 +12,8 @@
       a manner that warrants discipline from the league office, that player's management staff may be held accountable for
       their actions if it is shown that they were provoking, supporting, or engaging in the activities with the offending
       player(s)."
-   Known limit, on purpose: the database's suspension notices still say 48 hours (a migration, held for the commissioner's
-   go-ahead), and roster_spots.on_block is still readable in the data (the pages hide it).
+   Known limit, on purpose: roster_spots.on_block is still readable in the data (the pages hide it). The database's
+   suspension notices followed in v4.86 (tools/appeal-any-time-v486.test.cjs).
    Run: node tools/rulings-dec1-v485.test.cjs */
 const fs = require("fs");
 const path = require("path");
