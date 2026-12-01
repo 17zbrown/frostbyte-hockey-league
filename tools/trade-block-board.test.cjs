@@ -143,7 +143,8 @@ console.log("\n— it is a real table, so sorting and the phone layer apply");
   A("wrapped in .tblwrap", /<div class="tblwrap">/.test(h));
   A("...and it is a .tbl keepcols, which v3.12 makes sortable per heading", /<table class="tbl keepcols">/.test(h));
   A("the caption is for screen readers only", /<caption class="sr">/.test(h));
-  A("the copy says a listing is public and an offer is not", /A listing is public/.test(h) && /An offer is not/.test(h));
+  /* v4.85 wording (commissioner, 2026-12-01: "Players listed on the trade block shall remain private.") */
+  A("the copy says a listing is private to front offices and an offer stays between the two clubs", /A listing is private to front offices and the league office/.test(h) && /An offer stays between the two clubs/.test(h) && !/A listing is public/.test(h));
   A("...and points at the one place to change it", /#\/hub\/roster/.test(h));
 }
 
@@ -186,10 +187,11 @@ console.log("\n— the record, and the rule");
   const r23 = rb.chapters.find((c) => c.num === 2).sections.find((s) => s.id === "2.3").paragraphs;
   A("Rule 2.3 now describes the trade block", /A club may list any of its players on the league's trade block/.test(r23[4]));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...as public, without the old 'one thing about a trade' aside",
-    /A listing is public: it is posted to the league's trade-block channel/.test(r23[4]) && !/the one thing about a trade/.test(r23[4]));
+  /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private) */
+  A("...as private to front offices and the league office (v4.85), without the old 'one thing about a trade' aside",
+    /A listing is private to the clubs' front offices and the league office\./.test(r23[4]) && /A listing is not shown to players or to the public\./.test(r23[4]) && !/A listing is public/.test(r23[4]) && !/the one thing about a trade/.test(r23[4]));
   A("...naming both places it appears",
-    /posted to the league's trade-block channel and appears to every club's front office on the trade block in the Trade Hub/.test(r23[4]));
+    /posted to the league's trade-block channel, which only club management and the league office can read, and appears to every club's front office on the trade block in the Trade Hub/.test(r23[4]));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...and that it creates no obligation", /A listing creates no obligation\./.test(r23[4]) && /may remove a player from the trade block at any time/.test(r23[4]));
   A("the v3.35 privacy sentence is still there, unharmed", /Only a completed trade is published/.test(r23[0]));

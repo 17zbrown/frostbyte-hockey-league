@@ -33,7 +33,8 @@ console.log("\n— each arrival finds its own desk");
   A("a Discord-behavior complaint -> community, not officials",
     route("action_requests", { id: "c4", type: "complaint", subject: "Discord behavior" }).dept === "community");
   A("an appeal -> officials", route("action_requests", { id: "c5", type: "appeal", subject: "Season ban" }).dept === "officiating");
-  A("...and cites the 48-hour window", /48 hours/.test(route("action_requests", { id: "c5", type: "appeal" }).cta));
+  /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private) */
+  A("...and says discipline may be appealed at any time", /at any time/.test(route("action_requests", { id: "c5", type: "appeal" }).cta));
   A("a position change is commissioner work, so no room",
     route("action_requests", { id: "c6", type: "position_change" }).suppressed === "commissioner-only");
   A("an unknown case type is suppressed, not misrouted",

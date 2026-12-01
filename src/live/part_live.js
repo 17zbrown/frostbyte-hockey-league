@@ -8924,7 +8924,7 @@ CG.readDisciplineLength = function(){
 };
 CG.disciplineDone = function(name){
   if (CG.closeOverlay) CG.closeOverlay();
-  CG.toast("Discipline issued for "+name+". He and his club are told, and he has 48 hours to appeal.","ok");
+  CG.toast("Discipline issued for "+name+". They and their club are told, and they may appeal at any time.","ok");
   if (CG.reloadLeague) CG.reloadLeague();
 };
 
@@ -8977,7 +8977,7 @@ CG.suspendUser = function(profileId, name, opts){
 /* v3.81: discipline anyone without a case: pick the member, then the same form as Users and roles */
 CG.disciplinePickPrompt = function(){
   CG.modal("Discipline a member",
-    '<p class="caption" style="margin-bottom:10px">No case is needed. The member and his club are told at once, and he has 48 hours to appeal (Rule 7.6).</p>'+
+    '<p class="caption" style="margin-bottom:10px">No case is needed. The member and their club are told at once, and the member may appeal at any time (Rule 7.6).</p>'+
     CG.memberPickerField("dpWho", "Member", "Start typing a gamertag"),
     '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-ink" id="dpGo">Continue</button>');
   CG.wireMemberPicker("dpWho", ["members"]);
@@ -10503,7 +10503,7 @@ CG.AFTER._admTeams = function(){
    ================================================================ */
 CG.ACTION_META = {
   complaint:       { label:"Complaint",               icon:"flag",  route:"commissioner", blurb:"Conduct, cheating, no-shows, harassment — anything that needs the league office." },
-  appeal:          { label:"Suspension / ban appeal", icon:"doc",   route:"commissioner", blurb:"Appeal a ruling within 48 hours, or a suspension for leaving the Discord at any time while it runs (Rule 7.6)." },
+  appeal:          { label:"Suspension / ban appeal", icon:"doc",   route:"commissioner", blurb:"Appeal a suspension, ban or penalty at any time (Rule 7.6)." },
   trade_request:   { label:"Trade request",           icon:"swap",  route:"manager",      blurb:"Ask your club’s front office for a move. It goes to your Owner, GM and AGM, and to nobody else (Rule 2.3)." },
   position_change: { label:"Position change",         icon:"users", route:"commissioner", blurb:"Request a switch to a new position." },
   /* v3.68 (commissioner, 2026-09-28, Q60): a club's front office asks the statistics department to correct
@@ -10774,7 +10774,7 @@ CG.hubComplaintsLive = function(opts){
   h += queue.length
     ? '<div class="stack" style="gap:12px">'+queue.map(function(a){ return CG.actionCard(a, review); }).join("")+'</div>'
     : '<div class="card"><div class="empty"><div class="e-art">'+CG.ic("flag",22)+'</div><b>Nothing on file'+(review?"":" yet")+'</b><p>'+(review?"Member complaints and requests queue here the moment they’re filed.":"File one above. Its status, and once it is decided the final decision statement, show right here.")+'</p></div></div>';
-  h += '<div class="note" style="margin-top:18px">Every request is decided with a final decision statement you can read here (Rule 1.4). Complaints follow Chapter 7, with appeals within 48 hours (Rule 7.6). The league office is notified the moment you file.</div>';
+  h += '<div class="note" style="margin-top:18px">Every request is decided with a final decision statement you can read here (Rule 1.4). Complaints follow Chapter 7, with appeals of discipline at any time (Rule 7.6). The league office is notified the moment you file.</div>';
   return h;
 };
 /* Everyone in the league, not just everyone on a roster. A complaint can name a free agent or a
@@ -16375,8 +16375,8 @@ CG.tradeBlockCard = function(club){
     (CG.movesLockedNow && CG.movesLockedNow() ? '<p class="caption" style="margin-top:8px">The trade block closed with trades at the movement deadline, and its listings came down (Rule 2.4).</p></div>' :
     '<p class="caption" style="margin-top:8px">List a player, or take one off, from the '+
       '<a href="#/hub/roster" style="border-bottom:2px solid var(--chrome);font-weight:600">Roster tab</a>. '+
-      'A listing is public: it is posted to #trade-block and appears here for every club. An offer is not '+
-      '(Rule 2.3).</p></div>');
+      'A listing is private to front offices and the league office: it is posted to #trade-block and appears here for every club. '+
+      'An offer stays between the two clubs (Rule 2.3).</p></div>');   /* v4.85 (commissioner, 2026-12-01): listings are private */
 
   var body;
   if (!league.length){

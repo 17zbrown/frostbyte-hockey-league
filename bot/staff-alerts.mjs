@@ -115,7 +115,7 @@ function routeDepartments(table, row, extra = {}) {
     if (type === "appeal") {
       return { dept: "officiating", kind: "Discipline appeal",
         line: subject ? `Appealing **${subject}**.` : "A ruling is being appealed.",
-        cta: "Rule 7.6 gives 48 hours from the ruling to appeal." };
+        cta: "Rule 7.6: discipline may be appealed at any time." };   /* v4.85 (commissioner, 2026-12-01) */
     }
     if (type === "position_change") {
       /* no department carries a position-change capability — it is commissioner work, and there is

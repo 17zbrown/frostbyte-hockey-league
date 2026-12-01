@@ -817,7 +817,7 @@
     var wait = offWait(code); if (wait) return head({ k: "Club notices", size: "d-2 sec-h-sm", h: "Club notices" }) + wait;
     var list = OFF.notices;
     return head({ k: "Club notices · front office", size: "d-2 sec-h-sm", h: list.length ? (list.length === 20 ? "The newest 20 notices" : plural(list.length, "notice")) : "No club notices yet",
-        p: "Every roster move, waiver, claim, completed trade and trade-block listing, as the league posts it in " + esc(team(code).city) + "'s own Discord room and tells its front office. Trade offers, declines and withdrawals stay with the front office and are never posted there: only a completed trade is public (Rule 2.3)." }) +
+        p: "Every roster move, waiver, claim and completed trade, as the league posts it in " + esc(team(code).city) + "'s own Discord room and tells its front office. Trade offers, declines and withdrawals stay with the front office and are never posted there: only a completed trade is public (Rule 2.3)." }) +
       (list.length ? '<div class="list hqx-list">' + list.map(function (n) {
         return '<div class="row hqx-ap hqx-cn"><span class="grow"><span class="title">' + esc(n.title || "Club notice") + "</span>" + (n.body ? '<span class="sub">' + esc(n.body) + "</span>" : "") +
           '<span class="t-foot">' + esc(agoAt(n.created_at)) + "</span></span>" + '<span class="hqx-ap-done">' + tag(n.posted_at ? "" : "warn", n.posted_at ? "In the club room" : "Not posted yet") + "</span></div>";
@@ -1257,7 +1257,7 @@
       '<dl class="spec hqx-spec4">' + [["Position", p.posName], ["Games", p.gp], ["Playoff floor", fl.floor ? fl.gp + " of " + fl.floor + atGroup(fl) + (fl.prorated ? "*" : "") : "None"], ["Salary", money(p.salary)]].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
       (fl.prorated ? '<p class="t-foot">*Prorated: placed ' + esc(fl.since) + " with " + fl.leftAtPlacement + " of " + fl.total + " games left.</p>" : "") +
       '<div class="list hqx-list"><a class="row" href="' + esc(p.href) + '"><span class="grow title">Open profile</span>' + S2.chev() + "</a>" +
-        (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? "; taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "A listing is public to every front office (Rule 2.3)") +
+        (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? "; taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "Only front offices and the league office see a listing (Rule 2.3)") +
         row("trade", "Trade", seat ? "Holds the " + seat + " seat: a manager can't be traded (Rule 2.6)" : "Open until the Season 2 movement deadline, " + calText(2, "movement_deadline_fixed") + " (Rule 2.4)") +
         row("waive", "Put on waivers", seat ? "Holds the " + seat + " seat: a manager can't be waived (Rule 2.6)" : "Season 2: 24 hours of claims, then the training camp pool (Rule S2.5)")) + "</div>" +
       (ro() ? '<p class="hqx-fine">' + esc(archErr().message) + "</p>" : "");
@@ -1397,8 +1397,9 @@
   }
   function blockHead(code) {
     var all = listed(), mine = all.filter(function (l) { return l.club === code; }).length;
-    return head({ k: "Trade block · public", h: all.length ? plural(all.length, "player") + " on the block" : "Nobody on the block",
-      p: "A listing is the one public part of a trade before it is made: every front office sees it, with position, overall, season to date and cap hit. It obliges nobody (Rule 2.3)." + (mine ? " " + plural(mine, "is yours", "are yours").replace(/^1 is/, "One is") + "." : ""),
+    return head({ k: "Trade block · front offices only", h: all.length ? plural(all.length, "player") + " on the block" : "Nobody on the block",
+      /* v4.85 (commissioner, 2026-12-01): "Players listed on the trade block shall remain private." */
+      p: "A listing is private to front offices and the league office: every front office sees it, with position, overall, season to date and cap hit. Players and the public do not. It obliges nobody (Rule 2.3)." + (mine ? " " + plural(mine, "is yours", "are yours").replace(/^1 is/, "One is") + "." : ""),
       side: ro() ? "" : '<button class="btn secondary sm" data-act="block-list">List a player</button>' });
   }
   function toDate(p) {
@@ -1418,7 +1419,7 @@
   }
   function blockSheet(code) {
     /* a manager's row carries no List control (Rule 2.6); a press on it is refused in place by the door, nothing sent */
-    var draw = function () { return '<p class="t-sub">A listing is public at once and ends the moment the player leaves the club (Rule 2.3).</p><div class="list hqx-list">' + M.roster(code).active.map(function (p) {
+    var draw = function () { return '<p class="t-sub">A listing is seen by front offices and the league office only, and ends the moment the player leaves the club (Rule 2.3).</p><div class="list hqx-list">' + M.roster(code).active.map(function (p) {
       var seat = seatHeld(p);
       return '<button class="row" data-x="' + p.id + '" aria-pressed="' + !!p.onBlock + '"><span class="grow"><span class="title">' + esc(p.tag) + '</span><span class="sub">' + esc(p.posName + (seat ? " · " + seat + ": management can't be listed (Rule 2.6)" : "")) + "</span></span>" +
         (p.onBlock ? tag("accent", "Listed") : seat ? "" : '<span class="hqx-add">' + S2.ic("plus") + "List</span>") + "</button>"; }).join("") + '</div><p class="hqx-err" role="alert"></p>'; };

@@ -681,7 +681,7 @@
        staffer, once the held staff powers record applies), and refuses everyone else in its own words */
     reverse: function (id, reason) { return S2.write("reverse_trade", { p_trade: id, p_reason: String(reason || "").trim() }, { sections: MOVED }); },
     resend: function (id) { return S2.write("resend_trade", { p_trade: id }, {}); },
-    /* the trade block, as CG.setOnBlock: a listing is the one public part of a trade before it is made (Rule 2.3) */
+    /* the trade block, as CG.setOnBlock: a listing is seen by front offices and the league office only (Rule 2.3, private since v4.85) */
     block: function (pid, on) {
       return Promise.resolve().then(function () {
         var p = M().player(pid);

@@ -111,7 +111,7 @@ A("7.2 carries over and ends 11:59 PM", /carries into the next season/.test(s72)
 A("7.2 one at a time + second in season", /A member is under one suspension at a time/.test(s72) && /A second suspension in the same season presumptively runs for the remainder of that season/.test(s72));
 A("7.2 appearing while suspended", /recorded as a forfeit loss for the player's club/.test(s72) && /each receive a written warning/.test(s72));
 A("7.2 public record", /public record of a suspension shows its length, its headings/.test(s72));
-A("7.6 once, routed, issuer barred", /Each sanction may be appealed once/.test(sec("7.6").paragraphs[0]) && /never decides its appeal/.test(sec("7.6").paragraphs[1]) && !/decided by a panel/.test(sec("7.6").paragraphs[1]));
+A("7.6 once, routed, issuer barred", /* v4.85: a game decision is appealable too */ /Each sanction or decision may be appealed once/.test(sec("7.6").paragraphs[0]) && /never decides its appeal/.test(sec("7.6").paragraphs[1]) && !/decided by a panel/.test(sec("7.6").paragraphs[1]));
 A("7.7 new scale + timeout", /three \(3\) to eighteen \(18\) games in steps of three/.test(sec("7.7").paragraphs[1]) && /timeout in the league Discord/.test(sec("7.7").paragraphs[1]));
 A("7.7 bans entered on the site", /entered on the site by a commissioner/.test(sec("7.7").paragraphs.join(" ")));
 A("2.1.4 names the v4.25 rule (as v4.27 words it)", /A suspended player may be called up, sent down and traded like any other player, but may not be waived by their club until their suspension is served \(Rule 7\.2\)/.test(sec("2.1").paragraphs[3]));

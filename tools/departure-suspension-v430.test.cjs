@@ -133,7 +133,7 @@ A("Team HQ's tooltip uses the same length", /: s\.mode==="seasons" \? "for the "
    v4.30 promise of a suspension no longer exist; tools/departure-no-suspension-v444.test.cjs pins their v4.44 wording.
    What still serves the seven running suspensions (the appeal at any time, 7.2 paragraph 7 as a transitional
    paragraph, 7.6 paragraph 3) stays pinned here. */
-A("the appeal form still says a departure suspension may be appealed at any time", /Appeal a ruling within 48 hours, or a suspension for leaving the Discord at any time while it runs \(Rule 7\.6\)\./.test(live)
+A("the appeal form still says a departure suspension may be appealed at any time", /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private) */ /Appeal a suspension, ban or penalty at any time \(Rule 7\.6\)\./.test(live)
   && /Staying in the server keeps your sign-up alive/.test(live));
 
 console.log("\n4. The rulebook, as rendered");
@@ -143,7 +143,7 @@ eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb
 const book = (fmt) => JSON.stringify(CG.rulebookForFormat(rb, fmt).chapters);
 for (const fmt of ["basic", "full"]) {
   const b = book(fmt);
-  A("the " + fmt + " book keeps 7.6 paragraph 3 for the suspensions already running", /may be appealed at any time while it runs, not only within the forty-eight \(48\) hours/.test(b));
+  A("the " + fmt + " book keeps 7.6 paragraph 3 for the suspensions already running", /for leaving the league Discord, may be appealed at any time while it runs\./.test(b)); /* v4.85: the 48 hours no longer apply to discipline, so the contrast is gone */
 }
 const p11 = sec("1.1").paragraphs;
 A("1.1.5: the front office is still left to the office", /\(Owner, General Manager or Assistant General Manager\) is never removed automatically;/.test(p11[4]));
@@ -158,7 +158,7 @@ A("7.2.7 still says how a running departure suspension is lifted", /It is lifted
 A("7.2: paragraph 7 is named in paragraph 1 as outside the vote, and the one exception to one at a time", /any suspension for the remainder of a season other than under paragraph 7 of this rule, and any expulsion from the league \(a ban\) shall be decided by a vote/.test(p72[0])
   && /The official who rules on the second suspension refers it to the vote of paragraph 1 of this rule, which decides whether the suspension runs for the remainder of that season, including the playoffs, unless the official sets a length within the limits of that paragraph instead\./.test(p72[3])
   && /A member is under one suspension at a time/.test(p72[3]) && /is the one exception to holding one suspension at a time/.test(p72[3]));
-A("7.6: appended; 48 hours and once still stand for every other sanction", p76.length === 3 && /forty-eight \(48\) hours/.test(p76[0]) && /Each sanction may be appealed once/.test(p76[0]) && /It may still be appealed only once/.test(p76[2]));
+A("7.6: appended; 48 hours and once still stand for every other sanction", p76.length === 3 && /forty-eight \(48\) hours/.test(p76[0]) && /Each sanction or decision may be appealed once/.test(p76[0]) && /It may be appealed only once/.test(p76[2])); /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private) */
 A("0.3 in both formats keeps the day of grace", /withdrawn automatically after one day's grace \(Rule 1\.1\)\./.test(sec("0.3").paragraphs.join(" ")) && /after a day's grace \(Rule 1\.1\)\./.test((sec("0.3").full || []).join(" ")));
 const changed = JSON.stringify(["0.3", "1.1", "7.2", "7.6"].map((k) => [sec(k).paragraphs, sec(k).full || []]));
 A("no dash as punctuation and no gendered pronoun in the changed sections", !/[—–]| - /.test(changed) && !/\b(he|his|him|she|her|hers)\b/i.test(changed));

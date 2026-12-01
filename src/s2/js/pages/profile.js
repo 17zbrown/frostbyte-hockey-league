@@ -378,20 +378,25 @@
   function blockToggle(p, repaint) {
     var on = !p.onBlock;
     if (!S2.has("office")) return S2.locked({ title: (on ? "Put " : "Take ") + p.tag + (on ? " on" : " off") + " the trade block", who: "A club's front office: its Owner, GM and AGM",
-      why: "A club may list any of its players on the league's trade block. The listing is public: every club's front office sees it in the Trade Hub (Rule 2.3)." });
+      why: "A club may list any of its players on the league's trade block. The listing is private: only club front offices and the league office see it (Rule 2.3)." });
     if (!S2._hq || !S2._hq.blockLive) { console.error("[profile] S2._hq.blockLive is missing: load js/pages/hq.js"); return S2.toast("The trade block can't be changed from this page right now. Nothing was changed.", "err"); }
     S2._hq.blockLive(p, on, function (e, res) {
       if (e) { S2.toast(e.code === "S2_NO_ROWS" ? "Nothing changed: the league did not let this seat list that player." : e.message, "err"); return; }
       S2.toast(S2._hq.blockSaid(p, on, res), "ok"); repaint();
     });
   }
+  /* v4.85: a trade block listing is private. Commissioner, 2026-12-01: "Players listed on the trade block shall remain
+     private." Only a club's front office and the league office are shown it (Rule 2.3); a player and the public are not.
+     shortcut: the page hides it, but roster_spots.on_block is still a column every visitor's browser can read; move the
+     listing behind a front-office read if a listing is ever found to have leaked from the data itself. */
+  function seesBlock() { return S2.has("office") || S2.has("staff"); }
   function heroP(p) {
     var t = p.team, rts = M.ratings(p.id), hr = rts[0] || null, cur = p.tenures.filter(function (x) { return !x.to && x.club === p.club; })[0];
     var kick = [p.posName ? p.posName + (p.posSource === "played" ? " (most played)" : "") : null, p.num != null && p.rostered ? "#" + p.num : null].filter(Boolean).join("  ");
     /* Season 2 has no free agents: a waived player is on waivers for 24 hours, then in the training camp pool */
     var mk = market(p), poolOnly = mk.pool && !p.rostered;
     var flags = honorFlag(p) + (p.former ? '<span class="pfx-flag">Former player</span>' : "") + (mk.wire ? '<span class="pfx-flag">On waivers</span>' : poolOnly ? '<span class="pfx-flag">Training camp pool</span>' : "") +
-      (p.onBlock ? '<span class="pfx-flag">On the trade block</span>' : "");
+      (p.onBlock && seesBlock() ? '<span class="pfx-flag">On the trade block</span>' : "");
     /* the ring is decoration; the number is read with its name first ("CGHL rating 82") */
     var rate = hr ? '<div class="pfx-rate"><span class="pfx-rate-ring" aria-hidden="true">' +
         S2.charts.rings({ size: 120, stroke: 8, rings: [{ value: M.ovrUnit(hr.ovr), color: "currentColor", label: hr.posName, text: String(hr.ovr) }] }) +
@@ -1207,7 +1212,7 @@
        active roster sits in the columns, so their counts add up to the headline; a Season 1 club's training camp is its
        own group under them (audit 2026-11-09: Vancouver's headline said 14 while the columns added up to 19) */
     function plLi(p) {
-      var tags = [p.seat ? SEAT[p.seat] : null, p.onBlock ? "On the block" : null].filter(Boolean);
+      var tags = [p.seat ? SEAT[p.seat] : null, p.onBlock && seesBlock() ? "On the block" : null].filter(Boolean);
       var sub = [salaryText(p.salary), p.lines.S || p.lines.G ? plural(p.gp, "game") : "no games yet"].filter(Boolean).join(", ");
       return '<li><a class="pfc-pl pf-press" href="' + p.href + '"><span class="pfc-pl-no d-num" aria-label="Number ' + esc(p.num == null ? "none" : p.num) + '">' + esc(p.num == null ? "–" : p.num) + "</span>" +
         '<span class="pfc-pl-id"><b>' + esc(p.tag) + "</b><span>" + esc(sub) + "</span>" + (tags.length ? '<span class="pfc-tags">' + tags.map(function (x) { return "<i>" + esc(x) + "</i>"; }).join("") + "</span>" : "") + "</span>" +

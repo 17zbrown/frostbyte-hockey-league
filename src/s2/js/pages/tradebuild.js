@@ -1089,7 +1089,7 @@
     if (k === "resend") return S2.resendTrade(o.id, { text: "The " + team(o.from).full + " offer to the " + team(o.to).full + ".", to: team(o.to).full,
       done: function (res) { if (res && res.data && S2.$(".tp")) S2.go(S2.tradePage.offer(res.data)); else ensure(o.id, true); } });
   }
-  /* the trade block from the trade page (Rule 2.3: a listing is the one public part of a trade before it is made) */
+  /* the trade block from the trade page (Rule 2.3: a listing is seen by front offices and the league office only, private since v4.85) */
   function blockable(p) { return !!p && p.club === ST.club && !p.seat && ST.mode === "build" && ST.acting && !arch(); }
   function setBlock(pid, on) {
     var p = M.player(pid); if (!blockable(p) || ST.busy) return;

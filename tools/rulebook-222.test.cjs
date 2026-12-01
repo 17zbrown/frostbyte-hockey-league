@@ -72,8 +72,9 @@ console.log("— the rulebook says what the announcement says");
     /closes at midnight Eastern Time at the end of the Friday of the fourth \(4th\) game-week/.test(sec("2.4")));
   A("...and the shelved full-format text still says midnight Friday of the deadline week",
     /midnight at the end of the Friday of the league-posted deadline week/.test(secFull("2.4")));
-  A("Rule 3.2 lets only an uninvolved staff member waive the ten-minute forfeit",
-    /waived by a member of league staff who is not playing in, managing, or otherwise involved/.test(sec("3.2")) &&
+  /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private). This replaces the v2.22 rule that only an uninvolved staff member could waive it. */
+  A("Rule 3.2 leaves the ten-minute forfeit to the club that was ready (v4.85)",
+    /The decision to take or to waive the ten-minute forfeit belongs to the club that was ready alone/.test(sec("3.2")) && !/waived by a member of league staff who is not playing in/.test(sec("3.2")) &&
     !/is a hard rule and is not waivable/.test(sec("3.2")));
   /* v2.35 pinned "written against NHL 26 … until reissued for NHL 27"; v2.53 IS that reissue */
   A("Rule 4.5 carries the NHL 27 list (v2.53): six abilities banned at every tier, two at Red tier only",

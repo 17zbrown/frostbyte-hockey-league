@@ -213,7 +213,7 @@
   /* CG.ACTION_META (part_live.js:9004) and the complaint and appeal subjects of the Action Center modal */
   var CASE_TYPES = [
     ["complaint", "Complaint", "Conduct, cheating, no-shows or anything else the league office should know about."],
-    ["appeal", "Suspension or ban appeal", "Appeal a suspension, ban or penalty within 48 hours (Rule 7.6)."],
+    ["appeal", "Suspension or ban appeal", "Appeal a suspension, ban or penalty at any time (Rule 7.6)."],
     ["trade_request", "Trade request", "Ask your club's front office to trade you. Private to them (Rule 2.3)."],
     ["position_change", "Position change", "Ask to change your registered position."],
     /* the key is the database's (action_requests_type_check): "stat_fix" was the old form's own and would be refused */
@@ -406,7 +406,7 @@
 
     "case": {
       title: "File a case", who: "member",
-      lede: "Cases go to the league office and follow Chapter 7: submission, review, then a written decision. Appeals are due within 48 hours (Rule 7.6).",
+      lede: "Cases go to the league office and follow Chapter 7: submission, review, then a written decision. Discipline may be appealed at any time; a decision on a game within 48 hours of its final score (Rule 7.6).",
       steps: [
         { t: "Type", fields: [
           { k: "type", label: "What do you need?", type: "cards", req: true, opts: function () { return S2.caseTypes(); }} ] },
