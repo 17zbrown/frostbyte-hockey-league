@@ -75,7 +75,7 @@ console.log("\n3. The grant audit keeps the door shut");
   A("...returns a row for a DELETE policy on roster_spots", /from pg_policies where schemaname = 'public' and tablename = 'roster_spots' and cmd = 'DELETE'/.test(c9));
   A("...and for DELETE or TRUNCATE held by anon or authenticated",
     /unnest\(array\['anon','authenticated'\]\) r\(role\), unnest\(array\['DELETE','TRUNCATE'\]\) pv\(priv\)/.test(c9) &&
-    /where has_table_privilege\(r\.role, 'public\.roster_spots', pv\.priv\);\s*$/.test(c9));
+    /where has_table_privilege\(r\.role, 'public\.roster_spots', pv\.priv\)\s*(;\s*$|\nunion all\n-- 10\))/.test(c9)); /* v4.88: check 10 follows it */
   A("check 9 is joined to the checks above it with union all", /\)\)\s*\nunion all\s*\n-- 9\) \(v4\.26\)/.test(audit));
 }
 

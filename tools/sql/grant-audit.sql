@@ -85,4 +85,11 @@ from pg_policies where schemaname = 'public' and tablename = 'roster_spots' and 
 union all
 select 'roster-delete-door-open', r.role || ' ' || pv.priv, '', r.role = 'anon'
 from unnest(array['anon','authenticated']) r(role), unnest(array['DELETE','TRUNCATE']) pv(priv)
-where has_table_privilege(r.role, 'public.roster_spots', pv.priv);
+where has_table_privilege(r.role, 'public.roster_spots', pv.priv)
+union all
+-- 10) (v4.88) the trade block listing readable by an API role. Commissioner, 2026-12-01: "Players listed on the trade block
+--     shall remain private." roster_spots.on_block is read only through public.trade_block_spots (front offices, league
+--     staff, commissioners). A table-wide `grant select on roster_spots` reopens it. sql/2026-12-01-private-trade-block-v488.sql.
+select 'trade-block-readable', r.role || ' roster_spots.on_block', '', r.role = 'anon'
+from unnest(array['anon','authenticated']) r(role)
+where has_column_privilege(r.role, 'public.roster_spots', 'on_block', 'SELECT');

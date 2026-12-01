@@ -17,7 +17,7 @@ const S1 = "0f1198ee-c6e0-451b-b108-2c7b1e7b6bcc";
 const BOOT = [
   "/rest/v1/teams?select=*", "/rest/v1/divisions?select=*&order=sort_order", "/rest/v1/seasons?select=*&order=number.desc",
   "/rest/v1/profiles?select=id,gamertag,display_name,avatar_url,role,created_at,twitch,live,overall,banned,ea_id,platform,jersey_number,in_guild,departments,timezone&order=id&limit=1000",
-  "/rest/v1/roster_spots?select=*&order=id&limit=1000", "/rest/v1/contracts?select=*&order=id&limit=1000",
+  "/rest/v1/roster_spots?select=id,season_id,team_id,profile_id,jersey_number,position,status,created_at,salary,origin,squad,squad_moves,pre_seat_salary&order=id&limit=1000", "/rest/v1/contracts?select=*&order=id&limit=1000",
   "/rest/v1/games?select=id,season_id,week,home_team_id,away_team_id,scheduled_at,home_score,away_score,went_ot,status,twitch_url,created_at,ea_match_id,home_ppg,home_ppo,away_ppg,away_ppo,home_shots,away_shots,stage,forfeit_team_id,voided&order=scheduled_at&limit=1000", "/rest/v1/transactions?select=*&order=occurred_at.desc&limit=1000",
   "/rest/v1/news?select=*&order=published_at.desc&limit=1000",
   "/rest/v1/draft_picks?select=id,season_number,round,original_team_id,current_team_id,player_id,used,overall_pick,skipped&order=season_number,round&limit=1000",

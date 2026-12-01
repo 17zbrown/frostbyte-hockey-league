@@ -220,7 +220,7 @@
     ["stats_correction", "Statistics correction", "Club management only: a box score the EA import got wrong (Rule 6.3)."],
     /* guard_forfeit_appeal takes only an automatic game-limit forfeit (Rule 5.2); Season 2 has no weekly limit, so any
        other ruling is a complaint, as the database's refusal says */
-    ["forfeit_appeal", "Forfeit appeal", "Club management only: appeal an automatic forfeit for playing someone over the weekly game limit (Rule 5.2). A commissioner decides it. Any other forfeit, a missed lineup deadline included, is disputed with a complaint."]
+    ["forfeit_appeal", "Forfeit appeal", "Club management only: appeal an automatic forfeit for playing someone over the weekly game limit (Rule 5.2), within 48 hours of the forfeit (Rule 7.6). A commissioner decides it. Any other forfeit, a missed lineup deadline included, is disputed with a complaint."]
   ];
   /* header v2: ONE gate for the case form's Type step and the header's Action Center (js/core.js S2.NAV), so a door never
      offers a type the form would drop. A trade request is a rostered player's (Rule 2.3: it goes to their own club's front

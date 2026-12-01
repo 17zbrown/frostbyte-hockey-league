@@ -12,8 +12,8 @@
       a manner that warrants discipline from the league office, that player's management staff may be held accountable for
       their actions if it is shown that they were provoking, supporting, or engaging in the activities with the offending
       player(s)."
-   Known limit, on purpose: roster_spots.on_block is still readable in the data (the pages hide it). The database's
-   suspension notices followed in v4.86 (tools/appeal-any-time-v486.test.cjs).
+   Followed up: the database's suspension notices in v4.86 (tools/appeal-any-time-v486.test.cjs) and the listing's privacy
+   in the data itself in v4.88 (tools/private-trade-block-v488.test.cjs).
    Run: node tools/rulings-dec1-v485.test.cjs */
 const fs = require("fs");
 const path = require("path");

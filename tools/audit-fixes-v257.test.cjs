@@ -35,7 +35,7 @@ console.log("— the herd (P0-3): a games change is a delta rebuild, spread out"
   /* v4.54: a rebuild that changed the season on screen re-reads them as a full one does (the office data is per season) */
   A("...and skips the manager/availability/trade loads on a delta", /if \(full \|\| changed\) return Promise\.all\(\[CG\.loadManagerData\(\), CG\.loadAvailability\(\), CG\.loadTrades\(\)\]\);/.test(live) && /if \(!full && !changed\) CG\._carryLg\(prev, lg, skipCarry\);/.test(live));
   A("a full reload still owes a full rebuild after a delta was queued", /else if \(!opts\.resume\)\{ CG\._liveFullOwed = true; \}/.test(live) && /var full = !!CG\._liveFullOwed/.test(live));
-  A("a roster delta re-reads roster_spots and contracts only", /if \(roster\)\{\n    var rs = await CG\.sbAll\("roster_spots","\*","id"\);/.test(live) && /CG\.liveReload\(\{ roster: true \}\);/.test(live));
+  A("a roster delta re-reads roster_spots and contracts only", /if \(roster\)\{\n    var rs = await CG\.sbAll\("roster_spots",CG\.ROSTER_PUBLIC_COLS,"id"\);/.test(live) /* v4.88: named columns, the trade block flag is private */ && /CG\.liveReload\(\{ roster: true \}\);/.test(live));
 }
 
 console.log("— the basic format signs a waived player outright (P0-1 as ruled by the commissioner)");

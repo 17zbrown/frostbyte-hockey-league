@@ -387,8 +387,8 @@
   }
   /* v4.85: a trade block listing is private. Commissioner, 2026-12-01: "Players listed on the trade block shall remain
      private." Only a club's front office and the league office are shown it (Rule 2.3); a player and the public are not.
-     shortcut: the page hides it, but roster_spots.on_block is still a column every visitor's browser can read; move the
-     listing behind a front-office read if a listing is ever found to have leaked from the data itself. */
+     v4.88: the data holds the same line. The league sends on_block only to those viewers (public.trade_block_spots, read by
+     s2_league), so for anyone else p.onBlock is always false and this check is the page agreeing with the database. */
   function seesBlock() { return S2.has("office") || S2.has("staff"); }
   function heroP(p) {
     var t = p.team, rts = M.ratings(p.id), hr = rts[0] || null, cur = p.tenures.filter(function (x) { return !x.to && x.club === p.club; })[0];

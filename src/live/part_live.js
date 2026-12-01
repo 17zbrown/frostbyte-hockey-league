@@ -654,6 +654,10 @@ CG.PROFILE_PUBLIC_COLS = "id,gamertag,display_name,avatar_url,role,created_at,tw
    which masks them unless the database's can_see_match() says the reader is on one of the two
    clubs (or in the league office) and the night's first game is within 30 minutes. A "*" select on
    games now fails outright, which is the point — the code cannot leak by accident again. */
+/* v4.88: roster_spots is read by named columns. on_block (the trade block listing) is private (commissioner, 2026-12-01:
+   "Players listed on the trade block shall remain private."), so the API roles hold no SELECT on it and "*" is refused.
+   shortcut: this classic backup therefore shows an empty trade block, read public.trade_block_spots here if it is ever served again. */
+CG.ROSTER_PUBLIC_COLS = "id,season_id,team_id,profile_id,jersey_number,position,status,created_at,salary,origin,squad,squad_moves,pre_seat_salary";
 CG.GAME_PUBLIC_COLS = "id,season_id,week,home_team_id,away_team_id,scheduled_at,home_score,away_score,went_ot,status,"+
   "twitch_url,created_at,ea_match_id,home_ppg,home_ppo,away_ppg,away_ppo,home_shots,away_shots,stage,forfeit_team_id,voided,limit_week,limits_exempt,"+
   /* v4.07: the original puck drop of a game the office moved (sql/2026-10-14-rescheduled-games-v407.sql) */
@@ -920,7 +924,7 @@ CG._deltaBoot = async function(cached, gameIds, roster, hint){
      rosters are built from and nothing else, so every roster surface repaints from the record
      without the 19-request boot */
   if (roster){
-    var rs = await CG.sbAll("roster_spots","*","id");
+    var rs = await CG.sbAll("roster_spots",CG.ROSTER_PUBLIC_COLS,"id");
     if (rs.error) throw new Error(rs.error.message || "roster_spots failed");
     q[4] = rs;
     var ct = await CG.sbAll("contracts","*","id");
@@ -1049,7 +1053,7 @@ CG._bootLoaders = function(_hintUsed){
        can't be scraped from the public API. Anything needing those reads them from the
        signed-in user's own profile row (CG.auth.profile) or a staff-only query. */
     function(){ return CG.sbAll("profiles",CG.PROFILE_PUBLIC_COLS,"id"); },
-    function(){ return CG.sbAll("roster_spots","*","id"); },
+    function(){ return CG.sbAll("roster_spots",CG.ROSTER_PUBLIC_COLS,"id"); },
     function(){ return CG.sbAll("contracts","*","id"); },
     function(){ return CG.sbAll("games",CG.GAME_PUBLIC_COLS,"scheduled_at"); },
     function(){ return CG.sbAll("transactions","*","occurred_at",false); },
