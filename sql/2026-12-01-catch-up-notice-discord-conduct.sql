@@ -39,3 +39,7 @@ begin
     'ruling', 'commissioner, 2026-12-01: do not send DMs about suspensions. It should be a notification via the site.'));
 end
 $notice$;
+
+-- SENT 2026-12-01 22:24:37 UTC from the main session, where the commissioner gave the go-ahead quoted above (the block run
+-- exactly as written): one site notification to the member, no DM (discord_dms unchanged), admin_audit row
+-- catch_up_notice_sent. A second run raises 'catch-up notice: already sent'.
