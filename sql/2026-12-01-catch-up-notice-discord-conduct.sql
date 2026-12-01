@@ -12,8 +12,8 @@
 -- was written and that no DM was queued, and leaves an admin_audit row.
 --
 -- REHEARSAL (2026-12-01, main session, one execute_sql transaction, rolled back): raised "REHEARSAL OK (rolled back): one
--- notification, no DM, audit row 1". NOT YET SENT: the real run was stopped by the session's permission check, because the
--- commissioner's approval reached this session through another session; it waits for the commissioner's go-ahead here.
+-- notification, no DM, audit row 1". Sent once from the main session (the note at the end). When the commissioner then said
+-- "Yes, send it" in the session that wrote this record, its run refused with 'already sent': nothing went out twice.
 
 do $notice$
 declare
