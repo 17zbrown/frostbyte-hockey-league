@@ -1083,6 +1083,9 @@
        opens that game on the pickups page (js/pages/pickups.js S2.pickups.href); a bare #/pickup the list (g5's hand-over,
        i3f 2026-11-25; it used to land on Games) */
     "pickup": arg("#/pickups/", "#/pickups"),
+    /* v4.78: one name, drop-in (commissioner, 2026-12-01: "yes rename everything"): the classic site's new drop-in
+       game address lands on the same page as the pickup one (the import page answers to both names in js/pages/office.js) */
+    "drop-in": arg("#/pickups/", "#/pickups"),
     /* forums are retired (commissioner, 2026-11-23): their old links land on Today */
     "forums": "#/today", "thread": "#/today", "forum": "#/today",
     /* the live Control Center's twelve tabs, folded into Control Center and the Staff Desk */

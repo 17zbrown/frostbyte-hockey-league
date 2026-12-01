@@ -29,36 +29,37 @@ const hiddenFrom = { id: "guild1", type: 0, allow: "0", deny: "1024" };
 const chan = (name, ids, hidden = true) => ({ id: "c-" + name, name, type: 0, permission_overwrites: [...(hidden ? [hiddenFrom] : []), ...ids.map(view)] });
 const tradeOk = () => chan("trade-block", ["r-own", "r-gm", "r-agm", "r-comm"]);
 const run = async (channels, marketOn) => { calls = []; const sum = { errors: [] }; await I.lockAudienceChannels(channels, roleId, marketOn, sum); return sum; };
-const ALLOW = (id) => `PUT /channels/c-free-agency/permissions/${id} {"type":0,"allow":"68608","deny":"0"}`;
+/* v4.78: #free-agency is #training-camp (the server layout renamed it in place; the audience rule is unchanged) */
+const ALLOW = (id) => `PUT /channels/c-training-camp/permissions/${id} {"type":0,"allow":"68608","deny":"0"}`;
 
 console.log("— Season 2: the training camp pool channel");
 {
-  const sum = await run([tradeOk(), chan("free-agency", ["r-own", "r-gm", "r-agm", "r-comm", "r-fa"])], true);
+  const sum = await run([tradeOk(), chan("training-camp", ["r-own", "r-gm", "r-agm", "r-comm", "r-fa"])], true);
   const expect = [ALLOW("r-own"), ALLOW("r-gm"), ALLOW("r-agm"), ALLOW("r-comm"), ALLOW("r-staff"), ALLOW("r-tc"),
-    `PUT /channels/c-free-agency/permissions/guild1 {"type":0,"deny":"1024","allow":"0"}`,
-    "DELETE /channels/c-free-agency/permissions/r-fa"];
+    `PUT /channels/c-training-camp/permissions/guild1 {"type":0,"deny":"1024","allow":"0"}`,
+    "DELETE /channels/c-training-camp/permissions/r-fa"];
   A("staff, the seats, the commissioners and Training Camp are let in, then Free Agent's view comes off, in that order",
     JSON.stringify(calls) === JSON.stringify(expect), JSON.stringify(calls));
   A("...and the run says so", sum.channelViewDropped === 1 && sum.errors.length === 0);
   A("#trade-block, already right, costs nothing", !calls.some((c) => c.includes("c-trade-block")));
 
-  await run([tradeOk(), chan("free-agency", ["r-own", "r-gm", "r-agm", "r-comm", "r-staff", "r-tc"])], true);
+  await run([tradeOk(), chan("training-camp", ["r-own", "r-gm", "r-agm", "r-comm", "r-staff", "r-tc"])], true);
   A("a converged pool channel costs zero calls", calls.length === 0, JSON.stringify(calls));
 }
 
 console.log("\n— a season the market does not run: unchanged");
 {
-  await run([tradeOk(), chan("free-agency", ["r-own", "r-gm", "r-agm", "r-comm", "r-fa"])], false);
+  await run([tradeOk(), chan("training-camp", ["r-own", "r-gm", "r-agm", "r-comm", "r-fa"])], false);
   A("the free-agent audience stands with no call at all", calls.length === 0, JSON.stringify(calls));
-  await run([tradeOk(), chan("free-agency", ["r-own", "r-gm", "r-agm", "r-comm"])], false);
+  await run([tradeOk(), chan("training-camp", ["r-own", "r-gm", "r-agm", "r-comm"])], false);
   A("...and a missing Free Agent view is healed as before, with no Staff or Training Camp grant and nothing removed",
     calls.includes(ALLOW("r-fa")) && !calls.some((c) => /r-staff|r-tc|DELETE/.test(c)), JSON.stringify(calls));
 }
 
 console.log("\n— the market read failed: the channel is left exactly as it is");
 {
-  await run([chan("trade-block", ["r-own"], false), chan("free-agency", ["r-fa"], false)], null);
-  A("#free-agency is not touched", !calls.some((c) => c.includes("c-free-agency")), JSON.stringify(calls));
+  await run([chan("trade-block", ["r-own"], false), chan("training-camp", ["r-fa"], false)], null);
+  A("#free-agency is not touched", !calls.some((c) => c.includes("c-training-camp")), JSON.stringify(calls));
   A("...while #trade-block still heals", calls.some((c) => c.includes("c-trade-block")));
 }
 

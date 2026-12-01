@@ -8,7 +8,13 @@
 
    The channel is NOT covered by the three existing overwrite sweeps (trade-block/free-agency, club
    rooms, staff categories), so without its own reconciler a hand-set audience drifts the moment
-   anyone edits it in the UI. */
+   anyone edits it in the UI.
+
+   v4.78 (2026-12-01): the commissioner retired #scouting-links with the server layout refresh (Season 2 fills rosters
+   through the draft, bidding, waivers and the pool, so there is no club recruiting), so no board is declared today and
+   no channel is exempt from AutoMod. The machinery stays for the next board: this test drives it with SAMPLE_BOARD, the
+   old board's shape, and pins the empty declarations. The feeds are #games and #league-moves (renamed), plus #news and
+   #member-departures, which left Information (whose lock covered them) for League. */
 process.env.SUPABASE_URL ||= "https://sb.invalid";
 process.env.SUPABASE_SERVICE_ROLE_KEY ||= "k";
 process.env.DISCORD_BOT_TOKEN ||= "t";
@@ -43,11 +49,13 @@ const PUB_THREADS = 1n << 35n, PRIV_THREADS = 1n << 36n;
 const EV_DENY = String(SEND | PUB_THREADS | PRIV_THREADS);
 const chan = (ow = []) => ([{ id: "c-scout", name: "scouting-links", type: 0, permission_overwrites: ow }]);
 const owOf = (body, id) => (body.permission_overwrites || []).find((o) => o.id === id);
+const SAMPLE_BOARD = { "scouting-links": ["owner", "general manager", "assistant general manager"] };
+const SAMPLE_EXEMPT = () => ({ [I.AUTOMOD_LINK_RULE]: ["scouting-links"], [I.AUTOMOD_ADS_RULE]: ["scouting-links"] });
 
 console.log("— the board is readable by everyone and writable only by management");
 {
   patched = [];
-  await I.enforcePostOnlyBoards(chan(), ROLE, { errors: [] });
+  await I.enforcePostOnlyBoards(chan(), ROLE, { errors: [] }, SAMPLE_BOARD, {});
   A("an unconfigured channel is patched", patched.length === 1 && patched[0].kind === "channel");
   const ev = owOf(patched[0].body, GUILD);
   A("@everyone can see it", (BigInt(ev.allow) & VIEW) === VIEW);
@@ -75,13 +83,13 @@ console.log("\n— it is idempotent, and preserves overwrites it did not set");
     { id: ROLE["assistant general manager"], type: 0, allow: "51200", deny: "0" },
   ];
   const sum = { errors: [] };
-  await I.enforcePostOnlyBoards(chan(correct), ROLE, sum);
+  await I.enforcePostOnlyBoards(chan(correct), ROLE, sum, SAMPLE_BOARD, {});
   A("an already-correct board needs no write", patched.length === 0);
   A("...and reports nothing changed", !sum.boardsLocked);
 
   patched = [];
   const muted = { id: "u-muted", type: 1, allow: "0", deny: "2048" };
-  await I.enforcePostOnlyBoards(chan([...correct.slice(0, 1), muted]), ROLE, { errors: [] });
+  await I.enforcePostOnlyBoards(chan([...correct.slice(0, 1), muted]), ROLE, { errors: [] }, SAMPLE_BOARD, {});
   A("a muted member's overwrite survives the repair",
     !!owOf(patched[0].body, "u-muted") && owOf(patched[0].body, "u-muted").deny === "2048");
 }
@@ -90,7 +98,7 @@ console.log("\n— a tampered board is repaired");
 {
   patched = [];
   /* the exact drift that matters: someone lets @everyone post */
-  await I.enforcePostOnlyBoards(chan([{ id: GUILD, type: 0, allow: "68608", deny: "0" }]), ROLE, { errors: [] });
+  await I.enforcePostOnlyBoards(chan([{ id: GUILD, type: 0, allow: "68608", deny: "0" }]), ROLE, { errors: [] }, SAMPLE_BOARD, {});
   A("@everyone being able to post is corrected", (BigInt(owOf(patched[0].body, GUILD).deny) & SEND) === SEND);
   A("...and the allow no longer carries SEND", (BigInt(owOf(patched[0].body, GUILD).allow) & SEND) === 0n);
 
@@ -98,15 +106,15 @@ console.log("\n— a tampered board is repaired");
   /* the pre-09-17 shape: SEND denied but threads open — re-locked once, then stable */
   const oldShape = chan([{ id: GUILD, type: 0, allow: "66560", deny: "2048" },
     ...["owner", "general manager", "assistant general manager"].map((n) => ({ id: ROLE[n], type: 0, allow: "51200", deny: "0" }))]);
-  await I.enforcePostOnlyBoards(oldShape, ROLE, { errors: [] });
+  await I.enforcePostOnlyBoards(oldShape, ROLE, { errors: [] }, SAMPLE_BOARD, {});
   A("a board locked under the old shape (threads open) is re-locked", patched.length === 1 && owOf(patched[0].body, GUILD).deny === EV_DENY);
   patched = [];
-  await I.enforcePostOnlyBoards(oldShape, ROLE, { errors: [] });
+  await I.enforcePostOnlyBoards(oldShape, ROLE, { errors: [] }, SAMPLE_BOARD, {});
   A("...and then left alone", patched.length === 0);
 
   patched = [];
   /* and the opposite: someone hides the channel from the league */
-  await I.enforcePostOnlyBoards(chan([{ id: GUILD, type: 0, allow: "0", deny: "1024" }]), ROLE, { errors: [] });
+  await I.enforcePostOnlyBoards(chan([{ id: GUILD, type: 0, allow: "0", deny: "1024" }]), ROLE, { errors: [] }, SAMPLE_BOARD, {});
   A("a hidden board is made visible again", (BigInt(owOf(patched[0].body, GUILD).allow) & VIEW) === VIEW);
   A("...and VIEW is no longer denied", (BigInt(owOf(patched[0].body, GUILD).deny) & VIEW) === 0n);
 }
@@ -117,7 +125,7 @@ console.log("\n— AutoMod lets the recruitment post through IN THAT CHANNEL");
            { id: "AM2", name: I.AUTOMOD_ADS_RULE, exempt_roles: [], exempt_channels: [] }];
   patched = [];
   const sum = { errors: [] };
-  await I.enforceAutomodExemptions(ROLE, chan(), sum);
+  await I.enforceAutomodExemptions(ROLE, chan(), sum, undefined, SAMPLE_EXEMPT());
   const link = patched.find((p) => p.id === "AM1"), ads = patched.find((p) => p.id === "AM2");
   A("the invite rule exempts the channel", link && link.body.exempt_channels.includes("c-scout"));
   A("...and still exempts the signed-up roles", link && link.body.exempt_roles.includes(ROLE.owner));
@@ -129,8 +137,16 @@ console.log("\n— AutoMod lets the recruitment post through IN THAT CHANNEL");
   patched = [];
   rules = [{ id: "AM1", name: I.AUTOMOD_LINK_RULE, exempt_roles: Object.values(ROLE).filter((r) => r !== ROLE["not signed up"]), exempt_channels: ["c-scout"] },
            { id: "AM2", name: I.AUTOMOD_ADS_RULE, exempt_roles: [], exempt_channels: ["c-scout"] }];
-  await I.enforceAutomodExemptions(ROLE, chan(), { errors: [] });
+  await I.enforceAutomodExemptions(ROLE, chan(), { errors: [] }, undefined, SAMPLE_EXEMPT());
   A("an already-correct pair needs no write", patched.length === 0);
+
+  /* v4.78: with the board retired the declared exemptions are empty, and the reconcile works on exact sets, so the old
+     #scouting-links exemption on the live rules comes off on the first sweep */
+  patched = [];
+  await I.enforceAutomodExemptions(ROLE, chan(), { errors: [] });
+  const off1 = patched.find((p) => p.id === "AM1"), off2 = patched.find((p) => p.id === "AM2");
+  A("the retired board's exemption is taken off both rules", off1 && off2 && off1.body.exempt_channels.length === 0 && off2.body.exempt_channels.length === 0,
+    JSON.stringify(patched.map((p) => [p.id, p.body.exempt_channels])));
 }
 
 console.log("\n— the post-only feeds: #transactions and #game-scores (2026-09-17)");
@@ -139,11 +155,11 @@ console.log("\n— the post-only feeds: #transactions and #game-scores (2026-09-
      beneath a feed, the commissioners keep the Information lock's poster grant */
   const INFO_POSTER = I.INFO_POSTER_ALLOW;
   const feeds = () => ([
-    { id: "c-tx", name: "transactions", type: 0, parent_id: "cat-games", permission_overwrites: [] },
-    { id: "c-scores", name: "game-scores", type: 5, parent_id: "cat-games", permission_overwrites: [{ id: GUILD, type: 0, allow: "68608", deny: "0" }] },
+    { id: "c-tx", name: "league-moves", type: 0, parent_id: "cat-games", permission_overwrites: [] },
+    { id: "c-scores", name: "games", type: 5, parent_id: "cat-games", permission_overwrites: [{ id: GUILD, type: 0, allow: "68608", deny: "0" }] },
     /* the Transactions DEPARTMENT room once carried the plain name — a private room is never a feed */
     { id: "cat-staff", name: "Staff", type: 4, permission_overwrites: [] },
-    { id: "c-staff-tx", name: "transactions", type: 0, parent_id: "cat-staff", permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: "1024" }] },
+    { id: "c-staff-tx", name: "league-moves", type: 0, parent_id: "cat-staff", permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: "1024" }] },
   ]);
   patched = [];
   const sum = { errors: [] };
@@ -159,8 +175,8 @@ console.log("\n— the post-only feeds: #transactions and #game-scores (2026-09-
   }
   A("counted as feeds, separately from the boards", sum.feedsLocked === 2 && !sum.boardsLocked, JSON.stringify([sum.feedsLocked, sum.boardsLocked]));
   A("an announcement-type channel (type 5) qualifies as a feed", patched.some((p) => p.id === "c-scores"));
-  A("the two feeds are declared with the commissioners as their posters",
-    JSON.stringify(I.POST_ONLY_FEEDS) === JSON.stringify({ "transactions": ["commissioner"], "game-scores": ["commissioner"] }));
+  A("the four feeds are declared with the commissioners as their posters",
+    JSON.stringify(I.POST_ONLY_FEEDS) === JSON.stringify({ "league-moves": ["commissioner"], "games": ["commissioner"], "news": ["commissioner"], "member-departures": ["commissioner"] }));
 }
 
 console.log("\n— wired into the sweep, after its bindings exist");
@@ -178,10 +194,8 @@ console.log("\n— wired into the sweep, after its bindings exist");
   A("automod now receives the channel list too", amCall > chanLine);
   A("the result reports both", /boardsLocked: sum\.boardsLocked/.test(src) && /automodChannels: sum\.automodChannels/.test(src));
   A("...and the feeds", /feedsLocked: sum\.feedsLocked/.test(src));
-  A("only management is listed as a poster",
-    JSON.stringify(I.POST_ONLY_BOARDS["scouting-links"]) ===
-    JSON.stringify(["owner", "general manager", "assistant general manager"]),
-    JSON.stringify(I.POST_ONLY_BOARDS["scouting-links"]));
+  A("no board is declared today (#scouting-links is retired)", JSON.stringify(I.POST_ONLY_BOARDS) === "{}", JSON.stringify(I.POST_ONLY_BOARDS));
+  A("...and no channel is exempt from either AutoMod rule", JSON.stringify(I.AUTOMOD_EXEMPT_CHANNELS[I.AUTOMOD_LINK_RULE]) === "[]" && JSON.stringify(I.AUTOMOD_EXEMPT_CHANNELS[I.AUTOMOD_ADS_RULE]) === "[]");
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

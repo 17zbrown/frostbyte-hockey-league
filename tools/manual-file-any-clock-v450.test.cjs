@@ -74,7 +74,7 @@ A("Rule 6.2: the import never resumes a hand filing; staff may merge into it by 
 const r83 = secs.find((s) => s.id === "8.3");
 A("Rule 8.3: a split playoff game follows Rule 4.3.3", r83.paragraphs[1].indexOf("A playoff game split by a disconnection is held by the league's import until its sittings make a full game with a decided score, and statistics staff or a commissioner who file its sittings by hand may publish it on a decided score at any game clock, exactly as in the regular season (Rule 4.3.3).") >= 0
   && !/is held until its sittings make a full game/.test(r83.paragraphs[1]));
-A("the forfeit desk says a kept result on a final posts a Forfeit line", live.indexOf("A Forfeit line posts in #game-scores with the score unchanged. Neither club is notified in its room.") >= 0 && live.indexOf("backend gap G1)") < 0);
+A("the forfeit desk says a kept result on a final posts a Forfeit line", live.indexOf("A Forfeit line posts in #games with the score unchanged. Neither club is notified in its room.") >= 0 && live.indexOf("backend gap G1)") < 0);
 A("the desk's confirm says a short filing stands", live.indexOf("Filed here, the game stands as final anyway (Rule 4.3.3), and the import won’t add a later sitting to it on its own: merge one here if it turns up.") >= 0
   && /if \(r\.short\) ps\.push\("These sittings add up to "\+r\.minutes\+" of 60 minutes\./.test(live));
 A("the desk's two captions say it before the confirm does", live.indexOf("Filing them publishes the game on a decided score, even short of sixty minutes (Rule 4.3.3); a level score stays held (Rule 4.1).") >= 0

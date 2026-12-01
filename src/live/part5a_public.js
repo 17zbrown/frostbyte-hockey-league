@@ -2718,7 +2718,7 @@ CG.ROUTES.player = function(pid, qs){
     '</div>'+
   '</div></section>';
   var tabs = '<div class="shell" style="margin-top:22px"><div class="tabs" role="tablist">'+
-    [["overview","Overview"],["pickup","Pickup Stats"],["log","Game log"],["honors","Honors & history"]].map(function(x){
+    [["overview","Overview"],["pickup","Drop-in Stats"],["log","Game log"],["honors","Honors & history"]].map(function(x){
       return '<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?"on":"")+'" data-tab="'+x[0]+'">'+x[1]+'</button>'; }).join("")+'</div></div>';
   var body = '<div class="shell" style="padding-top:22px;padding-bottom:40px">';
   if (tab==="overview"){
@@ -2960,7 +2960,7 @@ CG.ROUTES.player = function(pid, qs){
          : "On the "+esc(t.name)+" roster")+'</p></span></div></div>');
   }
   if (tab==="pickup"){
-    body += '<div id="pickupTab"><p class="caption">Loading pickup stats…</p></div>';
+    body += '<div id="pickupTab"><p class="caption">Loading drop-in stats…</p></div>';
   }
   body += '</div>';
   /* Pickup stats live in their own tab (#pickupTab), filled async in AFTER.player from the isolated
@@ -3342,10 +3342,10 @@ CG.posSplitTable = function(split){
   return h;
 };
 CG.renderPickupStats = function(rows){
-  var note = '<div class="note" style="margin-bottom:16px">These are <b>pickup games</b> from the #pickup-games lobbies — the same stats as league play, kept separate. They never count toward league totals, draft or bid eligibility, or the overall rating.</div>';
+  var note = '<div class="note" style="margin-bottom:16px">These are <b>drop-in games</b> from the #drop-ins lobbies: the same stats as league play, kept separate. They never count toward league totals, draft or bid eligibility, or the overall rating.</div>';
   if (!rows || !rows.length){
-    return note + '<div class="card"><div class="empty" style="padding:48px 20px"><div class="e-art">'+CG.ic("chart",22)+'</div><b>No pickup games yet</b>'+
-      '<p>#pickup-games matches between two EASHL clubs appear here once their box score is imported.</p></div></div>';
+    return note + '<div class="card"><div class="empty" style="padding:48px 20px"><div class="e-art">'+CG.ic("chart",22)+'</div><b>No drop-in games yet</b>'+
+      '<p>#drop-ins matches between two EASHL clubs appear here once their box score is imported.</p></div></div>';
   }
   var gp=rows.length, g=0,a=0,sh=0,hit=0,pim=0,pm=0,tk=0, gGames=0, sv=0,sa=0,ga=0, so=0, w=0,l=0,otl=0, qsG=0, gw=0;
   function sideScores(x){ var gm=x.pickup_games||{}, side=(x.team_side||"").toUpperCase();
@@ -3376,7 +3376,7 @@ CG.renderPickupStats = function(rows){
     var gdna = CG.goalieDNA({ gp:gGames, sv:sv, sa:sa, ga:ga, qs:qsG, so:so, w:gw });
     vizCards = '<div class="grid g2" style="align-items:start;margin-bottom:16px">'+
       '<div class="viz-card"><div class="vch"><h4>Goalie DNA</h4><span class="vsub">0–100 profile</span></div>'+CG.vizRadar(CG.GOALIE_DNA_AXES, gdna, null, "This goalie")+
-        '<p class="caption" style="margin-top:6px;text-align:center">Big Saves is not recorded for pickup games.</p></div>'+
+        '<p class="caption" style="margin-top:6px;text-align:center">Big Saves is not recorded for drop-in games.</p></div>'+
       '<div class="viz-card"><div class="vch"><h4>Efficiency</h4><span class="vsub">goaltending</span></div><div class="vgauges">'+
       CG.vizGauge(sa?(sv/sa*100):0, 100, sa?(sv/sa).toFixed(3).replace(/^0/,""):"—", "Save %")+
       CG.vizGauge(gGames?(3-Math.min(3,ga/gGames)):0, 3, gGames?(ga/gGames).toFixed(2):"—", "GAA", "var(--gold)")+
@@ -3390,12 +3390,12 @@ CG.renderPickupStats = function(rows){
     cells.map(function(kv){ return '<div class="kpi" style="cursor:default"><b class="num" style="font-size:24px">'+kv[1]+'</b><span>'+kv[0]+'</span></div>'; }).join("")+'</div>';
   var sorted = rows.slice().sort(function(x,y){ return ((y.pickup_games&&y.pickup_games.played_at)||"").localeCompare((x.pickup_games&&x.pickup_games.played_at)||""); });
   var logTable = '<div class="card" style="margin-top:18px"><div class="card-h"><h3>Game-by-game</h3><span class="chip">'+gp+' game'+(gp===1?"":"s")+'</span></div>'+
-    '<div class="tblwrap"><table class="tbl keepcols"><caption class="sr">Pickup game log</caption><thead><tr>'+
+    '<div class="tblwrap"><table class="tbl keepcols"><caption class="sr">Drop-in game log</caption><thead><tr>'+
     (mostlyG ? '<th class="tleft">Date</th><th class="tleft">Matchup</th><th>SA</th><th>SV</th><th>GA</th><th>Result</th>'
              : '<th class="tleft">Date</th><th class="tleft">Matchup</th><th>G</th><th>A</th><th>P</th><th>S</th><th>+/-</th><th>PIM</th>')+
     '</tr></thead><tbody>'+sorted.map(function(x){
       var gm=x.pickup_games||{}, when = gm.played_at ? CG.fmtDate(gm.played_at) : "—", ss=sideScores(x);
-      var link = gm.id ? ' class="rowlink" data-go="#/pickup/'+gm.id+'"' : '';
+      var link = gm.id ? ' class="rowlink" data-go="#/drop-in/'+gm.id+'"' : '';
       var resChip = (ss.my!=null&&ss.opp!=null) ? '<span class="chip '+(ss.my>ss.opp?"chip-win":"chip-loss")+'">'+(ss.my>ss.opp?"W":(ss.ot?"OTL":"L"))+'</span>' : '—';
       var matchup = esc(gm.club_a||"?")+' '+(gm.score_a==null?"–":gm.score_a)+'–'+(gm.score_b==null?"–":gm.score_b)+' '+esc(gm.club_b||"?");
       return '<tr'+link+'><td class="tleft mono" style="font-size:11px;white-space:nowrap">'+esc(when)+'</td>'+
@@ -3545,7 +3545,7 @@ CG.AFTER.player = function(pid, qs){
       .eq("profile_id", pid)
       .then(function(r){
         box.innerHTML = CG.renderPickupStats((r && r.data) || []);
-      }, function(){ box.innerHTML = '<div class="note red">Couldn’t load pickup stats — try again in a moment.</div>'; });
+      }, function(){ box.innerHTML = '<div class="note red">Couldn’t load drop-in stats. Try again in a moment.</div>'; });
   }
 };
 
@@ -3562,7 +3562,7 @@ CG.ROUTES.pickup = function(id){
   CG._pickupId = id;
   return '<section class="sec-dark" style="padding:clamp(26px,4vw,46px) 0;border-bottom:6px solid var(--chrome);background:linear-gradient(180deg,rgba(16,21,25,.55),rgba(16,21,25,.8)),linear-gradient(90deg,rgba(16,21,25,.9),rgba(16,21,25,.58) 60%,rgba(16,21,25,.4)),#101519 url(\'/assets/cinema/ice-macro-21x9.jpg\') center/cover no-repeat"><div class="shell">'+
     '<a href="#/stats" id="pkBack" class="sec-link" style="color:var(--on-ink-dim)">'+CG.ic("back",14)+'Back</a>'+
-    '<h1 id="pkH1" class="sr-only">Pickup game</h1>'+
+    '<h1 id="pkH1" class="sr-only">Drop-in game</h1>'+
     '<div id="pkHero" style="margin-top:16px;min-height:92px"><p class="caption" style="color:var(--on-ink-dim)">Loading the box score…</p></div>'+
     '</div></section>'+
     '<div class="shell" style="padding-top:22px;padding-bottom:40px"><div id="pkBody"></div></div>';
@@ -3589,11 +3589,11 @@ CG.AFTER.pickup = function(id){
   ]).then(function(rs){
     var g = rs[0] && rs[0].data;
     var rows = (rs[1] && rs[1].data) || [];
-    if (!g){ hero.innerHTML = '<b style="color:#fff;font-family:var(--f-disp);font-size:20px">Pickup game not found</b>'+
+    if (!g){ hero.innerHTML = '<b style="color:#fff;font-family:var(--f-disp);font-size:20px">Drop-in game not found</b>'+
       '<p class="caption" style="color:var(--on-ink-dim);margin-top:6px">It may have been removed, or the link is out of date.</p>'; if (body) body.innerHTML=""; return; }
     var when = g.played_at ? CG.fmtDate(g.played_at) : "";
-    var h1el = document.getElementById("pkH1"); if (h1el) h1el.textContent = (g.club_a||"Club A")+" vs "+(g.club_b||"Club B")+" — pickup game";
-    hero.innerHTML = '<span class="eyebrow chr">Pickup game · not league play'+(when?' · '+esc(when):"")+'</span>'+
+    var h1el = document.getElementById("pkH1"); if (h1el) h1el.textContent = (g.club_a||"Club A")+" vs "+(g.club_b||"Club B")+": drop-in game";
+    hero.innerHTML = '<span class="eyebrow chr">Drop-in game · not league play'+(when?' · '+esc(when):"")+'</span>'+
       '<div class="mx-teams" style="margin-top:14px">'+
         '<div class="mx-side">'+pkBadge(g.club_a,64)+'<div><div class="mx-nm" style="color:#fff">'+esc(g.club_a||"Club A")+'</div><div class="mx-rec">Team A</div></div></div>'+
         '<div class="mx-mid"><div class="mx-score num">'+(g.score_a==null?"–":g.score_a)+' — '+(g.score_b==null?"–":g.score_b)+'</div><div class="mx-t">'+(g.went_ot?"Overtime final":"Final")+'</div></div>'+
@@ -3638,13 +3638,16 @@ CG.AFTER.pickup = function(id){
       boxCard(g.club_a||"Club A", g.score_a, sideA)+
       boxCard(g.club_b||"Club B", g.score_b, sideB)+
       '</div><div class="stack">'+
-      '<div class="card"><div class="card-h"><h3>Pickup game</h3><span class="chip">Not league play</span></div><div class="card-b">'+
-        '<p class="small" style="color:var(--steel);line-height:1.65">Imported from the EA NHL match record through the pickup importer. Pickup lines show on player profiles for fun — they never count toward league standings, draft or bid eligibility, or overall ratings.</p>'+
+      '<div class="card"><div class="card-h"><h3>Drop-in game</h3><span class="chip">Not league play</span></div><div class="card-b">'+
+        '<p class="small" style="color:var(--steel);line-height:1.65">Imported from the EA NHL match record through the drop-in importer. Drop-in lines show on player profiles for fun; they never count toward league standings, draft or bid eligibility, or overall ratings.</p>'+
         (when?'<p class="caption" style="margin-top:10px">Played '+esc(when)+(g.went_ot?" · settled in overtime":"")+'.</p>':"")+
       '</div></div>'+
       '</div></div>';
   }, function(){ hero.innerHTML = '<b style="color:#fff">Couldn’t load this game.</b><p class="caption" style="color:var(--on-ink-dim);margin-top:6px">Try again in a moment.</p>'; });
 };
+/* v4.78: #/drop-in/<id> is the address now (one name, drop-in); #/pickup/<id> keeps working for links already posted */
+CG.ROUTES["drop-in"] = function(id){ return CG.ROUTES.pickup(id); };
+CG.AFTER["drop-in"] = function(id, qs){ return CG.AFTER.pickup(id, qs); };
 
 /* ---------- STATS CENTRAL ---------- */
 /* v4.09: the Playoffs view reads the playoff lines (lg.playoff, built from the playoff finals alone) through the same

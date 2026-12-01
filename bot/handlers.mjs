@@ -22,6 +22,8 @@
 
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+/* v4.78: the greeting is one definition shared with jobs/discord-welcome.js (it was a copy marked KEEP IN SYNC) */
+import { welcomeText, WELCOME_GUIDE_KEY, guideOn } from "../shared/welcome-text.cjs";
 
 function discordName(m) {
   return String((m && (m.globalName || m.username)) || "").trim() || null;
@@ -220,16 +222,7 @@ export function createHandlers(env, opts = {}) {
 
   /* ================= welcome — the instant twin of discord-welcome.js ================= */
 
-  // KEEP IN SYNC with welcomeText in netlify/functions/discord-welcome.js — same greeting
-  // whichever lane gets to the member first.
-  const chanRef = (id, fallback) => (id ? `<#${id}>` : fallback);
-  function welcomeText(userId, ch) {
-    return `🏒 Welcome to **Chel Gaming**, <@${userId}>! Glad to have you on the ice.\n\n` +
-      `• New here? Skim ${chanRef(ch.rules, "**#rules**")} to get the lay of the land.\n` +
-      `• Ready to play? Register at https://chelgamingleague.com/#/register — sign-ups happen on the site.\n` +
-      `• Say hey in ${chanRef(ch.general, "**#general-chat**")} — tell us your team and platform.\n\n` +
-      `The full league hub lives at https://chelgamingleague.com — lace 'em up. 🥅`;
-  }
+  /* the greeting is shared/welcome-text.cjs (v4.78), the same one whichever lane gets to the member first */
   async function markWelcomed(discordId) {
     await sbPost("welcomed_members?on_conflict=discord_id", [{ discord_id: discordId }],
       "resolution=merge-duplicates,return=minimal");
@@ -272,7 +265,7 @@ export function createHandlers(env, opts = {}) {
       if (!welcomeChan) { sum.skipped++; return "no-channel"; }   // sweep will greet within 5 min
       // Post first, record after — a failed post stays unrecorded so the sweep retries it.
       await dPost(`/channels/${welcomeChan}/messages`, {
-        content: welcomeText(m.id, { rules: byName["rules"], general: byName["general-chat"] }),
+        content: welcomeText(m.id, { rules: byName["rules"], general: byName["general-chat"] }, guideOn(await cfgGet(WELCOME_GUIDE_KEY))),
         allowed_mentions: { users: [m.id] },
       });
       sum.welcomed++;

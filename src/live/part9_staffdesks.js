@@ -498,7 +498,7 @@ CG.wireCapExceptions = function(){
 CG.undoForfeitPrompt = function(id){
   CG.confirm("Put this game back on the schedule?",
     "The forfeit or void is reversed, the score is cleared, and the game returns to <b>scheduled</b>. "+
-    "The reversal is announced in #game-scores and posted to the staff channel. Only a commissioner can do this.",
+    "The reversal is announced in #games and posted to the staff channel. Only a commissioner can do this.",
     "Reverse the ruling", function(){
       CG.sb.rpc("undo_forfeit", { p_game: id }).then(function(r){
         if (r.error){ CG.toast(r.error.message || "Couldn’t reverse it", "err"); return; }

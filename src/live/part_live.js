@@ -2453,7 +2453,7 @@ CG.notifIcon = function(type){
 };
 /* staff/commish backlog summary from the DB (open cases, apps, unmatched EA imports, finals
    missing box scores, active suspensions). Powers the Staff Desk "Needs attention" card and
-   mirrors the daily #staff-general briefing. */
+   mirrors the daily #staff-chat briefing. */
 CG.loadStaffAttention = async function(){
   if (!CG.sb || !CG.auth.user){ CG._staffAttention = null; return; }
   try { var r = await CG.sb.rpc("staff_needs_attention");
@@ -3152,8 +3152,8 @@ CG.AFTER.signin = function(){
    from league play; display-only on profiles). Backend: /api/pickup-import.
    ================================================================ */
 CG.ROUTES["pickup-import"] = function(){
-  var head = CG.pageHead("Pickup stats", "Import a pickup game",
-    "Played a pickup between two EASHL clubs? Search your club, pick the game from EA’s recent match list, and its box score attaches to each player’s profile as pickup stats — kept separate from league play (it never affects eligibility, standings, or overall).");
+  var head = CG.pageHead("Drop-in stats", "Import a drop-in game",
+    "Played a drop-in game between two EASHL clubs? Search your club, pick the game from EA’s recent match list, and its box score attaches to each player’s profile as drop-in stats, kept separate from league play (it never affects eligibility, standings, or overall).");
   if (!CG.auth || !CG.auth.profile){
     return head + '<div class="shell" style="max-width:620px;padding-bottom:48px"><div class="card"><div class="empty" style="padding:56px 20px">'+
       '<div class="e-art">'+CG.ic("user",22)+'</div><b>Sign in to import a game</b>'+
@@ -3248,12 +3248,16 @@ CG.AFTER["pickup-import"] = function(){
       if (o.error){ CG.toast(o.error,"err"); return; }
       /* v4.36: the result block is one definition, shared with the Stats manager (CG._puResultHtml) */
       res.innerHTML = CG._puResultHtml(o);
-      CG.toast("Pickup game imported","ok");
+      CG.toast("Drop-in game imported","ok");
     }).catch(function(e){ btn.disabled = false; btn.textContent = was; CG.toast("Import failed: "+e.message,"err"); });
   }
   var sb = document.getElementById("puSearch"); if (sb) sb.addEventListener("click", doSearch);
   var inp = document.getElementById("puClub"); if (inp) inp.addEventListener("keydown", function(e){ if (e.key==="Enter"){ e.preventDefault(); doSearch(); } });
 };
+/* v4.78: #/drop-in-import is the address now (one name, drop-in, commissioner 2026-12-01); #/pickup-import keeps working
+   for the links already posted in lobby rooms */
+CG.ROUTES["drop-in-import"] = function(){ return CG.ROUTES["pickup-import"](); };
+CG.AFTER["drop-in-import"] = function(){ return CG.AFTER["pickup-import"](); };
 
 /* ================================================================
    STATS MANAGER — statistics staff + commissioners manage EA games:
@@ -3496,12 +3500,12 @@ CG._smKinds = function(g){
     ? { ok:false, why:"Not possible yet: no sitting of this game is on file. If it was played, merge its sittings first." } : { ok:true, why:null };
   return { noshow:noshow, dc3:dc3, pre:noshow.ok && !dc3.ok ? "noshow" : (!noshow.ok && dc3.ok ? "dc3" : null), lines:lines };
 };
-/* what #game-scores will show, so the confirm can say it. v4.50: a kept result on a final posts its own Forfeit line
+/* what #games will show, so the confirm can say it. v4.50: a kept result on a final posts its own Forfeit line
    (forfeit_game), closing backend gap G1: a decided hand filing is now a plain final before its Rule 4.3.7 ruling */
 CG._smFfPosts = function(g, kind){
-  if (kind === "noshow") return g.status === "final" ? "The score changes, so a Corrected line posts in #game-scores." : "Final (forfeit) posts in #game-scores.";
-  if (g.status !== "final" && g.eaMatchId) return "Final (forfeit) posts in #game-scores, with the score its box score adds up to.";
-  return "A Forfeit line posts in #game-scores with the score unchanged. Neither club is notified in its room.";
+  if (kind === "noshow") return g.status === "final" ? "The score changes, so a Corrected line posts in #games." : "Final (forfeit) posts in #games.";
+  if (g.status !== "final" && g.eaMatchId) return "Final (forfeit) posts in #games, with the score its box score adds up to.";
+  return "A Forfeit line posts in #games with the score unchanged. Neither club is notified in its room.";
 };
 CG._smFfWill = function(g, kind, code){
   if (!kind || !code) return "";
@@ -3518,8 +3522,8 @@ CG._smFixCheck = function(g, f){
   if (f.ot && Math.abs(h - a) !== 1) return { ok:false, bad:true, msg:"An overtime game is decided by one goal. Check the score or the overtime box." };
   var same = h === g.homeScore && a === g.awayScore, txt = CG._smScoreText(g.away, g.home, a, h);
   if (same && !!f.ot === !!g.ot) return { ok:false, bad:false, msg:"Change the score or the overtime box to correct it." };
-  if (!same) return { ok:true, bad:false, msg:"Will read: "+txt+(f.ot ? " in overtime" : "")+". A Corrected line posts in #game-scores, and the standings update at once." };
-  return { ok:true, bad:false, msg:"Will read: "+txt+(f.ot ? " in overtime" : " in regulation")+". Only the overtime mark changes, so nothing is posted in #game-scores. The standings update at once." };
+  if (!same) return { ok:true, bad:false, msg:"Will read: "+txt+(f.ot ? " in overtime" : "")+". A Corrected line posts in #games, and the standings update at once." };
+  return { ok:true, bad:false, msg:"Will read: "+txt+(f.ot ? " in overtime" : " in regulation")+". Only the overtime mark changes, so nothing is posted in #games. The standings update at once." };
 };
 /* Rule 7.1: an official does not rule on a game of a club they play for or manage, but "the league's tools do not stop
    an official mechanically", so this only WARNS. Not CG.myClub(), which falls back to the first club and the preview. */
@@ -3658,8 +3662,8 @@ CG._smBar = function(st, groups, sel){
   var gr = sel.one, n = sel.sel.length;
   if (gr.kind === "not-league"){
     return n === 1
-      ? { mode:"pickup", title:"Import 1 sitting as a pickup game", caption:"Player profiles only. It never touches standings, eligibility or ratings."+max, btn:"Import as a pickup game", busy:"Importing…" }
-      : { mode:"pickup", title:"Import "+n+" sittings as one pickup game", caption:"Stats are added up and the scores combined. Player profiles only."+max, btn:"Import as one pickup game", busy:"Importing…" };
+      ? { mode:"pickup", title:"Import 1 sitting as a drop-in game", caption:"Player profiles only. It never touches standings, eligibility or ratings."+max, btn:"Import as a drop-in game", busy:"Importing…" }
+      : { mode:"pickup", title:"Import "+n+" sittings as one drop-in game", caption:"Stats are added up and the scores combined. Player profiles only."+max, btn:"Import as one drop-in game", busy:"Importing…" };
   }
   var G = gr.game ? CG._smFx(gr.game) : "this game";
   if (sel.reFile && !f.restart) return { mode:"league", title:"File "+G+" from its "+n+" sitting"+(n === 1 ? "" : "s"),
@@ -3732,7 +3736,7 @@ CG._smEaLineHtml = function(st){
   var e = st.find.ea;
   if (!e) return '<p class="caption" id="smEaLine" hidden></p>';
   if (e.state === "wait") return '<p class="caption" id="smEaLine">Checking EA for newer sittings. This can take up to 25 seconds. <span id="smWaitE" aria-hidden="true"></span></p>';
-  if (e.state === "fail") return '<div class="note red" id="smEaLine">EA didn’t answer, so this list shows only what the league archive holds. Sittings from the last few minutes, and pickup games, may be missing. '+
+  if (e.state === "fail") return '<div class="note red" id="smEaLine">EA didn’t answer, so this list shows only what the league archive holds. Sittings from the last few minutes, and drop-in games, may be missing. '+
     esc(e.error || "")+' <button type="button" class="btn btn-ghost btn-sm" data-sm-act="eaagain">Check EA again</button></div>';
   return '<p class="caption" id="smEaLine">'+(e.added ? 'EA checked just now: '+e.added+' newer sitting'+(e.added === 1 ? '' : 's')+' added.' : 'EA checked just now: nothing newer.')+'</p>';
 };
@@ -3766,7 +3770,7 @@ CG._smSitRowHtml = function(s, gr, st, sel){
   else if (s.onGame && restartOn){ checked = !!f.picked[s.matchId]; state = "On this game. Leave it unticked to strike it."; }
   else if (gr.kind === "league" ? !s.canMerge : !s.canPickup){
     disabled = true;
-    state = s.why || (s.pickupGameId ? "Imported as a pickup game." : gr.kind !== "not-league" ? "EA’s record of this sitting can’t be read."
+    state = s.why || (s.pickupGameId ? "Imported as a drop-in game." : gr.kind !== "not-league" ? "EA’s record of this sitting can’t be read."
       : s.source === "archive" && !(st.find.ea && st.find.ea.state === "ok" && !st.find.paged) ? "Only in the league archive so far. It can be imported once EA lists it." : "EA no longer lists it, so it can’t be imported.");
   }
   else { checked = !!f.picked[s.matchId]; state = gr.kind === "not-league" ? "Not imported yet." : "Not on any game yet."; }
@@ -3931,13 +3935,13 @@ CG._smFindHtml = function(st){
   var body = '<div class="sm-q" role="group" aria-labelledby="smQ1"><p class="sm-ql" id="smQ1" tabindex="-1">1. Which club played?'+
       '<small>For a league game either club works: both clubs’ EA records hold it.</small></p>'+q1+
     '<label class="fld" for="smClub" style="margin:18px 0 6px"><span>Or search EA for any club</span></label>'+
-    '<p class="caption" style="margin:-2px 0 8px">Pickup games and scrims, or a club playing under another EA name.</p>'+
+    '<p class="caption" style="margin:-2px 0 8px">Drop-in games and scrims, or a club playing under another EA name.</p>'+
     '<div style="display:flex;gap:8px"><input type="search" id="smClub" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"'+
       ' placeholder="EA club name, e.g. Chel Gaming Blades" value="'+esc(f.q)+'" style="flex:1;min-width:0">'+
       '<button type="button" class="btn btn-ghost" id="smSearch" data-sm-act="search">Search</button></div>'+
     CG.eaStatusLine()+'<div id="smClubsOut" aria-live="polite">'+CG._smClubsHtml(st)+'</div></div>'+CG._smSessHtml(st);
   return '<section class="card sm-sticky" id="smFind"><div class="card-h"><h3>Find a game on EA</h3></div><div class="card-b">'+
-    '<p class="caption sm-one">For a league game that lagged out, or a pickup game: pick a club, tick the sittings that make up one game, then merge or import them. '+
+    '<p class="caption sm-one">For a league game that lagged out, or a drop-in game: pick a club, tick the sittings that make up one game, then merge or import them. '+
     'A merge adds up every sitting into one game, with overtime from the deciding sitting.</p>'+body+'</div></section>';
 };
 /* the one game picker, shared by the forfeit and correction cards: grouped by night, newest first, every game a radio
@@ -4063,9 +4067,9 @@ CG._smFixHtml = function(st){
 };
 CG._smListHtml = function(st){
   var L = st.list, body;
-  if (L.err) body = '<div class="note red">Could not load the pickup games: '+esc(L.err)+'. <button type="button" class="btn btn-ghost btn-sm" data-sm-act="listretry">Try again</button></div>';
+  if (L.err) body = '<div class="note red">Could not load the drop-in games: '+esc(L.err)+'. <button type="button" class="btn btn-ghost btn-sm" data-sm-act="listretry">Try again</button></div>';
   else if (!L.rows) body = '<div class="skel sm-skel"></div><div class="skel sm-skel"></div>';
-  else if (!L.rows.length) body = '<div class="note">No pickup games yet. Import one in Find a game on EA, above.</div>';
+  else if (!L.rows.length) body = '<div class="note">No drop-in games yet. Import one in Find a game on EA, above.</div>';
   else body = '<div class="tblwrap"><table class="tbl keepcols"><thead><tr><th class="tleft">Game</th><th>Date</th><th>Lines</th><th><span class="sr-only">Manage</span></th></tr></thead><tbody>'+
     L.rows.map(function(g){
       var cnt = (g.pickup_stats && g.pickup_stats[0] && g.pickup_stats[0].count) || 0;
@@ -4074,8 +4078,8 @@ CG._smListHtml = function(st){
         '<td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="#/hub/statsmgr?game='+esc(g.id)+'">Edit</a> '+
         '<button type="button" class="btn btn-ghost btn-sm" data-sm-act="pudel" data-id="'+esc(g.id)+'" data-a="'+esc(g.club_a || "?")+'" data-b="'+esc(g.club_b || "?")+'" data-n="'+cnt+'" style="color:var(--red-ink)">Delete</button></td></tr>';
     }).join("")+'</tbody></table></div>'+(L.rows.length >= 60 ? '<p class="caption" style="margin-top:8px">Showing the newest 60.</p>' : '');
-  return CG._smCard("smList", "Pickup games on file", '<span class="chip">Profiles only</span>',
-    "Pickup games imported from EA. They show on player profiles and never count toward league standings, eligibility or ratings.",
+  return CG._smCard("smList", "Drop-in games on file", '<span class="chip">Profiles only</span>',
+    "Drop-in games imported from EA. They show on player profiles and never count toward league standings, eligibility or ratings.",
     (L.res ? CG._smResNote("smListRes", L.res) : '')+body);
 };
 /* the pickup import's result, one definition for this desk and #/pickup-import */
@@ -4084,8 +4088,8 @@ CG._puResultHtml = function(o){
   var matched = players.filter(function(p){ return p.matched; }).length, unmatched = players.length - matched;
   var club = function(p){ return p.side === "A" ? (o.clubA || "Club A") : p.side === "B" ? (o.clubB || "Club B") : ("Club "+(p.side || "?")); };
   return '<div class="note grn"><b style="font-family:var(--f-disp)">Imported.</b> '+
-    esc(((o.sessions || 1) > 1 ? o.sessions+" sittings merged into one pickup game. " : "")+matched+" of "+players.length+" players matched to CGHL profiles"+
-      (unmatched ? ", "+unmatched+" unmatched (their EA name didn’t match a gamertag)" : "")+". Pickup stats now show on the matched profiles.")+'</div>'+
+    esc(((o.sessions || 1) > 1 ? o.sessions+" sittings merged into one drop-in game. " : "")+matched+" of "+players.length+" players matched to CGHL profiles"+
+      (unmatched ? ", "+unmatched+" unmatched (their EA name didn’t match a gamertag)" : "")+". Drop-in stats now show on the matched profiles.")+'</div>'+
     '<div class="tasklist" style="margin-top:12px">'+players.map(function(p){
       return '<div class="titem"><span class="t-dot '+(p.matched ? "grn" : "red")+'"></span><span style="flex:1">'+
         esc((p.name || "?")+" · "+club(p)+" · "+(+p.goals || 0)+" G, "+(+p.assists || 0)+" A"+(p.matched ? "" : " · no profile"))+'</span></div>';
@@ -4094,8 +4098,8 @@ CG._puResultHtml = function(o){
 CG.hubStatsManager = function(qs){
   if (!CG.isStatsStaff()) return CG.unauthorized("The stats manager is limited to statistics staff.");
   qs = qs || {};
-  var head = CG.deskHead("Statistics desk", "Stats manager", esc("Merge a lagged-out game’s sittings, rule a forfeit, correct a filed result, or import a pickup game from EA. "+
-    "Merges, forfeits and corrections change league results; a pickup game never touches standings, eligibility or ratings."));
+  var head = CG.deskHead("Statistics desk", "Stats manager", esc("Merge a lagged-out game’s sittings, rule a forfeit, correct a filed result, or import a drop-in game from EA. "+
+    "Merges, forfeits and corrections change league results; a drop-in game never touches standings, eligibility or ratings."));
   if (qs.game) return head + '<div id="smBody"><p class="caption">Loading…</p></div>';
   if (!CG.lg) return head + '<p class="caption">Loading the league…</p>';
   var st = CG._smS();
@@ -4325,12 +4329,12 @@ CG._smGo = function(){
     var sc = CG._smHA(r.score), score = g && sc ? CG._smScoreText(g.away, g.home, sc.a, sc.h) : String(r.score || "");
     var cur = r.current && r.current.score ? CG._smHA(r.current.score) : null, curT = g && cur ? CG._smScoreText(g.away, g.home, cur.a, cur.h) : "";
     var ps = [];
-    if (r.unpublish) ps.push(G+" is final now ("+curT+"). "+(r.heldWhy || "These sittings leave the game level, and a game can’t end level (Rule 4.1).")+" Going ahead takes that result off the standings and holds the game. Nothing is posted, so #game-scores keeps the old final until the game is published again.");
+    if (r.unpublish) ps.push(G+" is final now ("+curT+"). "+(r.heldWhy || "These sittings leave the game level, and a game can’t end level (Rule 4.1).")+" Going ahead takes that result off the standings and holds the game. Nothing is posted, so #games keeps the old final until the game is published again.");
     else if (r.held) ps.push(G+" is held, and no result is published. "+(r.heldWhy || ""));
     else ps.push(G+" files as final: "+score+(r.wentOt ? (r.inferredOt ? " in overtime, read from the clock." : " in overtime.") : " in regulation.")+" The box score is rebuilt from these sittings, each player’s stats added up.");
     /* v4.50 (commissioner, 2026-11-12): a filing here publishes a decided score at any clock (Rule 4.3.3); say so plainly */
     if (r.short) ps.push("These sittings add up to "+r.minutes+" of 60 minutes. Filed here, the game stands as final anyway (Rule 4.3.3), and the import won’t add a later sitting to it on its own: merge one here if it turns up.");
-    if (!r.unpublish) ps.push(r.posts === "final" ? "The final score posts in #game-scores." : r.posts === "corrected" ? "The score changes from "+curT+", so a Corrected line posts in #game-scores." : "Nothing is posted in #game-scores.");
+    if (!r.unpublish) ps.push(r.posts === "final" ? "The final score posts in #games." : r.posts === "corrected" ? "The score changes from "+curT+", so a Corrected line posts in #games." : "Nothing is posted in #games.");
     var label = function(id){ var s = sel.byId[id] && sel.byId[id].s, t = s && Date.parse(s.endedAt); return s ? "Sitting "+s._k+" ("+(s.minutes != null ? s.minutes+" min" : "length unknown")+(t ? ", ended "+CG.fmtTime(t) : "")+")" : "sitting "+id; };
     if ((r.strike || []).length) ps.push("Struck for good, with their stats: "+r.strike.map(label).join(", ")+".");
     if ((r.outsideWindow || []).length) ps.push(r.outsideWindow.map(label).join(" and ")+" ended outside this game’s window.");
@@ -4437,12 +4441,12 @@ CG._smFfUndo = function(){
   var st = CG._smS(), f = st.ff, g = CG._smGame(f.game); if (!g || !g.forfeit) return;
   var noIce = CG.forfeitNoIce(g, CG._smResult(g)), id = g.id;
   CG.confirm("Undo the forfeit on "+CG._smFx(g)+"?",
-    noIce ? ["The game goes back to scheduled with no score, and a Reversed line posts in #game-scores."]
-      : ["The game goes back to scheduled and its played score "+(g.homeScore != null ? CG._smScoreText(g.away, g.home, g.awayScore, g.homeScore)+" " : "")+"is cleared too. A Reversed line posts in #game-scores. The game is then held until its sittings are filed again in Find a game on EA.",
+    noIce ? ["The game goes back to scheduled with no score, and a Reversed line posts in #games."]
+      : ["The game goes back to scheduled and its played score "+(g.homeScore != null ? CG._smScoreText(g.away, g.home, g.awayScore, g.homeScore)+" " : "")+"is cleared too. A Reversed line posts in #games. The game is then held until its sittings are filed again in Find a game on EA.",
          "If the club appealed a Rule 5.2 over-limit forfeit, decide the appeal in the Action Center instead: that lifts the forfeit and keeps the result."],
     "Undo the forfeit", function(){
       Promise.resolve(CG.sb.rpc("unforfeit_game", { p_game:id })).then(function(r){
-        f.res = r.error ? { ok:false, text:r.error.message || "Couldn’t undo it." } : { ok:true, b:"Forfeit undone.", text:CG._smFx(g)+" is back to scheduled with no score. A Reversed line posts in #game-scores." };
+        f.res = r.error ? { ok:false, text:r.error.message || "Couldn’t undo it." } : { ok:true, b:"Forfeit undone.", text:CG._smFx(g)+" is back to scheduled with no score. A Reversed line posts in #games." };
         st.focusNext = "smFfRes"; st.refocus = r.error ? null : "smFfRes"; CG._smPaint("smForfeit", CG._smForfeitHtml(st));
         if (!r.error){ if (CG.reloadLeague) CG.reloadLeague(); }
       }, function(e){ f.res = { ok:false, text:e.message }; st.focusNext = "smFfRes"; CG._smPaint("smForfeit", CG._smForfeitHtml(st)); });
@@ -4458,7 +4462,7 @@ CG._smFixGo = function(){
   var was = CG._smScoreText(g.away, g.home, g.awayScore, g.homeScore)+(g.ot ? " in overtime" : ""), now = CG._smScoreText(g.away, g.home, as, hs)+(ot.checked ? " in overtime" : "");
   var scoreChanged = hs !== g.homeScore || as !== g.awayScore, inv = CG._smInvolved(g);
   CG.confirm("Correct "+CG._smFx(g)+"?", ["Now: "+was+".", "After: "+now+".",
-      scoreChanged ? "A Corrected line posts in #game-scores." : "Only the overtime mark changes, so nothing is posted in #game-scores.",
+      scoreChanged ? "A Corrected line posts in #games." : "Only the overtime mark changes, so nothing is posted in #games.",
       "The standings update at once."+(g.stage === "playoff" ? " The playoff series updates too." : "")].concat(inv ? ["This game involves your club ("+inv+") (Rule 7.1)."] : []),
     "Correct the result", function(){
       f.busy = true; CG._smPaint("smFix", CG._smFixHtml(st));
@@ -4570,7 +4574,7 @@ CG._smOnClick = function(e){
   else if (act === "listretry") CG._smLoadList();
   else if (act === "pudel"){
     var pid = t.getAttribute("data-id"), A = t.getAttribute("data-a"), B = t.getAttribute("data-b"), nl = t.getAttribute("data-n");
-    CG.confirm("Delete "+A+" vs "+B+"?", "The pickup game and its "+nl+" player line"+(nl === "1" ? "" : "s")+" come off player profiles. League results are not affected.", "Delete", function(){
+    CG.confirm("Delete "+A+" vs "+B+"?", "The drop-in game and its "+nl+" player line"+(nl === "1" ? "" : "s")+" come off player profiles. League results are not affected.", "Delete", function(){
       Promise.resolve(CG.sb.rpc("stats_pickup_delete", { p_game:pid })).then(function(r){
         if (r.error) st.list.res = { ok:false, text:"Couldn’t delete it: "+r.error.message };
         else { st.list.res = { ok:true, text:A+" vs "+B+" was deleted." }; st.list.rows = (st.list.rows || []).filter(function(x){ return x.id !== pid; }); }
@@ -5971,7 +5975,7 @@ CG.ROUTES.draft = function(){
      while the prospect pool with the commissioner's scout ratings stays management-only. */
   var spectate = (role!=="mgmt" && role!=="commish" && role!=="staff");
   var head = CG.pageHead("The draft room","Draft board", spectate
-    ? "Watch the CGHL entry draft live — every pick lands here the moment it's made, and in #draft-hub on the Discord."
+    ? "Watch the CGHL entry draft live. Every pick lands here the moment it's made, and in #draft-room on the Discord."
     : "Clubs draft their own picks on the clock; the commissioner runs the room — pause, skip, or reverse. The board updates live for everyone.");
   /* v4.58 (review, fail loud): the room's limits come from the season's rules, so a failed read is said here too */
   var _rulesNote = CG.seasonRulesNote();
@@ -6124,7 +6128,7 @@ CG.ROUTES.draft = function(){
     var leftN = total-made-skips;
     poolCard = '<div class="card"><div class="card-h"><h3>The night at a glance</h3></div><div class="card-b">'+
       '<p class="small" style="color:var(--steel);line-height:1.65">'+(leftN===1?'1 pick remains':leftN+' picks remain')+' on the board. '+
-      'Every selection appears here live and posts to <b>#draft-hub</b> on the Discord. '+
+      'Every selection appears here live and posts to <b>#draft-room</b> on the Discord. '+
       'Prospect scouting stays inside the clubs — what you see is what the league sees.</p></div></div>';
   }
   return head + '<div class="shell" style="padding-bottom:48px">'+clockBox+ticker+summary+roomCard+
@@ -9831,7 +9835,7 @@ CG.LIVE_DOMAINS = {
   people:     { slots:[3], jitter:25000 }
 };
 /* pages that read no league data: what changes while they are open is owed and fetched on the next page that does */
-CG.LIVE_QUIET_ROUTES = { rulebook:1, brand:1, forums:1, forum:1, thread:1, messages:1, pickup:1, signin:1 };
+CG.LIVE_QUIET_ROUTES = { rulebook:1, brand:1, forums:1, forum:1, thread:1, messages:1, pickup:1, "drop-in":1, signin:1 };
 CG._pulseSeen = null; CG._pulseOwed = {}; CG._pulseOwedStats = null; CG._pulseOwedStatsAll = false;
 CG._readPulse = function(){
   if (!CG.sb) return Promise.resolve(null);
@@ -10952,7 +10956,7 @@ CG.caseDisciplineModal = function(caseId, targetName, targetId){
       }).join("")+'</div></div>'+
       CG.disciplineLengthFields(ctx, true, true)+
       '<label class="fld"><span>Grounds (on the player’s record; the player and league staff see them)</span><textarea id="dcReason" rows="3" placeholder="What was the violation?"></textarea></label>'+
-      '<p class="caption">This resolves the case, posts to #staff-casework, and notifies the player with appeal instructions (Chapter 7).</p>';
+      '<p class="caption">This resolves the case, posts to #staff-notifications, and notifies the player with appeal instructions (Chapter 7).</p>';
   };
   CG.modal("Issue discipline",
     '<label class="fld"><span>Player</span><select id="dcPlayer">'+opts+'</select></label><div id="dcBody">'+draw(match&&match.id)+'</div>'+
@@ -11168,7 +11172,7 @@ CG.staffEaCard = function(){
         '<span class="small" style="flex:1;min-width:180px;color:var(--steel)">'+esc(u.reason||"couldn’t match to a scheduled game")+'</span>'+
         '<span class="caption">'+(u.at?CG.fmtDay(Date.parse(u.at)):"")+'</span>'+
         '<button class="btn btn-ghost btn-sm" data-ea-dismiss="'+esc(String(u.match_id||""))+'">Dismiss</button></div>'; }).join("")+
-    '<p class="caption" style="margin-top:8px">These EA matches couldn’t be tied to a league game — usually a club EA ID that isn’t linked, or a pickup game against a club outside CGHL. Link clubs in <a href="#/admin/eastats" style="font-weight:700;border-bottom:2px solid var(--chrome)">EA stats</a>, or dismiss the ones that aren’t league games.</p></div>';
+    '<p class="caption" style="margin-top:8px">These EA matches couldn’t be tied to a league game — usually a club EA ID that isn’t linked, or a drop-in game against a club outside CGHL. Link clubs in <a href="#/admin/eastats" style="font-weight:700;border-bottom:2px solid var(--chrome)">EA stats</a>, or dismiss the ones that aren’t league games.</p></div>';
   if (ms.length) h += '<div class="card-b" style="border-top:1px solid var(--line-soft)"><span class="eyebrow chr" style="display:block;margin-bottom:8px">Finals missing box scores</span>'+
     ms.slice(0,8).map(function(m){ return '<div class="small" style="padding:6px 0;border-top:1px solid var(--line-soft)">'+esc(m.away||"?")+' @ '+esc(m.home||"?")+'<span class="caption"> · '+(m.at?CG.fmtDay(Date.parse(m.at)):"")+'</span></div>'; }).join("")+'</div>';
   return h+'</div>';
@@ -11419,7 +11423,7 @@ CG.wireStaffExtras = function(){
         if(r.error){ CG.toast(r.error.message||"Couldn’t delete","err"); return; }
         CG.toast("Vote deleted","ok"); CG.refreshStaffExtras(); }); }); }); });
 };
-/* Consolidated "Needs attention" triage card — the in-app twin of the daily #staff-general
+/* Consolidated "Needs attention" triage card — the in-app twin of the daily #staff-chat
    briefing. Reads the DB aggregation (CG._staffAttention); falls back to what's already loaded
    client-side (open cases, applications, suspensions) if the RPC hasn't returned yet. */
 CG.staffAttentionCard = function(){
@@ -13635,18 +13639,18 @@ CG.AUTOMATIONS = [
   { key:"ea-poll-vm", staleAfterMin:10, name:"EA score poller (bot server)", every:"Every minute from the bot server; asks EA only while a fixture’s game window is open", desc:"The primary lane. Runs on the always-on bot server, whose address EA serves. It asks EA only while a fixture’s game window is open (10 minutes before puck drop to 3 hours after, plus a short grace so a game that ends at the buzzer is still collected), only for the clubs in those fixtures, and hands everything it finds to the importer — which files only a match between the two scheduled clubs that ended inside that window, merges a lag-out replay into the game it continues (Rule 4.3), and archives the rest. A stale stamp here means the bot server is down; the Netlify lane below takes over automatically.", noRun:true },
   { key:"ea-poll", noRun:true, staleAfterMin:function(){ return CG.inGameWindowET && CG.inGameWindowET() ? 20 : 1440; }, name:"EA stats poller (Netlify fallback)", every:"Every 5 min; same fixture-window rule; stands down while the bot server lane is fresh", desc:"The fallback lane. Netlify’s own address is blocked by EA, so this only imports when a residential proxy is configured — it exists so a dead bot server still pages someone rather than silently losing a night’s scores." },
   /* v4.34: the site's EA club search, self-tested by the bot server every 10 minutes (bot/ea-lookup.mjs) */
-  { key:"ea-lookup", noRun:true, staleAfterMin:30, name:"EA club search (bot server)", every:"A self-test every 10 minutes from the bot server", desc:"Answers the site\u2019s EA club searches and match lists: the Stats Manager\u2019s Find a game on EA and the pickup import page. EA refuses every other host, so the site asks through the bot server. Every 10 minutes it runs a test search end to end; two failures in a row turn this red and alert the commissioners. A stale stamp means the bot server\u2019s EA process (chel-ea-poll) is down." },
+  { key:"ea-lookup", noRun:true, staleAfterMin:30, name:"EA club search (bot server)", every:"A self-test every 10 minutes from the bot server", desc:"Answers the site\u2019s EA club searches and match lists: the Stats Manager\u2019s Find a game on EA and the drop-in import page. EA refuses every other host, so the site asks through the bot server. Every 10 minutes it runs a test search end to end; two failures in a row turn this red and alert the commissioners. A stale stamp means the bot server\u2019s EA process (chel-ea-poll) is down." },
   { key:"twitch-live-sync", noRun:true, staleAfterMin:15, name:"Twitch live flags",         every:"Every 2 min",  desc:"Flags streaming players LIVE across the site automatically." },
   { key:"discord-sync", staleAfterMin:15,     name:"Discord roles & names",     every:"Every 2 min + on change",  desc:"Keeps Discord roles and display names matched to the league database. Role changes made on the site push to Discord within seconds." },
   { key:"discord-welcome", noRun:true, staleAfterMin:20,  name:"Discord welcome bot",       every:"Every 5 min",  desc:"Greets new members in #welcome." },
   { key:"discord-scheduler", noRun:true, staleAfterMin:20,name:"Discord scheduler",         every:"Every 5 min",  desc:"Posts scheduled league updates to Discord." },
-  { key:"lfg-timers", noRun:true, staleAfterMin:15,       name:"Pickup lobby clock",        every:"Every 2 min",  desc:"Runs each pickup signup’s own 30-minute hold: pings a player before their spot lapses, takes them off the board when it does, and hands a full lobby its captains if nobody volunteers within 5 minutes." },
+  { key:"lfg-timers", noRun:true, staleAfterMin:15,       name:"Drop-in lobby clock",        every:"Every 2 min",  desc:"Runs each drop-in sign-up’s own 30-minute hold: pings a player before their spot lapses, takes them off the board when it does, and hands a full lobby its captains if nobody volunteers within 5 minutes." },
   { key:"gateway-bot",      name:"Gateway bot (always on)",   every:"Continuously, from its own server", desc:"A live Discord connection — welcomes and departure logs land in about a second instead of on the next sweep. The sweeps above stay on as its safety net, so “never ran” here just means the bot’s server isn’t set up yet.", noRun:true },
   { key:"rookie-distribution", staleAfterMin:15, name:"Post-draft placement",   every:"Every 2 min inside the database", desc:"Ten minutes after the draft concludes, places every registered player still without a club — the draft’s leftovers and anyone short of five pre-season games — at the league minimum, in random order (Rule 2.8). Reports anyone it cannot seat.", rpc:"distribute_unproven_rookies" },
   { key:"lifecycle-announcements", staleAfterMin:20, name:"Lifecycle announcements", every:"Every 5 min inside the database", desc:"Posts registration, pre-season, draft-night, free-agency, puck-drop, and playoff reminders to Discord — each exactly once.", rpc:"announce_lifecycle_guarded" },
   { key:"latecomer-assign", staleAfterMin:20, name:"Late sign-up placement",    every:"Every 5 min inside the database", desc:"Places anyone who registered after the eligibility deadline (or joined mid-season) on a club with an open spot.", rpc:"auto_assign_latecomers" },
   { key:"contract-enforcement", staleAfterMin:45, name:"Contract sign-up enforcement", every:"Every 15 min inside the database", desc:"After the sign-up deadline: an unsigned contract holds its club’s cap as dead money; if the club changed owners, the deal is voided and the player suspended for its remaining term (Rule 2.5).", rpc:"enforce_unsigned_contracts" },
-  { key:"staff-briefing", staleAfterMin:2160, name:"Staff briefing", every:"Daily inside the database", desc:"Posts the standing backlog (open cases, pending applications, unmatched EA imports, finals missing box scores, active suspensions) to #staff-general — suppressed when nothing needs attention.", rpc:"staff_briefing" },
+  { key:"staff-briefing", staleAfterMin:2160, name:"Staff briefing", every:"Daily inside the database", desc:"Posts the standing backlog (open cases, pending applications, unmatched EA imports, finals missing box scores, active suspensions) to #staff-chat — suppressed when nothing needs attention.", rpc:"staff_briefing" },
   { key:"playoff-autopilot", staleAfterMin:20, name:"Playoff draw", every:"Every 5 min inside the database", desc:"Draws each playoff round on its own: round 1 from the final table as soon as the last regular-season game is final, each later round once every series before it is decided, into the next game-week the season plays (Rules 8.1 and 8.3). A tie no tiebreaker breaks, or a change to the final table after seeding, is sent to the commissioners. Pause it under Schedule, Playoffs.", rpc:"playoff_autopilot" },
   { key:"night-recap", staleAfterMin:45,       name:"Game night recap",          every:"Every 15 min inside the database", desc:"Posts each game night once to the news channel: the best stories of the night, the results and the three stars. It goes out when the last game is final, or four hours after the last puck drop if a game is still held.", rpc:"night_recap_sweep" },
   { key:"weekly-potw", staleAfterMin:11520,      name:"Players of the Week",       every:"Mondays inside the database", desc:"Names the week’s best forward, defenseman and goaltender from the imported box scores (at least three games that week, all at that position), and publishes the announcement.", rpc:"compute_potw_guarded" },
@@ -13711,7 +13715,7 @@ CG.AFTER._admAutomations = function(){
       CG.sb.rpc("staff_channel_test").then(function(r){
         btn.disabled=false; btn.textContent="Send test to general";
         if(r.error){ CG.toast(r.error.message||"Test failed","err"); return; }
-        CG.toast(r.data==="sent"?"Test posted to #staff-general":"Set up the webhook first",r.data==="sent"?"ok":"err");
+        CG.toast(r.data==="sent"?"Test posted to #staff-chat":"Set up the webhook first",r.data==="sent"?"ok":"err");
       });
     });
   }

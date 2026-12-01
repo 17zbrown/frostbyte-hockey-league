@@ -13,6 +13,8 @@
 
 import crypto from "node:crypto";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../../shared/discord-links.cjs";
+/* v4.78: the drop-in room's name and the lobby rooms' prefix, declared once with the server layout */
+import { DROP_IN_CHANNEL, DROP_IN_ROOM_PREFIX } from "../../shared/discord-layout.cjs";
 
 const PUBLIC_KEY = "4a2af92fd2cdfa5fdad8d2f1e3fd2eb9e8e17f76dc2c82a154491ebabac3d369";
 const SB_URL = process.env.SUPABASE_URL;
@@ -258,8 +260,8 @@ async function launchLobbyRoom(lobby, guildId, categoryId) {
      @everyone so the room is never even briefly public. The bot itself operates on admin.
      /kick keeps these overwrites in step when the roster changes. */
   const ALLOW = "68608";   // VIEW + SEND + READ_HISTORY
-  const body = { name: `pickup-${shortId}`, type: 0,
-    topic: "Pickup lobby — run /captain to set captains, draft, play, report by club search.",
+  const body = { name: `${DROP_IN_ROOM_PREFIX}${shortId}`, type: 0,
+    topic: "Drop-in lobby: run /captain to set captains, then draft, play and report by club search.",
     permission_overwrites: [{ id: guildId, type: 0, deny: "1024", allow: "0" }]
       .concat(ids.map((id) => ({ id, type: 1, allow: ALLOW, deny: "0" }))) };
   if (categoryId) body.parent_id = categoryId;
@@ -274,15 +276,15 @@ async function launchLobbyRoom(lobby, guildId, categoryId) {
 }
 function instructionsEmbed() {
   return {
-    title: "🏒 Pickup lobby — how to run it",
+    title: "🏒 Drop-in lobby: how to run it",
     description:
       "**1 · Captains** — two of you run **/captain** to volunteer. The first volunteer captains **Home**, the second **Away**. " +
       "(Nobody claims it within ~5 min? The first two who signed up are set automatically.)\n\n" +
       "**2 · Mini draft** — the other player at each captain's position starts on the opposite team automatically. Captains then take turns picking (snake order), one of each position per team — the dropdown only shows who's legal.\n\n" +
       "**3 · Server & code** — **Away** vetoes the server they don't want, **Home** picks between the other two, then the bot drops a **private 6-digit lobby code**.\n\n" +
       "**4 · Play** — set a private match with that code on the chosen server.\n\n" +
-      `**5 · Stats** — after the game, import the box score at chelgamingleague.com/#/pickup-import. If the game lagged out, select **every session** you played and press **Import as one game** so the combined stats count as one full game. (Staff can also enter it by club search at ${CLUB_SEARCH}.)\n\n` +
-      "**6 · Done** — entering the box score clears this channel on its own a couple of minutes later. Want it gone sooner? When a **majority of the lobby runs /delete**, it closes — and any quiet room clears within 12 hours regardless. Someone no-show or out of line? A captain can start a vote with **/kick** — the other captain approves, and the spot refills from #pickup-games.",
+      `**5 · Stats**: after the game, import the box score at chelgamingleague.com/#/drop-in-import. If the game lagged out, select **every session** you played and press **Import as one game** so the combined stats count as one full game. (Staff can also enter it by club search at ${CLUB_SEARCH}.)\n\n` +
+      "**6 · Done**: entering the box score clears this channel on its own a couple of minutes later. Want it gone sooner? When a **majority of the lobby runs /delete**, it closes, and any quiet room clears within 12 hours regardless. Someone no-show or out of line? A captain can start a vote with **/kick**; the other captain approves, and the spot refills from #drop-ins.",
     color: BRAND,
   };
 }
@@ -366,7 +368,7 @@ function summaryView(s, ea) {
   });
   return {
     embeds: [{
-      title: "🏒 Pickup queue — who's in",
+      title: "🏒 Drop-in queue: who's in",
       description: `**${(s.signups || []).length}** signed up. Sign-ups are unlimited — run **/join** anytime.\n` +
         (need.length
           ? `A game forms once every position has two. Still needed: **${need.map((p) => `${p.label} ×${PER_POS - posCount(s, p.key)}`).join(", ")}**.`
@@ -422,7 +424,7 @@ function serverView(lobby, ea) {
 }
 const STATS_HOWTO =
   "📊 **After the game — entering stats**\n" +
-  "Import the box score at chelgamingleague.com/#/pickup-import: search your EASHL club, then pick the game.\n" +
+  "Import the box score at chelgamingleague.com/#/drop-in-import: search your EASHL club, then pick the game.\n" +
   "**Lagged out?** Tick the circle on **every session** you played — the first half plus each relaunch — and press " +
   "**Import as one game**. They combine into a single full-length game: stats summed, score aggregated, so nobody " +
   "loses a period's worth of numbers. (Staff can also enter it by club search at " + CLUB_SEARCH + ".)";
@@ -628,9 +630,11 @@ function cleanLobbyCode() {
 /* ---------- the one sanctioned room ---------- */
 // The signup sheet lives in exactly ONE channel. Interactions carry a partial channel object
 // with its name, so the gate needs no config and no extra API call. The per-lobby rooms are
-// named pickup-<id> and can never equal "pickup-games", so /join and /leave are dead there —
+// named drop-in-<id> and can never equal "drop-ins", so /join and /leave are dead there —
 // and everywhere else — by construction. Fails closed: no channel name, no signup.
-const PICKUP_CHANNEL = "pickup-games";
+/* v4.78: the room is #drop-ins (was #pickup-games), its name read from shared/discord-layout.cjs, which the sweep
+   renames the room by, so the two cannot drift apart */
+const PICKUP_CHANNEL = DROP_IN_CHANNEL;
 const inPickupChannel = (interaction) =>
   String((interaction.channel && interaction.channel.name) || "").toLowerCase() === PICKUP_CHANNEL;
 
@@ -647,17 +651,17 @@ async function handleComponent(interaction) {
   // Signup buttons only act in #pickup-games — a picker left open in another channel (or a
   // forwarded message) must not mint a shadow lobby keyed to that channel.
   if (SIGNUP_ACTIONS[action] && !inPickupChannel(interaction)) {
-    return ephemeral("Pickup signups live in **#pickup-games** — head there and run **/join**.");
+    return ephemeral("Drop-in sign-ups live in **#drop-ins**. Head there and run **/join**.");
   }
   // Only players with a Chel Gaming website account may sign up. Checked before any lobby is touched.
   if (action === "join" && !(await sbHasAccount(userId))) {
-    return ephemeral("You need a Chel Gaming account to join pickup games — sign in at **chelgamingleague.com** first (10 seconds with Discord), then run /join again.");
+    return ephemeral("You need a CGHL website account to join drop-in games. Sign in at **chelgamingleague.com** first (10 seconds with Discord), then run /join again.");
   }
   // One game at a time: a player whose lobby hasn't closed yet can't queue for the next one.
   if (action === "join") {
     const active = await sbActiveGameOf(userId);
-    if (active) return ephemeral("You're in an active pickup game" + (active.thread_id ? " (<#" + active.thread_id + ">)" : "") +
-      " — finish that one first. The lobby closes when its box score is entered (or by a majority **/delete**), and then you can sign up again.");
+    if (active) return ephemeral("You're in an active drop-in game" + (active.thread_id ? " (<#" + active.thread_id + ">)" : "") +
+      ". Finish that one first. The lobby closes when its box score is entered (or by a majority **/delete**), and then you can sign up again.");
   }
 
   // Kick-vote buttons. Handled ahead of the generic loop: its closed-lobby guard treats "done" as
@@ -709,7 +713,7 @@ async function handleComponent(interaction) {
       const posName = POS_LABEL[out.pos] || out.pos || "player";
       const line = out.replacement
         ? `\u2705 **${out.targetName}** was kicked. <@${out.replacement.id}> steps in at **${posName}**${out.side ? (out.side === "A" ? " for Home" : " for Away") : ""} — welcome!`
-        : `\u2705 **${out.targetName}** was kicked. Nobody is waiting at **${posName}** on the #pickup-games sheet right now, so the lobby plays one short — anyone who signs up there can be pulled in by staff.`;
+        : `\u2705 **${out.targetName}** was kicked. Nobody is waiting at **${posName}** on the #drop-ins sheet right now, so the lobby plays one short; anyone who signs up there can be pulled in by staff.`;
       return respond({ type: UPDATE, data: { content: line, embeds: [], components: [],
         allowed_mentions: out.replacement ? { users: [out.replacement.id] } : { parse: [] } } });
     }
@@ -820,11 +824,11 @@ async function handleComponent(interaction) {
 async function handleCommand(interaction) {
   const cmd = interaction.data.name || "";
   if (cmd === "join" || cmd === "lfg") {                                 // /lfg kept as a legacy alias
-    if (!inPickupChannel(interaction)) return ephemeral("Pickup signups live in **#pickup-games** — run **/join** there.");
+    if (!inPickupChannel(interaction)) return ephemeral("Drop-in sign-ups live in **#drop-ins**. Run **/join** there.");
     return handleJoin(interaction);
   }
   if (cmd === "leave") {
-    if (!inPickupChannel(interaction)) return ephemeral("**/leave** only works in **#pickup-games**, where the signup sheet lives. A full lobby that's moved to its own room can't be left — flag a staff member there instead.");
+    if (!inPickupChannel(interaction)) return ephemeral("**/leave** only works in **#drop-ins**, where the sign-up sheet lives. A full lobby that's moved to its own room can't be left; flag a staff member there instead.");
     return handleLeaveCmd(interaction);
   }
   if (cmd === "captain") return handleCaptain(interaction);
@@ -893,7 +897,7 @@ async function handleKick(interaction) {
   if (!targetId) return ephemeral("Pick the player to kick: **/kick player:@name**");
   for (let attempt = 0; attempt < 4; attempt++) {
     const lobby = await sbGetRoomLobbyAny(channelId);
-    if (!lobby) return ephemeral("There's no active pickup lobby in this channel — **/kick** works inside a lobby's own room.");
+    if (!lobby) return ephemeral("There's no active drop-in lobby in this channel. **/kick** works inside a lobby's own room.");
     const out = applyKickPropose(lobby, userId, targetId);
     if (out.error) return ephemeral(out.error);
     const saved = await sbSaveLobby(lobby.id, lobby.updated_at, out.state, lobby.status);
@@ -901,7 +905,7 @@ async function handleKick(interaction) {
     return respond({ type: REPLY, data: {
       content: `\u2696\uFE0F <@${userId}> proposes kicking <@${targetId}> — <@${out.otherCaptain}>, your call.`,
       embeds: [{ title: "Kick vote", color: BRAND,
-        description: `**${out.targetName}** would be removed and their **${POS_LABEL[(out.state.signups.find((x)=>x.id===targetId)||{}).pos] || "spot"}** refilled from the #pickup-games signup sheet if anyone's waiting at that position.\n\nOnly the other captain's vote counts.` }],
+        description: `**${out.targetName}** would be removed and their **${POS_LABEL[(out.state.signups.find((x)=>x.id===targetId)||{}).pos] || "spot"}** refilled from the #drop-ins sign-up sheet if anyone's waiting at that position.\n\nOnly the other captain's vote counts.` }],
       components: [{ type: 1, components: [
         { type: 2, style: 4, label: "Approve kick", custom_id: `lfg:kickok:${lobby.id}:${targetId}` },
         { type: 2, style: 2, label: "Decline", custom_id: `lfg:kickno:${lobby.id}` },
@@ -918,13 +922,13 @@ async function handleDelete(interaction) {
   const userId = userIdOf(interaction);
   for (let attempt = 0; attempt < 4; attempt++) {
     const lobby = await sbGetRoomLobbyAny(channelId);
-    if (!lobby) return ephemeral("There's no active pickup lobby in this channel — **/delete** works inside a lobby's own room.");
+    if (!lobby) return ephemeral("There's no active drop-in lobby in this channel. **/delete** works inside a lobby's own room.");
     const out = applyDeleteVote(lobby, userId);
     if (out.error) return ephemeral(out.error);
     const saved = await sbSaveLobby(lobby.id, lobby.updated_at, out.state, out.closed ? "closed" : lobby.status);
     if (!saved) continue;   // CAS lost — re-read and retry
     if (out.closed) return respond({ type: REPLY, data: { embeds: [{ title: "\uD83D\uDDD1 Lobby closed by majority vote",
-      description: `**${out.votes} of ${out.state.signups.length}** voted to close — this channel clears itself in a couple of minutes. Run **/join** in #pickup-games any time to start the next one.`,
+      description: `**${out.votes} of ${out.state.signups.length}** voted to close, so this channel clears itself in a couple of minutes. Run **/join** in #drop-ins any time to start the next one.`,
       color: BRAND }], allowed_mentions: { parse: [] } } });
     return respond({ type: REPLY, data: { embeds: [{ title: "\uD83D\uDDF3\uFE0F Vote to close this lobby",
       description: (out.already ? `<@${userId}>'s vote was already counted.` : `<@${userId}> voted to close.`) +
@@ -993,7 +997,7 @@ export const handler = async (event) => {
   } catch (e) {
     console.error("lfg-interaction error", e && (e.stack || e.message || e));
     // surface the failure to the user instead of letting Discord report a silent "did not respond"
-    return ephemeral("The pickup bot hit an error: " + String(e && (e.message || e)).slice(0, 180));
+    return ephemeral("The drop-in bot hit an error: " + String(e && (e.message || e)).slice(0, 180));
   }
 };
 

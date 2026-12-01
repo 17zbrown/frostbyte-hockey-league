@@ -27,8 +27,10 @@
         "edge/serve-job.mjs",
         "jobs/discord-sync.js",
         "shared/departure-card.mjs",
+        "shared/discord-layout.cjs",
         "shared/discord-links.cjs",
-        "shared/roles.mjs"
+        "shared/roles.mjs",
+        "shared/welcome-text.cjs"
       ]
     },
     "twitch-live-sync": {
@@ -63,7 +65,8 @@
         "edge/discord-welcome.entry.mjs",
         "edge/serve-job.mjs",
         "jobs/discord-welcome.js",
-        "shared/discord-links.cjs"
+        "shared/discord-links.cjs",
+        "shared/welcome-text.cjs"
       ]
     }
   }

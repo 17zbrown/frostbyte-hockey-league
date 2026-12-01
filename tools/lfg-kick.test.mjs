@@ -292,21 +292,21 @@ console.log("\n— one game at a time: a mid-game player can't queue for the nex
     return J([]);
   };
   const click = (uid) => ({ type: 3, guild_id: "g", channel_id: "chan",
-    channel: { id: "chan", name: "pickup-games" },
+    channel: { id: "chan", name: "drop-ins" },   /* v4.78: the room is #drop-ins */
     member: { user: { id: uid, username: "U" } },
     data: { custom_id: "lfg:join:chan:C" } });
 
   ACTIVE = [{ id: "L9", thread_id: "room9", state: { signups: [{ id: "busy", name: "B", pos: "C" }] } }];
   const blocked = JSON.parse((await I.handleComponent(click("busy"))).body);
-  A("a player in an unclosed room is refused", /active pickup game/.test(blocked.data.content || ""), (blocked.data.content || "").slice(0, 60));
+  A("a player in an unclosed room is refused", /active drop-in game/.test(blocked.data.content || ""), (blocked.data.content || "").slice(0, 60));
   A("...and pointed at their room", /<#room9>/.test(blocked.data.content || ""));
 
   const free = JSON.parse((await I.handleComponent(click("someoneElse"))).body);
-  A("everyone else signs up normally", !/active pickup game/.test((free.data && free.data.content) || ""));
+  A("everyone else signs up normally", !/active drop-in game/.test((free.data && free.data.content) || ""));
 
   ACTIVE = [];
   const after = JSON.parse((await I.handleComponent(click("busy"))).body);
-  A("the moment the room closes, they're eligible again", !/active pickup game/.test((after.data && after.data.content) || ""));
+  A("the moment the room closes, they're eligible again", !/active drop-in game/.test((after.data && after.data.content) || ""));
   globalThis.fetch = realFetch;
 }
 

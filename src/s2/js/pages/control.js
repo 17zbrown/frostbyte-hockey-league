@@ -35,7 +35,7 @@
   var COMMITTEES = S2.COMMITTEE_DEFS.map(function (c) { return [c.key, c.name, S2.committeeCovers(c), c.name]; });
 
   var EDGE_WHAT = { "discord-sync": "Keeps Discord roles and channels in step with the site", "twitch-live-sync": "Finds members who are streaming",
-    "lfg-timers": "Times out pickup lobbies", "discord-scheduler": "Posts reminders on schedule", "discord-welcome": "Greets new members in #welcome" };
+    "lfg-timers": "Times out drop-in lobbies", "discord-scheduler": "Posts reminders on schedule", "discord-welcome": "Greets new members in #welcome" };
 
   /* page state that outlives a repaint (and a theme or finish change, which re-renders the route) */
   var st = { period: "week", cron: { key: "job", dir: 1 }, hb: { key: "ageMin", dir: -1 }, clock: 0,

@@ -28,7 +28,7 @@ console.log("— the desk, top to bottom");
 A("the desk exists as one block before the pickup detail editor", deskFrom > 0 && deskTo > deskFrom && pureFrom > deskFrom && renderFrom > pureFrom && wireFrom > renderFrom && wireFrom < deskTo);
 A("forfeit renders ABOVE correction (commissioner, 2026-10-29)",
   /'<div class="sm" id="smDesk">'\+CG\._smTodoHtml\(st\)\+CG\._smFindHtml\(st\)\+CG\._smForfeitHtml\(st\)\+CG\._smFixHtml\(st\)\+CG\._smListHtml\(st\)\+'<\/div>'/.test(desk));
-for (const [id, t] of [["smTodo", "Needs attention"], ["smForfeit", "Forfeit a game"], ["smFix", "Correct a filed result"], ["smList", "Pickup games on file"]])
+for (const [id, t] of [["smTodo", "Needs attention"], ["smForfeit", "Forfeit a game"], ["smFix", "Correct a filed result"], ["smList", "Drop-in games on file"]])
   A(`card "${t}"`, desk.indexOf(`CG._smCard("${id}", "${t}"`) > 0);
 A('card "Find a game on EA", the one door for EA', /<h3>Find a game on EA<\/h3>/.test(desk));
 A("the fixture-dropdown merge card is retired (the search covers it)", !/<h3>League lag-out merge|smLgGame|smLgLoad|lgGames/.test(live));
@@ -63,7 +63,7 @@ A("motion only on what the user caused, never in a render", !/_smEnter\(/.test(l
 A("anchored repaints scroll with behavior instant (the site scrolls smooth)", (desk.match(/scrollBy\(/g) || []).length === (desk.match(/scrollBy\(\{ top:d, left:0, behavior:"instant" \}\)/g) || []).length);
 A("a correction is read back before the desk says it worked (the RPC returns nothing)", /CG\.sb\.from\("games"\)\.select\("status,home_score,away_score,went_ot"\)\.eq\("id", id\)\.maybeSingle\(\)/.test(desk));
 A("the forfeit result reads the RPC's answer (no more '1-0' on a kept result)", /d\.kept_result/.test(desk) && !/Forfeit ruled — 1–0/.test(live));
-A("the pickup list fails loud, never as an empty list", /Could not load the pickup games:/.test(desk) && /if \(r\.error\) L\.err = r\.error\.message;/.test(desk));
+A("the pickup list fails loud, never as an empty list", /Could not load the drop-in games:/.test(desk) && /if \(r\.error\) L\.err = r\.error\.message;/.test(desk));
 
 console.log("\n— rules the desk keeps");
 A("only a commissioner undoes a forfeit; staff report it (v3.52)", /CG\.auth && CG\.auth\.role === "commish"\s*\n\s*\? '<button class="btn btn-ghost" id="smFfUndo">Undo a forfeit<\/button>'/.test(desk));
@@ -96,7 +96,7 @@ A("...with a reduced-motion fallback", /@media\(prefers-reduced-motion:reduce\)\
 A("CG.confirm takes several facts, each its own escaped paragraph", /var ps = Array\.isArray\(msg\) \? msg : \[msg\];/.test(ui) && /esc\(m\)/.test(ui));
 A("the pickup result is one definition, used twice", (live.match(/CG\._puResultHtml\(/g) || []).length === 2 && (live.match(/players matched to CGHL profiles/g) || []).length === 1);
 A("v4.49: the club game stats desk is gone (no club pulls sessions any more)", at('btn.textContent = "Pulling sessions…";') < 0 && !/CG\._gsOne = function/.test(live));
-A("the Automations panel names the doors that remain", /the Stats Manager\\u2019s Find a game on EA and the pickup import page\. EA refuses/.test(live));
+A("the Automations panel names the doors that remain", /the Stats Manager\\u2019s Find a game on EA and the drop-in import page\. EA refuses/.test(live));
 
 /* ---- the pure helpers, run in a sandbox against fixture games ---- */
 console.log("\n— the pure helpers");
@@ -142,7 +142,7 @@ A("a held game: kept result only", !k.noshow.ok && k.dc3.ok && k.pre === "dc3");
 k = CG._smKinds(g("m0"));
 A("a hand-filed final with no box score: both kinds open, nothing preselected", k.noshow.ok && k.dc3.ok && k.pre === null);
 /* v4.50: forfeit_game now posts a Forfeit line for a kept result on a final (backend gap G1 closed), and the desk says so */
-A("what posts: a kept result on a final posts a Forfeit line, and says so", /^A Forfeit line posts in #game-scores with the score unchanged\./.test(CG._smFfPosts(g("f1"), "dc3")) && /Final \(forfeit\) posts/.test(CG._smFfPosts(g("s1"), "noshow")) && /Corrected line/.test(CG._smFfPosts(g("m0"), "noshow")));
+A("what posts: a kept result on a final posts a Forfeit line, and says so", /^A Forfeit line posts in #games with the score unchanged\./.test(CG._smFfPosts(g("f1"), "dc3")) && /Final \(forfeit\) posts/.test(CG._smFfPosts(g("s1"), "noshow")) && /Corrected line/.test(CG._smFfPosts(g("m0"), "noshow")));
 A("the will-record line reads away first", CG._smFfWill(g("f1"), "dc3", "DAL") === "Will record: DAL 2, PIT 3 stands with every stat line, and DAL takes the forfeit loss (FFL)." &&
   CG._smFfWill(g("s1"), "noshow", "NYI") === "Will record: DET wins 1-0 by forfeit, with no player stats.");
 
@@ -152,7 +152,7 @@ A("...a level score is refused", !fx(3, 3).ok && fx(3, 3).bad);
 A("...overtime needs a one-goal margin", !fx(5, 2, true).ok && fx(5, 2, true).bad);
 A("...an unchanged result is not a correction", !fx(3, 2, true).ok && !fx(3, 2, true).bad);
 A("...a score change says a Corrected line posts, away first", fx(4, 2, false).ok && /Will read: DAL 2, PIT 4\. A Corrected line posts/.test(fx(4, 2, false).msg));
-A("...an overtime-only change says nothing posts", fx(3, 2, false).ok && /nothing is posted in #game-scores/.test(fx(3, 2, false).msg));
+A("...an overtime-only change says nothing posts", fx(3, 2, false).ok && /nothing is posted in #games/.test(fx(3, 2, false).msg));
 
 const sess = (o) => Object.assign({ minutes:30, length:"short", source:"archive", clubs:[], archive:null, pickupGameId:null, onGame:false, struck:false, kind:"league", ambiguous:false, alternatives:[], canMerge:true, canPickup:false, why:null }, o);
 const fxs = (id) => ({ gameId:id, home:g(id).home, away:g(id).away, at:new Date(g(id).at).toISOString(), status:g(id).status, held:false, forfeit:g(id).forfeit, inWindow:true });
@@ -179,8 +179,8 @@ const bar = (picked, restart) => { st.find.picked = picked; st.find.restart = !!
 A("nothing ticked: no bar", bar({}) === null);
 A("one ticked beside the sitting already on the game: merge 2, keeping it", bar({ A2:true }).title === "Merge 2 sittings into BOS @ SEA" && /1 already on the game, 1 you ticked\. Stats are added up into one game \(Rule 4\.3\)\./.test(bar({ A2:true }).caption));
 A("restart re-files from the ticked sittings alone", bar({ A2:true }, true).title === "Re-file BOS @ SEA from 1 sitting" && bar({ A2:true }, true).restart);
-A("one pickup sitting", bar({ P1:true }).title === "Import 1 sitting as a pickup game");
-A("two pickup sittings import as one game", bar({ P1:true, P2:true }).title === "Import 2 sittings as one pickup game");
+A("one pickup sitting", bar({ P1:true }).title === "Import 1 sitting as a drop-in game");
+A("two pickup sittings import as one game", bar({ P1:true, P2:true }).title === "Import 2 sittings as one drop-in game");
 A("ticks under two games are refused with the reason", bar({ A2:true, P1:true }).err === true && /one game only/.test(bar({ A2:true, P1:true }).title));
 const four = [sess({ matchId:"C1", endedAt:"2026-10-29T03:00:00Z", fixture:fxs("a1"), onGame:true })].concat(["C2","C3","C4"].map((id, i) => sess({ matchId:id, endedAt:"2026-10-29T0"+(4+i)+":00:00Z", fixture:fxs("a1") })));
 st.find.picked = { C2:true, C3:true, C4:true };

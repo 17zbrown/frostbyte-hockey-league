@@ -17,6 +17,8 @@
 // No-ops safely if any are missing. Node 18+ (global fetch, no dependencies).
 
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+/* v4.78: the greeting is one definition shared with the gateway bot (it was a copy marked KEEP IN SYNC) */
+import { welcomeText, WELCOME_GUIDE_KEY, guideOn } from "../shared/welcome-text.cjs";
 
 /* v4.06: no schedule here. The database decides which host runs this job (public.job_hosts) and pg_cron's edge-discord-welcome fires it every 5 minutes (edge/serve-job.mjs). */
 
@@ -116,14 +118,6 @@ async function allMembers() {
   return out;
 }
 
-const chanRef = (id, fallback) => (id ? `<#${id}>` : fallback);
-function welcomeText(userId, ch) {
-  return `🏒 Welcome to **Chel Gaming**, <@${userId}>! Glad to have you on the ice.\n\n` +
-    `• New here? Skim ${chanRef(ch.rules, "**#rules**")} to get the lay of the land.\n` +
-    `• Ready to play? Register at https://chelgamingleague.com/#/register — sign-ups happen on the site.\n` +
-    `• Say hey in ${chanRef(ch.general, "**#general-chat**")} — tell us your team and platform.\n\n` +
-    `The full league hub lives at https://chelgamingleague.com — lace 'em up. 🥅`;
-}
 
 export default async () => {
   if (!SB_URL || !SB_KEY || !BOT || !GUILD) {
@@ -189,6 +183,8 @@ export default async () => {
 
     // First-ever run: seed everyone silently so we don't welcome long-time members.
     const seeded = await cfgGet("welcome_seeded");
+    /* v4.78: the short greeting only while the Server Guide is live (shared/welcome-text.cjs) */
+    const guide = guideOn(await cfgGet(WELCOME_GUIDE_KEY));
     if (!seeded) {
       await markWelcomed(memberIds);
       await cfgSet("welcome_seeded", new Date().toISOString());
@@ -210,7 +206,7 @@ export default async () => {
     for (const m of fresh) {
       try {
         await dApi("POST", `/channels/${welcomeChan}/messages`, {
-          content: welcomeText(m.user.id, ch),
+          content: welcomeText(m.user.id, ch, guide),
           allowed_mentions: { users: [m.user.id] },
         });
         await markWelcomed([m.user.id]);

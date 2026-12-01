@@ -132,7 +132,7 @@ console.log("\n— EA gamertags beside names");
   const dbody = JSON.stringify(done);
   A("the ready card carries EA names", dbody.includes("IceWizard99"));
   A("...and tells them how to enter a lagged-out game", /Lagged out/.test(dbody) && /Import as one game/.test(dbody));
-  A("...and points at the import page", dbody.includes("pickup-import"));
+  A("...and points at the import page (v4.78: its drop-in address)", dbody.includes("#/drop-in-import"));
 }
 
 console.log("\n— the picker never disables a position now");

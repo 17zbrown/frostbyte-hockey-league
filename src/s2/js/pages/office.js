@@ -198,17 +198,20 @@
      importer is g5's port (S2.pickups.importHtml and bindImport, js/pages/pickups.js), the one the statistics staff use
      on #/pickups; a confirmed import lists the game among the pickup games on file */
   S2.page("pickup-import", {
-    title: "Import a pickup game", tab: "",
+    title: "Import a drop-in game", tab: "",
     render: function () {
       var member = S2.has("member");
-      return hero("Pickup stats", "Import a pickup game", "Played a pickup between two EASHL clubs? Find your club, pick the game from EA's recent matches, and its box score goes onto each player's profile as pickup stats.") +
-        '<section class="of-sec of-pu reveal" aria-labelledby="ofPuH">' + S2.secHead({ kicker: "Kept apart from league play", id: "ofPuH", h: "Pickup lines never touch the league record",
-          p: "They show on profiles under Pickup and never count toward eligibility, standings, ratings or awards." }) +
+      return hero("Drop-in stats", "Import a drop-in game", "Played a drop-in game between two EASHL clubs? Find your club, pick the game from EA's recent matches, and its box score goes onto each player's profile as drop-in stats.") +
+        '<section class="of-sec of-pu reveal" aria-labelledby="ofPuH">' + S2.secHead({ kicker: "Kept apart from league play", id: "ofPuH", h: "Drop-in lines never touch the league record",
+          p: "They show on profiles under Drop-in and never count toward eligibility, standings, ratings or awards." }) +
         (member ? '<div id="ofPu">' + S2.pickups.importHtml() + "</div>"
           : S2.empty("lock", "Join to import a game", "Importing is tied to your account, so it opens once you join with Discord.", '<a class="btn site discord" href="#/you">Join with Discord</a>')) +
-        '<p class="of-back"><a class="arrow" href="' + esc(S2.pickups.href()) + '"><span>Pickup games on file</span>' + S2.ic("chev") + "</a></p></section>" +
+        '<p class="of-back"><a class="arrow" href="' + esc(S2.pickups.href()) + '"><span>Drop-in games on file</span>' + S2.ic("chev") + "</a></p></section>" +
         S2.about(["EA keeps only each club's last few private matches, so import soon after playing. A game that lagged out comes back as several short sittings: tick them together and they import as one game."]);
     },
     after: function (root) { var host = S2.$("#ofPu", root); if (host) S2.pickups.bindImport(host); }
   });
+  /* v4.78: the same page at its drop-in address, which the Discord bot now posts (one name, drop-in, commissioner
+     2026-12-01); #/pickup-import keeps answering for the links already posted in lobby rooms */
+  S2.page("drop-in-import", S2.pages["pickup-import"]);
 })();

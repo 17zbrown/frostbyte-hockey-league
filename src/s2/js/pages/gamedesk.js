@@ -158,9 +158,9 @@
   /* what #game-scores will show, so the confirm can say it. v4.50: a kept result on a final posts its own Forfeit line
      (forfeit_game), closing backend gap G1: a decided hand filing is now a plain final before its Rule 4.3.7 ruling (CG._smFfPosts) */
   function ffPosts(g, kind) {
-    if (kind === "noshow") return g.status === "final" ? "The score changes, so a Corrected line posts in #game-scores." : "Final (forfeit) posts in #game-scores.";
-    if (g.status !== "final" && g.eaMatchId) return "Final (forfeit) posts in #game-scores, with the score its box score adds up to.";
-    return "A Forfeit line posts in #game-scores with the score unchanged. Neither club is notified in its room.";
+    if (kind === "noshow") return g.status === "final" ? "The score changes, so a Corrected line posts in #games." : "Final (forfeit) posts in #games.";
+    if (g.status !== "final" && g.eaMatchId) return "Final (forfeit) posts in #games, with the score its box score adds up to.";
+    return "A Forfeit line posts in #games with the score unchanged. Neither club is notified in its room.";
   }
   function ffWill(g, kind, code) {   /* CG._smFfWill */
     if (!kind || !code) return "";
@@ -177,8 +177,8 @@
     if (f.ot && Math.abs(h - a) !== 1) return { ok: false, bad: true, msg: "An overtime game is decided by one goal. Check the score or the overtime switch." };
     var same = h === g.homeScore && a === g.awayScore, txt = scoreText(g.away, g.home, a, h);
     if (same && !!f.ot === !!g.ot) return { ok: false, bad: false, msg: "Change the score or the overtime switch to correct it." };
-    if (!same) return { ok: true, bad: false, msg: "Will read: " + txt + (f.ot ? " in overtime" : "") + ". A Corrected line posts in #game-scores, and the standings update at once." };
-    return { ok: true, bad: false, msg: "Will read: " + txt + (f.ot ? " in overtime" : " in regulation") + ". Only the overtime mark changes, so nothing is posted in #game-scores. The standings update at once." };
+    if (!same) return { ok: true, bad: false, msg: "Will read: " + txt + (f.ot ? " in overtime" : "") + ". A Corrected line posts in #games, and the standings update at once." };
+    return { ok: true, bad: false, msg: "Will read: " + txt + (f.ot ? " in overtime" : " in regulation") + ". Only the overtime mark changes, so nothing is posted in #games. The standings update at once." };
   }
   /* Rule 7.1: an official does not rule on a game of a club they play for or manage, but "the league's tools do not stop
      an official mechanically", so this only WARNS (CG._smInvolved). The session's club: the seat held, else the roster */
@@ -316,8 +316,8 @@
     var gr = sel.one, n = sel.sel.length;
     if (gr.kind === "not-league") {
       return n === 1
-        ? { mode: "pickup", title: "Import 1 sitting as a pickup game", caption: "Player profiles only. It never touches standings, eligibility or ratings." + max, btn: "Import as a pickup game", busy: "Importing…" }
-        : { mode: "pickup", title: "Import " + n + " sittings as one pickup game", caption: "Stats are added up and the scores combined. Player profiles only." + max, btn: "Import as one pickup game", busy: "Importing…" };
+        ? { mode: "pickup", title: "Import 1 sitting as a drop-in game", caption: "Player profiles only. It never touches standings, eligibility or ratings." + max, btn: "Import as a drop-in game", busy: "Importing…" }
+        : { mode: "pickup", title: "Import " + n + " sittings as one drop-in game", caption: "Stats are added up and the scores combined. Player profiles only." + max, btn: "Import as one drop-in game", busy: "Importing…" };
     }
     var G = gr.game ? fx(gr.game) : "this game";
     if (sel.reFile && !f.restart) return { mode: "league", title: "File " + G + " from its " + n + " sitting" + (n === 1 ? "" : "s"),
@@ -487,7 +487,7 @@
       return '<button class="dk-chip" data-gview="' + x[0] + '" aria-pressed="' + (x[0] === v) + '">' + x[1] + ' <span class="num dk-chipn"' + (gcount(x[0]) ? "" : " hidden") + ">" + gcount(x[0]) + "</span></button>";   /* a zero count says nothing (audit 2026-11-09) */
     }).join("") + '</div><div class="' + DESK.R + '" id="dkGWrap">' + gameList(v) + "</div>" +
       /* i3d (g5's hand-over): the pickup tools (js/pages/pickups.js) are statistics staff's too */
-      '<p class="t-foot dk-gpu ' + DESK.R + '"><a class="arrow" href="' + esc(S2.pickups.href()) + '"><span>Pickup games</span>' + S2.ic("chev") + "</a> Games imported from EA outside league play: the list, the import and the line editor.</p>";
+      '<p class="t-foot dk-gpu ' + DESK.R + '"><a class="arrow" href="' + esc(S2.pickups.href()) + '"><span>Drop-in games</span>' + S2.ic("chev") + "</a> Games imported from EA outside league play: the list, the import and the line editor.</p>";
   }
   /* "Clear" (ea_dismiss_import): marked checked only when the exceptions read again no longer hold it */
   function clearImport(i, kb) {
@@ -588,7 +588,7 @@
     else if (s.onGame && restartOn) { checked = !!f.picked[s.matchId]; state = "On this game. Leave it unticked to strike it."; }
     else if (gr.kind === "league" ? !s.canMerge : !s.canPickup) {
       disabled = true;
-      state = s.why || (s.pickupGameId ? "Imported as a pickup game." : gr.kind !== "not-league" ? "EA’s record of this sitting can’t be read." : "Not a league game.");
+      state = s.why || (s.pickupGameId ? "Imported as a drop-in game." : gr.kind !== "not-league" ? "EA’s record of this sitting can’t be read." : "Not a league game.");
     }
     else { checked = !!f.picked[s.matchId]; state = gr.kind === "not-league" ? "Not a league game." : "Not on any game yet."; }
     if (gr.locked || !here) disabled = true;
@@ -601,7 +601,7 @@
     var small = (ended ? "Ended " + M.etTime(new Date(ended)) + " ET" + (gr.kind === "league" ? "" : ", " + M.etDate(new Date(ended))) : "No end time from EA") + " · " + state;
     var tone = s.struck ? "unknown struck" : s.onGame ? "ok a" : checked ? "cand" : "cand2";
     /* i3d (g5's hand-over): a sitting imported as a pickup game links to that game (js/pages/pickups.js) */
-    var pu = s.pickupGameId ? ' <a href="' + esc(S2.pickups.href(s.pickupGameId)) + '">Open the pickup game</a>' : "";
+    var pu = s.pickupGameId ? ' <a href="' + esc(S2.pickups.href(s.pickupGameId)) + '">Open the drop-in game</a>' : "";
     return '<div class="dk-sitrow" data-sit="' + esc(s.matchId) + '"><label class="dk-radio"><input type="checkbox" name="gdSit" value="' + esc(s.matchId) + '"' + (checked ? " checked" : "") + (disabled ? " disabled" : "") + ">" +
       '<span><span class="title">' + esc(b) + '</span><span class="t-foot">' + esc(small) + pu + "</span></span></label>" +
       '<div class="dk-track">' + (len == null ? seg("unknown", 0, 3600) : seg(tone, 0, len)) + TICKS + (s.struck ? '<span class="dk-strikeline" aria-hidden="true"></span>' : "") + "</div></div>";
@@ -1027,7 +1027,7 @@
     if (r) {
       body = commish()
         ? (noIce ? "" : '<p class="t-foot">Undo erases the played score too: the game goes back to scheduled with no score, held until its sittings are filed again.</p>') +
-          '<div class="dk-rev"><div><p class="t-head">Undo the forfeit</p><p class="t-foot">A Reversed line posts in #game-scores. Commissioner only (Rule 3.2).</p></div><button type="button" class="btn sm danger" data-gd="ff-undo">Undo</button></div>'
+          '<div class="dk-rev"><div><p class="t-head">Undo the forfeit</p><p class="t-foot">A Reversed line posts in #games. Commissioner only (Rule 3.2).</p></div><button type="button" class="btn sm danger" data-gd="ff-undo">Undo</button></div>'
         : '<p class="t-foot">Only a commissioner can change or undo a forfeit. If this one is wrong, report it and every commissioner is told at once.</p><div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="report" data-game="' + esc(g.id) + '">Report a mistake</button></div>';
     } else if (g.voided) body = "";
     else if (!F.open) body = '<div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="ff-open">Rule a forfeit</button></div>';
@@ -1170,12 +1170,12 @@
       var sc = HA(r.score), score = g && sc ? scoreText(g.away, g.home, sc.a, sc.h) : String(r.score || "");
       var cr = r.current && r.current.score ? HA(r.current.score) : null, curT = g && cr ? scoreText(g.away, g.home, cr.a, cr.h) : "";
       var ps = [];
-      if (r.unpublish) ps.push(G + " is final now (" + curT + "). " + (r.heldWhy || "These sittings leave the game level, and a game can’t end level (Rule 4.1).") + " Going ahead takes that result off the standings and holds the game. Nothing is posted, so #game-scores keeps the old final until the game is published again.");
+      if (r.unpublish) ps.push(G + " is final now (" + curT + "). " + (r.heldWhy || "These sittings leave the game level, and a game can’t end level (Rule 4.1).") + " Going ahead takes that result off the standings and holds the game. Nothing is posted, so #games keeps the old final until the game is published again.");
       else if (r.held) ps.push(G + " is held, and no result is published. " + (r.heldWhy || ""));
       else ps.push(G + " files as final: " + score + (r.wentOt ? (r.inferredOt ? " in overtime, read from the clock." : " in overtime.") : " in regulation.") + " The box score is rebuilt from these sittings, each player’s stats added up.");
       /* v4.50 (commissioner, 2026-11-12): a filing here publishes a decided score at any clock (Rule 4.3.3); say so plainly */
       if (r.short) ps.push("These sittings add up to " + r.minutes + " of 60 minutes. Filed here, the game stands as final anyway (Rule 4.3.3), and the import won’t add a later sitting to it on its own: merge one here if it turns up.");
-      if (!r.unpublish) ps.push(r.posts === "final" ? "The final score posts in #game-scores." : r.posts === "corrected" ? "The score changes from " + curT + ", so a Corrected line posts in #game-scores." : "Nothing is posted in #game-scores.");
+      if (!r.unpublish) ps.push(r.posts === "final" ? "The final score posts in #games." : r.posts === "corrected" ? "The score changes from " + curT + ", so a Corrected line posts in #games." : "Nothing is posted in #games.");
       var label = function (x) { var t = sel.byId[x] && sel.byId[x].s, e = t && Date.parse(t.endedAt); return t ? "Sitting " + t._k + " (" + (t.minutes != null ? t.minutes + " min" : "length unknown") + (e ? ", ended " + M.etTime(new Date(e)) + " ET" : "") + ")" : "sitting " + x; };
       if ((r.strike || []).length) ps.push("Struck for good, with their stats: " + r.strike.map(label).join(", ") + ".");
       if ((r.outsideWindow || []).length) ps.push(r.outsideWindow.map(label).join(" and ") + " ended outside this game’s window.");
@@ -1324,14 +1324,14 @@
     var s = cur(); if (!s || !s.ruling) return;
     var id = s.g.id, D = gd(id), sg = sched(s.g), noIce = !s.ruling.kept;
     confirmSheet({ title: "Undo the forfeit on " + fx(sg) + "?", ok: "Undo the forfeit", danger: true,
-      body: (noIce ? ["The game goes back to scheduled with no score, and a Reversed line posts in #game-scores."]
-        : ["The game goes back to scheduled and its played score " + (sg.homeScore != null ? scoreText(sg.away, sg.home, sg.awayScore, sg.homeScore) + " " : "") + "is cleared too. A Reversed line posts in #game-scores. The game is then held until its sittings are filed again under Sittings."])
+      body: (noIce ? ["The game goes back to scheduled with no score, and a Reversed line posts in #games."]
+        : ["The game goes back to scheduled and its played score " + (sg.homeScore != null ? scoreText(sg.away, sg.home, sg.awayScore, sg.homeScore) + " " : "") + "is cleared too. A Reversed line posts in #games. The game is then held until its sittings are filed again under Sittings."])
         .map(function (x) { return '<p class="t-sub">' + esc(x) + "</p>"; }).join(""),
       focus: function () { return $("#gdFfRes") || $("#dkRulH"); },
       onOk: function () {
         S2.write("unforfeit_game", { p_game: id }, { sections: ["games", "box"], gameIds: [id] }).then(function (r) {
           if (!r || !r.data || !r.data.ok) throw new Error("The server did not confirm the reversal. Check the game before trying again.");
-          D.ff.res = { ok: true, b: "Forfeit undone.", text: fx(sg) + " is back to scheduled with no score. A Reversed line posts in #game-scores." };
+          D.ff.res = { ok: true, b: "Forfeit undone.", text: fx(sg) + " is back to scheduled with no score. A Reversed line posts in #games." };
           act(D, "Undid the forfeit against " + s.ruling.club);
           loadBox(id); enter(id);
           repaintGame(["dkSB", "dkRes", "dkRul", "dkBox", "dkHist"]);
@@ -1355,7 +1355,7 @@
     var hs = e.hs, as = e.as, ot = !!e.ot, was = scoreText(sg.away, sg.home, sg.awayScore, sg.homeScore) + (sg.ot ? " in overtime" : ""), nowT = scoreText(sg.away, sg.home, as, hs) + (ot ? " in overtime" : "");
     var scoreChanged = hs !== sg.homeScore || as !== sg.awayScore, inv = involved(sg);
     confirmSheet({ title: "Correct " + fx(sg) + "?", ok: "Correct the result",
-      body: ["Now: " + was + ".", "After: " + nowT + ".", scoreChanged ? "A Corrected line posts in #game-scores." : "Only the overtime mark changes, so nothing is posted in #game-scores.",
+      body: ["Now: " + was + ".", "After: " + nowT + ".", scoreChanged ? "A Corrected line posts in #games." : "Only the overtime mark changes, so nothing is posted in #games.",
         "The standings update at once." + (sg.stage === "playoff" ? " The playoff series updates too." : "")].concat(inv ? ["This game involves your club (" + inv + ") (Rule 7.1)."] : []).map(function (x) { return '<p class="t-sub">' + esc(x) + "</p>"; }).join(""),
       focus: function () { return $("#gdFixRes") || $("#dkResH"); },
       onOk: function () {

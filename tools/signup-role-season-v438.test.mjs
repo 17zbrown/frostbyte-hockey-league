@@ -76,8 +76,9 @@ console.log("\n3. The sweep");
   A("look-alikes are reported in the result, never deleted by the sweep",
     /sum\.signupRoleStrays = strays/.test(s) && /signupRoleStrays: sum\.signupRoleStrays \|\| null/.test(s) && !/notSignedUpStrays[^\n]*DELETE/.test(s));
   A("the posting policy is given the role map", /enforcePostingPolicy\(guildRoles, teams, sum, roleId\)/.test(s) && /const name = r\.id === nsuId \? NOT_SIGNED_UP : /.test(s));
-  A("#season-signups is an Information feed with its own webhook in discord_signup_webhook",
-    /name: "season-signups",[\s\S]{0,200}hookName: "CGHL Sign-ups", cfgKey: "discord_signup_webhook"/.test(s));
+  /* v4.78: the room is #season now (the server layout renamed #season-signups in place, keeping this webhook) */
+  A("#season (was #season-signups) is an Information feed with its own webhook in discord_signup_webhook",
+    /name: "season", old: \["season-signups"\],[\s\S]{0,200}hookName: "CGHL Sign-ups", cfgKey: "discord_signup_webhook"/.test(s));
   A("...built read-only like #announcements (everyone reads, the commissioners post)",
     /async function ensureInfoFeed\(/.test(s) && /\{ id: GUILD, type: 0, allow: String\(INFO_EVERYONE_ALLOW\), deny: String\(INFO_EVERYONE_DENY\) \}/.test(s)
     && /for \(const feed of INFO_FEEDS\) await ensureInfoFeed\(/.test(s));

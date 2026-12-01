@@ -978,7 +978,8 @@ CG.ROUTE_TITLES = {
   players:    "Player Directory",
   player:     "Player",
   matchup:    "Matchup",
-  pickup:     "Pickup game",
+  pickup:     "Drop-in game",
+  "drop-in":  "Drop-in game",   /* v4.78: one name, drop-in (commissioner, 2026-12-01: "yes rename everything") */
   news:       "News",
   article:    "News",
   forums:     "Forums",

@@ -118,7 +118,9 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
     { id: "cat-tm", name: "Team Management", type: 4, permission_overwrites: [] },
     { id: "c-owners", name: "owners-chat", type: 0, parent_id: "cat-tm", permission_overwrites: [] },
     { id: "c-mchat", name: "management-chat", type: 0, parent_id: "cat-tm", permission_overwrites: [] },
-    { id: "c-help", name: "management-help", type: 15, parent_id: "cat-tm", permission_overwrites: [] },
+    /* v4.78: the help forum is #front-office-help, and #management-moves is no longer a room the sweep keeps (it folded
+       into #management-announcements; its webhook moves there, ensureLayout): it stays in this world untouched */
+    { id: "c-help", name: "front-office-help", type: 15, parent_id: "cat-tm", permission_overwrites: [] },
     { id: "c-moves", name: "management-moves", type: 0, parent_id: "cat-tm", permission_overwrites: [] },
     /* the creation-only shape: every seat role could post here */
     { id: "c-ann", name: "management-announcements", type: 0, parent_id: "cat-tm", permission_overwrites: [
@@ -131,7 +133,7 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
   let sum = { errors: [] };
   await I.ensureMgmtCategory(chans, ROLE, sum);
   A("nothing is created when every room exists by name", created.length === 0, String(created.length));
-  A("every room (and the category) is reconciled", patchedChans.length === 7, String(patchedChans.length));
+  A("every room (and the category) is reconciled, and #management-moves is left alone", patchedChans.length === 6 && !patchedChans.some((p) => p.id === "c-moves"), String(patchedChans.length));
   const ann = patchedChans.find((p) => p.id === "c-ann");
   const gmOnAnn = ann && owOf(ann.body.permission_overwrites, ROLE["general manager"]);
   A("#management-announcements: a GM can view and read", gmOnAnn && (BigInt(gmOnAnn.allow) & (VIEW | HIST)) === (VIEW | HIST));
@@ -150,12 +152,12 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
   A("#owners-chat is owners + office only", owners && owOf(owners.body.permission_overwrites, ROLE.owner) && !owOf(owners.body.permission_overwrites, ROLE["general manager"]));
   const help = patchedChans.find((p) => p.id === "c-help");
   const gmOnHelp = help && owOf(help.body.permission_overwrites, ROLE["general manager"]);
-  A("#management-help (a forum): the front office can create posts and reply in them", gmOnHelp && (BigInt(gmOnHelp.allow) & (SEND | IN_THREADS)) === (SEND | IN_THREADS));
+  A("#front-office-help (a forum): the front office can create posts and reply in them", gmOnHelp && (BigInt(gmOnHelp.allow) & (SEND | IN_THREADS)) === (SEND | IN_THREADS));
   const cat = patchedChans.find((p) => p.id === "cat-tm");
   A("the category carries the chat shape, so a hand-added room inherits it", cat && owOf(cat.body.permission_overwrites, ROLE.owner) && (BigInt(owOf(cat.body.permission_overwrites, ROLE.owner).deny) & (PUB | PRIV)) === (PUB | PRIV));
   A("every room id is now stored under its own key", I.MGMT_ROOMS.every((r) => cfg[I.MGMT_CFG_KEY(r.slug)]) && cfg[I.MGMT_CAT_KEY] === "cat-tm");
   A("...with clear names", I.MGMT_CFG_KEY("club_ids") === "discord_mgmt_room_club_ids_id" && I.MGMT_CAT_KEY === "discord_mgmt_category_id");
-  A("healed rooms are counted", sum.mgmtRoomsHealed === 7, String(sum.mgmtRoomsHealed));
+  A("healed rooms are counted", sum.mgmtRoomsHealed === 6, String(sum.mgmtRoomsHealed));
 
   /* second sweep over the converged state: no writes */
   patchedChans = []; created = [];
@@ -187,7 +189,8 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
   const ownerAtBirth = owOf(created[0].permission_overwrites, ROLE.owner);
   A("...born as a feed: front office reads, cannot post", ownerAtBirth && (BigInt(ownerAtBirth.deny) & SEND) === SEND);
   A("...and its id is stored", cfg[I.MGMT_CFG_KEY("club_ids")] === created[0].id);
-  A("the moves webhook is still put on file", cfg.discord_mgmt_moves_webhook === "https://discord.com/api/webhooks/h1/tok");
+  /* v4.78: the moves webhook is no longer made here; the layout moves the one on file into #management-announcements */
+  A("the moves webhook is not touched here (the layout keeps it, HOOK_MOVES)", !calls.some((c) => /webhooks/.test(c.u)) && !("discord_mgmt_moves_webhook" in cfg));
 
   /* a forum that fell back to a text room is still that room when found by id */
   reset();

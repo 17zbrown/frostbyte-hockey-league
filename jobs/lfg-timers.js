@@ -108,7 +108,7 @@ function summaryEmbed(s, ea) {
     const who = line.map((x, i) => `${i < PER_POS ? "**" : ""}${i + 1}. ${nameWithEa(x.id, ea)}${i < PER_POS ? "**" : ""}`).join("\n");
     return { name: `${p.label} (${line.length})`, value: who || "_nobody yet_", inline: true };
   });
-  return { title: "🏒 Pickup queue — who's in",
+  return { title: "🏒 Drop-in queue: who's in",   /* v4.78: one name, drop-in (commissioner, 2026-12-01) */
     description: `**${(s.signups || []).length}** signed up. Sign-ups are unlimited — run **/join** anytime.\n` +
       (need.length
         ? `A game forms once every position has two. Still needed: **${need.map((p) => `${p.label} ×${PER_POS - posCount(s, p.key)}`).join(", ")}**.`
@@ -155,7 +155,7 @@ async function retire(lo, why, errors) {
   if (lo.message_id) {
     try {
       await dApi("PATCH", `/channels/${lo.channel_id}/messages/${lo.message_id}`, {
-        embeds: [{ title: "♻️ Pickup lobby reset", description: `${why} Run \`/join\` to start a fresh one.`, color: BRAND }], components: [] });
+        embeds: [{ title: "♻️ Drop-in lobby reset", description: `${why} Run \`/join\` to start a fresh one.`, color: BRAND }], components: [] });
     } catch (e) { errors.push(`lfg reset embed: ${String(e.message || e)}`); }
   }
   return true;
@@ -311,7 +311,7 @@ function roomCardEmbed(s, ea) {
     footer: { text: "Names in `code` are EA gamertags — search those in NHL." } };
 }
 const STATS_HOWTO =
-  "📊 **After the game** — import at chelgamingleague.com/#/pickup-import: search your EASHL club, pick the game. " +
+  "📊 **After the game**: import at chelgamingleague.com/#/drop-in-import. Search your EASHL club, pick the game. " +
   "**Lagged out?** Tick every session you played and press **Import as one game** so they combine into one full-length game.";
 
 async function sweepRoomCards(errors, out) {
@@ -386,7 +386,7 @@ export default async () => {
   // A missing bot token is recorded as a FAILING run, never as a quiet skip. Returning early here
   // would leave no heartbeat and no result at all, so a clock that never ran would look identical to
   // one that ran with nothing to do — dead and invisible rather than dead and loud.
-  if (!BOT) errors.push("DISCORD_BOT_TOKEN is not set — the pickup clock cannot warn or drop anyone");
+  if (!BOT) errors.push("DISCORD_BOT_TOKEN is not set, so the drop-in clock cannot warn or drop anyone");
   else try {
     await sweepOpen(errors, out);
     await sweepCaptains(errors, out);

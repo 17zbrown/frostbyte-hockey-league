@@ -701,7 +701,7 @@ CG.AUTOMATIONS = [
   { key:"welcomeBot", icon:"msg", name:"Welcome bot", every:"Every 5 minutes", lastMin:3,
     desc:"New Discord members get greeted once in #welcome — catches invite-link joins and site sign-ins alike, with a burst guard so a raid never triggers a mass-ping." },
   { key:"webhooks", icon:"arrow", name:"Discord feeds", every:"On publish", lastMin:64,
-    desc:"Finals post to #game-scores, stories to #news, roster moves to #transactions with player and club @mentions, and signups to #season-signups — the moment they happen on the site." },
+    desc:"Finals post to #games, stories to #news, roster moves to #league-moves with player and club @mentions, and sign-ups to #season, the moment they happen on the site." },
   { key:"gamenight", icon:"clock", name:"Game-night clock", every:"Per game", lastMin:15,
     desc:"Codes release at T-30 to rostered players only, both lineups unseal simultaneously at T-60, edits lock at T-30 (Rule 5.3), and the forfeit timer arms at puck drop +15 (Rule 3.2)." },
   { key:"serverpick", icon:"gear", name:"Server auto-resolution", every:"At the pick lock", lastMin:15,

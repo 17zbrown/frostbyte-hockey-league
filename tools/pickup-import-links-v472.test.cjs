@@ -25,7 +25,9 @@ function walk(d) {
   if (!fs.existsSync(abs)) return [];
   return fs.readdirSync(abs, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 }
-const LINK = /#\/pickup-import/g;
+/* v4.78: the page answers to #/drop-in-import too (one name, drop-in, commissioner 2026-12-01), and the same rule holds for
+   both addresses: only the bot's lobby room messages link it */
+const LINK = /#\/(pickup|drop-in)-import/g;
 const linkers = (dirs) => dirs.flatMap(walk).filter((f) => /\.(js|mjs|cjs|html)$/.test(f))
   .map((f) => [f, (strip(R(f)).match(LINK) || []).length]).filter((x) => x[1] > 0);
 
@@ -56,16 +58,16 @@ console.log("\n— Discord: only the LFG bot's lobby room messages link it");
   const inter = R("netlify/functions/discord-interactions.js");
   const timers = R("jobs/lfg-timers.js");
   const instr = inter.slice(inter.indexOf("function instructionsEmbed()"), inter.indexOf("const fullSummaryEmbed"));
-  A("the instructions posted into a new lobby room link the page", /chelgamingleague\.com\/#\/pickup-import/.test(instr));
+  A("the instructions posted into a new lobby room link the page", /chelgamingleague\.com\/#\/drop-in-import/.test(instr));
   A("...and they are posted into that room (the channel just created for the lobby)",
     /const ch = await dApi\("POST", `\/guilds\/\$\{guildId\}\/channels`, body\);[\s\S]{0,200}await dApi\("POST", `\/channels\/\$\{ch\.id\}\/messages`, \{[\s\S]{0,160}embeds: \[instructionsEmbed\(\)\]/.test(inter));
-  A("the Lobby ready view links it (STATS_HOWTO)", /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game — entering stats\*\*\\n" \+\s*\n\s*"Import the box score at chelgamingleague\.com\/#\/pickup-import/.test(inter)
+  A("the Lobby ready view links it (STATS_HOWTO)", /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game — entering stats\*\*\\n" \+\s*\n\s*"Import the box score at chelgamingleague\.com\/#\/drop-in-import/.test(inter)
     && /function doneView\([\s\S]{0,600}\$\{STATS_HOWTO\}/.test(inter));
   A("lfg-timers' room card links it and is posted only into the lobby room",
-    /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game\*\* — import at chelgamingleague\.com\/#\/pickup-import/.test(timers)
+    /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game\*\*: import at chelgamingleague\.com\/#\/drop-in-import/.test(timers)
     && /dApi\("POST", `\/channels\/\$\{lo\.thread_id\}\/messages`, \{ embeds: \[roomCardEmbed\(s, ea\)\]/.test(timers));
   const hub = inter.slice(inter.indexOf("const fullSummaryEmbed"), inter.indexOf("/* ---------- state helpers"));
-  A("the public #pickup-games summary does not link it", hub.length > 50 && !/pickup-import/.test(hub));
+  A("the public #drop-ins summary does not link it", hub.length > 50 && !/(pickup|drop-in)-import/.test(hub));
   const discord = linkers(["jobs", "netlify/functions", "bot", "shared", "edge"]);
   A("no other Discord writer links it: exactly those three messages in those two files",
     discord.length === 2 && discord.some((x) => x[0] === path.join("jobs", "lfg-timers.js") && x[1] === 1)

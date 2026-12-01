@@ -178,7 +178,7 @@
     { key: "officiating", name: "Officiating", charter: ["complaints and appeals", "forfeits", "warnings and suspensions", "lineups and late changes", "game-night problems", "held games", "reschedules and the schedule"] },
     { key: "statistics", name: "Statistics and imports", charter: ["EA imports", "unmatched players", "games under an outside club", "the Stats manager", "corrections", "titles and trophies", "ratings", "Players of the Week"] },
     { key: "applications", name: "Applications", charter: ["owner applications", "staff applications", "GM and AGM applications", "committee manager applications", "keeping every staff vote moving"] },
-    { key: "community", name: "Community", charter: ["Discord welcomes", "member questions", "Discord conduct reports", "departures", "news and announcements", "the survey", "pickup lobbies"] },
+    { key: "community", name: "Community", charter: ["Discord welcomes", "member questions", "Discord conduct reports", "departures", "news and announcements", "the survey", "drop-in lobbies"] },
     { key: "transactions", name: "Transactions", charter: ["waivers and claims", "roster moves", "trades", "position changes", "contracts and the cap", "GM and AGM nominations", "the movement deadline"] },
     /* commissioner, 2026-11-23: a skipped pick is filled at $750K ("750k works") */
     { key: "draft", name: "Draft and Bidding", charter: ["draft night", "skipped picks, filled right after the draft by a random undrafted player who keeps the club able to meet the minimums, at $750K, or lapsing when none fits", "Saturday bidding", "the training camp pool"], powers: true }

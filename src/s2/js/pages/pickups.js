@@ -17,7 +17,7 @@
    own part of the page. Who sees the controls is the database's answer (is_stats_staff: the statistics department and the
    commissioners today, every staffer after the staffing flip), never a copy kept here; everyone else reads the games and
    their box scores, which both tables publish to anyone.
-   - a member's pickup lines on their profile: CG.renderPickupStats and AFTER.player's pickup read (part5a_public.js), here
+   - a member's drop-in lines on their profile: CG.renderPickupStats and AFTER.player's pickup read (part5a_public.js), here
      as S2.pickups.profileHtml(profileId), which js/pages/profile.js (stream e7) places with one call (review, 2026-11-24:
      the page and the import said "They show on player profiles" while no profile showed them).
    Not ported, on purpose: stats_pickup_add_game (no classic screen calls it), the screenshot importer (never built), and
@@ -104,8 +104,8 @@
     var matched = players.filter(function (p) { return p.matched; }).length, unmatched = players.length - matched;
     var club = function (p) { return p.side === "A" ? (o.clubA || "Club A") : p.side === "B" ? (o.clubB || "Club B") : ("Club " + (p.side || "?")); };
     return {
-      head: ((o.sessions || 1) > 1 ? o.sessions + " sittings merged into one pickup game. " : "") + matched + " of " + players.length + " players matched to CGHL profiles" +
-        (unmatched ? ", " + unmatched + " unmatched (their EA name didn’t match a gamertag)" : "") + ". Pickup stats now show on the matched profiles.",
+      head: ((o.sessions || 1) > 1 ? o.sessions + " sittings merged into one drop-in game. " : "") + matched + " of " + players.length + " players matched to CGHL profiles" +
+        (unmatched ? ", " + unmatched + " unmatched (their EA name didn’t match a gamertag)" : "") + ". Drop-in stats now show on the matched profiles.",
       lines: players.map(function (p) { return { ok: !!p.matched, text: (p.name || "?") + " · " + club(p) + " · " + (+p.goals || 0) + " G, " + (+p.assists || 0) + " A" + (p.matched ? "" : " · no profile") }; })
     };
   }
@@ -240,7 +240,7 @@
     var I = IMP, n = picks().length;
     var label = I.busy ? "Importing…" : n > 1 ? "Import " + n + " sittings as one game" : "Import this game";
     var cap = n > 1 ? "The sittings combine into one game: stats are added up, the scores combined, and overtime is taken from the last sitting only."
-      : n ? "Its box score goes onto each matched player’s profile as pickup stats." : "Tick the game to import. For a game that lagged out, tick every sitting of it (up to four).";
+      : n ? "Its box score goes onto each matched player’s profile as drop-in stats." : "Tick the game to import. For a game that lagged out, tick every sitting of it (up to four).";
     var err = I.res && I.res.kind === "err" ? note({ ok: false, text: I.res.text, gameId: I.res.gameId }, "puImpErr") : "";
     return '<div class="pu-bar" id="puImpBar">' + err + '<p class="t-foot">' + esc(cap) + '</p><button type="button" class="btn" data-pu="import"' + (n && !I.busy ? "" : " disabled") +
       (I.busy ? ' aria-busy="true"' : "") + ">" + esc(label) + "</button></div>";
@@ -336,23 +336,23 @@
   /* ---------------------------------------- the list ---------------------------------------- */
   PARTS.puImp = function () {
     var ok = gate();
-    if (ok === true) return '<section class="pu-sec" id="puImp" aria-labelledby="puImpH">' + S2.secHead({ kicker: "From EA", id: "puImpH", h: "Import a pickup game",
+    if (ok === true) return '<section class="pu-sec" id="puImp" aria-labelledby="puImpH">' + S2.secHead({ kicker: "From EA", id: "puImpH", h: "Import a drop-in game",
       p: "Search the EASHL club, then tick the game. A game that lagged out comes back as several short sittings: tick them together and they import as one game." }) + importHtml() + "</section>";
     if (GATE.err) return '<section class="pu-sec" id="puImp">' + S2.empty("err", "Couldn’t check your statistics access", esc(GATE.err), '<button type="button" class="btn sm secondary" data-pu="gate">Try again</button>') + "</section>";
     return '<section id="puImp" hidden></section>';
   };
   PARTS.puList = function () {
     var L = LIST, staff = gate() === true, body;
-    if (L.err) body = S2.empty("err", "Couldn’t load the pickup games", esc(L.err), '<button type="button" class="btn sm secondary" data-pu="list-retry">Try again</button>');
-    else if (!L.rows) body = '<p class="t-foot pu-wait">Loading the pickup games…</p>';
-    else if (!L.rows.length) body = S2.empty("none", "No pickup games yet", staff ? "Import one above." : "Games from the #pickup-games lobbies show here once their box score is imported.");
-    else body = '<div class="tbl-wrap"><table class="tbl pu-tbl"><caption class="sr">Pickup games on file, newest first</caption><thead><tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Lines</th>' +
+    if (L.err) body = S2.empty("err", "Couldn’t load the drop-in games", esc(L.err), '<button type="button" class="btn sm secondary" data-pu="list-retry">Try again</button>');
+    else if (!L.rows) body = '<p class="t-foot pu-wait">Loading the drop-in games…</p>';
+    else if (!L.rows.length) body = S2.empty("none", "No drop-in games yet", staff ? "Import one above." : "Games from the #drop-ins lobbies show here once their box score is imported.");
+    else body = '<div class="tbl-wrap"><table class="tbl pu-tbl"><caption class="sr">Drop-in games on file, newest first</caption><thead><tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Lines</th>' +
       (staff ? '<th scope="col"><span class="sr">Delete</span></th>' : "") + "</tr></thead><tbody>" + L.rows.map(function (g) {
         var n = (g.pickup_stats && g.pickup_stats[0] && g.pickup_stats[0].count) || 0, busy = L.busy === g.id;
         return "<tr><td><a href=\"#/pickups/" + esc(g.id) + '">' + esc(scoreText(g)) + "</a>" + (g.went_ot ? ' <span class="chip">OT</span>' : "") + "</td><td>" + esc(day(g.played_at)) + "</td><td>" + n + "</td>" +
           (staff ? '<td><button type="button" class="btn sm danger" data-pu="list-del" data-id="' + esc(g.id) + '"' + (busy ? ' disabled aria-busy="true"' : "") + ">" + (busy ? "Deleting…" : "Delete") + "</button></td>" : "") + "</tr>";
       }).join("") + "</tbody></table></div>" + (L.rows.length >= LIST_MAX ? '<p class="t-foot">Showing the newest ' + LIST_MAX + ".</p>" : "");
-    return '<section class="pu-sec" id="puList" aria-labelledby="puListH">' + S2.secHead({ kicker: "Profiles only", id: "puListH", focus: true, h: "Pickup games on file",
+    return '<section class="pu-sec" id="puList" aria-labelledby="puListH">' + S2.secHead({ kicker: "Profiles only", id: "puListH", focus: true, h: "Drop-in games on file",
       p: "Imported from EA. They show on player profiles and never count toward league standings, eligibility, ratings or awards." }) + note(L.res, "puListRes") + body + "</section>";
   };
   function loadList() {
@@ -368,7 +368,7 @@
     var g = (LIST.rows || []).filter(function (x) { return x.id === id; })[0]; if (!g || LIST.busy) return;
     var n = (g.pickup_stats && g.pickup_stats[0] && g.pickup_stats[0].count) || 0, name = (g.club_a || "Club A") + " vs " + (g.club_b || "Club B");
     S2.confirm({ title: "Delete " + name + "?", danger: true, ok: "Delete the game",
-      why: ["The pickup game and its " + plural(n, "player line") + " come off player profiles. It can’t be undone. League results are not affected."],
+      why: ["The drop-in game and its " + plural(n, "player line") + " come off player profiles. It can’t be undone. League results are not affected."],
       onOk: function () {
         LIST.busy = id; LIST.res = null; BUSY++; paint("puList");
         S2.write("stats_pickup_delete", { p_game: id }).then(function () {
@@ -386,11 +386,11 @@
   function listPage() {
     /* a result says what just happened: a later visit starts clean, unless it is the landing after a delete on the game page */
     LIST.res = LIST.flash; LIST.flash = null;
-    return '<div class="pu" id="puRoot">' + '<header class="hero pu-hero reveal"><span class="kicker">Statistics desk</span><h1 class="d-hero">Pickup games</h1>' +
-      '<p class="lede-l">Games from the #pickup-games lobbies, imported from EA. They show on player profiles and never count toward league standings, eligibility, ratings or awards.</p></header>' +
+    return '<div class="pu" id="puRoot">' + '<header class="hero pu-hero reveal"><span class="kicker">Statistics desk</span><h1 class="d-hero">Drop-in games</h1>' +
+      '<p class="lede-l">Games from the #drop-ins lobbies, imported from EA. They show on player profiles and never count toward league standings, eligibility, ratings or awards.</p></header>' +
       PARTS.puImp() + PARTS.puList() +
-      S2.about(["Pickup lines live in their own two tables, which no league rule reads: the playoff floor, draft and bidding eligibility, ratings, standings and leaders never see them.",
-        "EA keeps only each club’s last few private matches, so import soon after playing. Statistics staff import, correct and delete pickup games here; the import reaches EA through the league’s bot server."]) + "</div>";
+      S2.about(["Drop-in lines live in their own two tables, which no league rule reads: the playoff floor, draft and bidding eligibility, ratings, standings and leaders never see them.",
+        "EA keeps only each club’s last few private matches, so import soon after playing. Statistics staff import, correct and delete drop-in games here; the import reaches EA through the league’s bot server."]) + "</div>";
   }
 
   /* ---------------------------------------- one game ---------------------------------------- */
@@ -399,9 +399,9 @@
     var g = G.g, h;
     if (G.err) h = S2.empty("err", "Couldn’t load this game", esc(G.err), '<button type="button" class="btn sm secondary" data-pu="game-retry">Try again</button>');
     else if (g === undefined) h = '<p class="t-foot pu-wait">Loading the box score…</p>';
-    else if (!g) h = S2.empty("none", "Pickup game not found", "It may have been deleted, or the link is out of date.", '<a class="btn sm secondary" href="#/pickups">All pickup games</a>');
-    else h = '<span class="kicker">Pickup game · not league play' + (g.played_at ? " · " + esc(day(g.played_at)) : "") + '</span><h1 class="d-1" id="puH1">' + esc(scoreText(g)).replace(/ (\d+|\?)(,|$)/g, "&nbsp;$1$2") + "</h1>" +
-      '<p class="lede-l">' + (g.went_ot ? "Overtime final." : "Final.") + " Pickup lines show on player profiles and never count toward league standings, draft or bidding eligibility, or ratings.</p>";
+    else if (!g) h = S2.empty("none", "Drop-in game not found", "It may have been deleted, or the link is out of date.", '<a class="btn sm secondary" href="#/pickups">All drop-in games</a>');
+    else h = '<span class="kicker">Drop-in game · not league play' + (g.played_at ? " · " + esc(day(g.played_at)) : "") + '</span><h1 class="d-1" id="puH1">' + esc(scoreText(g)).replace(/ (\d+|\?)(,|$)/g, "&nbsp;$1$2") + "</h1>" +
+      '<p class="lede-l">' + (g.went_ot ? "Overtime final." : "Final.") + " Drop-in lines show on player profiles and never count toward league standings, draft or bidding eligibility, or ratings.</p>";
     return '<header class="hero pu-hero" id="puHead">' + h + "</header>";
   };
   PARTS.puGame = function () {
@@ -489,7 +489,7 @@
     var profs = '<div id="puProfsNote" tabindex="-1">' + profsNote() + "</div>";
     return '<section class="pu-sec" id="puBox" aria-labelledby="puBoxH">' + S2.secHead({ kicker: "Box score", id: "puBoxH", h: "Player lines",
       p: "Link each line to the member who played it, mark goaltenders and correct the numbers. Each line saves on its own.", aside: '<span class="chip" id="puBoxN">' + esc(plural(rows.length, "line")) + "</span>" }) + profs +
-      '<p class="pu-say" id="puBoxMsg" role="status"></p><div class="tbl-wrap"><table class="tbl pu-ed"><caption class="sr">Player lines of this pickup game, editable</caption><thead><tr><th scope="col">Player</th><th scope="col"><abbr title="Goaltender">G?</abbr></th>' +
+      '<p class="pu-say" id="puBoxMsg" role="status"></p><div class="tbl-wrap"><table class="tbl pu-ed"><caption class="sr">Player lines of this drop-in game, editable</caption><thead><tr><th scope="col">Player</th><th scope="col"><abbr title="Goaltender">G?</abbr></th>' +
       NUM.map(function (k) { return '<th scope="col"><abbr title="' + k[2] + '">' + k[1] + "</abbr></th>"; }).join("") + '<th scope="col"><span class="sr">Save or remove</span></th></tr></thead><tbody id="puRows">' +
       (rows.length ? rows.map(rowHtml).join("") : emptyRow()) + "</tbody></table></div>" +
       '<div class="pu-add"><div class="field"><label for="puNewName">Add a line: EA name</label><input class="input" id="puNewName" autocomplete="off" placeholder="Player name"></div>' +
@@ -567,7 +567,7 @@
   function rowDelete(tr) {
     var rid = tr.dataset.row, x = (G.rows || []).filter(function (r) { return r.id === rid; })[0];
     S2.confirm({ title: "Remove this line?", danger: true, ok: "Remove the line",
-      why: [rowName(x) + "’s line comes off this pickup game and their profile. League results are not affected."],
+      why: [rowName(x) + "’s line comes off this drop-in game and their profile. League results are not affected."],
       onOk: function () {
         BUSY++; say("puBoxMsg", "Removing " + rowName(x) + "’s line…");
         S2.write("stats_pickup_row_delete", { p_row_id: rid }).then(function () {
@@ -642,7 +642,7 @@
   }
   function gamePage(id) {
     enterGame(id);
-    return '<div class="pu" id="puRoot">' + S2.crumbs([["#/pickups", "Pickup games"], ["", "Pickup game"]]) + PARTS.puHead() + PARTS.puGame() + "</div>";
+    return '<div class="pu" id="puRoot">' + S2.crumbs([["#/pickups", "Drop-in games"], ["", "Drop-in game"]]) + PARTS.puHead() + PARTS.puGame() + "</div>";
   }
 
   /* ---------------------------------------- a member's pickup lines, on their profile ---------------------------------------- */
@@ -667,7 +667,7 @@
       if (req !== s.req) return;
       rows = rows || [];
       /* CG.sbCapped: one member's lines are a scoped read, so a full page may be missing lines; said, never shown short */
-      if (rows.length >= API_MAX) throw new Error("The pickup lines came back at the " + API_MAX + "-row limit and may be missing some, so none are shown.");
+      if (rows.length >= API_MAX) throw new Error("The drop-in lines came back at the " + API_MAX + "-row limit and may be missing some, so none are shown.");
       s.rows = rows; s.err = null; s.at = Date.now();
     }).catch(function (e) { if (req === s.req) { s.err = e.message; s.rows = null; } }).then(function () {
       if (req !== s.req) return;
@@ -680,13 +680,13 @@
   }
   function profSec(pid) {
     var s = PROF[pid] || {}, open = '<section class="pu-sec pu-prof" id="puProf" data-pid="' + esc(pid) + '"';
-    var head = function (o) { return S2.secHead(Object.assign({ kicker: "Not league play", id: "puProfH", focus: true, h: "Pickup games" }, o)); };
+    var head = function (o) { return S2.secHead(Object.assign({ kicker: "Not league play", id: "puProfH", focus: true, h: "Drop-in games" }, o)); };
     if (s.err) return open + ' aria-labelledby="puProfH">' + head({}) +
-      S2.empty("err", "Couldn’t load pickup stats", esc(s.err), '<button type="button" class="btn sm secondary" data-pu="prof-retry"' + (s.pending ? ' disabled aria-busy="true">Trying again…' : ">Try again") + "</button>") + "</section>";
+      S2.empty("err", "Couldn’t load drop-in stats", esc(s.err), '<button type="button" class="btn sm secondary" data-pu="prof-retry"' + (s.pending ? ' disabled aria-busy="true">Trying again…' : ">Try again") + "</button>") + "</section>";
     if (!s.rows || !s.rows.length) return open + (s.pending ? ' aria-busy="true"' : "") + " hidden></section>";
     var sk = s.rows.filter(function (x) { return !x.is_goalie; }), gl = s.rows.filter(function (x) { return x.is_goalie; }), both = sk.length > 0 && gl.length > 0;
     return open + ' aria-labelledby="puProfH">' + head({ aside: '<span class="chip">' + esc(plural(s.rows.length, "game")) + "</span>",
-      p: "Games from the #pickup-games lobbies, with the same statistics as league play, kept apart from it: they never count toward league totals, draft or bidding eligibility, ratings or awards." }) +
+      p: "Games from the #drop-ins lobbies, with the same statistics as league play, kept apart from it: they never count toward league totals, draft or bidding eligibility, ratings or awards." }) +
       (sk.length ? profRole(sk, false, both) : "") + (gl.length ? profRole(gl, true, both) : "") + "</section>";
   }
   function profRole(list, goalie, both) {
@@ -701,7 +701,7 @@
     }).join("");
     return '<div class="pu-role">' + (both ? '<h3 class="t-head">' + name + "</h3>" : "") +
       '<dl class="pu-figs">' + roleFigures(list, goalie).map(function (f) { return '<div class="metric"><dt class="label">' + f[0] + '</dt><dd class="t-stat-sm num">' + esc(f[1]) + "</dd></div>"; }).join("") + "</dl>" +
-      '<div class="tbl-wrap"><table class="tbl pu-tbl"><caption class="sr">Pickup game log, ' + name.toLowerCase() + '</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th>' +
+      '<div class="tbl-wrap"><table class="tbl pu-tbl"><caption class="sr">Drop-in game log, ' + name.toLowerCase() + '</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th>' +
       cols.map(function (c) { return '<th scope="col">' + (c[1] ? '<abbr title="' + c[1] + '">' + c[0] + "</abbr>" : c[0]) + "</th>"; }).join("") + "</tr></thead><tbody>" + log + "</tbody></table></div></div>";
   }
   /* Try again on the profile's section: the profile page's root has its own click handler, so this one listens once on the
@@ -741,7 +741,7 @@
   }
 
   S2.page("pickups", {
-    title: function (r) { return r.arg ? "Pickup game" : "Pickup games"; },
+    title: function (r) { return r.arg ? "Drop-in game" : "Drop-in games"; },
     /* nothing here comes from the league read, so the pulse has nothing to repaint; each write repaints its own part */
     repaintsItself: true,
     render: function (r) { return r.arg ? gamePage(r.arg) : listPage(); },

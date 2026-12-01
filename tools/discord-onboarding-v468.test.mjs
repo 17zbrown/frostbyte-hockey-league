@@ -20,7 +20,8 @@ const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"}
 const REPO = new URL("..", import.meta.url).pathname;
 const src = fs.readFileSync(REPO + "jobs/discord-sync.js", "utf8");
 
-/* ---- a fixture server shaped like production on 2026-11-28 (diag=guild) ---- */
+/* ---- a fixture server shaped like production after the v4.78 layout (shared/discord-layout.cjs); it was the
+   2026-11-28 server until the commissioner's go-ahead on 2026-12-01 ---- */
 const G = "guild1", VIEW = 1024, SEND = 2048, READ = 65536;
 const everyoneRole = { id: G, name: "@everyone", permissions: String(VIEW | SEND | READ) };
 const readOnly = [{ id: G, type: 0, allow: String(VIEW | READ), deny: String(SEND) }];
@@ -30,20 +31,20 @@ const ch = (name, type, overwrites) => ({ id: "c" + seq++, name, type, permissio
 function server() {
   seq = 100;
   return [
-    ch("Information", 4), ch("General", 4),
-    ...["welcome", "member-departures", "rules", "website", "schedule", "standings", "announcements", "news", "season-signups"].map((n) => ch(n, 0, readOnly)),
-    ch("general-chat", 0), ch("trash-talk", 0), ch("highlight-reel", 0), ch("pickup-games", 0), ch("lfg", 0),
-    ch("scouting-links", 0, readOnly), ch("player-faq", 15, readOnly), ch("General Voice", 2),
-    ch("game-scores", 0, readOnly), ch("draft-hub", 0), ch("Home", 2), ch("Away", 2), ch("Game Voice 1", 2), ch("Game Voice 2", 2),
-    ch("transactions", 0, readOnly),
-    ch("league-forums", 15, hidden), ch("canucks", 0, hidden), ch("owners-chat", 0, hidden),
+    ch("Information", 4), ch("League", 4), ch("General", 4), ch("Drop In Games", 4),
+    ...["welcome", "rules", "website", "announcements", "season"].map((n) => ch(n, 0, readOnly)),
+    ...["games", "league-moves", "member-departures", "news"].map((n) => ch(n, 0, readOnly)), ch("draft-room", 0),
+    ch("general-chat", 0), ch("trash-talk", 0), ch("highlight-reel", 0), ch("player-faq", 15, readOnly),
+    ch("league-forums", 15, [{ id: G, type: 0, allow: String(VIEW | READ | SEND), deny: "0" }]), ch("General Voice", 2),
+    ch("drop-ins", 0), ch("Game Voice 1", 2), ch("Game Voice 2", 2), ch("Game Voice 3", 2),
+    ch("canucks", 0, hidden), ch("owners-chat", 0, hidden),
   ];
 }
-/* every public channel diag=guild listed on 2026-11-28. One more exists, "server-hub", of type 20 with no category: not
-   a text, voice, forum or announcement channel and not one a member chats in, so it is left out on purpose */
-const PUBLIC_TODAY = ["welcome", "member-departures", "rules", "website", "schedule", "standings", "announcements", "news",
-  "season-signups", "general-chat", "trash-talk", "highlight-reel", "pickup-games", "lfg", "scouting-links", "player-faq",
-  "General Voice", "game-scores", "draft-hub", "Home", "Away", "Game Voice 1", "Game Voice 2", "transactions"];
+/* every public channel of the v4.78 layout (shared/discord-layout.cjs). One more exists, "server-hub", of type 20 with no
+   category: not a text, voice, forum or announcement channel and not one a member chats in, so it is left out on purpose */
+const PUBLIC_TODAY = ["welcome", "rules", "website", "announcements", "season", "games", "league-moves", "member-departures",
+  "news", "draft-room", "general-chat", "trash-talk", "highlight-reel", "player-faq", "league-forums", "General Voice",
+  "drop-ins", "Game Voice 1", "Game Voice 2", "Game Voice 3"];
 
 /* ---- fetch stub: Discord and Supabase, every call recorded ---- */
 let chans, live, calls, cfg, saveBroken, welcomeSaved, readBackBroken, putRefused;
@@ -132,19 +133,21 @@ console.log("\n— the build: names to ids, live ids kept, loud on anything it c
   const id = (n) => chans.find((c) => c.name === n).id;
   A("every default resolves to its channel id, in order", JSON.stringify(b.payload.default_channel_ids) === JSON.stringify(I.ONBOARDING_DEFAULTS.map(id)));
   A("onboarding is turned on in mode 0", b.payload.enabled === true && b.payload.mode === 0);
-  A("the posting floor counts only text and forum channels open to @everyone (six today)", b.sendable.length === 6 && !b.sendable.includes("General Voice") && !b.sendable.includes("welcome"), b.sendable.join(","));
+  /* v4.78: six, one over Discord's five: #league-forums (a forum open for posting) joined the defaults so that locking
+     #draft-room on draft night cannot take onboarding below the floor */
+  A("the posting floor counts only text and forum channels open to @everyone (six, one to spare)", b.sendable.length === 6 && b.sendable.includes("league-forums") && !b.sendable.includes("General Voice") && !b.sendable.includes("welcome"), b.sendable.join(","));
   const p0 = b.payload.prompts[0];
   A("a new question gets a snowflake id (Discord requires one)", /^\d{17,20}$/.test(p0.id), p0.id);
   A("new answers carry no id, so Discord assigns them", p0.options.every((o) => !("id" in o)));
   A("answers send emoji_name with emoji_id null, never an emoji object (Discord drops it)", p0.options.every((o) => o.emoji_id === null && o.emoji_name && !("emoji" in o)));
   A("answers grant no roles", p0.options.every((o) => Array.isArray(o.role_ids) && !o.role_ids.length));
-  const ans = p0.options.find((o) => o.title === "Pickup games");
-  A("answer channels resolve by name, voice channels included", JSON.stringify(ans.channel_ids) === JSON.stringify([id("Game Voice 1"), id("Game Voice 2")]));
+  const ans = p0.options.find((o) => o.title === "Drop-in games");
+  A("answer channels resolve by name, voice channels included", JSON.stringify(ans.channel_ids) === JSON.stringify([id("Game Voice 1"), id("Game Voice 2"), id("Game Voice 3")]));
 
-  const withLive = { ...live, prompts: [{ id: "P-LIVE", title: p0.title, options: [{ id: "O-LIVE", title: "Pickup games" }] }] };
+  const withLive = { ...live, prompts: [{ id: "P-LIVE", title: p0.title, options: [{ id: "O-LIVE", title: "Drop-in games" }] }] };
   const b2 = I.buildOnboarding(chans, [everyoneRole], withLive, Date.now());
   A("a live question keeps its id (the PUT replaces the set)", b2.payload.prompts[0].id === "P-LIVE");
-  A("a live answer keeps its id, so members keep their answers", b2.payload.prompts[0].options.find((o) => o.title === "Pickup games").id === "O-LIVE");
+  A("a live answer keeps its id, so members keep their answers", b2.payload.prompts[0].options.find((o) => o.title === "Drop-in games").id === "O-LIVE");
 
   const throws = (label, mutate, re) => {
     reset(); mutate(chans);
@@ -152,13 +155,13 @@ console.log("\n— the build: names to ids, live ids kept, loud on anything it c
     try { I.buildOnboarding(chans, [everyoneRole], live, Date.now()); } catch (e) { msg = String(e.message); }
     A(label, re.test(msg), msg || "did not throw");
   };
-  throws("a missing channel is an error that names it", (c) => c.splice(c.findIndex((x) => x.name === "lfg"), 1), /lfg is missing/);
-  throws("a missing answer channel is an error too, never a silent skip", (c) => c.splice(c.findIndex((x) => x.name === "Home"), 1), /Home is missing/);
-  throws("a default hidden from @everyone is an error (Discord refuses it)", (c) => { c.find((x) => x.name === "draft-hub").permission_overwrites = hidden; }, /draft-hub is hidden from @everyone/);
+  throws("a missing channel is an error that names it", (c) => c.splice(c.findIndex((x) => x.name === "drop-ins"), 1), /drop-ins is missing/);
+  throws("a missing answer channel is an error too, never a silent skip", (c) => c.splice(c.findIndex((x) => x.name === "Game Voice 3"), 1), /Game Voice 3 is missing/);
+  throws("a default hidden from @everyone is an error (Discord refuses it)", (c) => { c.find((x) => x.name === "draft-room").permission_overwrites = hidden; }, /draft-room is hidden from @everyone/);
   throws("two channels with one name is an error, never a guess", (c) => c.push(ch("rules", 0, readOnly)), /two channels are named rules/);
   throws("below five open for posting is the July failure: refused with the count", (c) => {
     for (const n of ["trash-talk", "highlight-reel"]) c.find((x) => x.name === n).permission_overwrites = readOnly;
-  }, /needs 7 default channels with 5 open to @everyone for posting; the setup has 16 with 4/);
+  }, /needs 7 default channels with 5 open to @everyone for posting; the setup has 14 with 4/);
   let noEveryone = "";
   try { I.buildOnboarding(server(), [], live, Date.now()); } catch (e) { noEveryone = String(e.message); }
   A("no @everyone role in the list is an error", /@everyone role/.test(noEveryone));
@@ -235,9 +238,9 @@ console.log("\n— the sweep keeps it: inert until set up, off switch, restore, 
   reset(); cfg[I.ONBOARDING_KEY] = "{broken"; msg = "";
   try { await I.ensureOnboarding(chans, [everyoneRole], { errors: [] }); } catch (e) { msg = String(e.message); }
   A("an unreadable switch is an error, never a guess", /neither JSON nor off/.test(msg), msg);
-  reset(); cfg[I.ONBOARDING_KEY] = JSON.stringify({ managed: true }); chans.splice(chans.findIndex((x) => x.name === "lfg"), 1); msg = "";
+  reset(); cfg[I.ONBOARDING_KEY] = JSON.stringify({ managed: true }); chans.splice(chans.findIndex((x) => x.name === "drop-ins"), 1); msg = "";
   try { await I.ensureOnboarding(chans, [everyoneRole], { errors: [] }); } catch (e) { msg = String(e.message); }
-  A("a channel the setup needs has left the server: the run fails loud and writes nothing", /lfg is missing/.test(msg) && writes().length === 0, msg);
+  A("a channel the setup needs has left the server: the run fails loud and writes nothing", /drop-ins is missing/.test(msg) && writes().length === 0, msg);
   /* the wiring: after `const sum` (the TDZ lesson), caught into sum.errors so the result says ok:false */
   const sumAt = src.indexOf("const sum = {"), callAt = src.indexOf("try { await ensureOnboarding(guildChannels, guildRoles, sum); } catch (e) { sum.errors.push({ onboarding:");
   A("the sweep calls it below the declaration of sum, caught into sum.errors", sumAt > 0 && callAt > sumAt, `${sumAt} ${callAt}`);
@@ -273,9 +276,10 @@ console.log("\n— diag=onboarding: read-only, and it counts who went through on
   A("it counts members who finished onboarding and names the club members among them",
     d.members.total === 3 && d.members.completedOnboarding === 2 && d.members.clubMembersWhoCompleted.length === 1 && d.members.clubMembersWhoCompleted[0].clubs[0] === "Canucks", JSON.stringify(d.members));
   /* a message id built from a known time, never a literal snowflake (tools/s2-privacy.test.cjs refuses those) */
-  chans[2].last_message_id = String((BigInt(Date.UTC(2025, 10, 28, 16, 20, 28, 222)) - 1420070400000n) << 22n); calls = [];
+  /* v4.78: the fixture opens with four categories, so the first room is chans[4] (#welcome) */
+  chans[4].last_message_id = String((BigInt(Date.UTC(2025, 10, 28, 16, 20, 28, 222)) - 1420070400000n) << 22n); calls = [];
   const g = await mod.ops.diagGuild();
-  const w = g.channels.find((c) => c.name === chans[2].name), v = g.channels.find((c) => c.name === "Home");
+  const w = g.channels.find((c) => c.name === chans[4].name), v = g.channels.find((c) => c.name === "General Voice");
   A("diag=guild also tells when each channel last saw a message (the layout audit), read-only", w.lastMessageAt === "2025-11-28T16:20:28.222Z" && v.lastMessageAt === null && calls.every((c) => c.m === "GET"), JSON.stringify([w, v]));
   A("the Server Guide stays a read: the source has no write to it", !/"(PUT|PATCH|POST)", `\/guilds\/\$\{GUILD\}\/new-member-welcome/.test(src));
 }
@@ -284,11 +288,11 @@ console.log("\n— rulebook and changelog");
 {
   const c = { CG: {} }; vm.createContext(c); vm.runInContext(fs.readFileSync(REPO + "src/live/part3_content.js", "utf8"), c);
   const rb = c.CG.CONTENT.rulebook;
-  /* the rule sentence ships with the version that turns onboarding on (after the commissioner approves the mockup,
-     2026-11-28: "create a full mockup here including the onboarding so I can see how it looks before we implement it");
-     until then Rule 1.3 must not promise onboarding questions */
+  /* the rule sentence ships with the version that turns onboarding on: v4.78 (commissioner, 2026-12-01: "push this new
+     layout to the real discord server including the onboarding layout") */
   const r13 = rb.chapters.flatMap((x) => x.sections || []).find((s) => s.id === "1.3");
-  A("Rule 1.3 does not yet promise onboarding questions (onboarding is still off)", !/onboarding questions/.test(r13.paragraphs.join(" ")));
+  A("Rule 1.3 says a new member is offered the onboarding question and may answer or skip it",
+    /offered the server's onboarding question/.test(r13.paragraphs.join(" ")) && /may answer it or skip it/.test(r13.paragraphs.join(" ")), r13.paragraphs.join(" ").slice(-400));
   const e = rb.changelog.find((x) => x.version === "4.68");
   A("a 4.68 changelog entry exists, about onboarding, saying it stays off until approved", !!e && /onboarding/i.test(e.summary + e.items.join(" ")) && /stays off until/.test(e.items.join(" ")), e && e.summary);
   A("...with no dashes as punctuation", !!e && !/[—–]| - /.test(e.summary + e.items.join(" ")));

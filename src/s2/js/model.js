@@ -1107,7 +1107,7 @@ window.S2.fillModel = function (D) {
          (commissioner, 2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom Pickup Game lobby channels") */
       ["Privacy", "#/privacy", "doc", "privacy data stored delete account"],
       /* the pickup games on file and one game's box score (js/pages/pickups.js, g5): public, as on the current site */
-      ["Pickup games", "#/pickups", "scores", "pickups pickup games lobby results box scores"],
+      ["Drop-in games", "#/pickups", "scores", "drop-in drop-ins pickups pickup games lobby results box scores"],
       ["You", "#/you", "you", "profile account"]].forEach((p) => out.push({ label: p[0], hint: "Page", href: p[1], icon: p[2], kw: p[3] }));
     if (has("member")) [["Your week", "#/you?tab=week", "calendar"], ["Your inbox", "#/you?tab=inbox", "inbox"], ["Your applications", "#/you?tab=applications", "doc"], ["Settings", "#/you?tab=settings", "gear"]]
       .forEach((p) => out.push({ label: p[0], hint: "You", href: p[1], icon: p[2], kw: "me my" }));

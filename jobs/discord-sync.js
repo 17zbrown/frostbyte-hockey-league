@@ -31,6 +31,7 @@ import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+import { CATEGORY_LAYOUT, RETIRED_CATEGORIES, CHANNEL_LAYOUT, COMMUNITY_SETTINGS, HOOK_MOVES, DROP_IN_CHANNEL } from "../shared/discord-layout.cjs";
 /* This file's folder, for the role-icon fallback below. v4.06: guarded, because on Supabase the module URL
    need not be a file: URL, and a throw here would stop the whole sweep from loading over one icon. */
 const HERE = (() => { try { return path.dirname(fileURLToPath(import.meta.url)); } catch (e) { return ""; } })();
@@ -418,10 +419,11 @@ const MGMT_ROOMS = [
     topic: "Club owners only (plus the league office). Talk shop with your fellow owners." },
   { name: "management-chat", slug: "management_chat", type: 0, kind: "chat", audience: "mgmt",
     topic: "Everyone in club management — owners, GMs, and AGMs. Anything goes." },
-  { name: "management-help", slug: "management_help", type: 15, kind: "chat", audience: "mgmt",
-    topic: "Ask the league office anything — post a thread and staff will help." },
-  { name: "management-moves", slug: "management_moves", type: 0, kind: "chat", audience: "mgmt",
-    topic: "Front-office moves: new owners, GMs, and AGMs voted in, and departures. Auto-posted." },
+  /* v4.78: the help forum is #front-office-help (it carried the name #management-forums by hand), and #management-moves
+     is folded into #management-announcements: its webhook moves there (shared/discord-layout.cjs HOOK_MOVES) and the room
+     is no longer kept, so the approved reap removes it for good */
+  { name: "front-office-help", slug: "management_help", type: 15, kind: "chat", audience: "mgmt",
+    topic: "Ask the league office anything: post a thread and staff will help." },
   { name: "management-announcements", slug: "management_announcements", type: 0, kind: "feed", audience: "mgmt",
     topic: "Notices from the league office to every club's front office. Read-only — questions go in #management-help." },
   { name: "club-ids", slug: "club_ids", type: 0, kind: "feed", audience: "mgmt",
@@ -468,10 +470,10 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
   const cfg = await sbCfgMany([MGMT_CAT_KEY, ...MGMT_ROOMS.map((r) => MGMT_CFG_KEY(r.slug))]);
 
   let cat = cfg[MGMT_CAT_KEY] ? guildChannels.find((c) => c.id === cfg[MGMT_CAT_KEY] && c.type === 4) : null;
-  if (!cat) cat = guildChannels.find((c) => c.type === 4 && (c.name || "").toLowerCase() === "team management");
+  if (!cat) cat = layoutCat(guildChannels, "front-office");   /* v4.78: Front Office, which was Team Management */
   const catOurs = mgmtOverwrites("chat", audienceOf.mgmt, office);
   if (!cat) {
-    cat = await dApi("POST", `/guilds/${GUILD}/channels`, { name: "Team Management", type: 4, permission_overwrites: catOurs });
+    cat = await dApi("POST", `/guilds/${GUILD}/channels`, { name: "Front Office", type: 4, permission_overwrites: catOurs });
     guildChannels.push(cat); sum.mgmtCatCreated = 1;
   } else {
     const want = mgmtDesired(cat, catOurs, "chat");
@@ -513,19 +515,8 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
     await sbUpsertCfg(key, ch.id).catch(() => {});
     return ch;
   }
-  let moves = null;
-  for (const spec of MGMT_ROOMS) {
-    const ch = await ensure(spec);
-    if (spec.name === "management-moves") moves = ch;
-  }
-  if (moves && moves.id) {
-    try {
-      const hooks = await dApi("GET", `/channels/${moves.id}/webhooks`);
-      let hook = Array.isArray(hooks) ? hooks.find((h) => h.name === "CGHL Moves" && h.token) : null;
-      if (!hook) hook = await dApi("POST", `/channels/${moves.id}/webhooks`, { name: "CGHL Moves" });
-      if (hook && hook.id && hook.token) { await sbUpsertCfg("discord_mgmt_moves_webhook", `https://discord.com/api/webhooks/${hook.id}/${hook.token}`); sum.mgmtMovesHook = 1; }
-    } catch (e) { sum.errors.push({ mgmtMovesHook: String(e.message || e) }); }
-  }
+  for (const spec of MGMT_ROOMS) await ensure(spec);
+  /* the "CGHL Moves" webhook is kept in #management-announcements by ensureLayout (HOOK_MOVES) */
 }
 
 /* The two FAQ forums (2026-09-17): where the league office posts the how-to guides — one thread
@@ -552,7 +543,7 @@ async function ensureFaqForums(guildChannels, roleId, sum) {
   const front = ["owner", "general manager", "assistant general manager"].map((n) => roleId[n]).filter(Boolean);
   if (office.length < 2 || front.length < 3) return;             /* roles not provisioned yet — next run */
   const cat = (name) => (guildChannels || []).find((c) => c.type === 4 && (c.name || "").toLowerCase() === name);
-  const mgmtCat = cat("team management"), genCat = cat("general");
+  const mgmtCat = layoutCat(guildChannels, "front-office"), genCat = layoutCat(guildChannels, "general");   /* v4.78 */
   const overwrites = (everyoneAllow, everyoneDeny, memberRoles) => [
     { id: GUILD, type: 0, allow: String(everyoneAllow), deny: String(everyoneDeny) },
     ...memberRoles.map((id) => ({ id, type: 0, allow: String(FAQ_MEMBER_ALLOW), deny: String(FAQ_MEMBER_DENY) })),
@@ -560,7 +551,7 @@ async function ensureFaqForums(guildChannels, roleId, sum) {
   ];
   const FORUMS = [
     { name: "management-faq", parent: mgmtCat, ow: overwrites(0n, 1024n, front),
-      topic: "How-to guides for the front office — lineups, trades, waivers, the draft, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to; for anything else, #management-help.",
+      topic: "How-to guides for the front office — lineups, trades, waivers, the draft, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to; for anything else, #front-office-help.",
       tags: [{ name: "Lineups" }, { name: "Trades" }, { name: "Waivers" }, { name: "Draft" }, { name: "Rules" }] },
     { name: "player-faq", parent: genCat, ow: overwrites(FAQ_MEMBER_ALLOW, FAQ_MEMBER_DENY, []),
       topic: "How-to guides for every player — signing up, availability, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to.",
@@ -892,6 +883,198 @@ async function syncRoleIcons(guildRoles, teams, roleId, sum) {
   try { await sbUpsertCfg("discord_role_icons", JSON.stringify({ at: new Date().toISOString(), result: snap })); } catch (e) { /* observability only */ }
 }
 
+/* ---- v4.78: the server's layout (shared/discord-layout.cjs) -------------------------------------------------------
+   Commissioner, 2026-12-01, after eleven versions of a mockup: "push this new layout to the real discord server including
+   the onboarding layout." The layout is declared once in shared/discord-layout.cjs; this is the code that puts it in
+   place and keeps it there: categories renamed and ordered, rooms renamed and moved by the names they carry now or
+   carried before, the merged feeds' webhooks moved into the rooms they now post in, and Discord's Community settings.
+   It never deletes: the rooms the layout drops go through discord_reap with ids the commissioner approved. */
+
+/* a category of the layout by key, under its name or a name it used to carry: the one lookup every function here uses,
+   so a category renamed in the layout is followed everywhere at once (Team Rooms is Clubs, Pickup Lobbies is Drop In
+   Games, Team Management is Front Office, Games is League) */
+function layoutCat(chans, key) {
+  const spec = CATEGORY_LAYOUT.find((c) => c.key === key) || RETIRED_CATEGORIES.find((c) => c.key === key);
+  if (!spec) throw new Error(`no layout category "${key}"`);
+  const want = spec.name.toLowerCase(), names = [want, ...(spec.old || []).map((n) => n.toLowerCase())];
+  const found = (chans || []).filter((c) => c.type === 4 && names.includes((c.name || "").toLowerCase()));
+  return found.find((c) => (c.name || "").toLowerCase() === want) || found[0] || null;
+}
+const layoutTypes = (spec) => (spec.type === 2 ? [2] : spec.type === 15 ? [15] : [0, 5]);
+/* a declared room inside its own category or the categories it may still sit in (`from`), never by name across the
+   whole server: the Season 1 staff #draft-room shares its name with the public one */
+function findLayoutChannel(chans, spec, scopeIds) {
+  const types = layoutTypes(spec);
+  const inScope = (chans || []).filter((c) => types.includes(c.type) && scopeIds.has(c.parent_id));
+  return inScope.find((c) => c.name === spec.name) || inScope.find((c) => (spec.old || []).includes(c.name)) || null;
+}
+/* an open forum: every member reads, opens a post, replies in one and reacts (VIEW, READ_HISTORY, SEND, ADD_REACTIONS,
+   SEND_MESSAGES_IN_THREADS; the last is set here because the sweep takes the thread bits off @everyone itself) */
+const OPEN_EVERYONE_ALLOW = 1024n | 65536n | 2048n | 64n | (1n << 38n);
+async function keepOpen(ch, sum) {
+  const ow = ch.permission_overwrites || [];
+  const e = ow.find((o) => o.id === GUILD);
+  if (e && BigInt(e.allow || "0") === OPEN_EVERYONE_ALLOW && BigInt(e.deny || "0") === 0n) return;
+  await dApi("PUT", `/channels/${ch.id}/permissions/${GUILD}`, { type: 0, allow: String(OPEN_EVERYONE_ALLOW), deny: "0" });
+  ch.permission_overwrites = [...ow.filter((o) => o.id !== GUILD), { id: GUILD, type: 0, allow: String(OPEN_EVERYONE_ALLOW), deny: "0" }];
+  sum.layoutOpened = (sum.layoutOpened || 0) + 1;
+}
+/* a private read-only feed: hidden from @everyone, the readers read, the posters post (#software-updates: the changelog
+   is written for staff, and the commissioners may post a correction). Other overwrites stay as they are. */
+const FEED_READER_ALLOW = 1024n | 65536n, FEED_READER_DENY = 2048n | (1n << 35n) | (1n << 36n) | (1n << 38n);
+const FEED_POSTER_ALLOW = 1024n | 65536n | 2048n | 16384n | 32768n;
+async function keepPrivateFeed(ch, feed, roleId, sum) {
+  const readers = feed.readers.map((n) => roleId[n]), posters = feed.posters.map((n) => roleId[n]);
+  if (readers.some((r) => !r) || posters.some((r) => !r)) throw new Error(`#${ch.name}: a role it is for did not resolve`);
+  const ours = [
+    { id: GUILD, type: 0, allow: "0", deny: "1024" },
+    ...posters.map((id) => ({ id, type: 0, allow: String(FEED_POSTER_ALLOW), deny: "0" })),
+    ...readers.map((id) => ({ id, type: 0, allow: String(FEED_READER_ALLOW), deny: String(FEED_READER_DENY) })),
+  ];
+  const mine = new Set(ours.map((o) => o.id));
+  const want = [...ours, ...(ch.permission_overwrites || []).filter((o) => !mine.has(o.id))];
+  if (sameOverwrites(ch.permission_overwrites, want)) return;
+  await dApi("PATCH", `/channels/${ch.id}`, { permission_overwrites: want });
+  ch.permission_overwrites = want;
+  sum.layoutFeedsLocked = (sum.layoutFeedsLocked || 0) + 1;
+}
+/* a feed's webhook kept in the room the feed now posts in: MOVED there, so its id and address stay the same and nothing
+   that holds the address changes. A webhook on file that is gone is an error naming the feed, never a silent skip and
+   never a guess (the feed would otherwise fall back to discord_default_webhook and post into #announcements). */
+async function keepHookIn(cfgKey, target, url, sum) {
+  const m = /\/webhooks\/(\d+)\//.exec(url || "");
+  if (!m) throw new Error(`${cfgKey} holds no webhook`);
+  const hook = await dApi("GET", `/webhooks/${m[1]}`);
+  if (!hook || hook.__notfound || !hook.id) throw new Error(`${cfgKey}: the webhook on file is gone, so this feed has no room`);
+  if (hook.channel_id === target.id) return;
+  const moved = await dApi("PATCH", `/webhooks/${hook.id}`, { channel_id: target.id });
+  if (!moved || moved.channel_id !== target.id) throw new Error(`${cfgKey}: the move to #${target.name} did not take`);
+  sum.hooksMoved = (sum.hooksMoved || 0) + 1;
+}
+/* by position, then by id (a snowflake: the shorter is older, then text order), as Discord lists them */
+const byPosition = (a, b) => ((a.position || 0) - (b.position || 0)) || (String(a.id).length - String(b.id).length) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+async function ensureLayout(guildChannels, roleId, sum) {
+  /* 1. the categories, renamed in place (keeping id, permissions and rooms), made only when missing */
+  const cats = {};
+  for (const spec of CATEGORY_LAYOUT) {
+    let c = layoutCat(guildChannels, spec.key);
+    try {
+      if (!c) {
+        c = await dApi("POST", `/guilds/${GUILD}/channels`, { name: spec.name, type: 4 });
+        if (!c || !c.id) throw new Error("Discord returned no category");
+        guildChannels.push(c); sum.layoutCategoriesMade = (sum.layoutCategoriesMade || 0) + 1;
+      } else if (c.name !== spec.name) {
+        await dApi("PATCH", `/channels/${c.id}`, { name: spec.name }); c.name = spec.name;
+        sum.layoutCategoriesRenamed = (sum.layoutCategoriesRenamed || 0) + 1;
+      }
+      cats[spec.key] = c;
+    } catch (e) { sum.errors.push({ layoutCategory: spec.name, error: String(e.message || e) }); }
+  }
+  for (const spec of RETIRED_CATEGORIES) { const c = layoutCat(guildChannels, spec.key); if (c) cats[spec.key] = c; }
+
+  /* 2. every declared room, renamed and moved into its category; a declared room nobody can find is an error, never a
+     silent skip (a feed that lost its room posts nowhere) */
+  const missing = [];
+  for (const catSpec of CATEGORY_LAYOUT) {
+    const parent = cats[catSpec.key];
+    if (!parent) continue;
+    for (const spec of CHANNEL_LAYOUT[catSpec.key] || []) {
+      const scope = new Set([parent.id, ...(spec.from || []).map((k) => cats[k] && cats[k].id).filter(Boolean)]);
+      let ch = findLayoutChannel(guildChannels, spec, scope);
+      try {
+        if (!ch) {
+          if (!spec.create) { missing.push(spec.name); continue; }
+          ch = await dApi("POST", `/guilds/${GUILD}/channels`, { name: spec.name, type: spec.type || 0, parent_id: parent.id });
+          if (!ch || !ch.id) throw new Error("Discord returned no channel");
+          guildChannels.push(ch); sum.layoutChannelsMade = (sum.layoutChannelsMade || 0) + 1;
+        }
+        const patch = {};
+        if (ch.name !== spec.name) patch.name = spec.name;
+        if (ch.parent_id !== parent.id) patch.parent_id = parent.id;   /* the room keeps its own overwrites */
+        if (Object.keys(patch).length) {
+          await dApi("PATCH", `/channels/${ch.id}`, patch); Object.assign(ch, patch);
+          sum.layoutChannelsPlaced = (sum.layoutChannelsPlaced || 0) + 1;
+        }
+        if (spec.open) await keepOpen(ch, sum);
+        if (spec.feed) await keepPrivateFeed(ch, spec.feed, roleId, sum);
+      } catch (e) { sum.errors.push({ layoutChannel: spec.name, error: String(e.message || e) }); }
+    }
+  }
+  if (missing.length) sum.errors.push({ layoutMissing: missing.join(", ") });
+
+  /* 3. the order: categories as declared, then any other category as it stands; inside each declared category its
+     declared rooms first, then the rest (lobby rooms, club rooms) as they stand. Discord lists text rooms above voice
+     rooms whatever their positions, so each kind is ordered on its own. One write, and only when something is out of
+     place. */
+  const positions = [];
+  const declaredCats = CATEGORY_LAYOUT.map((spec) => cats[spec.key]).filter(Boolean);
+  const allCats = guildChannels.filter((c) => c.type === 4).sort(byPosition);
+  const wantCats = [...declaredCats, ...allCats.filter((c) => !declaredCats.includes(c))];
+  if (wantCats.map((c) => c.id).join() !== allCats.map((c) => c.id).join()) wantCats.forEach((c, i) => positions.push({ id: c.id, position: i }));
+  for (const catSpec of CATEGORY_LAYOUT) {
+    const parent = cats[catSpec.key];
+    if (!parent) continue;
+    const declared = (CHANNEL_LAYOUT[catSpec.key] || []).map((spec) => guildChannels.find((c) => c.parent_id === parent.id && c.name === spec.name && layoutTypes(spec).includes(c.type))).filter(Boolean);
+    for (const kinds of [[0, 5, 15], [2, 13]]) {
+      const now = guildChannels.filter((c) => c.parent_id === parent.id && kinds.includes(c.type)).sort(byPosition);
+      const first = declared.filter((c) => kinds.includes(c.type));
+      const want = [...first, ...now.filter((c) => !first.includes(c))];
+      if (want.map((c) => c.id).join() !== now.map((c) => c.id).join()) want.forEach((c, i) => positions.push({ id: c.id, position: i }));
+    }
+  }
+  if (positions.length) {
+    try {
+      await dApi("PATCH", `/guilds/${GUILD}/channels`, positions);
+      for (const p of positions) { const c = guildChannels.find((x) => x.id === p.id); if (c) c.position = p.position; }
+      sum.layoutOrdered = positions.length;
+    } catch (e) { sum.errors.push({ layoutOrder: String(e.message || e) }); }
+  }
+
+  /* 4. the merged feeds' webhooks, in the rooms they now post in */
+  try {
+    const cfg = await sbCfgMany(HOOK_MOVES.map((h) => h.cfgKey));
+    for (const h of HOOK_MOVES) {
+      const parent = cats[h.category];
+      const target = parent && guildChannels.find((c) => c.parent_id === parent.id && c.name === h.name && [0, 5].includes(c.type));
+      try {
+        if (!target) throw new Error(`#${h.name} is not in place yet`);
+        await keepHookIn(h.cfgKey, target, cfg[h.cfgKey], sum);
+      } catch (e) { sum.errors.push({ layoutHook: h.cfgKey, error: String(e.message || e) }); }
+    }
+  } catch (e) { sum.errors.push({ layoutHooks: String(e.message || e) }); }
+  return cats;
+}
+
+/* Discord's Community settings, kept like the verification level: the rules channel, where Discord's own notices to
+   the server's owners and its raid and spam alerts land (#bot-logs, beside AutoMod's), the system channel and which
+   system messages it shows, the default notification level and the media filter (shared/discord-layout.cjs). A room
+   is found by name inside its category; one that cannot be found is an error, never a guess. Discord refuses to delete
+   the room that holds the rules or the Community updates, so these are pointed at rooms the layout keeps before any
+   room is removed. */
+async function enforceCommunitySettings(guild, guildChannels, sum) {
+  const S = COMMUNITY_SETTINGS;
+  const find = (ref) => {
+    const cat = layoutCat(guildChannels, ref.category);
+    return cat ? guildChannels.find((c) => c.parent_id === cat.id && c.name === ref.name && [0, 5].includes(c.type)) : null;
+  };
+  const rooms = { rules: find(S.rules), updates: find(S.updates), safety: find(S.safety), system: find(S.system) };
+  const gone = Object.keys(rooms).filter((k) => !rooms[k]);
+  if (gone.length) throw new Error(`Community settings: no room for ${gone.join(", ")}`);
+  const want = {
+    rules_channel_id: rooms.rules.id, public_updates_channel_id: rooms.updates.id, safety_alerts_channel_id: rooms.safety.id,
+    system_channel_id: rooms.system.id,
+    system_channel_flags: ((guild.system_channel_flags || 0) & ~S.systemFlagsOwned) | S.systemFlags,
+    default_message_notifications: S.defaultNotifications, explicit_content_filter: S.contentFilter,
+  };
+  const patch = {};
+  for (const k of Object.keys(want)) if (guild[k] !== want[k]) patch[k] = want[k];
+  if (!Object.keys(patch).length) return;
+  const after = await dApi("PATCH", `/guilds/${GUILD}`, patch);
+  const still = Object.keys(patch).filter((k) => !after || after[k] !== patch[k]);
+  if (still.length) throw new Error(`Community settings did not take: ${still.join(", ")}`);
+  sum.communitySettings = Object.keys(patch);
+}
+
 // #announcements under an Information category: everyone reads, only the commissioners write —
 // the same lock enforceReadOnlyCategories holds on every channel under Information (2026-09-13;
 // Staff used to be granted posting here too). Its webhook is stored so the site can post league
@@ -905,14 +1088,15 @@ async function syncRoleIcons(guildRoles, teams, roleId, sum) {
 const INFO_FEEDS = [
   { name: "announcements", topic: "League announcements from the commissioners. Read-only: discussion goes in the forums or #general.",
     hookName: "CGHL Announcements", cfgKey: "discord_announcements_webhook", sumKey: "announcements" },
-  { name: "season-signups", topic: "Season sign-ups: when they open, the deadline, and reminders. Sign up at chelgamingleague.com/#/register",
+  /* v4.78: #season-signups is #season (the layout renames it in place, keeping this hook) */
+  { name: "season", old: ["season-signups"], topic: "Season sign-ups: when they open, the deadline, and reminders. Sign up at chelgamingleague.com/#/register",
     hookName: "CGHL Sign-ups", cfgKey: "discord_signup_webhook", sumKey: "signups" },
 ];
 async function ensureAnnouncements(guildChannels, roleId, sum) {
   const office = ["commissioner"].map((n) => roleId[n]).filter(Boolean);
   if (office.length < 1) return;                       // role not provisioned yet — try next run
 
-  let cat = guildChannels.find((c) => c.type === 4 && (c.name || "").toLowerCase() === "information");
+  let cat = layoutCat(guildChannels, "information");
   if (!cat) {
     try {
       cat = await dApi("POST", `/guilds/${GUILD}/channels`, { name: "Information", type: 4 });
@@ -923,7 +1107,9 @@ async function ensureAnnouncements(guildChannels, roleId, sum) {
 }
 /* one definition of an Information feed: the channel (everyone reads; the commissioners may post) and its webhook */
 async function ensureInfoFeed(guildChannels, office, cat, feed, sum) {
-  let ch = guildChannels.find((c) => c.type !== 4 && (c.name || "").toLowerCase() === feed.name);
+  /* v4.78: inside Information only, under its name or the one it used to carry (a same-named room elsewhere is not it) */
+  let ch = guildChannels.find((c) => c.type !== 4 && c.parent_id === cat.id && (c.name || "").toLowerCase() === feed.name)
+        || guildChannels.find((c) => c.type !== 4 && c.parent_id === cat.id && (feed.old || []).includes(c.name));
   if (!ch) {
     try {
       ch = await dApi("POST", `/guilds/${GUILD}/channels`, {
@@ -954,7 +1140,10 @@ async function ensureInfoFeed(guildChannels, office, cat, feed, sum) {
 async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
   const cat = (name) => guildChannels.find((c) => c.type === 4 && (c.name || "").toLowerCase() === name);
   const office = ["commissioner", "staff"].map((n) => roleId[n]).filter(Boolean);
-  const generalCat = cat("general"), gamesCat = cat("games"), teamRoomsCat = cat("team rooms");
+  /* v4.78: League was Games, Drop In Games was Pickup Lobbies (shared/discord-layout.cjs) */
+  const leagueCat = layoutCat(guildChannels, "league");
+  const privateCatIds = new Set(guildChannels.filter((c) => c.type === 4 && PRIVATE_CATEGORY_NAME.test(c.name || "")).map((c) => c.id));
+  const isPublic = (c) => !privateCatIds.has(c.parent_id);
 
   // Creates the channel if missing. If oldNames is given and a channel by one of those names still
   // exists, it's RENAMED in place (keeping its position, history, and id) instead of a duplicate being
@@ -963,7 +1152,9 @@ async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
     /* returns the channel in every successful path — callers that need to hang a webhook off it
        (the draft feed) must be able to find it whether it existed, was renamed, or was created */
     if (!parentId) return null;
-    const existing = guildChannels.find((c) => c.type === 0 && c.name === name);
+    /* v4.78: public rooms only. The Season 1 staff #draft-room is private and shares a name with the public one; found by
+       name across the server, it would have been taken for the draft room and had its topic rewritten. */
+    const existing = guildChannels.find((c) => c.type === 0 && c.name === name && isPublic(c));
     if (existing) {
       // keep the topic current on an already-present channel (e.g. the /lfg -> /join wording) without recreating it
       if (topic && existing.topic !== topic) {
@@ -973,7 +1164,7 @@ async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
       return existing;
     }
     const prev = (oldNames && oldNames.length)
-      ? guildChannels.find((c) => c.type === 0 && oldNames.includes(c.name)) : null;
+      ? guildChannels.find((c) => c.type === 0 && oldNames.includes(c.name) && isPublic(c)) : null;
     if (prev) {
       try { await dApi("PATCH", `/channels/${prev.id}`, { name, topic }); prev.name = name;
         sum.communityChansRenamed = (sum.communityChansRenamed || 0) + 1; return prev;
@@ -984,9 +1175,21 @@ async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
     } catch (e) { sum.errors.push({ communityChan: name, error: String(e.message || e) }); }
     return null;
   }
-  // #pickup-games (formerly #lfg) — the /join pickup lobbies live here.
-  await ensurePublicText("pickup-games", generalCat && generalCat.id, "Pickup games — run /join to line up 6s and scrims. Call your position and go.", ["lfg"]);
-  const draftHub = await ensurePublicText("draft-hub", gamesCat && gamesCat.id, "Watch the CGHL entry draft live and talk picks — the draft itself runs on the site.");
+  /* v4.78: the Drop In Games category (it was Pickup Lobbies) holds the drop-in room, its lobby rooms and the game voice
+     rooms; its id is what the pickup bot opens lobby rooms under. Made only when missing. */
+  let plCat = layoutCat(guildChannels, "drop-in");
+  try {
+    if (!plCat) {
+      plCat = await dApi("POST", `/guilds/${GUILD}/channels`, { name: "Drop In Games", type: 4 });
+      if (plCat && plCat.id) { guildChannels.push(plCat); sum.pickupCatCreated = 1; }
+    }
+    if (plCat && plCat.id) await sbUpsertCfg("pickup_lobby_category_id", plCat.id);
+  } catch (e) { sum.errors.push({ pickupCat: String(e.message || e) }); }
+  /* #drop-ins (was #pickup-games, and #lfg before that): /join and /leave work only here. The old name is renamed in
+     place; #lfg is no longer adopted (it is its own room now, and the commissioner removed it, 2026-11-30). */
+  await ensurePublicText(DROP_IN_CHANNEL, plCat && plCat.id, "Drop-in games: run /join to line up 6s and scrims. Call your position and go.", ["pickup-games"]);
+  /* #draft-room (was #draft-hub), in League */
+  const draftHub = await ensurePublicText("draft-room", leagueCat && leagueCat.id, "Watch the CGHL entry draft live and talk picks. The draft itself runs on the site.", ["draft-hub"]);
   /* the per-pick feed: a DB trigger posts every selection through this webhook the moment it
      lands (notify_discord_draft_pick). Maintained here the same way the mgmt-moves hook is. */
   if (draftHub && draftHub.id) {
@@ -998,16 +1201,8 @@ async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
     } catch (e) { sum.errors.push({ draftHook: String(e.message || e) }); }
   }
 
-  // "Pickup Lobbies" category — each filled /join lobby gets its own channel here (created by the
-  // interactions endpoint on fill, removed by the sweep below). Stash its id so that endpoint finds it.
-  try {
-    let plCat = cat("pickup lobbies");
-    if (!plCat) {
-      plCat = await dApi("POST", `/guilds/${GUILD}/channels`, { name: "Pickup Lobbies", type: 4 });
-      if (plCat && plCat.id) { guildChannels.push(plCat); sum.pickupCatCreated = 1; }
-    }
-    if (plCat && plCat.id) await sbUpsertCfg("pickup_lobby_category_id", plCat.id);
-  } catch (e) { sum.errors.push({ pickupCat: String(e.message || e) }); }
+  // each filled /join lobby gets its own room in Drop In Games (made by the interactions endpoint on fill, its category
+  // id stashed above; removed by the sweep below)
 
   // Sweep spent pickup-lobby channels: any lobby marked closed (staff hit Delete), or untouched for
   // 12h, has its channel (thread_id) removed and the marker cleared. Idempotent; a 404 is fine.
@@ -1035,17 +1230,9 @@ async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
     }
   } catch (e) { sum.errors.push({ pickupSweep: String(e.message || e) }); }
 
-  // Clubs do NOT get their own voice rooms — teams use the shared Game Voice lobbies below.
-  // (?reconcile=teams removes any per-club voice channel left over from the old behavior.)
-  // public Game Voice lobbies for scrims / mixed groups on game night
-  if (gamesCat) {
-    for (const vn of ["Game Voice 1", "Game Voice 2"]) {
-      if (guildChannels.find((c) => c.type === 2 && c.name === vn && c.parent_id === gamesCat.id)) continue;
-      try { const ch = await dApi("POST", `/guilds/${GUILD}/channels`, { name: vn, type: 2, parent_id: gamesCat.id });
-        guildChannels.push(ch); sum.gameVoiceCreated = (sum.gameVoiceCreated || 0) + 1;
-      } catch (e) { sum.errors.push({ gameVoice: vn, error: String(e.message || e) }); }
-    }
-  }
+  // Clubs do NOT get their own voice rooms: teams use the shared Game Voice rooms, which the layout keeps (three of them
+  // in Drop In Games since v4.78; ensureLayout makes one that is missing). ?reconcile=teams removes any per-club voice
+  // channel left over from the old behavior.
 
   // One-time cleanup: remove the stray duplicate #league-advertisement (a topic-less Staff dup of
   // #advertisement). Guarded by a config flag so this runs exactly once and the recurring sweep
@@ -1074,7 +1261,7 @@ async function ensureCommunityChannels(guildChannels, teams, roleId, sum) {
    Discord presence until someone remembered to reconcile. Runs on the normal sweep instead:
    it's a no-op for clubs that already have both. */
 async function ensureClubRooms(guildChannels, guildRoles, teams, roleId, sum) {
-  const teamRoomsCat = guildChannels.find((c) => c.type === 4 && (c.name || "").toLowerCase() === "team rooms");
+  const teamRoomsCat = layoutCat(guildChannels, "clubs");   /* v4.78: Clubs, which was Team Rooms */
   // A club room is for THAT club plus the league office — and the office is Commissioner + Staff
   // ONLY. The seat roles (Owner / General Manager / Assistant GM) are worn by every club's front
   // office at once, so granting them here would have handed all five front offices a key to all
@@ -1385,8 +1572,9 @@ const AUTOMOD_EXEMPT = ["commissioner", "staff", "player", "free agent", "owner"
    obvious reasons, and the ad/scam rule because ordinary recruiting copy trips it ("dm me for",
    "cheap boosting"). Only management can post there (enforcePostOnlyBoards), so exempting the
    channel widens nothing: the audience that can write in it is already the narrowest on the server. */
-const AUTOMOD_EXEMPT_CHANNELS = { [AUTOMOD_LINK_RULE]: ["scouting-links"],
-  [AUTOMOD_ADS_RULE]: ["scouting-links"] };
+/* v4.78: #scouting-links is retired, so no room is exempt from these two rules any more (exact sets: the reconcile
+   takes the old exemption off) */
+const AUTOMOD_EXEMPT_CHANNELS = { [AUTOMOD_LINK_RULE]: [], [AUTOMOD_ADS_RULE]: [] };
 /* A club's management may @ whatever it wants in its own room, any time (2026-09-15). A GM tagging
    the six he is dressing is the point of the room, and Discord's generic "Spam content" detector —
    which flags mention-heavy messages — blocked exactly that in #stars. AutoMod exemptions cannot be
@@ -1407,7 +1595,9 @@ const AUTOMOD_SPAM_RULE = "Spam content";
 const AUTOMOD_MENTION_RULE = "Mention spam";
 const AUTOMOD_MGMT_EXEMPT = ["owner", "general manager", "assistant general manager", "cghl management"];
 const AUTOMOD_OFFICE = ["commissioner", "staff"];
-async function enforceAutomodExemptions(roleId, guildChannels, sum, teams) {
+/* v4.78: the channel exemptions may be passed in (a test drives a board that no longer exists on the server); the sweep
+   always uses the declared AUTOMOD_EXEMPT_CHANNELS */
+async function enforceAutomodExemptions(roleId, guildChannels, sum, teams, exemptChannels = AUTOMOD_EXEMPT_CHANNELS) {
   const want = AUTOMOD_EXEMPT.map((n) => roleId[n]).filter(Boolean);
   if (!want.length) return;                       // roles not provisioned yet — try next sweep
   const wantMgmt = AUTOMOD_MGMT_EXEMPT.map((n) => roleId[n]).filter(Boolean);
@@ -1478,7 +1668,7 @@ async function enforceAutomodExemptions(roleId, guildChannels, sum, teams) {
         sum.automodGifAllow = (sum.automodGifAllow || 0) + missingAllow.length;
       }
     }
-    const wantChans = (AUTOMOD_EXEMPT_CHANNELS[ruleName] || []).map(chanId).filter(Boolean)
+    const wantChans = (exemptChannels[ruleName] || []).map(chanId).filter(Boolean)
       .concat(ruleName === AUTOMOD_MENTION_RULE ? clubRooms : []);
     const nextChans = exact(rule.exempt_channels, wantChans, "automodChannels");
     if (nextChans) patch.exempt_channels = nextChans;
@@ -1504,18 +1694,23 @@ async function enforceAutomodExemptions(roleId, guildChannels, sum, teams) {
    machinery, with the Information lock's poster grant. */
 const BOARD_EVERYONE_ALLOW = 66560n, BOARD_EVERYONE_DENY = 2048n | CREATE_THREAD_BITS, BOARD_POSTER_ALLOW = 51200n;
 /* the categories whose rooms are private by construction — never candidates for a public lock */
-const PRIVATE_CATEGORY_NAME = /^(staff\b|commissioners?\b|team management$|team rooms$)/i;
-const POST_ONLY_BOARDS = {
-  "scouting-links": ["owner", "general manager", "assistant general manager"],
-};
+/* v4.78: Front Office and Clubs are Team Management and Team Rooms renamed */
+const PRIVATE_CATEGORY_NAME = /^(staff\b|commissioners?\b|team management$|team rooms$|front office$|clubs$)/i;
+/* v4.78: #scouting-links is retired (the layout removes it), so no board is kept today; #games and #league-moves are
+   #game-scores and #transactions renamed, and #news and #member-departures left Information (whose lock covered them)
+   for League, so they are kept read-only here */
+const POST_ONLY_BOARDS = {};
 const POST_ONLY_FEEDS = {
-  "transactions": ["commissioner"],
-  "game-scores": ["commissioner"],
+  "league-moves": ["commissioner"],
+  "games": ["commissioner"],
+  "news": ["commissioner"],
+  "member-departures": ["commissioner"],
 };
-async function enforcePostOnlyBoards(guildChannels, roleId, sum) {
+/* v4.78: the boards and feeds may be passed in the same way (no board exists today; the machinery stays for the next one) */
+async function enforcePostOnlyBoards(guildChannels, roleId, sum, boards = POST_ONLY_BOARDS, feeds = POST_ONLY_FEEDS) {
   const specs = [
-    ...Object.keys(POST_ONLY_BOARDS).map((cname) => ({ cname, roles: POST_ONLY_BOARDS[cname], posterAllow: BOARD_POSTER_ALLOW, key: "boardsLocked", types: [0] })),
-    ...Object.keys(POST_ONLY_FEEDS).map((cname) => ({ cname, roles: POST_ONLY_FEEDS[cname], posterAllow: INFO_POSTER_ALLOW, key: "feedsLocked", types: [0, 5] })),
+    ...Object.keys(boards).map((cname) => ({ cname, roles: boards[cname], posterAllow: BOARD_POSTER_ALLOW, key: "boardsLocked", types: [0] })),
+    ...Object.keys(feeds).map((cname) => ({ cname, roles: feeds[cname], posterAllow: INFO_POSTER_ALLOW, key: "feedsLocked", types: [0, 5] })),
   ];
   /* a board or feed is a PUBLIC channel: a same-named room under a private category (the Staff
      department rooms once carried the plain name "transactions") must never be opened to the
@@ -1729,12 +1924,13 @@ async function ensureRoleOrder(guildRoles, teams, roleId, sum) {
    without this, a new command could be coded but never registered. The desired set is hashed into
    app_config (discord_cmds_hash) so steady-state sweeps cost zero Discord calls. */
 const GUILD_COMMANDS = [
-  { name: "join", type: 1, description: "Join or start a pickup game lobby — run in #pickup-games" },
-  { name: "leave", type: 1, description: "Leave the pickup signup sheet — run in #pickup-games" },
-  { name: "captain", type: 1, description: "Volunteer as a captain — run in a full pickup lobby's channel" },
-  { name: "kick", type: 1, description: "Captains: vote to kick a player from this pickup lobby",
+  /* v4.78: one name for the feature, drop-in (commissioner, 2026-12-01: "yes rename everything") */
+  { name: "join", type: 1, description: "Join or start a drop-in game lobby. Run it in #drop-ins" },
+  { name: "leave", type: 1, description: "Leave the drop-in sign-up sheet. Run it in #drop-ins" },
+  { name: "captain", type: 1, description: "Volunteer as a captain. Run it in a full drop-in lobby's room" },
+  { name: "kick", type: 1, description: "Captains: vote to kick a player from this drop-in lobby",
     options: [{ type: 6, name: "player", description: "Who to kick", required: true }] },
-  { name: "delete", type: 1, description: "Vote to close this pickup lobby — a majority of the lobby closes it" },
+  { name: "delete", type: 1, description: "Vote to close this drop-in lobby. A majority of the lobby closes it" },
 ];
 async function ensureGuildCommands(sum) {
   /* the marker only needs to CHANGE when the command set changes — the JSON itself is the
@@ -1811,10 +2007,11 @@ async function lockAudienceChannels(guildChannels, roleId, marketOn, sum) {
      Agent's view comes off, so a signed-up player outside the pool no longer reads it. In any other season the audience
      is the one above, unchanged. Unknown (marketOn null: the read failed) leaves the channel exactly as it is this run. */
   const poolAudience = [...mgmtRoleIds, roleId["staff"], roleId["training camp"]].filter(Boolean);
+  /* v4.78: #free-agency is #training-camp (the layout renames it in place, keeping its overwrites) */
   const CHANNEL_AUDIENCE = { "trade-block": mgmtRoleIds };
-  if (marketOn === true) CHANNEL_AUDIENCE["free-agency"] = poolAudience;
-  else if (marketOn === false) CHANNEL_AUDIENCE["free-agency"] = [...mgmtRoleIds, faRoleId].filter(Boolean);
-  const CHANNEL_DROP = { "free-agency": marketOn === true && faRoleId ? [faRoleId] : [] };
+  if (marketOn === true) CHANNEL_AUDIENCE["training-camp"] = poolAudience;
+  else if (marketOn === false) CHANNEL_AUDIENCE["training-camp"] = [...mgmtRoleIds, faRoleId].filter(Boolean);
+  const CHANNEL_DROP = { "training-camp": marketOn === true && faRoleId ? [faRoleId] : [] };
   for (const cname of Object.keys(CHANNEL_AUDIENCE)) {
     const allowIds = CHANNEL_AUDIENCE[cname];
     const chan = guildChannels.find((c) => c.name === cname && c.type === 0);
@@ -2199,19 +2396,23 @@ export async function readChannel({ id, limit = 50, before = null } = {}) {
 const ONBOARDING_KEY = "discord_onboarding";   /* app_config: unset = never applied by setup=community (the sweep only
                                                   reads), "off" = the sweep leaves it alone, JSON = the sweep keeps it */
 const ONBOARDING_FLOOR = { defaults: 7, sendable: 5 };   /* Discord's minimum to enable, official docs 2026-11 */
-const ONBOARDING_DEFAULTS = ["welcome", "rules", "announcements", "season-signups", "website", "schedule", "standings",
-  "news", "player-faq", "general-chat", "trash-talk", "highlight-reel", "pickup-games", "lfg", "draft-hub", "General Voice"];
+/* v4.78, the layout (commissioner, 2026-12-01): fourteen defaults, six of them open for posting (#general-chat,
+   #trash-talk, #highlight-reel, #draft-room, #drop-ins and the #league-forums forum), one over Discord's five, so locking
+   #draft-room on draft night cannot drop onboarding below the floor. #games, #league-moves, #member-departures and the
+   game voice rooms come with the answers. */
+const ONBOARDING_DEFAULTS = ["welcome", "rules", "website", "announcements", "season", "news", "draft-room",
+  "general-chat", "trash-talk", "highlight-reel", "player-faq", "league-forums", "General Voice", "drop-ins"];
 /* commissioner, 2026-11-28, choosing between the two: "Same, but question optional". A member who skips it sees the
    defaults only, until they add the rest through Browse Channels. */
 const ONBOARDING_PROMPTS = [{
   title: "What brings you to the CGHL?", single_select: false, required: false, in_onboarding: true,
   options: [
     { title: "Playing in the league", description: "Sign up on the website, get drafted, and play on game nights.", emoji: "🏒",
-      channels: ["game-scores", "transactions", "scouting-links", "Home", "Away", "Game Voice 1", "Game Voice 2"] },
-    { title: "Pickup games", description: "Line up 6s and scrims any night with /join.", emoji: "🎮",
-      channels: ["Game Voice 1", "Game Voice 2"] },
+      channels: ["games", "league-moves", "Game Voice 1", "Game Voice 2", "Game Voice 3"] },
+    { title: "Drop-in games", description: "Line up 6s and scrims any night with /join.", emoji: "🎮",
+      channels: ["Game Voice 1", "Game Voice 2", "Game Voice 3"] },
     { title: "Following the league", description: "Scores, signings, and trades as they happen.", emoji: "📊",
-      channels: ["game-scores", "transactions", "member-departures"] },
+      channels: ["games", "league-moves", "member-departures"] },
   ],
 }];
 /* the panel Discord shows a new member when the Server Guide is off (with the guide on, Discord hides it) */
@@ -2220,8 +2421,8 @@ const WELCOME_SCREEN = {
   channels: [
     { name: "welcome", description: "Start here", emoji: "👋" },
     { name: "rules", description: "The league rulebook", emoji: "📖" },
-    { name: "season-signups", description: "Sign up for the season", emoji: "📝" },
-    { name: "pickup-games", description: "Pickup 6s any night: run /join", emoji: "🏒" },
+    { name: "season", description: "Sign up for the season", emoji: "📝" },
+    { name: "drop-ins", description: "Drop-in 6s any night: run /join", emoji: "🏒" },
     { name: "general-chat", description: "Say hi to the league", emoji: "💬" },
   ],
 };
@@ -2447,7 +2648,7 @@ export const ops = {
     const chans = await dApi("GET", `/guilds/${GUILD}/channels`);
     const roles = await dApi("GET", `/guilds/${GUILD}/roles`);
     const teams = await sbGet("teams?select=id,code,name,color,color2,discord_role_id,discord_channel_id");
-    const teamRoomsCat = chans.find((c) => c.type === 4 && (c.name || "").toLowerCase() === "team rooms");
+    const teamRoomsCat = layoutCat(chans, "clubs");   /* v4.78: Clubs, which was Team Rooms */
     const currentSlugs = new Set(teams.map((t) => slug(t.name)));
     const roleIdByName = {}; for (const r of roles) roleIdByName[(r.name || "").toLowerCase()] = r.id;
     const orphanSlugs = new Set();
@@ -2617,8 +2818,10 @@ export const ops = {
   async diagGuild() {
     const roles = await dApi("GET", `/guilds/${GUILD}/roles`);
     const chans = await dApi("GET", `/guilds/${GUILD}/channels`);
+    const guild = await dApi("GET", `/guilds/${GUILD}`);
     const TYPE = { 0: "text", 2: "voice", 4: "category", 5: "announcement", 13: "stage", 15: "forum" };
     const catName = Object.fromEntries(chans.filter((c) => c.type === 4).map((c) => [c.id, c.name]));
+    const catChan = (id) => { const c = id && chans.find((x) => x.id === id); return c ? `#${c.name}` : (id ? `(gone: ${id})` : null); };
     const priv = (c) => {
       const ev = (c.permission_overwrites || []).find((o) => o.id === GUILD);
       return !!ev && (BigInt(ev.deny || "0") & 1024n) === 1024n;
@@ -2627,15 +2830,23 @@ export const ops = {
       roles: roles.filter((r) => r.name !== "@everyone")
         .sort((a, b) => b.position - a.position)
         .map((r) => ({ name: r.name, color: r.color, hoisted: r.hoist, mentionable: r.mentionable, managed: r.managed })),
+      /* v4.78: ids too (a removal through discord_reap needs them, and they are not secret), and where Discord's
+         Community settings point */
+      community: guild && !guild.__notfound ? {
+        rules: catChan(guild.rules_channel_id), updates: catChan(guild.public_updates_channel_id),
+        safety: catChan(guild.safety_alerts_channel_id), system: catChan(guild.system_channel_id),
+        systemFlags: guild.system_channel_flags, defaultNotifications: guild.default_message_notifications,
+        contentFilter: guild.explicit_content_filter, verification: guild.verification_level,
+      } : null,
       channels: chans.filter((c) => c.type !== 4).sort((a, b) => a.position - b.position).map((c) => ({
-        name: c.name, type: TYPE[c.type] || c.type, category: catName[c.parent_id] || null,
+        id: c.id, name: c.name, type: TYPE[c.type] || c.type, category: catName[c.parent_id] || null,
         private: priv(c), topic: c.topic || null, nsfw: !!c.nsfw, slowmode: c.rate_limit_per_user || 0,
         /* v4.68: when the channel last saw a message (a forum: its newest post), from the id Discord already sends, so
            a layout audit reads every channel's activity in this one call (commissioner, 2026-11-28: "reduce unused
            channels") instead of one channel read per channel */
         lastMessageAt: c.last_message_id && /^\d+$/.test(String(c.last_message_id)) ? new Date(snowflakeMs(c.last_message_id)).toISOString() : null,
       })),
-      categories: chans.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name),
+      categories: chans.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => ({ id: c.id, name: c.name })),
     };
   },
 
@@ -2694,7 +2905,7 @@ export const ops = {
       };
     });
     const leaking = report.filter((r) => (r.seatRolesWithAccess || []).length);
-    const catsWithSeats = chans.filter((c) => c.type === 4 && /^team rooms$/i.test(c.name || ""))
+    const catsWithSeats = chans.filter((c) => c.type === 4 && /^(team rooms|clubs)$/i.test(c.name || ""))
       .map((c) => ({ category: c.name,
         seatRolesWithAccess: (c.permission_overwrites || [])
           .filter((o) => seatIds.includes(o.id) && (BigInt(o.allow || "0") & 1024n) === 1024n)
@@ -2898,6 +3109,8 @@ export async function runSweep(opts = {}) {
   try {
     const g0 = await dApi("GET", `/guilds/${GUILD}`);
     if (g0 && !g0.__notfound) await enforceVerificationLevel(g0, sum);
+    /* v4.78: the Community settings, on the same read of the server */
+    if (g0 && !g0.__notfound) try { await enforceCommunitySettings(g0, guildChannels, sum); } catch (e) { sum.errors.push({ communitySettings: String(e.message || e) }); }
   } catch (e) { sum.errors.push({ verificationLevel: String(e.message || e) }); }
   /* Signed-up members may post links; the not-signed-up may not. Runs after `roleId`,
      `guildChannels` and `sum` (all declared above), for the temporal-dead-zone reason noted on the
@@ -3307,6 +3520,8 @@ export async function runSweep(opts = {}) {
     for (const n of wanted) if (roleId[n]) map[n] = roleId[n];
     if (Object.keys(map).length) await sbUpsertCfg("discord_role_ids", JSON.stringify(map));
   } catch (e) { sum.errors.push({ roleIdMap: String(e.message || e) }); }
+  /* v4.78: the layout first, so each room's owner below finds it under its new name in its new category */
+  try { await ensureLayout(guildChannels, roleId, sum); } catch (e) { sum.errors.push({ layout: String(e.message || e) }); }
   try { await ensureAnnouncements(guildChannels, roleId, sum); } catch (e) { sum.errors.push({ announcements: String(e.message || e) }); }
   try { await ensureCommunityChannels(guildChannels, teams, roleId, sum); } catch (e) { sum.errors.push({ communityChannels: String(e.message || e) }); }
   /* v4.68: the onboarding setup=community applied, put back when it drifts; a setup that cannot be built fails the run */
@@ -3457,7 +3672,9 @@ export default async () => {
 /* Exposed for tools/departures.test.mjs. The departure tracker is the one part of this file whose
    failure mode is silent and public — a false mass-departure would page the commissioners with a
    fake exodus — so it is tested directly rather than only through the whole sync. */
-export const _internals = { ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
+export const _internals = { ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
+  OPEN_EVERYONE_ALLOW, FEED_READER_ALLOW, FEED_READER_DENY, FEED_POSTER_ALLOW, ensureCommunityChannels, ensureInfoFeed, INFO_FEEDS,
+  ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
   removeDepartedSignups, SIGNUP_REMOVAL_GRACE_HOURS,
   dApi, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
