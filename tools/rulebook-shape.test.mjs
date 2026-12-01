@@ -98,11 +98,13 @@ console.log("\n— the numbers come from the season, not the text");
   const shapeFor = (o) => { CG.SEASON = { ...LIVE, ...o, id: "s" }; return clauseOf(CG.rulebookShapeSync(fresh())); };
   A("six weeks reads six and 54", /six \(6\) game-weeks/.test(shapeFor({ weeks: 6 })) &&
     /for 54 games per club/.test(shapeFor({ weeks: 6 })));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the generated sentence carries the
+     house numeral form, "four (4) nights each", "two (2) games a night" */
   A("four nights reads four, names Saturday, and gives 96",
-    /four nights each \(Wednesday, Thursday, Friday and Saturday\)/.test(shapeFor({ weeks: 8, nights_per_week: 4 })) &&
+    /four \(4\) nights each \(Wednesday, Thursday, Friday and Saturday\)/.test(shapeFor({ weeks: 8, nights_per_week: 4 })) &&
     /for 96 games per club/.test(shapeFor({ weeks: 8, nights_per_week: 4 })));
   A("two slots a night halves the count",
-    /two games a night/.test(shapeFor({ weeks: 8, night_slots: "21:00,21:35" })) &&
+    /with two \(2\) games a night/.test(shapeFor({ weeks: 8, night_slots: "21:00,21:35" })) &&
     /for 48 games per club/.test(shapeFor({ weeks: 8, night_slots: "21:00,21:35" })));
 }
 

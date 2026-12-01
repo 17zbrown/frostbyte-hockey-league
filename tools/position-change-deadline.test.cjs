@@ -169,7 +169,7 @@ console.log("— the rulebook says the same thing");
   A("basic states the deadline is the sign-up cutoff, not a pre-season-relative date",
     /Position changes close at the sign-up cutoff, which is 11:59 PM Eastern Time on the day before the draft\./.test(sec("2.9")) && !/Thursday/.test(sec("2.9")));
   A("...(full format) states the old Tuesday-before-pre-season deadline exactly",
-    /11:59 PM Eastern on the Tuesday before the first pre-season game/.test(secFull("2.9")));
+    /Position changes close at 11:59 PM Eastern Time on the Tuesday before the first pre-season game\./.test(secFull("2.9"))); /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...says filing AND approving both close", /no request may be filed and none may be approved/.test(sec("2.9")));
   A("...but a pending request can still be declined", /already pending may be declined and closed/.test(sec("2.9")));
   A("basic says it follows the published calendar rather than a fixed date",

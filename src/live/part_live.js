@@ -8951,7 +8951,7 @@ CG.suspendUser = function(profileId, name, opts){
       }).join("")+'</div></div>'+
       '<label class="fld" style="margin-top:10px"><span>What happened, in your words <span class="caption">(required if you tick Other)</span></span>'+
         '<textarea id="susReason" rows="2" placeholder="Quote it or say where it was. The member is shown this."></textarea></label>'
-    : '<label class="fld"><span>Reason (the member is shown this)</span><textarea id="susReason" rows="2" placeholder="e.g. Rule 7.4 dangerous contact"></textarea></label>';
+    : '<label class="fld"><span>Reason (the member is shown this)</span><textarea id="susReason" rows="2" placeholder="e.g. Rule 7.3 repeated misconduct in a game"></textarea></label>';
   /* v3.81 (commissioner, 2026-10-02: "allow me to suspend players through the control centers without the need of a
      case to be filed"): every discipline a case can issue, warning and rest of the season included, is issued here
      too. Who may impose what is still decided in _issue_suspension. The community desk's conduct form is unchanged. */

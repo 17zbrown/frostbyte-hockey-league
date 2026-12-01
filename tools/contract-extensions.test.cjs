@@ -174,20 +174,22 @@ console.log("— the rulebook says the same thing");
   A("the changelog head is now v2.48 or later, the season-format switch", rb.changelog.some(function(c){ return c.version === "2.48" && /season format/i.test(c.summary); }) && rb.changelog[0].version >= "2.48");
   /* FULL format: extensions, rights, and multi-season deals still live word for word in Appendix A */
   A("[full] Rule 2.5 describes the extension", /A club re-signs its own player through an extension/.test(secFull("2.5")));
-  A("[full] ...opening with the final season's free agency, for the whole season", /At any point in the final season of the player's deal, from the day that season's free agency opens/.test(secFull("2.5")));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("[full] ...opening with the final season's free agency, for the whole season", /At any point in the final season of the player's contract, from the day that season's free agency opens/.test(secFull("2.5")));
   A("[full] ...defining the cap year as free agency to free agency", /The cap year runs from one free-agency opening to the next/.test(secFull("2.5")));
   A("[full] ...checking a future deal against the future season's space, front office included", /counting every deal already signed for that season and the three front-office seats/.test(secFull("2.5")));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("[full] ...with a hard stop and no exception", /refuses any signing, for the current season or a future season, that would not fit inside the cap it is checked against; there is no exception/.test(secFull("2.5")));
   A("[full] ...and promising the three-season outlook", /cap space for the current season and the three that follow/.test(secFull("2.5")));
-  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("[full] ...as a signed deal for the following season that changes nothing now", /An extension accepted during the final season is a signed deal for the following season, and comes into force with that season's cap year; it does not affect the current season\./.test(secFull("2.5")));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("[full] ...as a signed contract for the following season that changes nothing now", /An extension accepted during the final season is a signed contract for the following season, and comes into force with that season's cap year; it does not affect the current season\./.test(secFull("2.5")));
   A("[full] ...that travels on a trade and dies on a waiver", /A signed extension transfers with the player if they are traded and is voided if they are waived/.test(secFull("2.5")));
   A("[full] ...one at a time", /A player may hold one signed extension at a time/.test(secFull("2.5")));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("[full] Rule 2.2 says either side may open the conversation, any point in the season", /may negotiate only with the club that holds it, at any point in that season, from the day that season's free agency opens until the free-agency period that follows the contract's final season opens\. Either party may initiate negotiations\./.test(secFull("2.2")));
   A("[full] Rule 2.5 P1 no longer says a first deal is 'renegotiated only when it ends'", !/renegotiated only when it ends/.test(secFull("2.5")) && /through the extension window below or through free agency/.test(secFull("2.5")));
-  A("[full] ...and says an expired deal's club alone may re-sign the player until free agency", /Until that free agency opens, only the club that held the deal may re-sign the player/.test(secFull("2.5")));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("[full] ...and says an expired contract's club alone may re-sign the player until free agency", /Until that free agency opens, only the club that held the contract may re-sign the player/.test(secFull("2.5")));
   A("[full] Rule 2.4 carves extensions out of the movement freeze", /except a contract extension under Rule 2\.5, which changes no roster this season/.test(secFull("2.4")));
   A("[full] Chapter 0.2 no longer says 'from scratch'", !/rebuilt from scratch every season/.test(secFull("0.2")) && /the contracts that carry over/.test(secFull("0.2")));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
@@ -195,8 +197,8 @@ console.log("— the rulebook says the same thing");
   A("[full] Rule 2.5 states the post-rollover re-sign takes effect at once", /A player re-signed after the rollover, before that season's free agency opens, is signed for the season now under way/.test(secFull("2.5")));
   A("[full] ...and that the exclusive right survives the rollover until free agency", /the club's exclusive right to re-sign the player survives until the free agency that follows that season opens/.test(secFull("2.5")));
   A("[full] ...without claiming the money 'comes off the books' at a moment the system does not honour", !/comes off the club's books/.test(secFull("2.5")));
-  /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("[full] ...and outside clubs wait for free agency", /No club other than the one that holds the player's current deal may make them any offer until that deal has ended and free agency has opened/.test(secFull("2.5")));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  A("[full] ...and outside clubs wait for free agency", /No club other than the one that holds the player's current contract may make them any offer until that contract has ended and free agency has opened/.test(secFull("2.5")));
   for (const f of ["CGHL-Season1-Owners-Briefing.md", "CGHL-Season1-Owners-Briefing-DISCORD.txt"]) {
     const b = R(f);
     /* v2.48: Season 1 runs the basic format — the current briefing says every deal is one season; the

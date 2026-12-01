@@ -70,7 +70,7 @@ A("last season's spot is not this season's", box.CG.myJersey().wearing === null)
 console.log("— the book");
 const C = (() => { const t = R("src/live/part3_content.js"); return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); })();
 let s21 = null; C.rulebook.chapters.forEach((ch) => (ch.sections || []).forEach((s) => { if (s.id === "2.1") s21 = s; }));
-const rule = (arr) => (arr || []).some((p) => /A player chooses their own number in their league profile, and that number belongs to the player/.test(p) && /no two players on a club's roster, active or training camp, wear the same one/.test(p) && /a renumbering changes the number a player wears for the club but not the number the player has chosen/.test(p)
+const rule = (arr) => (arr || []).some((p) => /A player chooses their own number in their league profile, and that number belongs to the player/.test(p) && /no two \(2\) players on a club's roster, active or training camp, wear the same one/.test(p) /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */ && /a renumbering changes the number a player wears for the club but not the number the player has chosen/.test(p)
   && /on a trade, the number they were wearing; on a contract rollover, the number they wore the season before; and on a reinstatement, the number they wore when they were removed/.test(p)
   && /In a trade the numbers are settled once every player in it has moved/.test(p) && /other than a player on a pre-season loan or one placed on the club as depth under Rule 2\.8/.test(p));
 A("Rule 2.1 states it, in both formats", rule(s21.paragraphs) && rule(s21.full));

@@ -97,8 +97,17 @@ console.log("\n— Rule 7.7");
   A("7.1 points at the limits of 7.2 (v3.51; \"limits\" since the flip)", /suspends within the limits of Rule 7\.2/.test(ch7.sections.find((x) => x.id === "7.1").paragraphs[1]));
   A("7.2 carries one staff ceiling for both departments (v3.51)",
     /from three \(3\) to eighteen \(18\) games/.test(ch7.sections.find((x) => x.id === "7.2").paragraphs[0]));
-  A("7.4's mandatory baseline is three games since v3.51 (the shortest step of the scale)",
-    /baseline sanction for a verified act of dangerous contact is a three \(3\) game suspension/.test(ch7.sections.find((x) => x.id === "7.4").paragraphs[1]));
+  /* v4.80 (commissioner, 2026-12-01: "There is no such thing as dangerous contact in this league as it is a video game and
+     not real."): Rule 7.4 is REPEALED. This check pinned its three-game mandatory baseline (v3.51); it now pins the repeal,
+     and that no baseline, no dangerous-contact ground and no second paragraph remain. */
+  {
+    const s74 = ch7.sections.find((x) => x.id === "7.4"), all7 = JSON.stringify(ch7);
+    A("7.4 is repealed (v4.80): one paragraph, no baseline sanction left, in-game conduct goes to Rule 7.3",
+      !!s74 && s74.title === "Dangerous contact (repealed)" && s74.paragraphs.length === 1 && !s74.full &&
+      s74.paragraphs[0] === "This rule is repealed. Contact between players in a game is part of the game and is not by itself a ground for league discipline. Conduct in a game is governed by Rule 7.3." &&
+      !/baseline/i.test(all7) && !/three \(3\) game suspension/.test(all7) &&
+      !/dangerous/i.test(JSON.stringify(ch7.sections.filter((x) => x.id !== "7.4"))));
+  }
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.39"));
 }
 

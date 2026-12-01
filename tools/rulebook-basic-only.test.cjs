@@ -57,8 +57,12 @@ console.log("\n— six places the book was FALSE, not merely out of format");
 
 console.log("\n— 2.1 states the shape that is actually in force");
 {
-  A("it states the per-group maximums in force (7 F / 5 D / 3 G since v3.64)",
-    /The composition in force is seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders/.test(sec("2.1")));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): Season 1 is over, so the 7 F / 5 D / 3 G
+     composition is stated as Season 1's, and the composition in force is read from the Seasons page and Team HQ */
+  A("it states Season 1's per-group maximums (7 F / 5 D / 3 G since v3.64) and where the composition in force is read",
+    /For Season 1 the composition was seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders, fifteen \(15\) in all, set by the commissioner on September 28, 2026\./.test(sec("2.1")) &&
+    /The size and composition in force appear on the Seasons page and in Team HQ\./.test(sec("2.1")) &&
+    !/The composition in force is seven/.test(sec("2.1")));
   A("...and no longer leads with the full format's per-group quota",
     !/composition by position group/.test(sec("2.1")));
   A("the quota form survives where it belongs, in the shelved twin",
@@ -120,7 +124,7 @@ console.log("\n— the forfeit ruling reached the shelved text too");
   A("...and carries the current one", /Ice time is the test/.test((find("5.2").full || []).join(" ")));
   A("the in-force 5.2 does too", /Ice time is the test/.test(sec("5.2")));
   A("Chapter 0 answers the question a member actually asks",
-    /a forfeit in which no player took the ice counts toward no player's weekly limit of six games on either club \(Rule 5\.2\)\./.test(sec("0.7")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+    /a forfeit in which no player took the ice counts toward no player's weekly limit of six \(6\) games on either club \(Rule 5\.2\)\./.test(sec("0.7")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */ /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 }
 
 console.log("\n— nothing in force names a shelved institution as if it existed");

@@ -181,8 +181,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
      all-staff vote of Rule 2.6; staffing.test.cjs pins it beside 2.6) */
   /* v4.70 (commissioner, 2026-11-30: "do not auto decide any owner applications. Commissioners will manually decide those"): the
      votes are advice and a commissioner decides every owner application */
+  /* v4.80 wording (commissioner, 2026-12-01: the year added to the date) */
   A("S2.2: no owner application is decided before applications close, the staff and commissioners vote as advice, a commissioner decides, the clubs assigned by Saturday, December 5",
-    /^No owner application is decided before applications close\. League staff and the commissioners may vote on an application until it is decided, as advice to the commissioners; a commissioner decides every application \(Rule 2\.6\), and the clubs are assigned in the week that follows the close, by Saturday, December 5\./.test(r.s22.p[1]) && !/Reviewers/i.test(r.s22.p[1]), r.s22.p[1].slice(0, 200));
+    /^No owner application is decided before applications close\. League staff and the commissioners may vote on an application until it is decided, as advice to the commissioners; a commissioner decides every application \(Rule 2\.6\), and the clubs are assigned in the week that follows the close, by Saturday, December 5, 2026\./.test(r.s22.p[1]) && !/Reviewers/i.test(r.s22.p[1]), r.s22.p[1].slice(0, 200));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.5: a request is seen by the club's management, the player and staff until the night's lineup lock, then by everyone; the pool's channel is staff, management and the pool only",
     /Until the night's lineup lock, a request is visible only to the requesting club's management, the player requested and league staff; from the lock it is visible to everyone\./.test(r.s25.p[2]) &&

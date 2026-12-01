@@ -1566,7 +1566,7 @@
     return '<div class="dk-lv-venue" role="radiogroup" aria-labelledby="dkLvVenueL"><p class="dk-a-lbl" id="dkLvVenueL">' + (ext ? "What is this extension for?" : "Where did it happen?") +
       '<span class="t-foot">Required. Conduct in a league space also times the member out in the Discord and bars their sign-ups and applications while it runs (Rule 7.7)</span></p>' +
       '<label class="dk-lv-check"><input type="radio" name="dkLvVenue" value="discord"> In the league Discord or another league space (Rule 7.7)</label>' +
-      '<label class="dk-lv-check"><input type="radio" name="dkLvVenue" value="ice"> On the ice (Rules 7.3 and 7.4)</label></div>';
+      '<label class="dk-lv-check"><input type="radio" name="dkLvVenue" value="ice"> On the ice (Rule 7.3)</label></div>';
   }
   /* the headings follow the choice; pre ({ venue, codes }) fills both in for a correction */
   function wireVenue(el, pre) {

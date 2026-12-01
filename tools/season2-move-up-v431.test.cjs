@@ -88,12 +88,14 @@ const bound = (book, id) => (book.chapters.filter((c) => !c.shelved).flatMap((c)
 Object.keys(books).forEach((f) => {
   const s21 = bound(books[f], "S2.1"), s22 = bound(books[f], "S2.2");
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A(f + ": S2.1 counts from the November 18 to 20 final", /with Season 1's final scheduled for November 18 to 20, 2026: owner applications close Saturday, November 28, 2026 at 11:59 PM; Owners are decided and assigned by Saturday, December 5; registration for the draft closes Friday, December 11 at 11:59 PM; the draft is Saturday, December 12, 2026 at 9:00 PM; and the first game is Wednesday, December 16, 2026\./.test(s21), s21.slice(0, 200));
+  /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): Season 1 is over, so the paragraph no longer
+     counts from its final or promises to republish; the dates and the general rule stay */
+  A(f + ": S2.1 gives the Season 2 dates, no longer counted from the Season 1 final", !/Season 1's final scheduled/.test(s21) && /For Season 2: owner applications close Saturday, November 28, 2026 at 11:59 PM; Owners are decided and assigned by Saturday, December 5; registration for the draft closes Friday, December 11 at 11:59 PM; the draft is Saturday, December 12, 2026 at 9:00 PM; and the first game is Wednesday, December 16, 2026\./.test(s21), s21.slice(0, 200));
   A(f + ": ...Week 1 before Christmas, two holiday weeks skipped, the deadline and the playoffs", /The first game-week is played December 16 to 18\. The weeks of December 21 and December 28 are holiday weeks and are skipped \(Rule 3\.1\), so the remaining five \(5\) game-weeks are played from January 6 to February 5, 2027; the movement deadline is midnight Eastern Time at the end of Friday, January 22, 2027, the close of the fourth \(4th\) game-week \(Rule 2\.4\); and the playoffs are played February 10 to 12, February 17 to 19 and February 24 to 26, 2027 \(Chapter 8\)\./.test(s21));
-  A(f + ": ...the general rule and the republish clause stay", /close at 11:59 PM Eastern on the Saturday of the following week/.test(s21) && /If Season 1's final moves, these dates move by the same rule and are published again\./.test(s21));
+  A(f + ": ...the general rule stays and the out-of-date republish clause is gone", /After a season's final playoff round ends, owner applications for the next season close at 11:59 PM Eastern Time on the Saturday of the following week\./.test(s21) && !/If Season 1's final moves/.test(s21));
   /* v4.70 re-pin (commissioner, 2026-11-30: a commissioner decides every owner application): the date stays, the sentence
      names who decides */
-  A(f + ": S2.2 decides by Saturday, December 5", /the clubs are assigned in the week that follows the close, by Saturday, December 5\./.test(s22));
+  A(f + ": S2.2 decides by Saturday, December 5", /the clubs are assigned in the week that follows the close, by Saturday, December 5, 2026\./.test(s22)); /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   const s2text = books[f].chapters.filter((c) => c.num === "S2").map((c) => JSON.stringify(c)).join(" ");
   const stale = ["December 2 to 4", "Saturday, December 12, 2026 at 11:59 PM", "December 19", "January 9", "January 8", "January 13", "so the draft is"].filter((t) => s2text.indexOf(t) > -1);
   A(f + ": no old Season 2 date is left in Chapter S2", stale.length === 0, stale);

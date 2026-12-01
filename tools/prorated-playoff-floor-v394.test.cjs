@@ -35,7 +35,8 @@ global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook;
 let r83 = ""; for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === "8.3") r83 = s.paragraphs[3];
 /* v4.00: the share now rounds to the nearest game, .4 or less down (tools/floor-rounding-v400.test.cjs) */
-A("Rule 8.3 states the proration and the keep-your-first-date clause", /needs the same share of that figure as the share of that club's regular-season games still to be played when the player was first placed\. The result is rounded to the nearest game/.test(r83) && /keeps the date on which they were first placed/.test(r83));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): "rounded to a whole game", the rounding rule follows in the same sentence */
+A("Rule 8.3 states the proration and the keep-your-first-date clause", /needs the same share of that figure as the share of that club's regular-season games still to be played when the player was first placed\. The result is rounded to a whole game, with a fraction of four tenths or less rounded down and any greater fraction rounded up\./.test(r83) && /keeps the date on which they were first placed/.test(r83));
 const cl = rb.changelog.find((c) => c.version === "3.94");
 A("changelog 3.94 says what changed", !!cl && /prorated/.test(cl.summary));
 A("no em dash in what v3.94 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql) && !/—/.test(r83.slice(r83.indexOf("A player first placed"))));

@@ -26,7 +26,8 @@ A("...and the full scale is published with the round count", /The full scale for
 console.log("— fourteen rounds (full format, shelved)");
 A("Rule 2.8 (full) says fourteen (14) rounds", /over fourteen \(14\) rounds/.test(secFull("2.8")));
 A("...and no longer ten", !/ten \(10\) rounds/.test(secFull("2.8")));
-A("Chapter 0.5 (full) says fourteen", /each of the fourteen rounds/.test(secFull("0.5")));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Chapter 0.5 (full) says fourteen", /each of the fourteen \(14\) rounds/.test(secFull("0.5")));
 A("the pay table (full) is the fourteen-round one, ending at $750,000", /round fourteen \$750,000/.test(secFull("2.8")));
 A("...opening at $4,000,000", /round one \$4,000,000/.test(secFull("2.8")));
 A("...and prices the class at $33,250,000", /\$33,250,000/.test(secFull("2.8")));

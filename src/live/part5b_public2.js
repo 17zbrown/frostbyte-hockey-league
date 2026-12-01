@@ -356,8 +356,9 @@ CG.rulebookShapeSync = function(rb){
   /* v4.15: the sentence is written without dashes, matching the rewritten Rule 3.1 (commissioner, 2026-10-16: "get rid of
      all the AI looking hash marks"). */
   var line = "The CGHL regular season runs " + word(sh.weeks) + " (" + sh.weeks + ") game-weeks of " +
-    word(sh.nights) + (sh.nights === 1 ? " night each (" : " nights each (") + nights + "), with " +
-    word(sh.perNight) + (sh.perNight === 1 ? " game a night, for " : " games a night, for ") + sh.perClub + " games per club.";
+    /* v4.80: nights and games a night carry the house numeral form too, as the stored Rule 3.1 does ("three (3) nights") */
+    word(sh.nights) + " (" + sh.nights + ")" + (sh.nights === 1 ? " night each (" : " nights each (") + nights + "), with " +
+    word(sh.perNight) + " (" + sh.perNight + ")" + (sh.perNight === 1 ? " game a night, for " : " games a night, for ") + sh.perClub + " games per club.";
   /* The clause is delimited by TWO em-dashes and the replacement contains both, so the pattern has
      to consume through the second one. A lazy match to the first dash left the original middle
      clause in place and re-inserted a fresh copy on every render — and because this mutates the

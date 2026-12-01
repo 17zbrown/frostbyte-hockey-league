@@ -69,7 +69,8 @@ A("no surface still requires a skater AND a goaltender", !/CG\.playerById\(lg,\s
   && !/\.skater\)\s*\n\s*&& CG\.playerById\(lg, \(lg\.potw/.test(pubA));
 
 /* ---- rulebook + changelog ---- */
-A("Rule 9.1 states the weekly rule", /a Forward, a Defenseman and a Goaltender of the Week/.test(content) && /at least three games that week, every one of them at that position/.test(content));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the rule names the position group */
+A("Rule 9.1 states the weekly rule (three games, every one in that position group)", /a Forward, a Defenseman and a Goaltender of the Week/.test(content) && /at least three \(3\) games that week, every one of them in that position group/.test(content) && !/every one of them at that position/.test(content));
 A("the 3.87 changelog entry is there", /"version":"3\.87","dateIso":"2026-10-06"/.test(content));
 
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");

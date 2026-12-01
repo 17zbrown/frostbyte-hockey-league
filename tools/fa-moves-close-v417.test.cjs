@@ -116,7 +116,9 @@ A("the Friday trades' reversal is on record", /every trade completed on Friday, 
 A("no lapse sentence, no em dash, no gendered pronoun", !/lapses at the extended deadline/.test(p3) && !/[—–]/.test(p3) && !/\b(he|his|him|she|her)\b/i.test(p3));
 const s22 = [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "S2.2") || { paragraphs: [] };
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Season 2's text says registration opened at Season 1's original deadline", /Registration for Season 2 and owner applications opened at Season 1's original movement deadline, midnight Eastern Time at the end of Friday, October 16, 2026, and remain open \(Rule 2\.4\)\./.test(s22.paragraphs[0] || ""));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): both have since closed, so the sentence no
+   longer says they "remain open"; it points at Rule S2.1 for the closing dates */
+A("Season 2's text says registration opened at Season 1's original deadline", /^Registration for Season 2 and owner applications opened at Season 1's original movement deadline, midnight Eastern Time at the end of Friday, October 16, 2026 \(Rule 2\.4\); Rule S2\.1 sets the date on which each closes\./.test(s22.paragraphs[0] || "") && !/remain open/.test(s22.paragraphs[0] || ""));
 {
   const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForFormat = function");
   const K = {}; new Function("CG", pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)))(K);

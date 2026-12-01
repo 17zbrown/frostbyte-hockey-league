@@ -42,9 +42,11 @@ A("Chapter 0 is titled How the season works", rb.chapters[0].title === "How the 
 A("chapter titles use 'and', not '&'", !titles.some((t) => /&/.test(t)), titles.filter((t) => /&/.test(t)).join(" | "));
 A("Chapter 0 step headings use a colon", rb.chapters[0].sections.some((s) => s.title === "Step one: the off-season"));
 const all = chap.join("\n");
-A("binding figures survive: the regular-season shape", /six \(6\) game-weeks, three nights a week, three games a night, fifty-four \(54\) games per club/.test(all));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("binding figures survive: the regular-season shape", /six \(6\) game-weeks, three \(3\) nights a week, three \(3\) games a night, fifty-four \(54\) games per club/.test(all));
 /* v4.24 (commissioner, 2026-10-20): "Yes say 'the day before the draft.'" The cutoff's day changed on purpose. */
-A("...the draft-eligibility cutoff", /11:59 PM Eastern on the day before the draft/.test(all));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("...the draft-eligibility cutoff", /11:59 PM Eastern Time on the day before the draft/.test(all) && !/11:59 PM Eastern on the day before the draft/.test(all));
 A("...the training-camp limit", /up to ten \(10\) training-camp players/.test(all));
 /* v4.52 (commissioner, 2026-11-17): the floor became six games on purpose (it was thirty percent of the schedule) */
 A("...the playoff floor", /the playoff eligibility floor\) is six \(6\)/.test(all) && !/thirty percent \(30%\) of the season's regular-season schedule/.test(all));

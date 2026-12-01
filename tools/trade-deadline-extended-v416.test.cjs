@@ -105,7 +105,8 @@ const p3 = sec.paragraphs[3] || "";
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 2.4 records the Season 1 extension to 11:59 PM ET Sunday, October 18, 2026", /extended the movement deadline for Season 1 to 11:59 PM Eastern Time on Sunday, October 18, 2026, for trades and the trade block only\./.test(p3));
 A("...that placement was not extended and closed at the original deadline", /Automatic placement was not extended: it closed at the original deadline, midnight Eastern Time at the end of Friday, October 16, 2026, and the league office places no newly registered player for Season 1 after that moment\./.test(p3));
-A("...and that Season 2 registration and owner applications remain open", /Registration and owner applications for Season 2 opened at the original deadline and remain open \(Rule 1\.1\)\./.test(p3));
+/* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): both have since closed, so "and remain open" is gone */
+A("...and that Season 2 registration and owner applications opened at the original deadline (no longer \"remain open\")", /Registration and owner applications for Season 2 opened at the original deadline \(Rule 1\.1\)\./.test(p3) && !/remain open/.test(p3));
 A("...with no em dash or gendered pronoun", !/[—–]/.test(p3) && !/\b(he|his|him|she|her)\b/i.test(p3));
 const e = rb.changelog.find((c) => c.version === "4.16") || {};   /* by version: a later release takes changelog[0] */
 A("the changelog has its 4.16 entry, right after 4.15", e.version === "4.16" && (rb.changelog[rb.changelog.indexOf(e) + 1] || {}).version === "4.15");
