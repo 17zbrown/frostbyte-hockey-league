@@ -85,7 +85,21 @@ const ignored = P.git(["check-ignore", "--no-index"].concat(mustIgnore)).split("
 A("git ignores every private path, the assets link included", mustIgnore.every((p) => ignored.includes(p)), mustIgnore.filter((p) => !ignored.includes(p)));
 
 const lines = P.addedLines({ history: true });
-A("the added lines were read (the swap adds src/s2)", lines.some((l) => l.file.startsWith("src/s2/")), lines.length);
+/* v4.87 (review of v4.84, item B9): this check was "the added lines were read (the swap adds src/s2)". Its premise held
+   only while the swap was unpushed: on any clean checkout since, nothing under src/s2 is added, so it failed, and npm
+   test's "|| exit 1" then skipped every test file after this one. What it guarded still matters: the scan below must
+   never pass because the reader read nothing. So git counts the added lines itself (numstat, with the same merge base
+   and the same rename handling as addedLines) and the reader must have seen exactly that many, plus every untracked
+   file. On a clean checkout both counts are zero, which is a true pass: this checkout adds nothing to scan. The scan
+   itself is unchanged and as strict. */
+const sumAdded = (out) => out.split("\n").reduce((s, r) => { const a = r.split("\t")[0]; return s + (/^\d+$/.test(a) ? Number(a) : 0); }, 0);
+const fork = P.git(["merge-base", P.BASE, "HEAD"]).trim();
+const want = { tree: sumAdded(P.git(["diff", "--numstat", "--no-color", "--no-ext-diff", fork])),
+  hist: sumAdded(P.git(["log", "--numstat", "--no-color", "--no-ext-diff", "--format=", P.BASE + "..HEAD"])) };
+const got = { tree: lines.filter((l) => !l.untracked && !l.commit).length, hist: lines.filter((l) => l.commit).length };
+const untrackedFiles = untracked.filter((f) => fs.lstatSync(path.join(P.REPO, f)).isFile());
+A("the reader saw every line git counts as added here (working tree, unpushed commits) and every untracked file",
+  got.tree === want.tree && got.hist === want.hist && untrackedFiles.every((f) => lines.some((l) => l.untracked && l.file === f)), { got, want, untracked: untrackedFiles.length });
 const hits = [];
 for (const l of lines) for (const kind of textFindings(l.text)) hits.push(kind + " at " + l.file + ":" + l.line + (l.commit ? " (commit " + l.commit.slice(0, 7) + ")" : ""));
 A("no snowflake, webhook URL, Supabase secret key or non-anon JWT in anything this checkout adds", hits.length === 0, hits.slice(0, 40));
