@@ -55,7 +55,9 @@ console.log("\n— the copy tells a moderator the actual rules");
 {
   A("the ceiling is stated", /10 games or 30 days/.test(desks));
   A("the reason requirement is stated, with why", /has 48 hours to appeal \(Rule 7\.6\)/.test(desks));
-  A("...and that the member is told both ways", /on the site and by direct message/.test(desks));
+  /* v4.84 (commissioner, 2026-12-01: "do not send DMs about suspensions. It should be a notification via the site."): the
+     member is told on the site only, never by direct message */
+  A("...and that the member is told on the site, not by direct message", /by a notification on the site/.test(desks) && !/by direct message/.test(desks));
   A("escalation is still named", /leave the case open and hand it up/.test(desks));
   A("the old 'suspensions belong to officiating' note is gone",
     !/Suspensions belong to the officiating department/.test(desks));
@@ -105,8 +107,9 @@ console.log("\n— the rulebook");
   A("...and the heavier sanctions go to a vote of staff and commissioners",
     /shall be decided by a vote of the league staff and the commissioners/.test(s7["7.2"][0]) && /is imposed only by a commissioner\./.test(s7["7.2"][0]));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  /* v4.84 (commissioner, 2026-12-01): by a notification on the league's website, no direct message */
   A("7.2 says the member is told when it is imposed (now paragraph 6)",
-    /A member is notified of a sanction at the moment it is imposed, on the site and, where the member has linked their Discord account, by direct message/.test(s7["7.2"][5]));
+    /A member is notified of a sanction at the moment it is imposed, by a notification on the league's website;/.test(s7["7.2"][5]) && !/direct message/.test(s7["7.2"][5]));
   A("...and that the appeal clock runs from that notice",
     /The appeal window of Rule 7\.6 runs from that notice/.test(s7["7.2"][5]));
   A("7.6 still gives 48 hours", /forty-eight \(48\) hours/.test(s7["7.6"][0]));
