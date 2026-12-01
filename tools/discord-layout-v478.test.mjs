@@ -284,10 +284,20 @@ console.log("\n— v4.81: diag=guild shows who may post in each room (a Server G
   A("a room with no overwrite of its own follows @everyone's own permission (open)", row("general-chat").everyoneCanPost === true && row("general-chat").postAllowedTo.length === 0);
   A("a room hidden from @everyone is not open for posting", row("canucks").everyoneCanPost === false);
   A("roles say which are Administrators (they post anywhere whatever the room says)", d.roles.find((r) => r.name === "Commissioner").admin === true && d.roles.find((r) => r.name === "Staff").admin === false);
+  /* v4.82: every overwrite by name with its bits named, so two rooms that read the same on posting can still be told apart */
+  const ann = row("announcements").overwrites;
+  A("v4.82: each overwrite is listed by who it is for, with its allowed and denied bits by name",
+    JSON.stringify(ann[0]) === JSON.stringify({ who: "@everyone", allow: ["VIEW_CHANNEL", "READ_MESSAGE_HISTORY"], deny: ["SEND_MESSAGES"] })
+    && JSON.stringify(ann[1]) === JSON.stringify({ who: "Commissioner", allow: ["VIEW_CHANNEL", "SEND_MESSAGES"], deny: [] })
+    && ann[2].who === "(member)", JSON.stringify(ann));
+  A("...a bit with no name is shown by number, never dropped", JSON.stringify(I.PERM_NAMES_OF(String((1n << 60n) | 1024n))) === JSON.stringify(["VIEW_CHANNEL", "bit 60"]));
+  A("...and a room with none lists none", Array.isArray(row("general-chat").overwrites) && row("general-chat").overwrites.length === 0);
   A("...and it still only reads", calls.every((c) => c.m === "GET"));
   const c481 = { CG: {} }; vm.createContext(c481); vm.runInContext(R("src/live/part3_content.js"), c481);
   const e481 = c481.CG.CONTENT.rulebook.changelog.find((x) => x.version === "4.81") || {};
   A("the changelog has its 4.81 entry, with no dashes", e481.dateIso === "2026-12-01" && Array.isArray(e481.items) && !DASH.test(JSON.stringify(e481)));
+  const e482 = c481.CG.CONTENT.rulebook.changelog.find((x) => x.version === "4.82") || {};
+  A("the changelog has its 4.82 entry, with no dashes", e482.dateIso === "2026-12-01" && Array.isArray(e482.items) && !DASH.test(JSON.stringify(e482)));
 }
 
 console.log("\n— the greeting: one definition, short only while the Server Guide is live");

@@ -2431,6 +2431,24 @@ const DISCORD_EPOCH = 1420070400000n;
 const snowflakeAt = (ms, n) => String(((BigInt(ms) - DISCORD_EPOCH) << 22n) + BigInt(n || 0));
 const snowflakeMs = (id) => Number((BigInt(id) >> 22n) + DISCORD_EPOCH);
 
+/* v4.82: Discord's permission bits by name, for reading an overwrite (diag=guild); a bit this list does not name is
+   shown as "bit N", never dropped */
+const PERM_BIT_NAMES = { 0: "CREATE_INSTANT_INVITE", 1: "KICK_MEMBERS", 2: "BAN_MEMBERS", 3: "ADMINISTRATOR", 4: "MANAGE_CHANNELS",
+  5: "MANAGE_GUILD", 6: "ADD_REACTIONS", 7: "VIEW_AUDIT_LOG", 8: "PRIORITY_SPEAKER", 9: "STREAM", 10: "VIEW_CHANNEL", 11: "SEND_MESSAGES",
+  12: "SEND_TTS_MESSAGES", 13: "MANAGE_MESSAGES", 14: "EMBED_LINKS", 15: "ATTACH_FILES", 16: "READ_MESSAGE_HISTORY", 17: "MENTION_EVERYONE",
+  18: "USE_EXTERNAL_EMOJIS", 19: "VIEW_GUILD_INSIGHTS", 20: "CONNECT", 21: "SPEAK", 22: "MUTE_MEMBERS", 23: "DEAFEN_MEMBERS",
+  24: "MOVE_MEMBERS", 25: "USE_VAD", 26: "CHANGE_NICKNAME", 27: "MANAGE_NICKNAMES", 28: "MANAGE_ROLES", 29: "MANAGE_WEBHOOKS",
+  30: "MANAGE_GUILD_EXPRESSIONS", 31: "USE_APPLICATION_COMMANDS", 32: "REQUEST_TO_SPEAK", 33: "MANAGE_EVENTS", 34: "MANAGE_THREADS",
+  35: "CREATE_PUBLIC_THREADS", 36: "CREATE_PRIVATE_THREADS", 37: "USE_EXTERNAL_STICKERS", 38: "SEND_MESSAGES_IN_THREADS",
+  39: "USE_EMBEDDED_ACTIVITIES", 40: "MODERATE_MEMBERS", 41: "VIEW_CREATOR_MONETIZATION_ANALYTICS", 42: "USE_SOUNDBOARD",
+  43: "CREATE_GUILD_EXPRESSIONS", 44: "CREATE_EVENTS", 45: "USE_EXTERNAL_SOUNDS", 46: "SEND_VOICE_MESSAGES", 49: "SEND_POLLS",
+  50: "USE_EXTERNAL_APPS", 51: "PIN_MESSAGES", 52: "BYPASS_SLOWMODE" };
+function PERM_NAMES_OF(bits) {
+  const v = BigInt(bits || "0"), out = [];
+  for (let i = 0n; i < 64n; i++) if ((v >> i) & 1n) out.push(PERM_BIT_NAMES[Number(i)] || `bit ${i}`);
+  return out;
+}
+
 /* @everyone's bits in one channel: the base @everyone role, then the channel's own @everyone overwrite (a channel
    synced to its category carries the category's overwrites, so the channel alone is enough) */
 function everyoneMay(ch, base, bits) {
@@ -2829,6 +2847,13 @@ export const ops = {
        grants SEND (a role by name, a single member as "(member)"); admin marks roles that post anywhere regardless. */
     const roleName = Object.fromEntries(roles.map((r) => [r.id, r.name]));
     const everyoneBase = (roles.find((r) => r.id === GUILD) || {}).permissions || "0";
+    /* v4.82 (same request): every overwrite on every room, by name, with its bits named. The posting check alone could not
+       say why Discord offers #welcome and #news as Server Guide resource pages but not #rules, #website, #announcements or
+       #season, though all six read the same on posting; the difference is elsewhere in their overwrites. */
+    const owList = (c) => (c.permission_overwrites || []).map((o) => ({
+      who: o.id === GUILD ? "@everyone" : o.type === 1 ? "(member)" : roleName[o.id] || "(role)",
+      allow: PERM_NAMES_OF(o.allow), deny: PERM_NAMES_OF(o.deny),
+    }));
     const priv = (c) => {
       const ev = (c.permission_overwrites || []).find((o) => o.id === GUILD);
       return !!ev && (BigInt(ev.deny || "0") & 1024n) === 1024n;
@@ -2852,6 +2877,7 @@ export const ops = {
         everyoneCanPost: everyoneMay(c, everyoneBase, 1024n | 2048n),   /* posting needs both: a hidden room is not open */
         postAllowedTo: (c.permission_overwrites || []).filter((o) => o.id !== GUILD && (BigInt(o.allow || "0") & 2048n) === 2048n)
           .map((o) => (o.type === 1 ? "(member)" : roleName[o.id] || "(role)")),
+        overwrites: owList(c),
         /* v4.68: when the channel last saw a message (a forum: its newest post), from the id Discord already sends, so
            a layout audit reads every channel's activity in this one call (commissioner, 2026-11-28: "reduce unused
            channels") instead of one channel read per channel */
@@ -3683,7 +3709,7 @@ export default async () => {
 /* Exposed for tools/departures.test.mjs. The departure tracker is the one part of this file whose
    failure mode is silent and public — a false mass-departure would page the commissioners with a
    fake exodus — so it is tested directly rather than only through the whole sync. */
-export const _internals = { ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
+export const _internals = { PERM_NAMES_OF, ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
   OPEN_EVERYONE_ALLOW, FEED_READER_ALLOW, FEED_READER_DENY, FEED_POSTER_ALLOW, ensureCommunityChannels, ensureInfoFeed, INFO_FEEDS,
   ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
