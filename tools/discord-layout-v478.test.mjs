@@ -32,7 +32,7 @@ const DASH = /[—–]| - /;
 /* ---- today's server, as diag=guild read it on 2026-12-01 (names, categories, kinds; ids made up) ---- */
 const G = "guild1", VIEW = 1024n, SEND = 2048n;
 const hidden = [{ id: G, type: 0, allow: "0", deny: "1024" }];
-let seq, chans, calls, hooks, cfg, guild;
+let seq, chans, calls, hooks, cfg, guild, guideResp;
 const cat = (name, position) => ({ id: "cat-" + name.toLowerCase().replace(/ /g, "-"), name, type: 4, position, permission_overwrites: [] });
 const ch = (name, type, parent, extra) => ({ id: "c" + (seq++), name, type, parent_id: parent, position: seq, permission_overwrites: [], ...(extra || {}) });
 function today() {
@@ -78,6 +78,11 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   const path = u.replace("https://discord.com/api/v10", "");
   let mm;
+  if (path === `/guilds/${G}/new-member-welcome`) {
+    if (guideResp === 404) return J({ message: "Unknown Guild Home Settings" }, 404);
+    if (guideResp === 403) return J({ message: "Missing Access" }, 403);
+    return J(guideResp || { enabled: false });
+  }
   if ((mm = path.match(/^\/webhooks\/(\w+)$/))) {
     const h = hooks[mm[1]];
     if (!h) return J({ message: "Unknown Webhook" }, 404);
@@ -351,6 +356,37 @@ console.log("\n— the rulebook, as rendered, and the changelog");
   A("...naming Rule 1.3, the onboarding question and the drop-in name", /1\.3/.test(j) && /onboarding/i.test(j) && /drop-in/i.test(j));
   A("...with no dashes and no gendered pronouns", !DASH.test(j) && !/\b(he|his|him|she|her)\b/i.test(j));
   A("...and nothing about the dormant abandonment work", !/abandon/i.test(j));
+}
+
+console.log("\n— v4.83: the #welcome greeting follows the Server Guide");
+{
+  /* commissioner, 2026-12-01: "I think its on now. Double check for me and fix any of my mistakes" (the guide read as off) */
+  const W = require(REPO + "shared/welcome-text.cjs");
+  reset(); guideResp = { enabled: true };
+  let sum = { errors: [] };
+  await I.keepWelcomeGuideSwitch(sum);
+  A("the guide switched on turns the short greeting on, and says so", cfg[W.WELCOME_GUIDE_KEY] === "on" && sum.welcomeGuide === "on");
+  calls = []; sum = { errors: [] };
+  await I.keepWelcomeGuideSwitch(sum);
+  A("in step: no write on the next sweep", !calls.some((c) => c.m === "POST" && c.u.includes("app_config")) && !("welcomeGuide" in sum));
+  guideResp = { enabled: false };
+  await I.keepWelcomeGuideSwitch({ errors: [] });
+  A("the guide switched off brings the longer greeting back", cfg[W.WELCOME_GUIDE_KEY] === "off");
+  reset(); cfg[W.WELCOME_GUIDE_KEY] = "on"; guideResp = 404;
+  await I.keepWelcomeGuideSwitch({ errors: [] });
+  A("a guide never saved (Discord answers 404) is off", cfg[W.WELCOME_GUIDE_KEY] === "off");
+  reset(); cfg[W.WELCOME_GUIDE_KEY] = "on"; guideResp = 403;
+  let msg = "";
+  try { await I.keepWelcomeGuideSwitch({ errors: [] }); } catch (e) { msg = String(e.message); }
+  A("a read that fails leaves the switch as it is and fails the run, never a guess", cfg[W.WELCOME_GUIDE_KEY] === "on" && /403/.test(msg), msg);
+  const src = R("jobs/discord-sync.js");
+  A("the sweep runs it after onboarding, caught into the run's errors",
+    /await ensureOnboarding\(guildChannels, guildRoles, sum\);[^\n]*\n[^\n]*\n\s*try \{ await keepWelcomeGuideSwitch\(sum\); \} catch \(e\) \{ sum\.errors\.push\(\{ welcomeGuide:/.test(src));
+  A("both greeting lanes read that same switch", ["jobs/discord-welcome.js", "bot/handlers.mjs"].every((f) => /guideOn\(await cfgGet\(WELCOME_GUIDE_KEY\)\)/.test(R(f))));
+  guideResp = undefined;
+  const c483 = { CG: {} }; vm.createContext(c483); vm.runInContext(R("src/live/part3_content.js"), c483);
+  const e483 = c483.CG.CONTENT.rulebook.changelog.find((x) => x.version === "4.83") || {};
+  A("the changelog has its 4.83 entry, with no dashes", e483.dateIso === "2026-12-01" && Array.isArray(e483.items) && /greeting/i.test(JSON.stringify(e483)) && !DASH.test(JSON.stringify(e483)));
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

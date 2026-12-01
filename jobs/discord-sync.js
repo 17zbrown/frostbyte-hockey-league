@@ -32,6 +32,7 @@ import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
 import { CATEGORY_LAYOUT, RETIRED_CATEGORIES, CHANNEL_LAYOUT, COMMUNITY_SETTINGS, HOOK_MOVES, DROP_IN_CHANNEL } from "../shared/discord-layout.cjs";
+import { WELCOME_GUIDE_KEY } from "../shared/welcome-text.cjs";
 /* This file's folder, for the role-icon fallback below. v4.06: guarded, because on Supabase the module URL
    need not be a file: URL, and a throw here would stop the whole sweep from loading over one icon. */
 const HERE = (() => { try { return path.dirname(fileURLToPath(import.meta.url)); } catch (e) { return ""; } })();
@@ -1043,6 +1044,24 @@ async function ensureLayout(guildChannels, roleId, sum) {
     }
   } catch (e) { sum.errors.push({ layoutHooks: String(e.message || e) }); }
   return cats;
+}
+
+/* v4.83: the short #welcome greeting points new members to the Server Guide, so it is used exactly while the guide is
+   switched on. Commissioner, 2026-12-01, on the greeting: "reduce the text in the welcome channel now that we are adding
+   the community onboarding"; and, with the guide set up by hand: "Double check for me and fix any of my mistakes". Bots
+   can read the guide (never write it), so every sweep reads whether it is on and keeps app_config.discord_welcome_guide
+   ("on" or "off") in step: the gateway bot and the backstop sweep read that switch for every greeting. A guide never saved
+   answers 404, which is off. A read that fails leaves the switch as it is and fails the run, never a guess; a write is
+   read back. */
+async function keepWelcomeGuideSwitch(sum) {
+  const g = await dApi("GET", `/guilds/${GUILD}/new-member-welcome`);
+  const want = g && !g.__notfound && g.enabled === true ? "on" : "off";
+  const cur = (await sbCfgMany([WELCOME_GUIDE_KEY]))[WELCOME_GUIDE_KEY];
+  if (cur === want) return;
+  await sbUpsertCfg(WELCOME_GUIDE_KEY, want);
+  const back = (await sbCfgMany([WELCOME_GUIDE_KEY]))[WELCOME_GUIDE_KEY];
+  if (back !== want) throw new Error(`the Server Guide is ${want === "on" ? "on" : "off"}, but ${WELCOME_GUIDE_KEY} did not save as "${want}"`);
+  sum.welcomeGuide = want;
 }
 
 /* Discord's Community settings, kept like the verification level: the rules channel, where Discord's own notices to
@@ -2793,9 +2812,15 @@ export const ops = {
     } catch (e) { out.welcomeScreenError = String(e.message || e); }
     try {
       const g = await dApi("GET", `/guilds/${GUILD}/new-member-welcome`);
-      const line = (a) => `${a.title} (${nameOf[a.channel_id] || a.channel_id})`;
+      /* v4.83 (commissioner, 2026-12-01: "Double check for me and fix any of my mistakes"): every to-do and resource in
+         full (bots may read the Server Guide, never write it, so the office is told what to change): its words, its room,
+         whether a to-do asks the member to post (TALK) or only to look (VIEW), and its emoji */
+      const emo = (e) => (e && (e.name || e.id)) || null;
+      const item = (a) => ({ title: a.title, description: a.description || null, channel: nameOf[a.channel_id] || a.channel_id,
+        action: a.action_type === 1 ? "TALK" : a.action_type === 0 ? "VIEW" : a.action_type == null ? null : String(a.action_type), emoji: emo(a.emoji) });
       out.serverGuide = g && !g.__notfound ? { enabled: g.enabled, message: g.welcome_message && g.welcome_message.message,
-        todos: (g.new_member_actions || []).map(line), resources: (g.resource_channels || []).map(line) } : null;
+        authors: (g.welcome_message && g.welcome_message.author_ids) || [],
+        todos: (g.new_member_actions || []).map(item), resources: (g.resource_channels || []).map(item) } : null;
     } catch (e) { out.serverGuideError = String(e.message || e); }
     /* audit log types: 166 onboarding created, 167 onboarding updated, 163 and 164 question created and updated,
        191 Server Guide updated. Discord keeps 45 days. */
@@ -3563,6 +3588,8 @@ export async function runSweep(opts = {}) {
   try { await ensureCommunityChannels(guildChannels, teams, roleId, sum); } catch (e) { sum.errors.push({ communityChannels: String(e.message || e) }); }
   /* v4.68: the onboarding setup=community applied, put back when it drifts; a setup that cannot be built fails the run */
   try { await ensureOnboarding(guildChannels, guildRoles, sum); } catch (e) { sum.errors.push({ onboarding: String(e.message || e) }); }
+  /* v4.83: the #welcome greeting follows the Server Guide (shared/welcome-text.cjs) */
+  try { await keepWelcomeGuideSwitch(sum); } catch (e) { sum.errors.push({ welcomeGuide: String(e.message || e) }); }
   /* after the Team Rooms category is in place: give any club still missing a role or room one
      (a club created by an approved owner application arrives with neither) */
   try { await ensureClubRooms(guildChannels, guildRoles, teams, roleId, sum); } catch (e) { sum.errors.push({ clubRooms: String(e.message || e) }); }
@@ -3709,7 +3736,7 @@ export default async () => {
 /* Exposed for tools/departures.test.mjs. The departure tracker is the one part of this file whose
    failure mode is silent and public — a false mass-departure would page the commissioners with a
    fake exodus — so it is tested directly rather than only through the whole sync. */
-export const _internals = { PERM_NAMES_OF, ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
+export const _internals = { keepWelcomeGuideSwitch, PERM_NAMES_OF, ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
   OPEN_EVERYONE_ALLOW, FEED_READER_ALLOW, FEED_READER_DENY, FEED_POSTER_ALLOW, ensureCommunityChannels, ensureInfoFeed, INFO_FEEDS,
   ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,

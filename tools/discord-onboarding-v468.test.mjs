@@ -81,7 +81,10 @@ globalThis.fetch = async (url, opts = {}) => {
     if (m === "PATCH") { welcomeSaved = body; return J({ description: body.description, welcome_channels: body.welcome_channels }); }
     return J({ description: "old", welcome_channels: [] });
   }
-  if (path === `/guilds/${G}/new-member-welcome`) return J({ guild_id: G, enabled: false, welcome_message: { author_ids: [], message: "" }, new_member_actions: [], resource_channels: [] });
+  /* v4.83: a guide with one to-do and one resource, so the full read can be checked */
+  if (path === `/guilds/${G}/new-member-welcome`) return J({ guild_id: G, enabled: false, welcome_message: { author_ids: ["u9"], message: "Hi" },
+    new_member_actions: [{ channel_id: chans.find((c) => c.name === "general-chat").id, action_type: 1, title: "Say hi", description: "Post once", emoji: { id: null, name: "👋" } }],
+    resource_channels: [{ channel_id: chans.find((c) => c.name === "rules").id, title: "Rulebook", description: "The rules", emoji: null }] });
   if (path.startsWith(`/guilds/${G}/audit-logs`)) return J({ audit_log_entries: [], users: [] });
   if (path.startsWith(`/guilds/${G}/members`)) {
     return J([{ user: { id: "u1", username: "a" }, roles: ["role-canucks"], flags: 2, joined_at: "2026-09-01T00:00:00Z" },
@@ -273,6 +276,12 @@ console.log("\n— diag=onboarding: read-only, and it counts who went through on
   A("it makes no write of any kind", calls.every((c) => c.m === "GET"), calls.filter((c) => c.m !== "GET").map((c) => c.m + " " + c.u).join(" | "));
   A("it shows the plan's changes and the posting count", d.plan && d.plan.changes.includes("enabled") && d.plan.sendable.length === 6, JSON.stringify(d.plan));
   A("it reads the Server Guide (bots may read it, never write it)", d.serverGuide && d.serverGuide.enabled === false);
+  /* v4.83 (commissioner, 2026-12-01: "Double check for me and fix any of my mistakes"): every to-do and resource in full */
+  A("v4.83: each to-do in full: words, room, whether it asks the member to post, emoji",
+    JSON.stringify(d.serverGuide.todos[0]) === JSON.stringify({ title: "Say hi", description: "Post once", channel: "general-chat", action: "TALK", emoji: "👋" }), JSON.stringify(d.serverGuide.todos));
+  A("...each resource in full, and who the welcome message is from",
+    JSON.stringify(d.serverGuide.resources[0]) === JSON.stringify({ title: "Rulebook", description: "The rules", channel: "rules", action: null, emoji: null })
+    && JSON.stringify(d.serverGuide.authors) === JSON.stringify(["u9"]), JSON.stringify(d.serverGuide.resources));
   A("it counts members who finished onboarding and names the club members among them",
     d.members.total === 3 && d.members.completedOnboarding === 2 && d.members.clubMembersWhoCompleted.length === 1 && d.members.clubMembersWhoCompleted[0].clubs[0] === "Canucks", JSON.stringify(d.members));
   /* a message id built from a known time, never a literal snowflake (tools/s2-privacy.test.cjs refuses those) */
