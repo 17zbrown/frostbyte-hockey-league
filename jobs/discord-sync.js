@@ -2822,6 +2822,13 @@ export const ops = {
     const TYPE = { 0: "text", 2: "voice", 4: "category", 5: "announcement", 13: "stage", 15: "forum" };
     const catName = Object.fromEntries(chans.filter((c) => c.type === 4).map((c) => [c.id, c.name]));
     const catChan = (id) => { const c = id && chans.find((x) => x.id === id); return c ? `#${c.name}` : (id ? `(gone: ${id})` : null); };
+    /* v4.81 (commissioner, 2026-12-01: "The announcements channel should be read only so I can add it to the resource
+       pages"): who may post in each room, read from the same overwrites Discord does, so a read-only room (a Server Guide
+       resource page must be one) is checked from here instead of guessed. everyoneCanPost is @everyone's own VIEW and SEND
+       after the room's @everyone overwrite (everyoneMay, the onboarding floor's test); postAllowedTo names every overwrite that
+       grants SEND (a role by name, a single member as "(member)"); admin marks roles that post anywhere regardless. */
+    const roleName = Object.fromEntries(roles.map((r) => [r.id, r.name]));
+    const everyoneBase = (roles.find((r) => r.id === GUILD) || {}).permissions || "0";
     const priv = (c) => {
       const ev = (c.permission_overwrites || []).find((o) => o.id === GUILD);
       return !!ev && (BigInt(ev.deny || "0") & 1024n) === 1024n;
@@ -2829,7 +2836,8 @@ export const ops = {
     return {
       roles: roles.filter((r) => r.name !== "@everyone")
         .sort((a, b) => b.position - a.position)
-        .map((r) => ({ name: r.name, color: r.color, hoisted: r.hoist, mentionable: r.mentionable, managed: r.managed })),
+        .map((r) => ({ name: r.name, color: r.color, hoisted: r.hoist, mentionable: r.mentionable, managed: r.managed,
+          admin: (BigInt(r.permissions || "0") & 8n) === 8n })),
       /* v4.78: ids too (a removal through discord_reap needs them, and they are not secret), and where Discord's
          Community settings point */
       community: guild && !guild.__notfound ? {
@@ -2841,6 +2849,9 @@ export const ops = {
       channels: chans.filter((c) => c.type !== 4).sort((a, b) => a.position - b.position).map((c) => ({
         id: c.id, name: c.name, type: TYPE[c.type] || c.type, category: catName[c.parent_id] || null,
         private: priv(c), topic: c.topic || null, nsfw: !!c.nsfw, slowmode: c.rate_limit_per_user || 0,
+        everyoneCanPost: everyoneMay(c, everyoneBase, 1024n | 2048n),   /* posting needs both: a hidden room is not open */
+        postAllowedTo: (c.permission_overwrites || []).filter((o) => o.id !== GUILD && (BigInt(o.allow || "0") & 2048n) === 2048n)
+          .map((o) => (o.type === 1 ? "(member)" : roleName[o.id] || "(role)")),
         /* v4.68: when the channel last saw a message (a forum: its newest post), from the id Discord already sends, so
            a layout audit reads every channel's activity in this one call (commissioner, 2026-11-28: "reduce unused
            channels") instead of one channel read per channel */

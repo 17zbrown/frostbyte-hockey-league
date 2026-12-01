@@ -85,7 +85,8 @@ globalThis.fetch = async (url, opts = {}) => {
     return J({ ...h });
   }
   if (path === `/guilds/${G}/channels` && m === "GET") return J(chans);
-  if (path === `/guilds/${G}/roles` && m === "GET") return J([{ id: G, name: "@everyone", position: 0, permissions: "0" }]);
+  if (path === `/guilds/${G}/roles` && m === "GET") return J([{ id: G, name: "@everyone", position: 0, permissions: String(1024 | 2048 | 65536) },
+    { id: "r-comm", name: "Commissioner", position: 9, permissions: "8" }, { id: "r-staff", name: "Staff", position: 8, permissions: "0" }]);
   if (path === `/guilds/${G}` && m === "GET") return J({ ...guild });
   /* Discord answers with the new channel; the sweep itself adds it to its list (the stub must not, or it is listed twice) */
   if (path === `/guilds/${G}/channels` && m === "POST") return J({ id: "new" + (seq++), position: 999, permission_overwrites: [], ...body });
@@ -265,6 +266,28 @@ console.log("\n— diag=guild gives ids and where the Community settings point (
   A("...and it only reads", calls.every((c) => c.m === "GET"));
   A("channels and categories carry their ids", d.channels.every((c) => c.id) && d.categories.every((c) => c.id && c.name));
   A("the Community settings by name, a dangling id said so", d.community.rules === "#rules" && d.community.updates === "(gone: gone1)");
+}
+
+console.log("\n— v4.81: diag=guild shows who may post in each room (a Server Guide resource page must be read-only)");
+{
+  /* commissioner, 2026-12-01: "The announcements channel should be read only so I can add it to the resource pages" */
+  reset();
+  Object.assign(chans.find((c) => c.name === "announcements"), { permission_overwrites: [
+    { id: G, type: 0, allow: String(1024 | 65536), deny: String(2048) }, { id: "r-comm", type: 0, allow: String(2048 | 1024), deny: "0" },
+    { id: "u-7", type: 1, allow: String(2048), deny: "0" }] });
+  calls = [];
+  const d = await mod.ops.diagGuild();
+  const row = (n) => d.channels.find((c) => c.name === n);
+  A("a room whose @everyone overwrite denies posting reads as not open to everyone", row("announcements").everyoneCanPost === false);
+  A("...and names every overwrite that still grants posting, a role by name and a member as (member)",
+    JSON.stringify(row("announcements").postAllowedTo) === JSON.stringify(["Commissioner", "(member)"]), JSON.stringify(row("announcements").postAllowedTo));
+  A("a room with no overwrite of its own follows @everyone's own permission (open)", row("general-chat").everyoneCanPost === true && row("general-chat").postAllowedTo.length === 0);
+  A("a room hidden from @everyone is not open for posting", row("canucks").everyoneCanPost === false);
+  A("roles say which are Administrators (they post anywhere whatever the room says)", d.roles.find((r) => r.name === "Commissioner").admin === true && d.roles.find((r) => r.name === "Staff").admin === false);
+  A("...and it still only reads", calls.every((c) => c.m === "GET"));
+  const c481 = { CG: {} }; vm.createContext(c481); vm.runInContext(R("src/live/part3_content.js"), c481);
+  const e481 = c481.CG.CONTENT.rulebook.changelog.find((x) => x.version === "4.81") || {};
+  A("the changelog has its 4.81 entry, with no dashes", e481.dateIso === "2026-12-01" && Array.isArray(e481.items) && !DASH.test(JSON.stringify(e481)));
 }
 
 console.log("\n— the greeting: one definition, short only while the Server Guide is live");
