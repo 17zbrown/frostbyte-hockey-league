@@ -67,7 +67,8 @@ for (const fmt of ["basic", "full"]) {
     sec("7.2")[2].includes(L5) && !/Every suspension ends at 11:59 PM/.test(sec("7.2")[2]));
   A(fmt + ": Rule 1.3 paragraph 5 keeps staff out of trade request messages and their history", sec("1.3")[4].includes(L3)
     && sec("1.3")[4].includes("and the commissioners, and league staff other than on a trade request, may read them."));
-  A(fmt + ": Rule 7.1 paragraph 2 is untouched (held for the commissioner)", /the league's tools do not stop an official mechanically/.test(sec("7.1").join(" ")));
+  /* v4.93 (commissioner, 2026-12-01: "Reword the rule"): the hold v4.92 kept ended; paragraph 2 now says what the tools refuse */
+  A(fmt + ": Rule 7.1 paragraph 2 says the tools refuse an involved official's ruling where they can tell", /Where the league's tools can tell that an official is involved/.test(sec("7.1").join(" ")) && !/do not stop an official mechanically/.test(sec("7.1").join(" ")));
 }
 const s2 = R("src/s2/js/rulebook.js");
 A("the Season 2 site's copy is rebuilt", s2.includes(L1) && s2.includes(L5) && s2.includes(L3));

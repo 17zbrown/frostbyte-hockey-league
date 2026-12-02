@@ -181,7 +181,10 @@
     return { ok: true, bad: false, msg: "Will read: " + txt + (f.ot ? " in overtime" : " in regulation") + ". Only the overtime mark changes, so nothing is posted in #games. The standings update at once." };
   }
   /* Rule 7.1: an official does not rule on a game of a club they play for or manage, but "the league's tools do not stop
-     an official mechanically", so this only WARNS (CG._smInvolved). The session's club: the seat held, else the roster */
+     an official mechanically", so this only WARNS (CG._smInvolved). The session's club: the seat held, else the roster.
+     v4.93 (commissioner, 2026-12-01: "Reword the rule"): the tools now refuse where they can tell an official is involved
+     (a matter they filed, one against them or naming them, their own suspension or record); a club they play for or manage
+     stays the official's own duty, case by case, so this still only warns */
   function involved(g) {
     var mine = S2.session && S2.session.teamCode;
     return mine && (g.away === mine || g.home === mine) ? mine : null;

@@ -1023,6 +1023,32 @@
           : '<a class="btn site discord" href="#/you">Join with Discord</a>') + "</div></section>";
     }
   });
+  /* v4.93 (review of v4.89, P6): one case by its id. The case's own row decides where it opens, and RLS decides who may
+     read it at all: the filer's own case opens their inbox's cases; a trade request (route "manager", Rule 2.3) opens Team
+     HQ's Trades for a seat of the club, and for a commissioner previewing that club; any other case opens on the Staff
+     Desk for the office; a case the reader cannot read says so, and nothing else */
+  S2.page("case", {
+    title: "Case", tab: "", mode: "site",
+    render: function () { return '<section class="page-head"><h1 class="t-large">Opening the case</h1><p class="t-sub" id="caseWhere" role="status">Finding where this case is kept.</p></section>'; },
+    after: function (page, r) {
+      var id = r && r.q && r.q.id, me = S2.session && S2.session.profileId;
+      var say = function (t) { var el = page && page.querySelector ? page.querySelector("#caseWhere") : document.getElementById("caseWhere"); if (el) el.textContent = t; };
+      if (!me) { location.replace("#/you"); return; }
+      if (!id) { say("This link names no case. Your own cases are in your inbox."); return; }
+      S2.rd(function (c) { return c.from("action_requests").select("id,profile_id,route,team_id").eq("id", id).maybeSingle(); },
+        { offline: "Not connected to the league, so the case cannot be opened. Reload the page and try again." }).then(function (row) {
+        if (!row) { say("This case is not one you can open, or it has been removed. Your own cases are in your inbox."); return; }
+        var to;
+        if (row.profile_id === me) to = "#/you?tab=inbox&show=cases";
+        else if (row.route === "manager") {
+          var tm = ((S2.M && S2.M.teams) || []).filter(function (x) { return x.id === row.team_id; })[0];
+          if (tm && S2.has("commish") && S2._hq && S2._hq.setClub) S2._hq.setClub(tm.code);
+          to = "#/hq?tab=trades";
+        } else to = S2.has("staff") ? "#/desk?tab=cases&case=" + encodeURIComponent(row.id) : "#/you?tab=inbox&show=cases";
+        location.replace(to);
+      }, function (e) { say(e && e.message ? e.message : "The case could not be read. Reload the page and try again."); });
+    }
+  });
   /* ---------- old addresses (commissioner, 2026-11-23, on the cutover list's "permanent aliases for old links": "go ahead
      and fix"). Discord posts, twelve database functions (staff_vote_create, declare_forfeit, notify_action_request,
      staff_briefing, availability_nudge_tick, notify_trade_proposed, post_night_recap, notify_suspension,
@@ -1042,7 +1068,12 @@
   }
   /* a case link keeps its case: the Staff Desk opens ?case=<id> (a staffer told about a case opened the first one in the
      list instead); the member's inbox has no address per case. The id-less old pages (complaints, archive) open the tab */
-  var casesFor = byHat("staff", function (r) { var id = r && r.q && r.q.id; return "#/desk?tab=cases" + (id ? "&case=" + encodeURIComponent(id) : ""); }, "#/you?tab=inbox&show=cases");
+  /* v4.93 (review of v4.89, P6): a link to one case opens #/case, which reads the case and sends the reader where it is
+     kept for them (the page below). By the reader's hat alone, a club seat's trade request notice opened the seat's own
+     inbox and a staffer's or a commissioner's opened the Staff Desk, neither of which holds a trade request */
+  var caseById = function (r) { var id = r && r.q && r.q.id; return id ? "#/case?id=" + encodeURIComponent(id) : null; };
+  var casesFor = byHat("staff", function (r) { return caseById(r) || "#/desk?tab=cases"; },
+    function (r) { return (S2.has("member") && caseById(r)) || "#/you?tab=inbox&show=cases"; });   /* a guest signs in from the inbox first */
   /* an application link (link_param "id=<uuid>&type=owner|staff|management|committee") opens that application's own desk
      page for staff; a type the desk does not know stays on the board rather than a not-found page */
   var APP_TYPES = /^(owner|staff|management|committee)$/;

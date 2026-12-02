@@ -26,8 +26,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* the twelve database functions' hard-coded routes (read from pg_proc 2026-11-23) and where each must land */
 /* health links 0 (2026-11-25): this pinned the staffer's case link landing on the bare Cases tab, which dropped the case
    id, so the desk opened the first case in its list; rewritten to pin the case kept (#/desk?tab=cases&case=<id>) */
-const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/hub/complaint?id=6a1d0d6e-0000-4000-8000-000000000001", "#/desk?tab=cases&case=6a1d0d6e-0000-4000-8000-000000000001", "staff"],
-  ["#/hub/complaint?id=6a1d0d6e-0000-4000-8000-000000000001", "#/you?tab=inbox&show=cases", "player"], ["#/hub/availability", "#/you?tab=week"], ["#/hub/tradehub", "#/hq?tab=trades"],
+const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/hub/complaint?id=6a1d0d6e-0000-4000-8000-000000000001", "#/case?id=6a1d0d6e-0000-4000-8000-000000000001", "staff"],
+  /* v4.93 (review of v4.89, P6): a link to one case opens #/case, which reads the case and opens it where the reader can
+     see it (driven below); the walk checks the first landing */
+  ["#/hub/complaint?id=6a1d0d6e-0000-4000-8000-000000000001", "#/case?id=6a1d0d6e-0000-4000-8000-000000000001", "player"], ["#/hub/availability", "#/you?tab=week"], ["#/hub/tradehub", "#/hq?tab=trades"],
   ["#/news", "#/news"], ["#/hub/actions", "#/you?tab=inbox&show=cases"], ["#/pickup-import", "#/pickup-import"],
   /* v5.00 swap (i2): the department desks bot/staff-alerts.mjs links (they fell through to You) */
   ["#/hub/reviewboard", "#/desk?tab=applications", "staff"], ["#/hub/opsdesk", "#/desk?tab=games", "staff"], ["#/hub/draftroom", "#/draft", "staff"],
@@ -129,7 +131,7 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   /* i3f: the league read carries the server invite, so discord opens it (You only when site_config has none) */
   /* health links 3 and 4: lineups pinned Team HQ for a player (locked to them) and transactions pinned Today (nothing about
      the trade); rewritten to a player's week and the league's trades */
-  const want = { team: "#/club/BOS", game: "#/games", availability: "#/you?tab=week", lineups: "#/you?tab=week", mgmtapprovals: "#/hq?tab=office", stafftasks: "#/desk", actions: "#/you?tab=inbox&show=cases",
+  const want = { team: "#/club/BOS", game: "#/games", availability: "#/you?tab=week", lineups: "#/you?tab=week", mgmtapprovals: "#/hq?tab=office", stafftasks: "#/desk", actions: "#/case?id=6a1d0d6e-0000-4000-8000-000000000001" /* v4.93 (P6) */,
     rulebook: "#/rulebook", draft: "#/draft", forum: "#/today", ownerapp: "#/season", transactions: "#/clubs?view=moves&kind=trade", discord: /^https:\/\//.test(INVITE || "") ? INVITE : "#/you", teams: "#/control?tab=clubs" };
   A("each lands where the live one would", Object.keys(want).every((k) => (r.filter((x) => x.v === k)[0] || {}).h === want[k]), r.filter((x) => want[x.v] && want[x.v] !== x.h));
   /* health crawl 9 (2026-11-25): one uuid test, S2.isUuid in js/core.js, for every page that checks an id before it reads
@@ -151,8 +153,9 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
     owner: S2.notifRoute("application", "id=" + u + "&type=owner"), mgmt: S2.notifRoute("application", "id=" + u + "&type=management"), staff: S2.notifRoute("staffdesk", "id=" + u + "&type=staff"),
     committee: S2.notifRoute("users", "id=" + u + "&type=committee"), odd: S2.notifRoute("application", "id=" + u + "&type=bogus"), noId: S2.alias("#/hub/application?type=owner"),
     trade: S2.notifRoute("transactions", ""), ownNotice: S2.notifRoute("actions", null), held: ["hub/complaint", "hub/complaints", "hub/application", "hub/lineups", "hub/lineup", "hub/lines", "hub/newsroom"].every((k) => typeof S2.ALIASES[k] === "function" && S2.ALIASES[k].byRole === true) }), U);
-  A("staff: a case notification (complaints, actions, admin) opens that case on the desk; the id-less old pages open the Cases tab",
-    [r.complaints, r.actions, r.admin].every((h) => h === "#/desk?tab=cases&case=" + U) && r.bare === "#/desk?tab=cases" && r.archive === "#/desk?tab=cases", r);
+  /* v4.93 (review of v4.89, P6): through #/case, which opens a league case on the desk (driven below) */
+  A("staff: a case notification (complaints, actions, admin) opens that case through #/case; the id-less old pages open the Cases tab",
+    [r.complaints, r.actions, r.admin].every((h) => h === "#/case?id=" + U) && r.bare === "#/desk?tab=cases" && r.archive === "#/desk?tab=cases", r);
   A("staff: an application notification opens that application's desk page for each of the four types; an unknown type or no id stays on the board",
     r.owner === "#/desk/application/owner-" + U && r.mgmt === "#/desk/application/management-" + U && r.staff === "#/desk/application/staff-" + U && r.committee === "#/desk/application/committee-" + U &&
     r.odd === "#/desk?tab=applications" && r.noId === "#/desk?tab=applications", r);
@@ -162,12 +165,27 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   A("staff: an 'actions' notice with no case id opens the reader's own cases", r.ownNotice === "#/you?tab=inbox&show=cases", r.ownNotice);
   A("every alias that depends on the reader is held until the role is known (the router's role-guess hold)", r.held, r.held);
   await done(p);
+  /* every column the inbox (CASE_COLS) and Team HQ's requests (RQ_COLS) read, so a page's other reads find their rows */
+  const CASE_ROW = (o) => Object.assign({ id: U, team_id: null, status: "open", subject: "Placeholder", details: "Placeholder.", response: null,
+    created_at: "2026-11-30T12:00:00Z", updated_at: "2026-11-30T12:00:00Z", filer: { gamertag: "Placeholder" } }, o);
+  /* v4.93 (review of v4.89, P6): #/case opens a case where its reader can see it: the filer's own case in their inbox, a
+     trade request in Team HQ's Trades for a seat of the club (the inbox lists only what a seat filed) */
+  p = await page("#/case?id=" + U, "player", null, { action_requests: [CASE_ROW({ profile_id: mock.sessionOf("member").profileId, type: "complaint", route: "commissioner" })] });
+  await p.waitForFunction(() => location.hash !== "" && location.hash.indexOf("#/case") !== 0, null, { timeout: 8000 }).catch(() => null);
+  r = await p.evaluate(() => location.hash);
+  A("v4.93: a member's own case opens their inbox's cases", r === "#/you?tab=inbox&show=cases", r);
+  await done(p);
+  p = await page("#/case?id=" + U, "office", null, { action_requests: [CASE_ROW({ profile_id: "6a1d0d6e-0000-4000-8000-0000000000ff", type: "trade_request", route: "manager" })] });
+  await p.waitForFunction(() => location.hash !== "" && location.hash.indexOf("#/case") !== 0, null, { timeout: 8000 }).catch(() => null);
+  r = await p.evaluate(() => location.hash);
+  A("v4.93: a seat's trade request notice opens Team HQ's Trades", r === "#/hq?tab=trades", r);
+  await done(p);
   /* v4.92 (review of v4.89, site-book-tests 7): the commissioner's hat too. A case notice with an id opens that case on the
      desk; the suspension notice ('actions', no id) opens the commissioner's own cases, like everyone's */
   p = await page("#/today", "commish");
   r = await p.evaluate((u) => ({ withId: S2.notifRoute("actions", u), noId: S2.notifRoute("actions", null) }), U);
   A("a commissioner: an 'actions' notice with a case id opens that case on the desk, and one with none their own cases",
-    r.withId === "#/desk?tab=cases&case=" + U && r.noId === "#/you?tab=inbox&show=cases", r);
+    r.withId === "#/case?id=" + U /* v4.93 (P6) */ && r.noId === "#/you?tab=inbox&show=cases", r);
   await done(p);
   p = await page("#/today", "office");
   r = await p.evaluate(() => ({ notif: S2.notifRoute("lineups", ""), lineup: S2.notifRoute("lineup", "6a1d0d6e-0000-4000-8000-000000000001"), lines: S2.alias("#/hub/lines"), mgr: S2.notifRoute("manager", "lineups"), roster: S2.alias("#/hub/roster") }));
@@ -182,21 +200,29 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   console.log("## health: a case link and an application link open that case and that application on the Staff Desk");
   /* the desk's league office (tools/ui/desklive.cjs, placeholder names): c-pos-1 is not the first case in its list */
   const L = await live.open(b, BASE, { persona: "staff", hash: "#/hub/complaint?id=c-pos-1" });
+  /* v4.93 (P6): the link goes through #/case, which reads the case and opens it on the desk */
+  await L.p.waitForFunction(() => location.hash.indexOf("#/desk") === 0, null, { timeout: 8000 }); await wait(300);
   const deskAt = () => L.p.evaluate(() => ({ hash: location.hash, sel: S2.$$('#dkCaseRows [aria-selected="true"]').map((x) => x.getAttribute("data-case")),
     detail: (S2.$("#dkCaseDetail [data-lv-case]") || { getAttribute: () => null }).getAttribute("data-lv-case"), first: (S2.$("#dkCaseRows [data-case]") || { getAttribute: () => null }).getAttribute("data-case"),
     text: (S2.$("#dkCaseDetail") || {}).textContent || "", h1: (S2.$("#page h1") || {}).textContent || "", page: (S2.$("#page") || {}).textContent || "" }));
   r = await deskAt();
   A("a staffer's case link opens that case, not the first in the list", r.hash === "#/desk?tab=cases&case=c-pos-1" && r.first !== "c-pos-1" && r.sel.join() === "c-pos-1" && r.detail === "c-pos-1", r.hash + " " + r.first + " " + r.sel + " " + r.detail);
-  await L.p.evaluate((u) => { location.hash = "#/hub/complaint?id=" + u; }, U); await wait(700);
+  /* the desk's own not-found screen, by its own address; an old link to a deleted case stops at #/case (below) */
+  await L.p.evaluate((u) => { location.hash = "#/desk?tab=cases&case=" + u; }, U); await wait(700);
   r = await deskAt();
   A("a link to a case the desk does not hold (deleted) opens none and says so, never another case", r.hash === "#/desk?tab=cases&case=" + U && r.sel.length === 0 && r.detail === null && /No case with that link/.test(r.text), r.sel.concat([r.detail, r.text.slice(0, 80)]));
   await L.p.evaluate(() => { location.hash = "#/hub/application?id=oa-1&type=owner"; }); await wait(700);
   r = await deskAt();
   A("a staffer's application link opens that application's own page", r.hash === "#/desk/application/owner-oa-1" && !/No application with that link/.test(r.page), r.hash);
+  /* v4.93 (review of v4.89, P6): an old link to a case the reader cannot read (deleted, or another club's trade request)
+     stops on #/case and says so, never another case */
+  await L.p.evaluate((u) => { location.hash = "#/hub/complaint?id=" + u; }, U); await wait(900);
+  r = await L.p.evaluate(() => ({ hash: location.hash, text: (S2.$("#page") || {}).textContent || "" }));
+  A("v4.93: a link to a case the reader cannot open stops on #/case and says so", r.hash === "#/case?id=" + U && /not one you can open/.test(r.text), r);
   A("no console error on the desk", L.errors.length === 0, L.errors.slice(0, 3));
   await L.close();
   /* on a phone the list and a case are two screens: the not-found case shows on the case screen, with the way back */
-  const LP = await live.open(b, BASE, { persona: "staff", w: 390, hash: "#/hub/complaint?id=" + U });
+  const LP = await live.open(b, BASE, { persona: "staff", w: 390, hash: "#/desk?tab=cases&case=" + U });
   r = await LP.p.evaluate(() => ({ detail: (S2.$("#dkMail") || { classList: { contains: () => false } }).classList.contains("show-detail"), text: (S2.$("#dkCaseDetail") || {}).textContent || "", back: !!S2.$("#dkCaseDetail .dk-back") }));
   A("on a phone, the deleted case's link opens the case screen saying No case with that link, with the way back to Cases", r.detail && /No case with that link/.test(r.text) && r.back, r);
   await LP.p.click("#dkCaseDetail .dk-back"); await wait(600);

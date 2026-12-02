@@ -353,7 +353,9 @@ function answers(o, reads, base) {
     await next(p); await wait(250); await send(p); await settled(p);
     let c = calls(x)[0], view = await p.evaluate(() => S2.M.control.season(S2.M.view.season).settings.id);
     A("a complaint goes to the league office, the named member linked by profile", c && c.rpc === "action_requests.insert" && c.args.row.type === "complaint" && c.args.row.route === "commissioner"
-      && c.args.row.subject === "Something else" && c.args.row.target === other.tag && c.args.row.target_profile_id === other.id && c.args.row.profile_id === MEMBER.profileId && c.args.row.season_id === view, c);
+      && c.args.row.subject === "Something else" && c.args.row.target === other.tag && c.args.row.target_profile_id === other.id && c.args.row.profile_id === MEMBER.profileId
+      /* v4.93 (review of v4.89, P8): no season is sent; the database files it under the current season, whatever page is on screen */
+      && !("season_id" in c.args.row) && !!view, c);
     A("its receipt says the league office has it", /The league office has it/.test(await sheet(p)));
     await p.keyboard.press("Escape"); await wait(300);
     await flow(p, "case", { type: "position_change" });

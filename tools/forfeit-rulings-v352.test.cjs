@@ -60,7 +60,10 @@ A("changelog records 3.52", !!e352);
 A("3.2.4: only a commissioner reverses; staff report", /Once a forfeit has been recorded, only a commissioner may reverse it or change its score\./.test(secs["3.2"].paragraphs[3]));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("3.2.5: league staff or a commissioner void; only a commissioner lifts", /league staff or a commissioner voids it, and a voided game is excluded from the standings\. Only a commissioner lifts a void\./.test(secs["3.2"].paragraphs[4]));
-A("7.1.2: involvement, case by case", /any matter that involves them or a club they play for or manage/.test(secs["7.1"].paragraphs[1]) && /the league's tools do not stop an official mechanically/.test(secs["7.1"].paragraphs[1]));
+/* v4.93 (commissioner, 2026-12-01: "Reword the rule"): the tools refuse an official's ruling where they can tell the official
+   is involved, superseding the "not a mechanical stop" half of the v3.52 wording; every other case stays the official's duty */
+A("7.1.2: involvement, case by case", /any matter that involves them or a club they play for or manage/.test(secs["7.1"].paragraphs[1])
+  && /Where the league's tools can tell that an official is involved/.test(secs["7.1"].paragraphs[1]) && /In any other case the duty rests on the official and is applied case by case by league staff/.test(secs["7.1"].paragraphs[1]));
 A("8.3.2: playoff forfeits count in the series", /a forfeit counts in the series as a win for the club that did not forfeit/.test(secs["8.3"].paragraphs[1]));
 const e = JSON.stringify(e352);
 A("no em dashes or spaced hyphens in the 3.52 entry", !/—| - /.test(e));

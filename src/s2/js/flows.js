@@ -213,7 +213,9 @@
   /* CG.ACTION_META (part_live.js:9004) and the complaint and appeal subjects of the Action Center modal */
   var CASE_TYPES = [
     ["complaint", "Complaint", "Conduct, cheating, no-shows or anything else the league office should know about."],
-    ["appeal", "Suspension or ban appeal", "Appeal a suspension, ban or penalty at any time (Rule 7.6)."],
+    /* v4.93 (review of v4.89, P10): discipline may be appealed at any time; a decision on a game has 48 hours (Rule 7.6),
+       so this card no longer promises "any time" for a penalty */
+    ["appeal", "Suspension or ban appeal", "Appeal a suspension, a ban or a formal warning at any time (Rule 7.6)."],
     ["trade_request", "Trade request", "Ask your club's front office to trade you. Private to them (Rule 2.3)."],
     ["position_change", "Position change", "Ask to change your registered position. Open until the trade deadline (Rule 2.9)."],
     /* the key is the database's (action_requests_type_check): "stat_fix" was the old form's own and would be refused */
@@ -234,8 +236,25 @@
   };
   var COMPLAINT_ABOUT = ["Player conduct or toxicity", "Harassment or abuse", "Cheating or exploiting", "Trolling or griefing in game", "No-show or forfeit",
     "Lag or connection manipulation", "Manager or GM conduct", "Commissioner or staff conduct", "Rulebook violation", "Discord behavior", "Something else"];
-  var APPEAL_WHAT = ["Single-game suspension", "Multi-game suspension", "Season ban", "Permanent ban", "Forfeit ruling", "Roster or cap penalty", "Warning or strike",
+  /* v4.93 (review of v4.89, P10): "Forfeit ruling" left the list: a forfeit is a decision on a game, appealed within 48
+     hours with the forfeit appeal or a complaint (Rule 7.6) */
+  var APPEAL_WHAT = ["Single-game suspension", "Multi-game suspension", "Season ban", "Permanent ban", "Roster or cap penalty", "Warning or strike",
     "Trade reversal", "Something else"];
+  /* v4.93 (review of v4.89, P3): an appeal of discipline names the suspension or warning it contests (Rule 7.6: "The
+     appeal must identify the ruling appealed"). link_appeal links only the one named; it used to link the member's newest
+     unappealed row whatever the appeal was about. The member's own rows come from the league read (suspension_record,
+     which shows a member every row of their own, warnings included) */
+  var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Season ban", "Warning or strike"];
+  function myRulings() {
+    var id = me(), m = M();
+    if (!id || !m) return [];
+    var day = function (v) { return v ? (m.etDate ? m.etDate(v) : String(v).slice(0, 10)) : ""; };
+    return (m.suspensions || []).filter(function (x) { return x.profile_id === id && x.status !== "lifted"; }).map(function (x) {
+      var what = x.mode === "warning" ? "Formal warning" : x.mode === "games" ? x.games_total + "-game suspension"
+        : x.mode === "seasons" ? "Suspension through Season " + x.until_season : "Suspension to " + day(x.ends_at);
+      return [x.id, what + (x.created_at ? " (given " + day(x.created_at) + ")" : "")];
+    });
+  }
   /* the filer's own club (S2.session.teamCode), read when a form opens (header v2: a fixed "DET" listed Detroit's games for
      every club's statistics correction and forfeit appeal) */
   function home() { return S2.session.teamCode || null; }
@@ -413,6 +432,8 @@
         { t: "Details", fields: [
           { k: "about", label: "What's the complaint about?", type: "select", req: true, opts: COMPLAINT_ABOUT, show: is("type", "complaint") },
           { k: "what", label: "What are you appealing?", type: "select", req: true, opts: APPEAL_WHAT, show: is("type", "appeal") },
+          { k: "ruling", label: "Which one?", type: "select", req: true, opts: function () { return myRulings(); },
+            show: function (d) { return d.type === "appeal" && DISCIPLINE_WHAT.indexOf(d.what) >= 0 && myRulings().length > 0; } },
           { k: "game", label: function (d) { return d.type === "forfeit_appeal" ? "Which forfeit?" : d.type === "stats_correction" ? "Which game?" : "Which game? (optional)"; }, type: "select",
             req: function (d) { return d.type === "forfeit_appeal" || d.type === "stats_correction"; },
             /* a correction may name a game outside the list or a season total, as the live form allows (CG.fileActionRequest) */
@@ -436,10 +457,13 @@
          (guard_stats_correction), an appeal's suspension (link_appeal), a forfeit appeal's club and subject
          (guard_forfeit_appeal), the position change cutoff, the flood limit and, from Season 2, the trade deadline */
       send: function (d) {
-        var t = d.type, id = signedIn(), view = viewSeason();
-        var row = { profile_id: id, type: t, route: t === "trade_request" ? "manager" : "commissioner", details: trim(d.details), season_id: view && view.id || null };
+        var t = d.type, id = signedIn();
+        /* v4.93 (review of v4.89, P8): no season is named, so the database files the case under the current one
+           (guard_case_insert); the season on screen was an archive's when the header's File a case was used there, and a
+           position change filed from it met Season 1's cutoff. The route is the database's too (P5); it is sent as before */
+        var row = { profile_id: id, type: t, route: t === "trade_request" ? "manager" : "commissioner", details: trim(d.details) };
         if (t === "complaint") { var who = memberByName(d.who); row.subject = d.about; row.target = orNull(d.who); row.target_profile_id = who ? who.id : null; if (d.game) row.game_id = d.game; }
-        else if (t === "appeal") row.subject = d.what;
+        else if (t === "appeal") { row.subject = d.what; if (d.ruling && DISCIPLINE_WHAT.indexOf(d.what) >= 0) row.suspension_id = d.ruling; }
         else if (t === "position_change") { row.current_position = d.cur; row.requested_position = d.pos; }
         else if (t === "stats_correction") { var g = d.game === OTHER_GAME ? null : M().game(d.game); row.subject = g ? gameOpt(g)[1] : "Another game or a season total"; row.game_id = g ? g.id : null; }
         else if (t === "forfeit_appeal") row.game_id = d.game;

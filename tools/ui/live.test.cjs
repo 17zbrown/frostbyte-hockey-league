@@ -246,12 +246,23 @@ function init(cfg) {
 
   console.log("## a banned member keeps the session but not the league");
   /* v4.91: profiles.ban_reason is closed to the API, so the row carries none and the grounds come from public.ban_grounds */
-  x = await page("#/today", { persona: "member", tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null }) : y)) },
-    rpcs: { ban_grounds: mock.ok("Test ban") } });
+  x = await page("#/today", { persona: "member", pageMock: true, tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null }) : y)) },
+    rpcs: { ban_grounds: mock.ok("Test ban") }, writes: { "action_requests.insert": mock.ok([{ id: "6a1d0d6e-0000-4000-8000-0000000000aa" }]) } });
   await until(x.p, () => /Test ban/.test((document.getElementById("banScreen") || {}).textContent || ""), null, 10000);
   r = await sb(x, () => (document.getElementById("banScreen") || {}).textContent);
   A("the revoked screen shows the reason and a way to sign out", /access has been revoked/.test(r) && /Test ban/.test(r) && /Sign out/.test(r), r);
   A("...read through ban_grounds for the member's own row", (lastBody(x, "POST", "/rest/v1/rpc/ban_grounds") || {}).p_profile === MEMBER.profileId);
+  /* v4.93 (review of v4.89, P9): Rule 7.2 lets the expelled member appeal, and this screen is the whole site for them, so
+     the appeal is filed here: grounds required, one action_requests row of type appeal, then the screen says it is filed */
+  await x.p.click("#banAppealOpen"); await x.p.click("#banAppealSend");
+  r = await sb(x, () => (document.getElementById("banAppealErr") || {}).textContent || "");
+  A("v4.93: the ban screen's appeal needs grounds before anything is sent", /State your grounds/.test(r) && !lastBody(x, "POST", "/rest/v1/action_requests"), r);
+  await x.p.fill("#banAppealWhy", "The grounds of my appeal, in a sentence."); await x.p.click("#banAppealSend");
+  await until(x.p, () => !!document.getElementById("banAppealDone"), null, 8000);
+  r = mock.calls(x.ctx).filter((c) => c.rpc === "action_requests.insert").map((c) => c.args.row).pop() || lastBody(x, "POST", "/rest/v1/action_requests");
+  if (Array.isArray(r)) r = r[0];
+  A("v4.93: ...and files one appeal with the league office, then says it is filed", !!r && r.type === "appeal" && r.route === "commissioner"
+    && r.profile_id === MEMBER.profileId && /grounds of my appeal/.test(r.details) && !!(await sb(x, () => document.getElementById("banAppealDone"))), r);
   await done(x);
 
   console.log("## S2.write: fail loud, ids back, nothing faked");

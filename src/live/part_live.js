@@ -10519,7 +10519,7 @@ CG.AFTER._admTeams = function(){
    ================================================================ */
 CG.ACTION_META = {
   complaint:       { label:"Complaint",               icon:"flag",  route:"commissioner", blurb:"Conduct, cheating, no-shows, harassment — anything that needs the league office." },
-  appeal:          { label:"Suspension / ban appeal", icon:"doc",   route:"commissioner", blurb:"Appeal a suspension, ban or penalty at any time (Rule 7.6)." },
+  appeal:          { label:"Suspension / ban appeal", icon:"doc",   route:"commissioner", blurb:"Appeal a suspension, a ban or a formal warning at any time (Rule 7.6)." },   /* v4.93 (P10): a decision on a game has 48 hours */
   trade_request:   { label:"Trade request",           icon:"swap",  route:"manager",      blurb:"Ask your club’s front office for a move. It goes to your Owner, GM and AGM, and to nobody else (Rule 2.3)." },
   position_change: { label:"Position change",         icon:"users", route:"commissioner", blurb:"Request a switch to a new position." },
   /* v3.68 (commissioner, 2026-09-28, Q60): a club's front office asks the statistics department to correct

@@ -271,15 +271,38 @@
       (clash ? '<p class="lk-why">Switched Discord accounts? Your league account is attached to the old one. Sign in with the old account once, open Settings and use Link a new Discord account: your history, roster spot and stats all stay with you.</p>' : "") +
       '<p class="fl-note">Discord keeps choosing the wrong account? This browser is signed into it at discord.com: use "Not you?" on Discord\'s page, or log out at discord.com first.</p></div>' });
   };
-  /* a banned member keeps their session but not the league (the current site's CG.enforceBan) */
+  /* a banned member keeps their session but not the league (the current site's CG.enforceBan).
+     v4.93 (review of v4.89, P9): Rule 7.2 tells the expelled member they may appeal at any time (Rule 7.6), and this screen
+     is the whole site for them, so the appeal is filed here. The database takes only an appeal from a banned member
+     (guard_case_insert) and routes it to the league office. Drawn once per member and grounds, so a repaint never wipes
+     an appeal being typed */
+  var banAppealFiled = false;
   function banScreen() {
     var on = !!(A.profile && A.profile.banned), el = document.getElementById("banScreen");
     if (!on) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "banScreen"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
+    var key = A.profile.id + "|" + (A.profile.ban_reason || "") + "|" + banAppealFiled;
+    if (el.dataset.drawn === key) return;
+    el.dataset.drawn = key;
     el.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:var(--canvas);color:var(--ink)";
     el.innerHTML = '<div style="max-width:440px;text-align:center"><h2 class="t-title2">Your access has been revoked</h2><p class="t-sub">' +
-      S2.esc(A.profile.ban_reason || "Contact the league office.") + '</p><button type="button" class="btn secondary" id="banOut">Sign out</button></div>';
+      S2.esc(A.profile.ban_reason || "Contact the league office.") + "</p>" +
+      (banAppealFiled ? '<p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office (Rule 7.6).</p>'
+        : '<div id="banAppeal" style="text-align:left;margin:16px 0" hidden><label class="t-foot" for="banAppealWhy">Your grounds for the appeal</label>' +
+          '<textarea id="banAppealWhy" rows="5" style="width:100%;margin-top:6px" placeholder="Why the expulsion should be reversed: a factual error, a rule misapplied, or a sanction out of proportion."></textarea>' +
+          '<p class="t-foot" id="banAppealErr" role="alert"></p><button type="button" class="btn" id="banAppealSend">Send the appeal</button></div>' +
+          '<button type="button" class="btn secondary" id="banAppealOpen" style="margin-right:8px">Appeal the expulsion</button>') +
+      '<button type="button" class="btn secondary" id="banOut">Sign out</button></div>';
     S2.$("#banOut", el).addEventListener("click", S2.signOut);
+    var open = S2.$("#banAppealOpen", el), box = S2.$("#banAppeal", el), send = S2.$("#banAppealSend", el);
+    if (open) open.addEventListener("click", function () { box.hidden = false; open.hidden = true; S2.$("#banAppealWhy", el).focus(); });
+    if (send) send.addEventListener("click", function () {
+      var why = String(S2.$("#banAppealWhy", el).value || "").trim(), err = S2.$("#banAppealErr", el);
+      if (why.length < 10) { err.textContent = "State your grounds in a sentence or two (Rule 7.6)."; return; }
+      send.disabled = true; err.textContent = "";
+      S2.write("action_requests.insert", { row: { profile_id: A.profile.id, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } })
+        .then(function () { banAppealFiled = true; banScreen(); }, function (e) { send.disabled = false; err.textContent = e && e.message ? e.message : "The appeal was not filed. Try again."; });
+    });
   }
 
   /* ================================================================ writes ================================================================ */

@@ -133,7 +133,7 @@ A("Team HQ's tooltip uses the same length", /: s\.mode==="seasons" \? "for the "
    v4.30 promise of a suspension no longer exist; tools/departure-no-suspension-v444.test.cjs pins their v4.44 wording.
    What still serves the seven running suspensions (the appeal at any time, 7.2 paragraph 7 as a transitional
    paragraph, 7.6 paragraph 3) stays pinned here. */
-A("the appeal form still says a departure suspension may be appealed at any time", /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private) */ /Appeal a suspension, ban or penalty at any time \(Rule 7\.6\)\./.test(live)
+A("the appeal form still says a departure suspension may be appealed at any time", /* v4.85 wording (commissioner, 2026-12-01 rulings: discipline is appealed at any time, a game decision within 48 hours of the final score; the ready club decides the ten-minute forfeit; the trade block is private) */ /Appeal a suspension, a ban or a formal warning at any time \(Rule 7\.6\)\./ /* v4.93 (review of v4.89, P10, approved \"Yes, send fixes\"): \"penalty\" left the blurb, since a decision on a game has 48 hours; a suspension is still appealed at any time */.test(live)
   && /Staying in the server keeps your sign-up alive/.test(live));
 
 console.log("\n4. The rulebook, as rendered");
