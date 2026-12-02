@@ -45,7 +45,8 @@ A("1: its rows are Chapter 4's: server, mode, periods, overtime, sides, streamin
   ["[\"Server\",", "[\"Mode\", \"EASHL 6v6 club game in a private lobby", "[\"Periods\", \"Three periods of 4:00; the game clock shows 20:00, and the last minute of the third runs in real time\"]",
     "[\"Overtime\", \"Sudden death, five on five, in continuous 4:00 periods until a club scores; no shootout and no tie\"]",
     "[\"Sides\", \"The club listed Home selects Home, and the club listed Away selects Away\"]", "[\"Streaming\", \"Not required, in the regular season or the playoffs; recommended as evidence (Rule 6.2)\"]"].every((s) => set.includes(s)));
-A("1: Grudge Match and Allow Replay Skips wait for the commissioner (no rule states them)", !/Grudge|Replay Skips/.test(set.replace(/\/\*[\s\S]*?\*\//g, "")) && lobby.includes("they wait for the\n     commissioner"));
+/* v4.98: the commissioner ruled both rows in (2026-12-02, "Yes, add both"); tools/faq-gaps-site-v498.test.cjs pins them */
+A("1: Grudge Match and Allow Replay Skips are decided by the commissioner, not left to the code", /Grudge Match/.test(set) && lobby.includes('"Yes, add both"'));
 A("1: the settled server is the database's, else the standard with the night's lock", set.includes("c && c.server ? c.server : STANDARD + \" unless the clubs' picks name another, settled at the night's lock (Rule 4.2)\""));
 A("1: the code area keeps its release time and no longer repeats the server", lobby.includes("body = '<dl class=\"spec lb-spec\"><div><dt>Released</dt><dd>' + esc(at) + \"</dd></div></dl>\";"));
 A("3: every codes read tells Team HQ's Game nights block (s2:lobby with the codes)", lobby.includes('document.dispatchEvent(new CustomEvent("s2:lobby", { detail: { codes: ids } }));')

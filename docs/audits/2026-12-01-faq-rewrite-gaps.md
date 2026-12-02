@@ -15,6 +15,9 @@ in v4.NN", one fixed only on the site says so and names what is left, and one th
    Closed in v4.95: the Game Center's Lobby section ends with a Lobby settings box of what Chapter 4 and Rule 6.2 state
    (server, mode, periods, overtime, sides, streaming; lobby.js settingsHtml). Grudge Match and Allow Replay Skips are
    left out until the commissioner says whether they belong there.
+   Closed in v4.98: commissioner, 2026-12-02, "Yes, add both". The box lists Grudge Match Off and Allow Replay Skips On
+   after Mode, as the classic box did, so through Rule 4.1 p1 they are league settings; the week guide's lobby slide
+   names them.
 2. **No button to withdraw a sign-up.** Rule 1.1 p3 and 0.3 p3 promise one "from the Register page"; src/s2 only upserts
    season_registrations (flows.js:320). The sign-up guide never mentions withdrawing.
    Closed in v4.95: You > Your season offers "Withdraw my sign-up" while registration is open and the sign-up is still

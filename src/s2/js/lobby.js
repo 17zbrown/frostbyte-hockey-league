@@ -185,12 +185,15 @@
   }
   /* v4.95 (FAQ rewrite audit, item 1): Rule 4.1 p1 plays every game "using the lobby settings shown in the Lobby settings
      box of each game's match card, which form part of this rulebook by reference", and the Season 2 Game Center had no
-     such box. Each row says what Chapter 4 and Rule 6.2 state, as the classic box did (part5b_public2.js); the classic
-     box's "Grudge Match: Off" and "Allow Replay Skips: On" are not here, because no rule states them and they wait for the
-     commissioner. The server is the database's once read (games_public), never guessed */
+     such box. Each row says what Chapter 4 and Rule 6.2 state, as the classic box did (part5b_public2.js). v4.98
+     (commissioner, 2026-12-02, asked whether the classic box's two rows no rule states belong here: "Yes, add both"):
+     Grudge Match Off and Allow Replay Skips On are league settings too, in the classic box's order, and through Rule 4.1
+     p1 they are part of the rulebook. The server is the database's once read (games_public), never guessed */
   function settingsHtml(c) {
     var rows = [["Server", c && c.server ? c.server : STANDARD + " unless the clubs' picks name another, settled at the night's lock (Rule 4.2)"],
       ["Mode", "EASHL 6v6 club game in a private lobby, on the game's code (Rules 4.1 and 4.2)"],
+      ["Grudge Match", "Off"],
+      ["Allow Replay Skips", "On"],
       ["Periods", "Three periods of 4:00; the game clock shows 20:00, and the last minute of the third runs in real time"],
       ["Overtime", "Sudden death, five on five, in continuous 4:00 periods until a club scores; no shootout and no tie"],
       ["Sides", "The club listed Home selects Home, and the club listed Away selects Away"],
