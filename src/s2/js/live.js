@@ -55,7 +55,14 @@
       return o.list ? (r && r.data) || [] : r ? r.data : null;
     });
   };
-  function fromDb(err) { var e = fail(err.message || "The league could not save that.", err.code, err.hint); if (err.details) e.details = err.details; return e; }
+  /* v5.03 (review of v4.93, appeals-cases 4): two filings sent at once can both pass the checks and meet a unique index;
+     Postgres's own words name the index, so each is said in the rule's words instead */
+  var UNIQUE_SAID = { action_requests_one_appeal_per_decision: "You have already appealed this decision. Each decision may be appealed once, and an extension is a new decision you may appeal on its own (Rule 7.6).",
+    action_requests_one_forfeit_appeal: "This forfeit has already been appealed. A forfeit is appealed once, by the forfeiting club's front office (Rules 5.2 and 7.6)." };
+  function fromDb(err) {
+    var said = err.code === "23505" ? Object.keys(UNIQUE_SAID).filter(function (k) { return String(err.message || "").indexOf(k) >= 0; })[0] : null;
+    var e = fail(said ? UNIQUE_SAID[said] : err.message || "The league could not save that.", err.code, err.hint); if (err.details) e.details = err.details; return e;
+  }
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: the return trip is simply not remembered */ } }
   function stored(k) { try { var v = localStorage.getItem(k); if (v != null) localStorage.removeItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } }
 
@@ -149,11 +156,24 @@
      public.ban_grounds for the member's own, only when the member is banned */
   var PROFILE_COLS = "id,gamertag,display_name,avatar_url,role,banned,discord_id,discord_username,in_guild";
   function one(q) { return Promise.resolve(q).then(function (r) { if (r && r.error) { console.warn("live.js: a sign-in lookup was refused:", r.error.message); return null; } return r ? r.data : null; }, function (e) { console.warn("live.js: a sign-in lookup failed:", e); return null; }); }
+  /* v5.03 (review of v4.93, ban-grounds 6 and F5): an expelled member's grounds and own expulsion appeal, read together.
+     A failed read is said, with a way to try again (it showed "Contact the league office." and never retried); the appeal
+     filed shows as filed or with its decision, so the screen never offers a second one (the database refuses it too) */
+  function banFacts(sb, uid, p) {
+    return Promise.all([Promise.resolve(sb.rpc("ban_grounds", { p_profile: uid })).then(function (r) { return r || {}; }, function (e) { return { error: e }; }),
+      Promise.resolve(sb.from("action_requests").select("id,status,response,created_at").eq("profile_id", uid).eq("type", "appeal").is("suspension_id", null)
+        .order("created_at", { ascending: false }).limit(1)).then(function (r) { return r || {}; }, function (e) { return { error: e }; })]).then(function (x) {
+      p.ban_reason = x[0].error ? null : x[0].data; p.ban_read_failed = !!(x[0].error || x[1].error);
+      p.ban_appeal = !x[1].error && x[1].data && x[1].data[0] || null;
+      if (p.ban_read_failed) console.warn("live.js: the ban's grounds or appeal could not be read:", (x[0].error || x[1].error).message || x[0].error || x[1].error);
+      return p;
+    });
+  }
   function profileOf(sb, uid) {
     var q = function () { return one(sb.from("profiles").select(PROFILE_COLS).eq("id", uid).maybeSingle()); };
     return q().then(function (p) { return p || new Promise(function (r) { setTimeout(r, 400); }).then(q); }).then(function (p) {
       if (!p || !p.banned) return p;
-      return one(sb.rpc("ban_grounds", { p_profile: uid })).then(function (g) { p.ban_reason = g; return p; });
+      return banFacts(sb, uid, p);
     });
   }
   function viewerOf(sb, uid) {
@@ -283,19 +303,30 @@
     var on = !!(A.profile && A.profile.banned), el = document.getElementById("banScreen");
     if (!on) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "banScreen"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
-    var key = A.profile.id + "|" + (A.profile.ban_reason || "") + "|" + banAppealFiled;
+    var ap = A.profile.ban_appeal, decided = ap && (ap.status === "resolved" || ap.status === "denied");
+    var key = A.profile.id + "|" + (A.profile.ban_reason || "") + "|" + banAppealFiled + "|" + (ap ? ap.id + ap.status : "") + "|" + !!A.profile.ban_read_failed;
     if (el.dataset.drawn === key) return;
     el.dataset.drawn = key;
     el.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:var(--canvas);color:var(--ink)";
     el.innerHTML = '<div style="max-width:440px;text-align:center"><h2 class="t-title2">Your access has been revoked</h2><p class="t-sub">' +
-      S2.esc(A.profile.ban_reason || "Contact the league office.") + "</p>" +
-      (banAppealFiled ? '<p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office (Rule 7.6).</p>'
+      (A.profile.ban_read_failed ? "The grounds and your appeal could not be read just now. " + '<button type="button" class="btn secondary sm" id="banRetry">Try again</button>'
+        : S2.esc(A.profile.ban_reason || "Contact the league office.")) + "</p>" +
+      /* v5.03 (F5): the expulsion is appealed once (Rule 7.6): an appeal on file shows its state or its decision instead of the door */
+      (decided ? '<p class="t-sub" id="banAppealDone" role="status">' + S2.esc("Your appeal was " + (ap.status === "resolved" ? "granted" : "denied") + ". " + (ap.response || "")) + "</p>"
+        : banAppealFiled || ap ? '<p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office, and a commissioner decides it (Rule 7.6).</p>'
+        : A.profile.ban_read_failed ? ""
         : '<div id="banAppeal" style="text-align:left;margin:16px 0" hidden><label class="t-foot" for="banAppealWhy">Your grounds for the appeal</label>' +
           '<textarea id="banAppealWhy" rows="5" style="width:100%;margin-top:6px" placeholder="Why the expulsion should be reversed: a factual error, a rule misapplied, or a sanction out of proportion."></textarea>' +
           '<p class="t-foot" id="banAppealErr" role="alert"></p><button type="button" class="btn" id="banAppealSend">Send the appeal</button></div>' +
           '<button type="button" class="btn secondary" id="banAppealOpen" style="margin-right:8px">Appeal the expulsion</button>') +
       '<button type="button" class="btn secondary" id="banOut">Sign out</button></div>';
     S2.$("#banOut", el).addEventListener("click", S2.signOut);
+    var retry = S2.$("#banRetry", el);
+    if (retry) retry.addEventListener("click", function () {
+      retry.disabled = true;
+      var sb = S2.ensureSb(); if (!sb || !A.profile) return;
+      banFacts(sb, A.profile.id, A.profile).then(function () { banScreen(); });
+    });
     var open = S2.$("#banAppealOpen", el), box = S2.$("#banAppeal", el), send = S2.$("#banAppealSend", el);
     if (open) open.addEventListener("click", function () { box.hidden = false; open.hidden = true; S2.$("#banAppealWhy", el).focus(); });
     if (send) send.addEventListener("click", function () {
@@ -514,7 +545,9 @@
   N.cases = null; N.dms = null; N.mineErr = null; N.names = {};
   var mineAt = 0, mineBusy = null;
   /* v5.01 (R8): decided_at (a message from before a filing's last decision stays the record) and edited_at (marked) */
-  var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at,decided_at", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at";
+  /* v5.03 (appeals-cases 3): suspension_id and appeal_of, so the appeal form leaves out a decision already appealed; kept
+     as their own literal so each version's columns read apart */
+  var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at,decided_at" + ",suspension_id,appeal_of", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at";
   N.mine = function (force) {
     var sb = S2.ensureSb(), uid = S2.session.profileId;
     if (!sb || !uid) { N.cases = null; N.dms = null; return Promise.resolve(); }
@@ -522,7 +555,14 @@
     if (!force && Date.now() - mineAt < 30000) return Promise.resolve();
     var rd = function (q, what) { return q.then(function (r) { if (r.error) throw new Error(what + " could not be read: " + r.error.message); return r.data || []; }); };
     mineBusy = Promise.all([
-      rd(sb.from("action_requests").select(CASE_COLS).eq("profile_id", uid).order("created_at", { ascending: false }).limit(100), "Your cases"),
+      /* v5.03 (review of v4.93, F6): a club seat's inbox also holds the club's statistics corrections and forfeit appeals
+         (ar_read lets the seats read them), so a link to one, which #/case sends to the inbox, finds it there */
+      Promise.all([rd(sb.from("action_requests").select(CASE_COLS).eq("profile_id", uid).order("created_at", { ascending: false }).limit(100), "Your cases"),
+        S2.session.seat && S2.session.teamId ? rd(sb.from("action_requests").select(CASE_COLS).eq("team_id", S2.session.teamId).in("type", ["stats_correction", "forfeit_appeal"])
+          .order("created_at", { ascending: false }).limit(50), "Your club's filings") : Promise.resolve([])]).then(function (two) {
+        var seen0 = {}; return two[0].concat(two[1]).filter(function (c) { if (seen0[c.id]) return false; seen0[c.id] = true; return true; })
+          .sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); });
+      }),
       rd(sb.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at,deleted_at,edited_at").or("sender_id.eq." + uid + ",recipient_id.eq." + uid).order("created_at", { ascending: false }).limit(400), "Your messages")
     ]).then(function (x) {
       var ids = x[0].map(function (c) { return c.id; });

@@ -186,7 +186,7 @@ function liveDefaults(s) {
   const mine = s.teamId && !s.seat ? [{ id: "mock-spot", profile_id: s.profileId, team_id: s.teamId, team: s.teamCode, season_id: cur.id, teams: { code: s.teamCode } }] : [];
   const profiles = b.people.map((x) => ({ id: x.id, gamertag: x.gamertag, display_name: x.display_name, avatar_url: x.avatar_url, role: x.role,
     /* v4.95: preferred_server is a production column (Team HQ's Game nights reads the roster's answers, Rule 4.2 p9) */
-    banned: !!x.banned, ban_reason: null, discord_id: null, discord_username: null, in_guild: true, preferred_server: null }));
+    banned: !!x.banned, discord_id: null, discord_username: null, in_guild: true, preferred_server: null }));
   return {
     /* v4.99: the Register form reads the member's own sign-up first (its position is kept); none on file by default */
     tables: { profiles, teams, seasons: clone(b.seasons), notifications: [], season_registrations: [],
@@ -328,6 +328,14 @@ async function tableRead(st, table, url, req) {
       keep.push((row) => any.some((f) => f(row)));
     } else { filters.push([k, v]); keep.push(cond(k, v)); }
   });
+  /* v5.03 (review of v4.93, column-revoke-blast 0): profiles is granted by column, as production grants it (v4.91): a star
+     read, or a column the caller's role may not read, answers 42501 as PostgREST does, never a quiet row. anon reads the
+     public columns only; a signed-in reader every column but a ban's grounds and who entered it */
+  if (table === "profiles") {
+    const hidden = st.persona === "anon" ? ["discord_id", "ban_reason", "banned_at", "banned_by", "platform_gamertag", "discord_username", "is_admin"] : ["ban_reason", "banned_by"];
+    const asked = sel ? splitTop(sel).map((i) => i.trim()).filter((i) => i && i.indexOf("(") < 0).map((i) => (i.indexOf(":") >= 0 ? i.split(":")[1] : i).split("::")[0].trim()) : ["*"];
+    if (asked.some((c) => c === "*" || hidden.indexOf(c) >= 0)) return { status: 403, json: { code: "42501", message: "permission denied for table profiles", hint: null, details: null } };
+  }
   const single = /vnd\.pgrst\.object\+json/.test(req.headers().accept || "");
   let rows = typeof spec === "function" ? await spec({ table, persona: st.persona, url: url.href, select: sel, filters, single }) : spec;
   if (rows && rows.error) return { status: failStatus(rows), json: errJson(rows.error) };

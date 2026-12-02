@@ -395,6 +395,39 @@ function answers(o, reads, base) {
     await done(x);
   }
   {
+    /* v5.03 (review of v4.93, site-book-tests 6 and appeals-cases 3): an appeal of discipline asks Which one?, lists the
+       member's own rulings by name, leaves out a decision already appealed, and sends the one picked as suspension_id;
+       "Something else" sends none */
+    const x = await open({ persona: "member", reads: noSurvey, writes: { "action_requests.insert": () => mock.ok([{ id: "case-2" }]) } }), p = x.p;
+    const RU = ["6a1d0d6e-0000-4000-8000-0000000000a1", "6a1d0d6e-0000-4000-8000-0000000000a2", "6a1d0d6e-0000-4000-8000-0000000000a3"];
+    await p.evaluate((a) => {
+      const t = new Date(Date.now() - 864e5).toISOString();
+      S2.M.suspensions.push({ id: a[1][0], profile_id: a[0], mode: "warning", status: "active", created_at: t },
+        { id: a[1][1], profile_id: a[0], mode: "games", games_total: 3, status: "active", created_at: t },
+        { id: a[1][2], profile_id: a[0], mode: "date", ends_at: t, status: "active", created_at: t });
+      S2.notifs.cases = (S2.notifs.cases || []).concat([{ id: "6a1d0d6e-0000-4000-8000-0000000000b1", type: "appeal", suspension_id: a[1][2], appeal_of: t, status: "open", created_at: t }]);
+    }, [MEMBER.profileId, RU]);
+    await flow(p, "case", { type: "appeal" });
+    await next(p); await wait(250);
+    await p.selectOption("#flwhat", "Warning or strike"); await wait(250);
+    const opts = await p.evaluate(() => [...document.querySelectorAll("#flruling option")].map((o) => [o.value, o.textContent]));
+    A("Which one? lists the member's rulings by name and leaves out the one already appealed",
+      opts.some((o) => o[0] === RU[0] && /Formal warning/.test(o[1])) && opts.some((o) => o[0] === RU[1] && /3-game suspension/.test(o[1])) && !opts.some((o) => o[0] === RU[2]), opts);
+    await p.selectOption("#flruling", RU[0]); await p.fill("#fldetails", "The warning was a mix-up."); await next(p); await wait(250); await send(p); await settled(p);
+    let c = calls(x).filter((y) => y.args && y.args.row && y.args.row.type === "appeal").pop();
+    A("the appeal sends the picked ruling as suspension_id", c && c.args.row.suspension_id === RU[0] && c.args.row.subject === "Warning or strike", c);
+    await p.keyboard.press("Escape"); await wait(300);
+    await flow(p, "case", { type: "appeal" });
+    await next(p); await wait(250);
+    await p.selectOption("#flwhat", "Something else"); await wait(250);
+    const noRuling = !(await p.$("#flruling"));
+    await p.fill("#fldetails", "Something else entirely."); await next(p); await wait(250); await send(p); await settled(p);
+    c = calls(x).filter((y) => y.args && y.args.row && y.args.row.type === "appeal").pop();
+    A("Something else asks no Which one? and sends no suspension_id", noRuling && c && !("suspension_id" in c.args.row) && c.args.row.subject === "Something else", c);
+    await p.keyboard.press("Escape"); await wait(300);
+    await done(x);
+  }
+  {
     /* QA round 2 (A5): a rostered member (a roster spot this season, no seat) is offered a trade request, in the form and in
        the header's Action Center */
     const x = await open({ persona: "member", session: { teamId: GM.teamId }, reads: noSurvey }), p = x.p;
@@ -407,12 +440,15 @@ function answers(o, reads, base) {
   }
   {
     const closed = "Trades are closed for this season (Rule 2.4), and trade requests close with them, so a request cannot be filed now (Rule 2.3).";
-    const x = await open({ persona: "gm", reads: noSurvey, writes: { "action_requests.insert": (args, info) => info.calls.length === 1 ? mock.ok([{ id: "tr-1" }])
+    /* v5.03 (review of v4.93, trade-requests 3): a seat holder is the front office a request goes to and is no longer offered
+       the form, so a rostered member who holds no seat files it here */
+    const x = await open({ persona: "member", session: { teamId: GM.teamId }, reads: noSurvey, writes: { "action_requests.insert": (args, info) => info.calls.length === 1 ? mock.ok([{ id: "tr-1" }])
       : { error: { code: "23514", message: closed, hint: "trade_requests_closed", details: null } } } }), p = x.p;
     await flow(p, "case", { type: "trade_request" });
     await next(p); await wait(250); await p.fill("#fldetails", "A move, please."); await next(p); await wait(250); await send(p); await settled(p);
     const c = calls(x)[0];
-    A("a trade request goes to the filer's own club's front office (route manager, the club's id)", c && c.args.row.type === "trade_request" && c.args.row.route === "manager" && c.args.row.team_id === GM.teamId, c);
+    /* v5.03 (trade-requests 4): no club is sent; the database reads the filer's own (guard_case_insert) */
+    A("a trade request goes to the filer's own club's front office (route manager; the database names the club)", c && c.args.row.type === "trade_request" && c.args.row.route === "manager" && !("team_id" in c.args.row), c);
     A("its receipt says only the club's front office sees it", /Sent to your club's front office/.test(await sheet(p)));
     await p.keyboard.press("Escape"); await wait(300);
     await flow(p, "case", { type: "trade_request" });

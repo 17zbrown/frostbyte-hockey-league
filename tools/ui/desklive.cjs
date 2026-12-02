@@ -34,7 +34,7 @@ const GATES = {
 /* the columns each read selects (js/pages/desk.js CASE_COLS, MSG_COLS, APP_SRC, REQ_COLS, REC_COLS): every row carries
    all of them, as PostgREST rows do, so the harness's column check reads a real query */
 const COLS = {
-  action_requests: "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,game_id,team_id,filer,about,claimer",
+  action_requests: "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,appeal_of,game_id,team_id,filer,about,claimer",
   action_messages: "id,request_id,author_id,body,internal,created_at,deleted_at,edited_at,author",   /* v5.01 (R8): edited_at; decided_at above */
   owner_applications: "id,season_id,profile_id,ea_id,timezone,availability,preferred_club,franchise_2,franchise_3,experience,pitch,status,response,created_at,filed_at,decided_at,applicant",
   staff_applications: "id,profile_id,timezone,availability,experience,pitch,departments,status,response,created_at,filed_at,decided_at,applicant",
@@ -43,8 +43,8 @@ const COLS = {
   application_ballots: "app_type,application_id,voter_id,vote,note,updated_at,voter",
   application_messages: "id,app_type,application_id,sender_id,body,created_at,deleted_at,edited_at,sender",
   suspension_requests: "id,profile_id,mode,games,ends_at,until_season,days,extends_id,reason,filed_by,case_id,status,created_at,member,filer",
-  suspension_record: "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds",
-  profiles: "id,gamertag,display_name,avatar_url,role,banned,banned_at,ban_reason,discord_id,discord_username,in_guild",   /* v5.00: banned_at (the Lift the ban caption) */
+  suspension_record: "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds,extended_at",   /* v5.03 */
+  profiles: "id,gamertag,display_name,avatar_url,role,banned,banned_at,discord_id,discord_username,in_guild",   /* v5.03: no ban_reason, which no read may name (the mock refuses it, as production does) */   /* v5.00: banned_at (the Lift the ban caption) */
   committees: "key,name,sort,manager_profile_id,manager",
   trades: "id,season_id,from_team_id,to_team_id,from_profile_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at"
 };

@@ -167,7 +167,7 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   A("every alias that depends on the reader is held until the role is known (the router's role-guess hold)", r.held, r.held);
   await done(p);
   /* every column the inbox (CASE_COLS) and Team HQ's requests (RQ_COLS) read, so a page's other reads find their rows */
-  const CASE_ROW = (o) => Object.assign({ id: U, team_id: null, season_id: null /* v5.00: Team HQ reads requests by season (R6) */, decided_at: null /* v5.01 (R8) */, status: "open", subject: "Placeholder", details: "Placeholder.", response: null,
+  const CASE_ROW = (o) => Object.assign({ id: U, team_id: null, season_id: null /* v5.00: Team HQ reads requests by season (R6) */, decided_at: null /* v5.01 (R8) */, suspension_id: null, appeal_of: null /* v5.03 */, status: "open", subject: "Placeholder", details: "Placeholder.", response: null,
     created_at: "2026-11-30T12:00:00Z", updated_at: "2026-11-30T12:00:00Z", filer: { gamertag: "Placeholder" } }, o);
   /* v4.93 (review of v4.89, P6): #/case opens a case where its reader can see it: the filer's own case in their inbox, a
      trade request in Team HQ's Trades for a seat of the club (the inbox lists only what a seat filed) */

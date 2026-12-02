@@ -25,7 +25,10 @@ door(/S2\.write\("owner_applications\.upsert", \{[\s\S]*?onConflict: "profile_id
 door(/S2\.write\("staff_applications\.upsert", \{[\s\S]*?departments: keys[\s\S]*?onConflict: "profile_id", select: "id,status" \}\)/, "staff application: one per member, committees as keys in departments");
 door(/S2\.write\("action_requests\.insert", \{ row: row \}\)/, "cases: one action_requests row (CG.fileActionRequest)");
 door(/route: t === "trade_request" \? "manager" : "commissioner"/, "a trade request goes to the club's front office, everything else to the league office (Rule 2.3)");
-door(/row\.team_id = S2\.session\.teamId/, "a trade request names the filer's club");
+/* v5.03 (review of v4.93, trade-requests 4, "Yes, send all"): the form sends no club; the database names the filer's own
+   from their roster spot this season (guard_case_insert), so a club an hour stale in the page is replaced, never refused */
+A("a trade request names the filer's club (the database reads it; the form sends none)", !/row\.team_id = S2\.session\.teamId/.test(flows)
+  && R("sql/2026-12-02-review-rest-v503.sql").includes("select rs.team_id into new.team_id from public.roster_spots rs"));
 door(/S2\.write\("direct_messages\.insert", \{ row: \{ sender_id: id, recipient_id: to\.id, body: trim\(d\.body\) \} \}\)/, "messages: one direct_messages row (CG.dmSend)");
 door(/S2\.write\("set_my_jersey_number", \{ p_number: \+d\.num \}/, "the jersey number through its own door (CG.saveMyJersey)");
 /* review 2026-11-24: the League profile form opened empty and its save wrote preferred_server null over a saved one */

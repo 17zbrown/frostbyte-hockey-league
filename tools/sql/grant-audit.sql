@@ -29,6 +29,35 @@ select 'ban-grounds-readable', r.role || ' profiles.' || c.col, '', r.role = 'an
 from unnest(array['anon','authenticated']) r(role), unnest(array['ban_reason','banned_by']) c(col)
 where has_column_privilege(r.role, 'public.profiles', c.col, 'SELECT')
 union all
+-- 11b) (v5.03, review of v4.93 column-revoke-blast 2) the same grounds through a side door: a view the API roles can read
+--      that depends on profiles.ban_reason or banned_by (pg_depend through pg_rewrite catches a `select *` too), or an
+--      API-executable SECURITY DEFINER function other than ban_grounds, ban_player and unban_player whose source names them.
+select 'ban-grounds-readable', 'view ' || v.relname, '', has_table_privilege('anon', v.oid, 'SELECT')
+from pg_depend d join pg_rewrite rw on rw.oid = d.objid join pg_class v on v.oid = rw.ev_class
+join pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
+where d.classid = 'pg_rewrite'::regclass and d.refobjid = 'public.profiles'::regclass and a.attname in ('ban_reason', 'banned_by')
+  and v.oid <> 'public.profiles'::regclass and (has_table_privilege('anon', v.oid, 'SELECT') or has_table_privilege('authenticated', v.oid, 'SELECT'))
+union all
+select 'ban-grounds-readable', 'function ' || p.proname, pg_get_function_identity_arguments(p.oid), has_function_privilege('anon', p.oid, 'EXECUTE')
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef and p.prorettype <> 'trigger'::regtype
+  and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+  and p.prosrc ~ '(ban_reason|banned_by)' and p.proname not in ('ban_grounds', 'ban_player', 'unban_player')
+union all
+-- 12) (v5.03, review of v4.93 column-revoke-blast 1) a column a signed-in member cannot read on a relation granted by column
+--     (games, the market tables, profiles, roster_spots): a new column on one of them is unreadable until it is granted by
+--     name, and the site's read of it fails. Every column on this list is private on purpose; any other is a missed grant.
+--     Never fix a finding with a table-wide grant: that reopens the private columns (checks 10 and 11).
+select 'column-not-granted', c.relname || '.' || a.attname, '', false
+from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+where n.nspname = 'public' and c.relkind in ('r', 'v', 'm') and not has_table_privilege('authenticated', c.oid, 'SELECT')
+  and exists (select 1 from pg_attribute a2 where a2.attrelid = c.oid and a2.attnum > 0 and not a2.attisdropped and has_column_privilege('authenticated', c.oid, a2.attnum, 'SELECT'))
+  and not has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT')
+  and c.relname || '.' || a.attname not in ('games.game_code', 'games.server', 'market_bid_nights.paused_by', 'market_bid_nights.pause_reason',
+    'market_bids.placed_by', 'market_lots.void_detail', 'market_lots.voided_by', 'market_pool_requests.requested_by', 'market_pool_requests.ended_by',
+    'market_pool_requests.code_dm_at', 'market_waivers.waived_by', 'market_waivers.not_inactive_at', 'market_waivers.claimed_by', 'market_waivers.void_why',
+    'profiles.ban_reason', 'profiles.banned_by', 'roster_spots.on_block')
+union all
 -- 4) client RPCs that lost their grant (the hand list; 4b below holds every other RPC either site calls)
 select 'client-rpc-not-executable', c.name, '', false
 from unnest(array['edit_message','delete_message','ea_lookup_state','ea_lookup_health','draw_playoff_round','clear_playoff_round','set_game_club_substitution','clear_game_club_substitution','respond_offer','sign_free_agent','offer_free_agent','set_game_lineup','draft_make_pick','waive_player','accept_trade','set_roster_squad','swap_roster_squad','resolve_game_server','registration_pool','career_games_played','playoff_floors','can_see_match','set_my_jersey_number','submit_season_survey','season_survey_done','season_survey_results','withdraw_staff_application','withdraw_owner_application','statistical_title_board']) c(name)

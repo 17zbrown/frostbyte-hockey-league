@@ -1164,6 +1164,16 @@
   function nameOf(p, dflt) { return (p && p.gamertag) || dflt; }
   function staffRole(p) { return !!p && (p.role === "staff" || p.role === "commissioner"); }
   /* v5.00 (ruling R2): the ban screen's appeal names no suspension; its filer is banned while it waits */
+  function caseInvolvesMe(id) { var c = id && (LV.cases || []).filter(function (x) { return x.id === id; })[0]; return !!c && (c.raw.profile_id === myId() || c.raw.target_profile_id === myId()); }
+  /* v5.03 (review of v4.93, lift-served-rule71 5): suspension_decided_by_vote's test, and a committee manager's ceiling
+     (18 games; a last day 14 days from the day issued). shortcut: the 14 days are counted in whole days from the issue time,
+     not to 11:59 PM Eastern as manager_date_ceiling does; the doors refuse in their own words at the edge either way */
+  var VOTE_FROM = Date.parse("2026-11-30T05:00:00Z"), DAY = 864e5;
+  function votedRow(r) {
+    return r.mode !== "warning" && r.grounds !== "departure" && Date.parse(r.created_at) >= VOTE_FROM &&
+      (r.mode === "seasons" || (r.mode === "games" && (r.games_total || 0) > 18) || (r.mode === "date" && Date.parse(r.ends_at) > Date.parse(r.created_at) + 15 * DAY));
+  }
+  function atCeiling(r) { return r.mode === "games" ? (r.games_total || 0) >= 18 : r.mode === "date" ? Date.parse(r.ends_at) >= Date.parse(r.created_at) + 14 * DAY : true; }
   function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!(a.filer && a.filer.banned); }
   /* qa (nits 11): the season the league runs or is about to run, as current_season_id() picks it (the active season, else
      the next upcoming one), never the season on screen: ?season=1 (league.js seasonHref) points that at the archive.
@@ -1224,7 +1234,8 @@
          say "Anything longer is applied for"). A commissioner issues any length, so has nothing to apply for */
       case "request": return LV.flip === true && office && !G.commish;
       case "ban": return G.commish;
-      case "decide-request": return LV.flip === true && (G.commish || (G.cm && x.filed_by !== myId() && x.profile_id !== myId() && !staffRole(x.member) && reqInCeiling(x)));
+      /* v5.03 (review of v4.93, lift-served-rule71 0): nor on a request whose case they filed or are named in (Rule 7.1) */
+      case "decide-request": return LV.flip === true && (G.commish || (G.cm && x.filed_by !== myId() && x.profile_id !== myId() && !staffRole(x.member) && reqInCeiling(x) && !caseInvolvesMe(x.case_id)));
       case "rule": return office && (G.commish || !involved(x));
       /* an appeal (guard_appeal_decider): before the flip the department it was routed to; after it a committee manager, and an
          appeal by a member of league staff only a commissioner (Rule 7.6) */
@@ -1256,7 +1267,15 @@
   /* staff casework only: a trade request is the club's (Rule 2.3), and the manager route never reaches staff (ar_read) */
   function loadCases() {
     return rd(function (c) { return c.from("action_requests").select(CASE_COLS).or("route.is.null,route.neq.manager").order("created_at", { ascending: false }); })
-      .then(function (rows) { LV.cases = (rows || []).filter(staffCase).map(caseOf); });
+      .then(function (rows) {
+        LV.cases = (rows || []).filter(staffCase).map(caseOf);
+        /* v5.03 (review of v4.93, appeals-cases 0): the ruling each appeal names, from the record, so the office can apply
+           Rule 7.6 (once per decision, never its issuer) by hand too */
+        var ids = (rows || []).filter(function (a) { return a.type === "appeal" && a.suspension_id; }).map(function (a) { return a.suspension_id; });
+        return ids.length ? rd(function (c) { return c.from("suspension_record").select(REC_COLS).in("id", ids); }).then(function (r) {
+          LV.rulings = {}; (r || []).forEach(function (x) { LV.rulings[x.id] = x; });
+        }) : (LV.rulings = {}, null);
+      });
   }
   var MSG_COLS = "id,request_id,author_id,body,internal,created_at,deleted_at,edited_at,author:profiles!action_messages_author_id_fkey(gamertag,role)";
   function loadMsgs(id) {
@@ -1300,7 +1319,7 @@
       .then(function (r) { LV.reqs = r ? r.v || [] : null; });
   }
   /* a member's discipline record (suspension_record: staff read reasons, issuers and warnings) and whether they are banned */
-  var REC_COLS = "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds";
+  var REC_COLS = "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds,extended_at";   /* v5.03: extended_at (appeals-cases 0) */
   function loadRecord(pid) {
     return Promise.all([rd(function (c) { return c.from("suspension_record").select(REC_COLS).eq("profile_id", pid).order("created_at", { ascending: false }); }),
       rd(function (c) { return c.from("profiles").select("id,banned").eq("id", pid).maybeSingle(); }),
@@ -1437,6 +1456,7 @@
       (note ? '<p class="t-foot dk-lv-note">' + ic("lock") + esc(note) + "</p>" : "") + (!o ? '<p class="t-foot dk-final">' + ic("lock") + (c.status === "resolved" ? "Resolved" : "Denied") + " cases are final.</p>" : "") +
       '<dl class="dk-meta"><dt>Filed</dt><dd>' + esc(ago(a.created_at)) + " by " + esc(c.filer) + "</dd>" + (a.about || a.target ? "<dt>About</dt><dd>" + esc(nameOf(a.about, a.target)) + "</dd>" : "") +
       (a.type === "position_change" ? "<dt>Asks for</dt><dd>" + esc((a.current_position || "?") + " to " + (a.requested_position || "?")) + "</dd>" : "") +
+      appealMeta(a) +
       "<dt>Committee</dt><dd>" + esc(comName(c.c)) + '</dd><dt>Claimed by</dt><dd data-swap="claimant">' + (c.claimant ? esc(c.claimant) : '<span class="muted">Nobody yet</span>') + "</dd></dl>" +
       '<p class="dk-private">' + ic("lock") + "Private filing</p>" + (a.details ? '<p class="dk-lv-details">' + esc(a.details) + "</p>" : "") +
       (a.response ? '<div class="dk-lv-stmt"><p class="t-cap">' + (o ? "Earlier decision statement" : "Final decision statement") + '</p><p class="dk-lv-details">' + esc(a.response) + "</p></div>" : "") +
@@ -1526,6 +1546,16 @@
   }
 
   /* -------- DISCIPLINE: the member record, the forms, the requests -------- */
+  /* v5.03 (review of v4.93, appeals-cases 0): on an appeal, the ruling it names (what, its state, who issued it) and the
+     member's earlier appeals */
+  function appealMeta(a) {
+    if (a.type !== "appeal") return "";
+    var r = a.suspension_id && (LV.rulings || {})[a.suspension_id];
+    var named = !a.suspension_id ? (a.filer && a.filer.banned ? "The expulsion" : "No ruling named") : r ? recWhat(r) + " · " + (r.status === "lifted" ? "lifted" : r.running ? "in force" : r.status) +
+      (r.created_by ? " · issued by " + (staffName(r.created_by) || "a colleague") : "") + (r.extended_at ? " · extended " + M.etDate(r.extended_at) : "") : "The named ruling (not on the record)";
+    var earlier = (LV.cases || []).filter(function (x) { return x.raw && x.raw.type === "appeal" && x.raw.profile_id === a.profile_id && x.raw.id !== a.id; });
+    return "<dt>Appeals</dt><dd>" + esc(named) + "</dd>" + (earlier.length ? "<dt>Earlier appeals</dt><dd>" + esc(earlier.map(function (x) { return ago(x.raw.created_at) + " (" + x.status + ")"; }).join(", ")) + "</dd>" : "");
+  }
   function recWhat(r) {
     return r.mode === "warning" ? "Formal warning" : r.mode === "games" ? r.games_total + "-game suspension" + (r.games_served != null ? " (" + r.games_served + " served)" : "")
       : r.mode === "seasons" ? "Suspension through Season " + r.until_season : r.mode === "date" ? "Suspension through " + M.etDate(r.ends_at) : r.mode;
@@ -1550,11 +1580,13 @@
          self-lift for anyone but a commissioner, so the button is not offered on the reader's own record */
       /* v5.00 (commissioner, 2026-12-02, ruling R4): a suspension for leaving the Discord is lifted by a non-commissioner only
          once the member's appeal of it is granted (Rules 7.2 and 7.6) */
+      /* v5.03 (review of v4.93, lift-served-rule71 5): nor Lift on a sanction decided by vote (only a new vote lifts it), nor
+         Extend past a committee manager's limit (votedRow, atCeiling) */
       var granted = r.grounds !== "departure" || (R0.appeals || []).some(function (q) { return q.suspension_id === r.id && q.status === "resolved"; });
-      var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) && (cm || granted) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
+      var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) && (cm || !votedRow(r)) && (cm || granted) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
       /* a committee manager has both: Extend inside their limits, Request an extension past them */
-      var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp && (cm || (p.id !== myId() && !office)) ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
-        (may("request") ? '<button type="button" class="btn sm secondary" data-lv-tool="extend-request" data-id="' + esc(r.id) + '">Request an extension</button>' : "") : "";
+      var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp && (cm || (p.id !== myId() && !office)) && (cm || !atCeiling(r)) ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
+        (may("request") && p.id !== myId() /* v5.03 (site-book-tests 3) */ ? '<button type="button" class="btn sm secondary" data-lv-tool="extend-request" data-id="' + esc(r.id) + '">Request an extension</button>' : "") : "";
       /* v4.75 (review #7): a commissioner corrects where the conduct took place (correct_suspension_venue, audited); a
          suspension for leaving the Discord (Rule 1.1) is not a ruling on conduct */
       var fix = cm && r.grounds !== "departure" ? '<button type="button" class="btn sm secondary" data-lv-tool="venue" data-id="' + esc(r.id) + '">Correct where</button>' : "";
@@ -1562,14 +1594,18 @@
         "</span>" + (lift || ext || fix ? '<span class="dk-lv-acts">' + ext + lift + fix + "</span>" : "") + "</li>";
     }).join("") + "</ol>" : '<p class="t-foot">No warning or suspension on file.</p>';
     var tools = [];
-    if (may("warn")) tools.push(["Warn", "warn", "A formal warning on their record; it is not a suspension."]);
+    /* v5.03 (review of v4.93, site-book-tests 3; Rule 7.1): the tools the doors would refuse are not offered: no warning or
+       suspension of one's own record or, for anyone but a commissioner, of a member of league staff or a commissioner; no
+       request about oneself */
+    var mayRule = cm || (p.id !== myId() && !office);
+    if (may("warn") && mayRule) tools.push(["Warn", "warn", "A formal warning on their record; it is not a suspension."]);
     if (!run) { /* one suspension at a time (Rule 7.2): a member already serving one is extended, never suspended twice */
       /* the limits _issue_suspension holds: 18 games either side of the flip; 30 days before it, 14 after (and longer is
          applied for through a request instead of going to the commissioner's office) */
       var past = LV.flip ? "longer is applied for." : "longer goes to the commissioner's office.";
-      if (canSusp) tools.push(p.rostered ? ["Suspend for games", "games", cm ? "Up to 18 games directly; longer only once the vote of Rule 7.2 has passed." : "In steps of three games, up to 18; " + past] : ["Suspend until a date", "date", cm ? "Up to 14 days directly; later only once the vote of Rule 7.2 has passed." : "Up to " + (LV.flip ? 14 : 30) + " days; " + past]);
-      if (canSusp && cm) tools.push(["Suspend through a season", "seasons", "Only once the vote of league staff and the commissioners has passed (Rule 7.2)."]);
-      if (may("request")) tools.push(["Request a suspension", "request", canSusp ? "Longer than you may issue, or through a season: it goes to the vote of league staff and the commissioners (Rule 7.2)." : "A committee manager or a commissioner acts on it within the limits of Rule 7.2; anything longer goes to the vote."]);
+      if (canSusp && mayRule) tools.push(p.rostered ? ["Suspend for games", "games", cm ? "Up to 18 games directly; longer only once the vote of Rule 7.2 has passed." : "In steps of three games, up to 18; " + past] : ["Suspend until a date", "date", cm ? "Up to 14 days directly; later only once the vote of Rule 7.2 has passed." : "Up to " + (LV.flip ? 14 : 30) + " days; " + past]);
+      if (canSusp && cm && p.id !== myId()) tools.push(["Suspend through a season", "seasons", "Only once the vote of league staff and the commissioners has passed (Rule 7.2)."]);
+      if (may("request") && p.id !== myId()) tools.push(["Request a suspension", "request", canSusp ? "Longer than you may issue, or through a season: it goes to the vote of league staff and the commissioners (Rule 7.2)." : "A committee manager or a commissioner acts on it within the limits of Rule 7.2; anything longer goes to the vote."]);
     }
     /* v5.00 (ruling R2): a ban entered from November 30, 2026 was decided by vote, so it is lifted only on a new vote's result;
        an earlier one was a commissioner's own ruling, whose appeal a commissioner decides (Rules 7.2 and 7.6) */

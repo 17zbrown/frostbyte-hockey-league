@@ -50,9 +50,13 @@ A("ban_grounds is on the client list (check 4b)", /'ban_grounds'/.test(audit));
 
 console.log("\n4. The readers");
 const live = R("src/s2/js/live.js"), desk = R("src/s2/js/pages/desk.js"), classic = R("src/live/part_live.js");
+/* v5.03 (review of v4.93, ban-grounds 6, "Yes, send all"): the grounds are read in banFacts, which tells a failed read from
+   no grounds (one() turned a refusal into null, so the screen said "Contact the league office." and never retried); still
+   only for a banned member */
 A("Season 2 sign-in reads no ban_reason column and asks ban_grounds only for a banned member",
   /var PROFILE_COLS = "id,gamertag,display_name,avatar_url,role,banned,discord_id,discord_username,in_guild";/.test(live)
-  && live.includes('if (!p || !p.banned) return p;\n      return one(sb.rpc("ban_grounds", { p_profile: uid }))'));
+  && live.includes('if (!p || !p.banned) return p;\n      return banFacts(sb, uid, p);')
+  && /function banFacts\(sb, uid, p\) \{\n    return Promise\.all\(\[Promise\.resolve\(sb\.rpc\("ban_grounds", \{ p_profile: uid \}\)\)/.test(live));
 A("the Staff Desk record reads banned only, and the grounds through ban_grounds",
   desk.includes('c.from("profiles").select("id,banned").eq("id", pid)') && desk.includes('c.rpc("ban_grounds", { p_profile: pid })'));
 A("the classic site names its own-row columns (no star read) and its ban screen asks ban_grounds",

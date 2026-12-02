@@ -235,6 +235,9 @@
     return CASE_TYPES.filter(function (c) {
       return ((c[0] !== "stats_correction" && c[0] !== "forfeit_appeal") || S2.has("office")) &&
         (c[0] !== "trade_request" || !tradeRequestsClosed()) && (c[0] !== "trade_request" || !!(S2.session && S2.session.teamId)) &&
+        /* v5.03 (review of v4.93, trade-requests 3): a seat holder is the front office a request goes to (Rule 2.6
+           paragraph 3), so the card is not offered to one; the database would ring nobody else */
+        (c[0] !== "trade_request" || !(S2.session && S2.session.seat)) &&
         /* v4.95 (FAQ rewrite audit, item 9): a position change is open until the movement deadline (Rule 2.9 p2); after it
            the database refuses the filing (guard_position_change_deadline), so the door goes as the trade request's does */
         (c[0] !== "position_change" || !movesLocked()) &&
@@ -249,18 +252,24 @@
     "Lag or connection manipulation", "Manager or GM conduct", "Commissioner or staff conduct", "Rulebook violation", "Discord behavior", "Something else"];
   /* v4.93 (review of v4.89, P10): "Forfeit ruling" left the list: a forfeit is a decision on a game, appealed within 48
      hours with the forfeit appeal or a complaint (Rule 7.6) */
-  var APPEAL_WHAT = ["Single-game suspension", "Multi-game suspension", "Season ban", "Permanent ban", "Roster or cap penalty", "Warning or strike",
+  /* v5.03 (review of v4.93, ban-grounds 7): Rule 7.2's words, "a suspension for the remainder of the season"; an expulsion is
+     appealed from the screen an expelled member sees, so "Permanent ban" left the member's form */
+  var APPEAL_WHAT = ["Single-game suspension", "Multi-game suspension", "Suspension for the rest of the season", "Roster or cap penalty", "Warning or strike",
     "Trade reversal", "Something else"];
   /* v4.93 (review of v4.89, P3): an appeal of discipline names the suspension or warning it contests (Rule 7.6: "The
      appeal must identify the ruling appealed"). link_appeal links only the one named; it used to link the member's newest
      unappealed row whatever the appeal was about. The member's own rows come from the league read (suspension_record,
      which shows a member every row of their own, warnings included) */
-  var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Season ban", "Warning or strike"];
+  var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Suspension for the rest of the season", "Warning or strike"];
   function myRulings() {
     var id = me(), m = M();
     if (!id || !m) return [];
     var day = function (v) { return v ? (m.etDate ? m.etDate(v) : String(v).slice(0, 10)) : ""; };
-    return (m.suspensions || []).filter(function (x) { return x.profile_id === id && x.status !== "lifted"; }).map(function (x) {
+    /* v5.03 (review of v4.93, appeals-cases 3): a decision already appealed is left out (Rule 7.6: each decision once; an
+       extension is a new decision, extended_at): the member's own appeals carry the decision they contest (appeal_of) */
+    var cases = (S2.notifs && S2.notifs.cases) || [];
+    var appealed = function (x) { var at = Date.parse(x.extended_at || x.created_at); return cases.some(function (c) { return c.type === "appeal" && c.suspension_id === x.id && c.appeal_of && Date.parse(c.appeal_of) === at; }); };
+    return (m.suspensions || []).filter(function (x) { return x.profile_id === id && x.status !== "lifted" && !appealed(x); }).map(function (x) {
       var what = x.mode === "warning" ? "Formal warning" : x.mode === "games" ? x.games_total + "-game suspension"
         : x.mode === "seasons" ? "Suspension through Season " + x.until_season : "Suspension to " + day(x.ends_at);
       return [x.id, what + (x.created_at ? " (given " + day(x.created_at) + ")" : "")];
@@ -459,7 +468,9 @@
           { k: "type", label: "What do you need?", type: "cards", req: true, opts: function () { return S2.caseTypes(); }} ] },
         { t: "Details", fields: [
           { k: "about", label: "What's the complaint about?", type: "select", req: true, opts: COMPLAINT_ABOUT, show: is("type", "complaint") },
-          { k: "what", label: "What are you appealing?", type: "select", req: true, opts: APPEAL_WHAT, show: is("type", "appeal") },
+          /* v5.03 (review of v4.93, site-book-tests 6): the kind decides whether Which one? shows, so a change repaints the step
+             (refresh); without it the field never appeared and every appeal went in naming no ruling */
+          { k: "what", label: "What are you appealing?", type: "select", req: true, opts: APPEAL_WHAT, show: is("type", "appeal"), refresh: true },
           { k: "ruling", label: "Which one?", type: "select", req: true, opts: function () { return myRulings(); },
             show: function (d) { return d.type === "appeal" && DISCIPLINE_WHAT.indexOf(d.what) >= 0 && myRulings().length > 0; } },
           { k: "game", label: function (d) { return d.type === "forfeit_appeal" ? "Which forfeit?" : d.type === "stats_correction" ? "Which game?" : "Which game? (optional)"; }, type: "select",
@@ -497,7 +508,8 @@
         else if (t === "forfeit_appeal") row.game_id = d.game;
         else if (t === "trade_request") {
           if (!S2.session.teamId) return Promise.reject(fail("You need to be on a club roster to request a trade."));
-          row.team_id = S2.session.teamId;
+          /* v5.03 (review of v4.93, trade-requests 4): no club is sent; the database reads the filer's own this season
+             (guard_case_insert), so a club an hour stale after a trade or a claim never misroutes or refuses it */
         }
         return S2.write("action_requests.insert", { row: row }).catch(function (e) {
           if (e && e.hint === "trade_requests_closed") tradeClosedSaid = true;   /* the door goes for the rest of this visit */
@@ -509,7 +521,9 @@
       done: function (d) {
         var front = d.type === "trade_request";
         return { t: front ? "Sent to your club's front office" : "Filed. The league office has it",
-          lines: front ? ["Only your club's Owner, GM and AGM see a trade request, and they are notified on the site and on Discord. The league office does not receive it (Rule 2.3)."] :
+          /* v5.03 (review of v4.93, trade-requests 5): what is true: the commissioners can read every request (ar_read), and
+             act only where the club has no front office */
+          lines: front ? ["Your club's Owner, GM and AGM receive a trade request, and they are notified on the site and on Discord. The commissioners can read every request, and act on one only where the club has no front office (Rule 2.3)."] :
             ["Commissioners are notified at once. You can follow the case and reply to the official in your Inbox."], go: ["#/you?tab=inbox", "Open your Inbox"] };
       }
     },

@@ -54,7 +54,8 @@ A("both files record the result", [rec, reh].every((s) => flat(s).includes("dead
 console.log("\n3. The site");
 const flows = R("src/s2/js/flows.js"), core = R("src/s2/js/core.js"), live = R("src/s2/js/live.js"), classic = R("src/live/part_live.js");
 A("P3: an appeal of discipline names its ruling, from the member's own rows, and sends it as suspension_id",
-  flows.includes('var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Season ban", "Warning or strike"];')
+  /* v5.03 (review of v4.93, ban-grounds 7, approved "Yes, send all"): "Season ban" became Rule 7.2's words */
+  flows.includes('var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Suspension for the rest of the season", "Warning or strike"];')
   && flows.includes('{ k: "ruling", label: "Which one?", type: "select", req: true, opts: function () { return myRulings(); },')
   && flows.includes("if (d.ruling && DISCIPLINE_WHAT.indexOf(d.what) >= 0) row.suspension_id = d.ruling;"));
 const what = (flows.match(/var APPEAL_WHAT = \[([^\]]*)\]/) || [])[1] || "";
@@ -80,6 +81,11 @@ for (const fmt of ["basic", "full"]) {
   const sec = (id) => (book.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === id) || { paragraphs: [] }).paragraphs.join(" ");
   /* trade requests are a basic-format paragraph of Rule 2.3; the shelved full format has none */
   if (fmt === "basic") A(fmt + ": Rule 2.3 limits a trade request to the player's own club and the movement deadline", sec("2.3").includes(T23));
+  /* v5.03 (review of v4.93, site-book-tests 6): the full format carries the basic text in its appendix, A.2.3 paragraph 4 */
+  if (fmt === "full") {
+    const a23 = (book.chapters.flatMap((c) => c.sections).find((s) => s.id === "A.2.3") || { paragraphs: [] }).paragraphs[3] || "";
+    A("full: Appendix A.2.3 paragraph 4 carries the same trade request limits", a23.includes(T23), a23.slice(0, 120));
+  }
   A(fmt + ": Rule 7.2 says the expelled member appeals from the ban screen", sec("7.2").includes(T72));
 }
 /* E3 (commissioner, 2026-12-01: "Reword the rule"): Rule 7.1 says what the tools refuse, and the refusals citing it read true */
