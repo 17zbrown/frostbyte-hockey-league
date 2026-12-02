@@ -67,5 +67,19 @@ A("the entry names Rule 7.2 and the appeal carve-out", !!e && /Rule 7\.2/.test(e
 A("the entry follows the writing rules", !!e && !DASHES.test(JSON.stringify(e)) && !GENDERED.test(JSON.stringify(e)));
 A("the entry never names the banned member", !!e && !/2026-10-05|since October/i.test(JSON.stringify(e)));
 
+/* v4.97 (review of v4.93, ban-grounds 3; commissioner, 2026-12-02: "Yes, send all"): the trigger the shortcut marker above
+   named came up in review, so is_commissioner() now reads the ban too. The v4.60 record keeps its marker as history */
+console.log("\n4. v4.97: is_commissioner reads the ban");
+const R95 = R("sql/2026-12-02-case-and-ban-guards-v497.sql");
+A("is_commissioner reads the ban, with search_path ''",
+  /create or replace function public\.is_commissioner\(\)[\s\S]*?set search_path to ''[\s\S]*?role = 'commissioner' and not banned\);/.test(R95));
+A("is_commissioner stays a CREATE OR REPLACE and checks anon EXECUTE (anon-readable policies call it)",
+  !/drop function[^;]*is_commissioner\(/i.test(R95) && /has_function_privilege\('anon', 'public\.is_commissioner\(\)', 'execute'\)/.test(R95));
+A("the rehearsal shows a banned commissioner losing the power and another commissioner lifting the ban",
+  /a banned commissioner passes is_commissioner true and lifted their own ban true/.test(R95.replace(/\n--\s?/g, " "))
+  && /a banned commissioner passes is_commissioner false, lifting their own ban refused; another commissioner passes true and lifts it true/.test(R95.replace(/\n--\s?/g, " ")));
+const T95 = "an expelled commissioner holds no commissioner power while it stands.";
+A("Rule 7.2 says an expelled commissioner holds no commissioner power", ((r72 && r72.paragraphs[5]) || "").indexOf(T95) > 0);
+
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

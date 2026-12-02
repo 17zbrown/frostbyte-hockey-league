@@ -127,8 +127,11 @@
   /* one definition of staff casework, as the live CG.staffCases (v3.23, Rule 2.3; commissioner, 2026-09-25: "trade
      requests go to the team management of the player requesting the trade... Not the league staff"). A trade request is a
      club matter: it never appears in a desk list, count, committee queue or attention row, so every case read goes
-     through this filter */
-  function staffType(type) { return type !== "trade_request"; }
+     through this filter.
+     v4.97 (review of v4.93, live-state 0): by route, not by kind. guard_case_insert sets the route from the kind at filing
+     (v4.93), so the route is the one definition; read by kind, a league case retyped as a trade request had dropped out of
+     every desk list while still the office's */
+  function staffCase(a) { return !!a && a.route !== "manager"; }
   function attention() { return lvAttention(); }
   /* the ONE live "what waits on the desk": the Control Center reads it too, so a case resolved or a held sitting ruled here
      stops waiting there (review 2026-10-19: the Control Center read the snapshot and kept "One complaint in review") */
@@ -1243,8 +1246,8 @@
   }
   /* staff casework only: a trade request is the club's (Rule 2.3), and the manager route never reaches staff (ar_read) */
   function loadCases() {
-    return rd(function (c) { return c.from("action_requests").select(CASE_COLS).neq("type", "trade_request").order("created_at", { ascending: false }); })
-      .then(function (rows) { LV.cases = (rows || []).filter(function (a) { return staffType(a.type) && a.route !== "manager"; }).map(caseOf); });
+    return rd(function (c) { return c.from("action_requests").select(CASE_COLS).or("route.is.null,route.neq.manager").order("created_at", { ascending: false }); })
+      .then(function (rows) { LV.cases = (rows || []).filter(staffCase).map(caseOf); });
   }
   var MSG_COLS = "id,request_id,author_id,body,internal,created_at,deleted_at,author:profiles!action_messages_author_id_fkey(gamertag,role)";
   function loadMsgs(id) {
@@ -1934,7 +1937,7 @@
     if (LV.state === "error") return head("") + stateBox("err", "The figures did not load", esc(LV.err || "The league did not answer.") + " Nothing here can be read as quiet until they load.") + "</section>";
     if (LV.state !== "ready" || !LV.desk) return head("") + stateBox("muted", "Reading the figures", "From the league office's records.") + "</section>";
     var D = LV.desk, sum = function (l, k) { return l.reduce(function (a, x) { return a + (+x[k] || 0); }, 0); };
-    var cs = (D.cases || []).filter(function (x) { return staffType(x.type) && x.route !== "manager"; }), open = cs.filter(function (x) { return x.status !== "resolved" && x.status !== "denied"; });
+    var cs = (D.cases || []).filter(staffCase), open = cs.filter(function (x) { return x.status !== "resolved" && x.status !== "denied"; });
     var nOpen = sum(open, "n"), unc = nOpen - sum(open, "assigned"), answered = sum(cs, "n") - nOpen;
     var oldest = open.map(function (x) { return x.oldest; }).filter(Boolean).sort()[0];
     var ap = (D.applications || []).filter(function (x) { return x.status === "pending"; }), apN = function (k) { return sum(ap.filter(function (x) { return x.kind === k; }), "n"); };

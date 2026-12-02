@@ -333,7 +333,7 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     L = await live.open(b, BASE, { persona: "staff", hash: "#/desk?tab=cases" });
     p = L.p;
     const ids = await p.$$eval("#dkCaseRows [data-case]", (l) => l.map((e) => e.dataset.case));
-    A("live: the open queue lists the staff cases, never the club's trade request (Rule 2.3)", ids.indexOf("c-complaint-1") >= 0 && ids.indexOf("c-pos-1") >= 0 && ids.indexOf("c-trade-1") < 0 && ids.indexOf("c-closed-1") < 0, ids);
+    A("live: the open queue lists the staff cases, never the club's trade request (Rule 2.3)", ids.indexOf("c-complaint-1") >= 0 && ids.indexOf("c9500000-0000-4000-8000-0000000000c1") >= 0 && ids.indexOf("c-trade-1") < 0 && ids.indexOf("c-closed-1") < 0, ids);
     A("live: no sample mark and no demo door on the live queue", (await p.$$("#dk .chip.sample")).length === 0 && !(await p.$('[data-act="escalate"], [data-act="tomgr"], [data-act="reopen"]')), await p.$$eval("#dk .chip.sample", (l) => l.length));
     A("live: the gates were asked of the database, the flip's door among them", ["rpc:is_commissioner", "rpc:is_staff", "rpc:has_department", "rpc:is_app_reviewer", "rpc:is_any_committee_manager"].every((x) => L.reads().indexOf(x) >= 0), L.reads());
     A("live: before the flip the desk says once, in the console's info, that the Season 2 doors are not there yet", await p.evaluate(() => S2._desk.LV.flip === false));
@@ -386,12 +386,12 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     A("live: the resolved case left the open list in place and the next case opened", !!(await p.$("[data-lv-case]")));
 
     console.log("## live: the case types that are decided, not closed");
-    await openCase(L, "c-pos-1");
+    await openCase(L, "c9500000-0000-4000-8000-0000000000c1");
     A("live: a position change is approved or denied (decide_position_change), never Resolve", (await p.$$eval("#dkCaseDetail .dk-toolbar [data-act]", (l) => l.map((e) => e.dataset.act + (e.dataset.v ? ":" + e.dataset.v : "")))).join() === "claim,lv-review,assign,lv-pos:approve,lv-pos:deny");
     await p.click('[data-act="lv-pos"][data-v="approve"]'); await p.waitForSelector(".sheet #dkStmt");
     await p.fill(".sheet #dkStmt", "Placeholder: approved."); await sheetOk(p); await gone(p);
     calls = await L.calls();
-    A("live: decide_position_change carries the request, the choice and the statement", calls.some((c) => c.rpc === "decide_position_change" && c.args.p_request === "c-pos-1" && c.args.p_approve === true && c.args.p_note === "Placeholder: approved."));
+    A("live: decide_position_change carries the request, the choice and the statement", calls.some((c) => c.rpc === "decide_position_change" && c.args.p_request === "c9500000-0000-4000-8000-0000000000c1" && c.args.p_approve === true && c.args.p_note === "Placeholder: approved."));
     await openCase(L, "c-ffa-1");
     A("live: a staffer meets no decision on a forfeit appeal, and is told a commissioner decides it", !(await p.$('[data-act="lv-ffa"]')) && /Only a commissioner decides a forfeit appeal/.test(await txtOf(p, "#dkCaseDetail")));
     await openCase(L, "c-mine-1");
@@ -421,7 +421,7 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     await p.fill(".sheet #dkStmt", "Placeholder: the forfeit stands."); await sheetOk(p); await gone(p);
     calls = await L.calls();
     A("live: a commissioner decides a forfeit appeal through decide_forfeit_appeal, with the statement", calls.some((c) => c.rpc === "decide_forfeit_appeal" && c.args.p_request === "c-ffa-1" && c.args.p_overturn === false && c.args.p_response === "Placeholder: the forfeit stands."));
-    await openCase(L, "c-pos-1");
+    await openCase(L, "c9500000-0000-4000-8000-0000000000c1");
     /* qa (motion 15): a keyboard open never animates (the desk's rule: keyboard actions never animate); a pointer open grows
        out of its trigger */
     await p.focus('#dkCaseDetail [data-act="assign"]'); await p.keyboard.press("Enter"); await p.waitForSelector('.dk-pop [data-act="assign-to"]');
@@ -434,7 +434,7 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     await p.click('.dk-pop [data-act="assign-to"][data-name="u-off2"]');
     await p.waitForFunction(() => /Official Two/.test((document.querySelector('#dkCaseDetail [data-swap="claimant"]') || {}).textContent || ""), null, { timeout: 8000 });
     calls = await L.calls();
-    A("live: assigning is assign_case to that official's id", calls.some((c) => c.rpc === "assign_case" && c.args.p_request === "c-pos-1" && c.args.p_assignee === "u-off2"));
+    A("live: assigning is assign_case to that official's id", calls.some((c) => c.rpc === "assign_case" && c.args.p_request === "c9500000-0000-4000-8000-0000000000c1" && c.args.p_assignee === "u-off2"));
     await p.evaluate(() => { location.hash = "#/desk"; }); await wait(500);
     /* gaps (2026-11-25): this check pinned the Reports band's "not read live yet", engineering text the review flagged; the
        band now reads s2_desk()'s counts in plain words */

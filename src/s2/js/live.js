@@ -188,7 +188,9 @@
       Object.assign(S2.session, { user: user, profileId: user.id, accessToken: sess.access_token || null, isStaff: v.isStaff, isCommissioner: v.isCommissioner,
         teamId: v.team ? v.team.id : null, teamCode: v.team ? v.team.code : null, seat: v.seat, committees: v.committees });
       var patch = S2.discordIdentityPatch(user, A.profile);
-      if (!patch) return;
+      /* v4.97: the database refuses every self-edit by an expelled member (guard_profile_role, Rule 7.2), so the refresh is
+         not sent for one */
+      if (!patch || (A.profile && A.profile.banned)) return;
       /* fail loud, and remembered: a refused patch recomputes the same way forever and would otherwise force a loud run on
          every tab refocus, the shake this handler exists to stop */
       return sb.from("profiles").update(patch).eq("id", user.id).select("id").then(function (r) {

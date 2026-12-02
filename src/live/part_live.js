@@ -1975,7 +1975,8 @@ CG.applySession = async function(session, quiet){
     /* keep the profile's Discord name and avatar matched to the account the league follows.
        Which account that IS changes only through switch_discord_account (Settings, v2.33). */
     var idPatch = CG.discordIdentityPatch(CG.auth.user, CG.auth.profile);
-    if (idPatch){
+    /* v4.97: the database refuses every self-edit by an expelled member (guard_profile_role, Rule 7.2) */
+    if (idPatch && !(CG.auth.profile && CG.auth.profile.banned)){
       try {
         var pr = await CG.sb.from("profiles").update(idPatch).eq("id", uid).select("id");
         if (pr && !pr.error && pr.data && pr.data.length){

@@ -1034,21 +1034,52 @@
     render: function () { return '<section class="page-head"><h1 class="t-large">Opening the case</h1><p class="t-sub" id="caseWhere" role="status">Finding where this case is kept.</p></section>'; },
     after: function (page, r) {
       var id = r && r.q && r.q.id, me = S2.session && S2.session.profileId;
-      var say = function (t) { var el = page && page.querySelector ? page.querySelector("#caseWhere") : document.getElementById("caseWhere"); if (el) el.textContent = t; };
-      if (!me) { location.replace("#/you"); return; }
+      var root = page && page.querySelector ? page : document;
+      var say = function (t) { var el = root.querySelector("#caseWhere"); if (el) el.textContent = t; };
+      /* v4.97 (review of v4.93, site-book-tests 2): the reader may have moved on while the case was read; only a reader
+         still here is sent on. A not-found line points staff to the Staff Desk, not to their inbox */
+      var here = function () { return S2.parse().name === "case"; };
+      var gone = function () {
+        say("This case is not one you can open, or it has been removed. " + (S2.has("staff") ? "The league office's cases are on the Staff Desk." : "Your own cases are in your inbox."));
+      };
+      /* v4.97 (review of v4.93, site-book-tests 1 and trade-requests 1): "no one signed in yet" is not "signed out". The first
+         route runs before a stored session lands, and sending that reader to #/you lost the case; while the role is only
+         the first paint's guess the page waits (js/live.js routes again once the session has landed), whether or not a
+         session id is already in hand: where the case opens depends on the reader's role (S2.has). A settled guest signs
+         in here, so the sign-in comes back to this case (S2.signIn keeps the address it started on) */
+      if (S2.roleGuessed) return;
+      if (!me) {
+        var head = root.querySelector(".page-head");
+        if (head) head.innerHTML = '<h1 class="t-large">Sign in to open this case</h1>' +
+          '<p class="t-sub" id="caseWhere" role="status">A case is private to the member who filed it and to whoever handles it. Sign in with Discord and this page opens it.</p>' +
+          '<div class="fl-actions"><button type="button" class="btn discord" data-case-signin>Sign in with Discord</button></div>';
+        var go = root.querySelector("[data-case-signin]");
+        if (go) go.addEventListener("click", function () {
+          if (S2.signIn) S2.signIn(); else S2.toast("Sign-in is not connected on this page. Reload it and try again.", "err");
+        });
+        return;
+      }
       if (!id) { say("This link names no case. Your own cases are in your inbox."); return; }
+      /* core's one uuid test (S2.isUuid): a malformed id is not read, so Postgres's 22P02 text never reaches the reader */
+      if (!S2.isUuid(id)) { gone(); return; }
       S2.rd(function (c) { return c.from("action_requests").select("id,profile_id,route,team_id").eq("id", id).maybeSingle(); },
         { offline: "Not connected to the league, so the case cannot be opened. Reload the page and try again." }).then(function (row) {
-        if (!row) { say("This case is not one you can open, or it has been removed. Your own cases are in your inbox."); return; }
+        if (!here()) return;
+        if (!row) { gone(); return; }
         var to;
         if (row.profile_id === me) to = "#/you?tab=inbox&show=cases";
         else if (row.route === "manager") {
-          var tm = ((S2.M && S2.M.teams) || []).filter(function (x) { return x.id === row.team_id; })[0];
-          if (tm && S2.has("commish") && S2._hq && S2._hq.setClub) S2._hq.setClub(tm.code);
+          /* v4.97 (site-book-tests 2): a commissioner opens the request's own club; when the season on screen does not
+             list it, the page says so instead of opening whichever club was chosen last */
+          if (S2.has("commish")) {
+            var tm = ((S2.M && S2.M.teams) || []).filter(function (x) { return x.id === row.team_id; })[0];
+            if (!tm || !S2._hq || !S2._hq.setClub) { say("This trade request is with a club the season on screen does not list, so Team HQ cannot open it here."); return; }
+            S2._hq.setClub(tm.code);
+          }
           to = "#/hq?tab=trades";
         } else to = S2.has("staff") ? "#/desk?tab=cases&case=" + encodeURIComponent(row.id) : "#/you?tab=inbox&show=cases";
         location.replace(to);
-      }, function (e) { say(e && e.message ? e.message : "The case could not be read. Reload the page and try again."); });
+      }, function (e) { if (here()) say(e && e.message ? e.message : "The case could not be read. Reload the page and try again."); });
     }
   });
   /* ---------- old addresses (commissioner, 2026-11-23, on the cutover list's "permanent aliases for old links": "go ahead
@@ -1075,7 +1106,9 @@
      inbox and a staffer's or a commissioner's opened the Staff Desk, neither of which holds a trade request */
   var caseById = function (r) { var id = r && r.q && r.q.id; return id ? "#/case?id=" + encodeURIComponent(id) : null; };
   var casesFor = byHat("staff", function (r) { return caseById(r) || "#/desk?tab=cases"; },
-    function (r) { return (S2.has("member") && caseById(r)) || "#/you?tab=inbox&show=cases"; });   /* a guest signs in from the inbox first */
+    /* v4.97 (review of v4.93, trade-requests 1): a guest goes to #/case too, which asks them to sign in there, so the
+       sign-in comes back to the case; from the inbox it came back to the inbox, which holds no club seat's trade request */
+    function (r) { return caseById(r) || "#/you?tab=inbox&show=cases"; });
   /* an application link (link_param "id=<uuid>&type=owner|staff|management|committee") opens that application's own desk
      page for staff; a type the desk does not know stays on the board rather than a not-found page */
   var APP_TYPES = /^(owner|staff|management|committee)$/;

@@ -45,9 +45,10 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
 (async () => {
   const b = await chromium.launch();
   const errors = [];
-  async function page(hash, role, query, tables) {
+  /* extra: more install options (v4.97: page: false, so the session lands the real way, after the first route) */
+  async function page(hash, role, query, tables, extra) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
-    await mock.install(ctx, Object.assign({ live: true, persona: PERSONA[role || "player"], rpcs: { s2_league: league } }, tables ? { tables } : {}));
+    await mock.install(ctx, Object.assign({ live: true, persona: PERSONA[role || "player"], rpcs: { s2_league: league } }, tables ? { tables } : {}, extra || {}));
     await ctx.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-01" })); } catch (e) { /* storage blocked */ } });
     const p = await ctx.newPage();
     /* the browser's own line for any non-2xx answer is not the page's error (the staffing flip's tables answer 404 before it lands) */
@@ -180,6 +181,29 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   r = await p.evaluate(() => location.hash);
   A("v4.93: a seat's trade request notice opens Team HQ's Trades", r === "#/hq?tab=trades", r);
   await done(p);
+  /* v4.97 (review of v4.93, site-book-tests 1): on a cold load the first route runs before the stored session lands.
+     page: false injects no session, so live.js builds it through the network, as on the real site; the case must survive */
+  p = await page("#/case?id=" + U, "player", null, { action_requests: [CASE_ROW({ profile_id: mock.sessionOf("member").profileId, type: "complaint", route: "commissioner" })] }, { page: false });
+  await p.waitForFunction(() => location.hash !== "" && location.hash.indexOf("#/case") !== 0, null, { timeout: 10000 }).catch(() => null);
+  r = await p.evaluate(() => location.hash);
+  A("v4.97: a signed-in member's cold load of #/case waits for the session and opens their own case", r === "#/you?tab=inbox&show=cases", r);
+  await done(p);
+  /* v4.97 (trade-requests 1): a settled guest signs in on #/case itself, so the sign-in comes back to the case */
+  p = await page("#/case?id=" + U, "guest", null, null, { page: false }); await wait(600);
+  r = await p.evaluate(() => ({ hash: location.hash, h1: (S2.$("#page h1") || {}).textContent || "", btn: !!S2.$("#page [data-case-signin]") }));
+  A("v4.97: a guest opening #/case stays on the case with a Sign in with Discord button", r.hash === "#/case?id=" + U && /Sign in to open this case/.test(r.h1) && r.btn, r);
+  await done(p);
+  /* v4.97 (site-book-tests 2): a malformed id is never read; a commissioner's trade request on a club the season on screen
+     does not list says so instead of opening the last club chosen */
+  p = await page("#/case?id=not-a-case", "player");
+  r = await p.evaluate(() => ({ hash: location.hash, text: (S2.$("#page") || {}).textContent || "" }));
+  A("v4.97: a malformed case id says the case cannot be opened, with no database text", r.hash === "#/case?id=not-a-case" && /not one you can open/.test(r.text) && !/22P02|invalid input syntax/.test(r.text), r);
+  await done(p);
+  p = await page("#/case?id=" + U, "commish", null, { action_requests: [CASE_ROW({ profile_id: "6a1d0d6e-0000-4000-8000-0000000000ff", type: "trade_request", route: "manager", team_id: "6a1d0d6e-0000-4000-8000-0000000000ee" })] });
+  await wait(900);
+  r = await p.evaluate(() => ({ hash: location.hash, text: (S2.$("#page") || {}).textContent || "" }));
+  A("v4.97: a commissioner's trade request link on a club not listed stays on #/case and says so", r.hash === "#/case?id=" + U && /does not list/.test(r.text), r);
+  await done(p);
   /* v4.92 (review of v4.89, site-book-tests 7): the commissioner's hat too. A case notice with an id opens that case on the
      desk; the suspension notice ('actions', no id) opens the commissioner's own cases, like everyone's */
   p = await page("#/today", "commish");
@@ -193,20 +217,21 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   await done(p);
   p = await page("#/today", "guest");
   r = await p.evaluate(() => ({ cases: S2.alias("#/hub/complaint?id=6a1d0d6e-0000-4000-8000-000000000001"), app: S2.alias("#/hub/application?id=6a1d0d6e-0000-4000-8000-000000000001&type=owner"), lineups: S2.alias("#/hub/lineups") }));
-  A("a guest: a case opens the inbox's cases, an application You's applications, a lineup notice their week (each with the Join door)",
-    r.cases === "#/you?tab=inbox&show=cases" && r.app === "#/you?tab=applications" && r.lineups === "#/you?tab=week", r);
+  /* v4.97 (review of v4.93, trade-requests 1): a guest's case link goes to #/case, which asks them to sign in there */
+  A("a guest: a case opens #/case (which asks them to sign in), an application You's applications, a lineup notice their week (each with the Join door)",
+    r.cases === "#/case?id=6a1d0d6e-0000-4000-8000-000000000001" && r.app === "#/you?tab=applications" && r.lineups === "#/you?tab=week", r);
   await done(p);
 
   console.log("## health: a case link and an application link open that case and that application on the Staff Desk");
-  /* the desk's league office (tools/ui/desklive.cjs, placeholder names): c-pos-1 is not the first case in its list */
-  const L = await live.open(b, BASE, { persona: "staff", hash: "#/hub/complaint?id=c-pos-1" });
+  /* the desk's league office (tools/ui/desklive.cjs, placeholder names): c9500000-0000-4000-8000-0000000000c1 is not the first case in its list */
+  const L = await live.open(b, BASE, { persona: "staff", hash: "#/hub/complaint?id=c9500000-0000-4000-8000-0000000000c1" });
   /* v4.93 (P6): the link goes through #/case, which reads the case and opens it on the desk */
   await L.p.waitForFunction(() => location.hash.indexOf("#/desk") === 0, null, { timeout: 8000 }); await wait(300);
   const deskAt = () => L.p.evaluate(() => ({ hash: location.hash, sel: S2.$$('#dkCaseRows [aria-selected="true"]').map((x) => x.getAttribute("data-case")),
     detail: (S2.$("#dkCaseDetail [data-lv-case]") || { getAttribute: () => null }).getAttribute("data-lv-case"), first: (S2.$("#dkCaseRows [data-case]") || { getAttribute: () => null }).getAttribute("data-case"),
     text: (S2.$("#dkCaseDetail") || {}).textContent || "", h1: (S2.$("#page h1") || {}).textContent || "", page: (S2.$("#page") || {}).textContent || "" }));
   r = await deskAt();
-  A("a staffer's case link opens that case, not the first in the list", r.hash === "#/desk?tab=cases&case=c-pos-1" && r.first !== "c-pos-1" && r.sel.join() === "c-pos-1" && r.detail === "c-pos-1", r.hash + " " + r.first + " " + r.sel + " " + r.detail);
+  A("a staffer's case link opens that case, not the first in the list", r.hash === "#/desk?tab=cases&case=c9500000-0000-4000-8000-0000000000c1" && r.first !== "c9500000-0000-4000-8000-0000000000c1" && r.sel.join() === "c9500000-0000-4000-8000-0000000000c1" && r.detail === "c9500000-0000-4000-8000-0000000000c1", r.hash + " " + r.first + " " + r.sel + " " + r.detail);
   /* the desk's own not-found screen, by its own address; an old link to a deleted case stops at #/case (below) */
   await L.p.evaluate((u) => { location.hash = "#/desk?tab=cases&case=" + u; }, U); await wait(700);
   r = await deskAt();

@@ -83,7 +83,8 @@ function office(o) {
     action_requests: [
       { id: "c-complaint-1", type: "complaint", route: "commissioner", status: "open", subject: "Conduct in a game-night lobby", details: "Placeholder details of the filing.", target: "Member B", target_profile_id: "u-memb", profile_id: "u-mema",
         assigned_to: null, response: null, created_at: iso(30), updated_at: iso(30), dept: "officiating", filer: P("Member A"), about: P("Member B"), claimer: null },
-      { id: "c-pos-1", type: "position_change", route: "commissioner", status: "open", subject: null, details: "I would like to play defense.", profile_id: "u-memc", current_position: "C", requested_position: "LD",
+      /* v4.97: a uuid, so a link to it through #/case is read (the resolver reads only an id S2.isUuid passes) */
+      { id: "c9500000-0000-4000-8000-0000000000c1", type: "position_change", route: "commissioner", status: "open", subject: null, details: "I would like to play defense.", profile_id: "u-memc", current_position: "C", requested_position: "LD",
         assigned_to: null, response: null, created_at: iso(20), updated_at: iso(20), filer: P("Member C"), about: null, claimer: null },
       { id: "c-ffa-1", type: "forfeit_appeal", route: "commissioner", status: "open", subject: "Forfeit appeal", details: "Our lineup was filed in time.", profile_id: "u-memd", team_id: "t1",
         assigned_to: null, response: null, created_at: iso(10), updated_at: iso(10), filer: P("Member D"), about: null, claimer: null },
