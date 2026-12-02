@@ -1291,9 +1291,14 @@
   var REC_COLS = "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds";
   function loadRecord(pid) {
     return Promise.all([rd(function (c) { return c.from("suspension_record").select(REC_COLS).eq("profile_id", pid).order("created_at", { ascending: false }); }),
-      rd(function (c) { return c.from("profiles").select("id,banned,ban_reason").eq("id", pid).maybeSingle(); })]).then(function (r) {
-      LV.rec[pid] = { rows: r[0] || [], banned: !!(r[1] && r[1].banned), why: r[1] && r[1].ban_reason || null };
-    }, function (e) { LV.rec[pid] = { err: e.message }; throw e; });
+      rd(function (c) { return c.from("profiles").select("id,banned").eq("id", pid).maybeSingle(); })]).then(function (r) {
+      var banned = !!(r[1] && r[1].banned);
+      /* v4.91 (review of v4.89, P1): profiles.ban_reason is no longer readable through the API; staff and commissioners
+         read a ban's grounds through public.ban_grounds, only for a banned member */
+      return (banned ? rd(function (c) { return c.rpc("ban_grounds", { p_profile: pid }); }) : Promise.resolve(null)).then(function (why) {
+        LV.rec[pid] = { rows: r[0] || [], banned: banned, why: why || null };
+      });
+    }).then(null, function (e) { LV.rec[pid] = { err: e.message }; throw e; });
   }
   /* the six committees and who holds each seat (public.committees, readable by everyone) */
   function loadComs() { return rd(function (c) { return c.from("committees").select("key,name,manager_profile_id,manager:profiles!committees_manager_profile_id_fkey(gamertag)").order("sort", { ascending: true }); }).then(function (rows) { LV.coms = rows || []; }); }

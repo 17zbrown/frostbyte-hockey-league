@@ -150,7 +150,7 @@ function tables(db, me, reads) {
   Object.keys(COLS).forEach((t) => { out[t] = read(t, () => db[t]); });
   return out;
 }
-function rpcs(db, reads) {
+function rpcs(db, reads, me) {
   const notFn = (n) => Object.assign(mock.fail("PGRST202", "Could not find the function public." + n + " in the schema cache"), { status: 404 });
   const r = (name, fn) => (a) => { reads.push("rpc:" + name); return fn(a || {}); };
   const G = () => db.gates;
@@ -166,6 +166,10 @@ function rpcs(db, reads) {
     /* v4.69: the Rule 7.7 headings the discipline form offers, in public.conduct_reasons()'s own shape and order */
     conduct_reasons: r("conduct_reasons", () => mock.ok([{ code: "vulgar", label: "Vulgar language" }, { code: "slurs", label: "Slurs" },
       { code: "inappropriate", label: "Posting inappropriate content" }, { code: "spam", label: "Spamming" }, { code: "other", label: "Other" }])),
+    /* v4.91: a ban's grounds, read through the door now that profiles.ban_reason is closed to the API */
+    ban_grounds: r("ban_grounds", (a) => (G().is_staff || G().is_commissioner || a.p_profile === me
+      ? mock.ok((db.profiles.filter((x) => x.id === a.p_profile && x.banned)[0] || {}).ban_reason || null)
+      : mock.fail("42501", "A ban's grounds are shown only to the member and to league staff (Rule 7.2)."))),
     s2_league: (a) => mock.ok(league(a)),
     /* js/survey.js asks at sign-in; the survey stays shut over the desk */
     season_survey_done: () => mock.ok(true)
@@ -251,7 +255,7 @@ async function open(browser, base, o) {
     if (refused[d]) return mock.fail(refused[d][0], refused[d][1]);
     try { return mock.ok(apply(db, me, myTag, d, JSON.parse(JSON.stringify(args)))); } catch (e) { return mock.fail(e.code || "P0001", e.message); }
   }; });
-  await mock.install(ctx, { live: true, persona: as[0], session: as[1], writes: writes, tables: tables(db, me, reads), rpcs: rpcs(db, reads) });
+  await mock.install(ctx, { live: true, persona: as[0], session: as[1], writes: writes, tables: tables(db, me, reads), rpcs: rpcs(db, reads, me) });
   await ctx.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-01" })); } catch (e) { /* storage blocked */ } });
   const p = await ctx.newPage();
   const errors = [];

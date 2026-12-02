@@ -649,6 +649,10 @@ CG.sbCapped = function(p, label){
    Keep this in sync with the GRANT in the lock_down_profiles_columns migration. */
 CG.PROFILE_PUBLIC_COLS = "id,gamertag,display_name,avatar_url,role,created_at,twitch,live,"+
   "overall,banned,ea_id,platform,jersey_number,in_guild,departments,timezone,preferred_server,ea_player_id";
+/* v4.91 (review of v4.89, P1): the signed-in member's own row. A signed-in member can no longer read ban_reason or
+   banned_by through the API (every member could read every ban's grounds), so a star read of profiles is refused for
+   them too; this names every other column. CG.enforceBan reads the grounds through public.ban_grounds. */
+CG.PROFILE_SELF_COLS = CG.PROFILE_PUBLIC_COLS + ",discord_id,discord_username,platform_gamertag,is_admin,banned_at";
 /* games: everything but the private lobby code and the server pick. Those two columns are no
    longer granted to the API roles (v2.57, Rule 4.2): they are read through the games_public view,
    which masks them unless the database's can_see_match() says the reader is on one of the two
@@ -1946,7 +1950,7 @@ CG.applySession = async function(session, quiet){
        with no message and no way back but a reload. Retry once, and keep the profile we already
        had rather than nulling it — a stale profile beats a wrong role. */
     var oneProfile = function(){
-      var q = function(){ return CG.sb.from("profiles").select("*").eq("id", uid).maybeSingle(); };
+      var q = function(){ return CG.sb.from("profiles").select(CG.PROFILE_SELF_COLS).eq("id", uid).maybeSingle(); };   /* v4.91: named columns */
       return q().then(function(r){ return (r && !r.error && r.data) ? r.data : null; }, function(){ return null; })
         .then(function(p){
           if (p) return p;
@@ -3054,6 +3058,14 @@ CG.signOut = async function(){ if (CG.sb && CG.sb.auth){ try { await CG.sb.auth.
 CG.enforceBan = function(){
   var banned = CG.auth.profile && CG.auth.profile.banned;
   var ov = document.getElementById("banScreen");
+  /* v4.91: the grounds are read once through public.ban_grounds (the member's own), then the screen draws again */
+  if (banned && CG.auth.profile.ban_reason === undefined && CG._banAsked !== CG.auth.profile.id){
+    CG._banAsked = CG.auth.profile.id;
+    CG.sb.rpc("ban_grounds", { p_profile: CG.auth.profile.id }).then(function(r){
+      if (r && r.error) console.warn("ban_grounds was refused:", r.error.message);
+      if (CG.auth.profile){ CG.auth.profile.ban_reason = (r && !r.error) ? r.data : null; CG.enforceBan(); }
+    }, function(e){ console.warn("ban_grounds failed:", e); });
+  }
   if (banned){
     if (!ov){ ov = document.createElement("div"); ov.id = "banScreen";
       ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(10,12,14,.97);display:flex;align-items:center;justify-content:center;padding:24px"; document.body.appendChild(ov); }

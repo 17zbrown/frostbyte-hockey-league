@@ -245,10 +245,13 @@ function init(cfg) {
   await done(x);
 
   console.log("## a banned member keeps the session but not the league");
-  x = await page("#/today", { persona: "member", tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: "Test ban" }) : y)) } });
-  await until(x.p, () => !!document.getElementById("banScreen"), null, 10000);
+  /* v4.91: profiles.ban_reason is closed to the API, so the row carries none and the grounds come from public.ban_grounds */
+  x = await page("#/today", { persona: "member", tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null }) : y)) },
+    rpcs: { ban_grounds: mock.ok("Test ban") } });
+  await until(x.p, () => /Test ban/.test((document.getElementById("banScreen") || {}).textContent || ""), null, 10000);
   r = await sb(x, () => (document.getElementById("banScreen") || {}).textContent);
   A("the revoked screen shows the reason and a way to sign out", /access has been revoked/.test(r) && /Test ban/.test(r) && /Sign out/.test(r), r);
+  A("...read through ban_grounds for the member's own row", (lastBody(x, "POST", "/rest/v1/rpc/ban_grounds") || {}).p_profile === MEMBER.profileId);
   await done(x);
 
   console.log("## S2.write: fail loud, ids back, nothing faked");

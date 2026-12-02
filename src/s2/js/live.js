@@ -144,11 +144,17 @@
   /* who the member is to the league, read once per identity (and quietly on the hourly token refresh). Each lookup but the
      profile settles to null on its own failure, so one refused read never blanks the rest; the profile is retried once and
      a profile already held is kept, because losing it would show a signed-in member as a guest */
-  var PROFILE_COLS = "id,gamertag,display_name,avatar_url,role,banned,ban_reason,discord_id,discord_username,in_guild";
+  /* v4.91 (review of v4.89, P1): a signed-in member can no longer read profiles.ban_reason (Rule 7.2: a ban's written
+     grounds are the member's and league staff's, and every member could read every ban's). The ban screen asks
+     public.ban_grounds for the member's own, only when the member is banned */
+  var PROFILE_COLS = "id,gamertag,display_name,avatar_url,role,banned,discord_id,discord_username,in_guild";
   function one(q) { return Promise.resolve(q).then(function (r) { if (r && r.error) { console.warn("live.js: a sign-in lookup was refused:", r.error.message); return null; } return r ? r.data : null; }, function (e) { console.warn("live.js: a sign-in lookup failed:", e); return null; }); }
   function profileOf(sb, uid) {
     var q = function () { return one(sb.from("profiles").select(PROFILE_COLS).eq("id", uid).maybeSingle()); };
-    return q().then(function (p) { return p || new Promise(function (r) { setTimeout(r, 400); }).then(q); });
+    return q().then(function (p) { return p || new Promise(function (r) { setTimeout(r, 400); }).then(q); }).then(function (p) {
+      if (!p || !p.banned) return p;
+      return one(sb.rpc("ban_grounds", { p_profile: uid })).then(function (g) { p.ban_reason = g; return p; });
+    });
   }
   function viewerOf(sb, uid) {
     return Promise.all([profileOf(sb, uid), one(sb.rpc("is_staff")), one(sb.rpc("is_commissioner")),
