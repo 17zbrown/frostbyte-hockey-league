@@ -36,6 +36,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .skip-link { position: absolute; left: 16px; top: -64px; z-index: 100; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--surface); color: var(--ink);
   box-shadow: var(--shadow-2); font: 600 .9375rem/1 var(--font); }
 .skip-link:focus-visible { top: 8px; }
+/* v5.01 (R8): a message with the edit and delete menu (js/inbox.js S2.msgAttrs). A hold opens the menu, not the phone's
+   own text callout; the global focus ring already shows where the Menu key or Shift+F10 acts */
+[data-msg] { -webkit-touch-callout: none; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .mono { font-family: var(--font-mono); font-size: .8125rem; letter-spacing: 0; }
 

@@ -80,7 +80,7 @@ function body(args, o, seats) {
 const COLS = { team_mgmt_policy: "team_id,policy,updated_at", team_mgmt_moves: "id,team_id,page,action,summary,requested_by,status,note,result,decided_at,created_at,requester",
   management_applications: "id,team_id,role,status,nominee_id,submitted_by,pitch,response,seat_block,created_at,decided_at,nominee", club_notices: "id,team_id,kind,title,body,created_at,posted_at",
   trades: "id,season_id,from_team_id,to_team_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at",
-  action_requests: "id,team_id,season_id,route,type,profile_id,status,subject,details,response,created_at,updated_at,filer" /* v5.00: season_id (R6) */, action_messages: "id,request_id,author_id,body,created_at,deleted_at,author" };
+  action_requests: "id,team_id,season_id,route,type,profile_id,status,subject,details,response,created_at,updated_at,decided_at,filer" /* v5.00: season_id (R6); v5.01: decided_at (R8) */, action_messages: "id,request_id,author_id,body,created_at,deleted_at,edited_at,author" };
 const shaped = (t, rows) => rows.map((x) => { const o = {}; COLS[t].split(",").forEach((k) => { o[k] = k in x ? x[k] : null; }); return Object.assign(o, x); });
 /* a filter as the page sent it, in one readable string: "eq:team_id:<id>", "neq:status:pending", "in:request_id:a,b",
    "or:from_team_id.eq.<id>,to_team_id.eq.<id>" (the URL's own order) */
@@ -129,7 +129,7 @@ async function liveSuite(b, errors) {
       team_mgmt_policy: o.policy ? [{ team_id: TIDS.DET, policy: o.policy, updated_at: "2026-11-20T12:00:00Z" }] : [],
       team_mgmt_moves: fill(o.moves), management_applications: fill(o.apps), club_notices: fill(o.notices),
       action_requests: (o.reqs || []).map((x) => Object.assign({ team_id: TIDS.DET, route: "manager", type: "trade_request", season_id: SID /* v5.00 (R6) */, created_at: new Date(Date.now() - 7200000).toISOString() }, x, x.profile_id === "@roster0" ? { profile_id: R0 } : {})),
-      action_messages: (o.msgs || []).map((x) => Object.assign({ created_at: new Date(Date.now() - 3600000).toISOString(), deleted_at: null }, x)),
+      action_messages: (o.msgs || []).map((x) => Object.assign({ created_at: new Date(Date.now() - 3600000).toISOString(), deleted_at: null }, x, x.author_id === "@me" ? { author_id: me } : {})),   /* v5.01: "@me", the seat's own reply (R8) */
       /* each listed offer a second older than the one before it, so "newest first" is the list's own order (two rows stamped
          by two Date.now() calls could tie or flip by a millisecond, and the answered list came back either way) */
       trades: (o.trades || []).map((x, i) => { const mine = x.dir === "in", t0 = H0 - i * 1000;
@@ -446,6 +446,33 @@ async function liveSuite(b, errors) {
     await x.p.fill(".sheet #hqxRq", "Thanks, we hear you."); await x.p.click('.sheet [data-x="go"]'); await wait(500);
     r = await x.p.evaluate(() => ({ c: window.__calls[window.__calls.length - 1], me: S2.session.profileId, open: !!S2.$(".sheet") }));
     A("Reply adds the seat's message to the request, never a staff-only note", r.c && r.c.rpc === "action_messages.insert" && JSON.stringify(r.c.args.row) === JSON.stringify({ request_id: "rq-1", author_id: r.me, body: "Thanks, we hear you.", internal: false }) && !r.open, r);
+    await close(x);
+
+    /* v5.01 (commissioner, 2026-12-02, ruling R8): v4.56's message menu on the Season 2 site. A seat's own reply on an open
+       request opens it (right-click, a hold, the Menu key or Shift+F10); another member's reply offers none to a seat */
+    console.log("## live: the message menu on a trade request reply (edit_message, delete_message; Rule 1.3)");
+    x = await open("owner", "#/hq?tab=overview", { draft: "complete",
+      reqs: [{ id: "rq-1", profile_id: "@roster0", filer: { gamertag: "A player" }, status: "open", details: "I would like more ice time somewhere." }],
+      msgs: [{ id: "m-1", request_id: "rq-1", author_id: "someone", body: "Any update?", author: { gamertag: "A player" } },
+        { id: "m-3", request_id: "rq-1", author_id: "@me", body: "We will talk on Sunday.", author: { gamertag: "Me" }, edited_at: new Date().toISOString() }],
+      answers: { edit_message: { data: { id: "m-3", changed: true } }, delete_message: { data: { id: "m-3", changed: true } } } });
+    await x.p.waitForFunction(() => !!document.querySelector('[data-w="treqs"] [data-msg="m-3"]'), null, { timeout: 5000 }).catch(() => {});
+    r = await x.p.evaluate(() => ({ mine: !!S2.$('[data-msg="m-3"]'), theirs: !!S2.$('[data-msg="m-1"]'), edited: /\(edited\)/.test((S2.$('[data-msg="m-3"]') || {}).textContent || "") }));
+    A("R8: the seat's own reply carries the menu and says (edited); the player's reply carries none", r.mine && !r.theirs && r.edited, r);
+    await x.p.click('[data-msg="m-3"]', { button: "right" }); await wait(400);
+    r = await x.p.evaluate(() => ({ t: (S2.$(".sheet") || {}).textContent || "" }));
+    A("R8: a right-click opens Copy text, Edit message and Delete message", /Copy text/.test(r.t) && /Edit message/.test(r.t) && /Delete message/.test(r.t), r.t);
+    await x.p.click('.sheet [data-x="edit"]'); await wait(400);
+    r = await x.p.evaluate(() => (S2.$("#msgEdit") || {}).value);
+    A("R8: Edit opens the message as written", r === "We will talk on Sunday.", r);
+    await x.p.fill("#msgEdit", "We will talk on Monday."); await x.p.click('.sheet [data-x="save"]'); await wait(600);
+    r = await x.p.evaluate(() => window.__calls.filter((c) => c.rpc === "edit_message").pop());
+    A("R8: Save is edit_message on that message, with the new words", r && r.args.p_source === "action" && r.args.p_id === "m-3" && r.args.p_body === "We will talk on Monday.", r);
+    await x.p.focus('[data-msg="m-3"]'); await x.p.keyboard.press("Shift+F10"); await wait(400);
+    await x.p.click('.sheet [data-x="del"]'); await wait(400);
+    await x.p.click('.sheet [data-x="del"]'); await wait(600);
+    r = await x.p.evaluate(() => window.__calls.filter((c) => c.rpc === "delete_message").pop());
+    A("R8: Shift+F10 opens the menu from the keyboard, and Delete is delete_message on that message", r && r.args.p_source === "action" && r.args.p_id === "m-3", r);
     await close(x);
 
     console.log("## live: the seats are the club's teams row (a holder with no roster spot is still seated)");

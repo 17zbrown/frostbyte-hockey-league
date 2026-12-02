@@ -513,7 +513,8 @@
      shortcut: the newest 100 cases and 400 direct messages; page further when a member nears either */
   N.cases = null; N.dms = null; N.mineErr = null; N.names = {};
   var mineAt = 0, mineBusy = null;
-  var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at";
+  /* v5.01 (R8): decided_at (a message from before a filing's last decision stays the record) and edited_at (marked) */
+  var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at,decided_at", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at";
   N.mine = function (force) {
     var sb = S2.ensureSb(), uid = S2.session.profileId;
     if (!sb || !uid) { N.cases = null; N.dms = null; return Promise.resolve(); }
@@ -522,7 +523,7 @@
     var rd = function (q, what) { return q.then(function (r) { if (r.error) throw new Error(what + " could not be read: " + r.error.message); return r.data || []; }); };
     mineBusy = Promise.all([
       rd(sb.from("action_requests").select(CASE_COLS).eq("profile_id", uid).order("created_at", { ascending: false }).limit(100), "Your cases"),
-      rd(sb.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at,deleted_at").or("sender_id.eq." + uid + ",recipient_id.eq." + uid).order("created_at", { ascending: false }).limit(400), "Your messages")
+      rd(sb.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at,deleted_at,edited_at").or("sender_id.eq." + uid + ",recipient_id.eq." + uid).order("created_at", { ascending: false }).limit(400), "Your messages")
     ]).then(function (x) {
       var ids = x[0].map(function (c) { return c.id; });
       return (ids.length ? rd(sb.from("action_messages").select(THREAD_COLS).in("request_id", ids).eq("internal", false).order("created_at", { ascending: true }), "Your case threads") : Promise.resolve([])).then(function (msgs) {

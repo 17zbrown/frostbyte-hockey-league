@@ -436,8 +436,9 @@
   var TR_COLS = "id,from_team_id,to_team_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at";
   var MV_COLS = "id,page,action,summary,requested_by,status,note,result,decided_at,created_at,requester:profiles!team_mgmt_moves_requested_by_fkey(gamertag)";
   var APP_COLS = "id,role,status,nominee_id,submitted_by,pitch,response,seat_block,created_at,decided_at,nominee:profiles!management_applications_nominee_id_fkey(gamertag)";
-  var RQ_COLS = "id,profile_id,type,status,subject,details,response,created_at,updated_at,filer:profiles!action_requests_profile_id_fkey(gamertag)";
-  var RM_COLS = "id,request_id,author_id,body,created_at,deleted_at,author:profiles!action_messages_author_id_fkey(gamertag)";
+  /* v5.01 (R8): decided_at and edited_at for the message menu (a reply from before the last decision stays the record) */
+  var RQ_COLS = "id,profile_id,type,status,subject,details,response,created_at,updated_at,decided_at,filer:profiles!action_requests_profile_id_fkey(gamertag)";
+  var RM_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at,author:profiles!action_messages_author_id_fkey(gamertag)";
   function offReady(code) { return OFF.code === code && !!OFF.at && !OFF.err; }
   function loadOffice(code, force) {
     if (!code) return Promise.resolve(false);
@@ -928,7 +929,11 @@
       (all.length ? '<div class="list hqx-list">' + all.map(function (a) {
         var st = RQ_STATE[a.status] || ["", a.status], msgs = (OFF.msgs[a.id] || []).filter(function (m) { return !m.deleted_at; });
         return '<div class="row hqx-ap hqx-req" data-rq="' + esc(a.id) + '"><span class="grow"><span class="title">' + esc(tagOf(a.profile_id, a.filer)) + '</span><span class="sub">' + esc(a.details || a.subject || "") + "</span>" +
-          msgs.map(function (m) { return '<span class="t-foot hqx-reply">' + esc((m.author_id === me_ ? "You" : tagOf(m.author_id, m.author)) + ": " + m.body) + "</span>"; }).join("") +
+          /* v5.01 (R8): a seat's own reply carries the message menu while the request is open; a commissioner may delete any */
+          msgs.map(function (m) {
+            var mine = m.author_id === me_ && !ro() && S2.msgOpen && S2.msgOpen(a, m), can = { edit: mine, del: mine || (S2.has("commish") && !ro()) };
+            return '<span class="t-foot hqx-reply"' + (S2.msgAttrs ? S2.msgAttrs("action", m, can) : "") + ">" + esc((m.author_id === me_ ? "You" : tagOf(m.author_id, m.author)) + ": " + m.body) + (S2.msgEdited ? S2.msgEdited(m) : "") + "</span>";
+          }).join("") +
           (a.response ? '<span class="t-foot hqx-reply">' + esc("Decision: " + a.response) + "</span>" : "") + '<span class="t-foot">' + esc(agoAt(a.created_at)) + "</span></span>" +
           (rqOpen(a) && !ro() ? '<span class="hqx-ap-b"><button type="button" class="btn secondary sm" data-act="rq-reply" data-id="' + esc(a.id) + '">Reply</button><button type="button" class="btn sm" data-act="rq" data-v="resolved" data-id="' + esc(a.id) + '">Resolve</button><button type="button" class="btn secondary sm" data-act="rq" data-v="denied" data-id="' + esc(a.id) + '">Deny</button></span>'
             : '<span class="hqx-ap-done">' + tag(st[0], st[1]) + "</span>") + "</div>";
@@ -1063,6 +1068,9 @@
     if (SRV_OWED) { SRV_OWED = false; repaint("servers", function () { return serversInner(club()); }); }
   }
   document.addEventListener("s2:lobby", function () { SRV_OWED = true; paintServers(); });
+  /* v5.01 (R8): a trade request reply edited or deleted from the message menu: the club's records are read again, and the
+     requests repaint in place (paintOffice) */
+  document.addEventListener("s2:msgchanged", function (e) { if (e.detail && e.detail.src === "action" && OFF.code && club() === OFF.code) reloadOffice(OFF.code); });
   /* an archive says so at the head of Team HQ, with the way to the current season's */
   function archBanner() {
     var ae = archErr(); if (!ae) return "";

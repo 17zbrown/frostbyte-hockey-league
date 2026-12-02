@@ -721,8 +721,12 @@
       if (d !== lastDay) { out += '<p class="dk-chat-day">' + esc(d) + "</p>"; lastDay = d; lastKey = null; }
       var side = m.by === "app" ? "them" : m.who === mine ? "me" : "office";
       var name = m.by === "app" ? who : m.who === mine ? "You" : m.who, time = M.etTime(agoIso(m.h));
-      out += '<div class="dk-msg ' + side + (key === lastKey ? " cont" : "") + '">' + (key === lastKey ? "" : '<p class="dk-msg-by">' + esc(name) + " <span>" + esc(time) + "</span></p>") +
-        '<p class="dk-msg-b">' + esc(m.t) + "</p></div>";
+      /* v5.01 (R8, Rule 1.3): the sender edits and deletes their own while the application is pending; a commissioner, or a
+         staffer whose application it is not, deletes any (delete_message) */
+      var G = LV.G || {}, own = !!m.id && m.sender_id === myId() && a.stage !== "decided" && a.stage !== "closed", mod = !!m.id && (G.commish || (G.staff && a.profile_id !== myId()));
+      var attrs = S2.msgAttrs ? S2.msgAttrs("application", { id: m.id, body: m.t }, { edit: own, del: own || mod }) : "";
+      out += '<div class="dk-msg ' + side + (key === lastKey ? " cont" : "") + '"' + attrs + ">" + (key === lastKey ? "" : '<p class="dk-msg-by">' + esc(name) + " <span>" + esc(time) + "</span></p>") +
+        '<p class="dk-msg-b">' + esc(m.t) + (m.edited_at && S2.msgEdited ? S2.msgEdited(m) : "") + "</p></div>";
       lastKey = key;
     });
     return out;
@@ -1239,7 +1243,8 @@
 
   /* -------- the reads -------- */
   var CASE_TYPE = { complaint: "Complaint", appeal: "Appeal", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal" };
-  var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,current_position,requested_position,dept,suspension_id,game_id,team_id," +
+  /* v5.01 (R8): decided_at, for the message menu (a message from before a filing's last decision stays the record) */
+  var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,game_id,team_id," +
     "filer:profiles!action_requests_profile_id_fkey(gamertag,role,banned),about:profiles!action_requests_target_profile_id_fkey(gamertag,role),claimer:profiles!action_requests_assigned_to_fkey(gamertag)";
   function caseOf(a) {
     var closed = a.status === "resolved" || a.status === "denied";
@@ -1253,7 +1258,7 @@
     return rd(function (c) { return c.from("action_requests").select(CASE_COLS).or("route.is.null,route.neq.manager").order("created_at", { ascending: false }); })
       .then(function (rows) { LV.cases = (rows || []).filter(staffCase).map(caseOf); });
   }
-  var MSG_COLS = "id,request_id,author_id,body,internal,created_at,deleted_at,author:profiles!action_messages_author_id_fkey(gamertag,role)";
+  var MSG_COLS = "id,request_id,author_id,body,internal,created_at,deleted_at,edited_at,author:profiles!action_messages_author_id_fkey(gamertag,role)";
   function loadMsgs(id) {
     return rd(function (c) { return c.from("action_messages").select(MSG_COLS).eq("request_id", id).order("created_at", { ascending: true }); })
       .then(function (rows) { LV.msgs[id] = rows || []; }, function (e) { LV.msgs[id] = { err: e.message }; throw e; });
@@ -1284,7 +1289,7 @@
   }
   function loadAppMsgs(a) {
     if (a.type === "committee") { LV.amsgs[a.id] = []; return Promise.resolve(); }
-    return rd(function (c) { return c.from("application_messages").select("id,app_type,application_id,sender_id,body,created_at,deleted_at,sender:profiles!application_messages_sender_id_fkey(gamertag,role)")
+    return rd(function (c) { return c.from("application_messages").select("id,app_type,application_id,sender_id,body,created_at,deleted_at,edited_at,sender:profiles!application_messages_sender_id_fkey(gamertag,role)")
       .eq("app_type", a.type).eq("application_id", a.uuid).order("created_at", { ascending: true }); })
       .then(function (rows) { LV.amsgs[a.id] = rows || []; }, function (e) { LV.amsgs[a.id] = { err: e.message }; throw e; });
   }
@@ -1381,17 +1386,21 @@
   }
 
   /* -------- CASES -------- */
-  function msgHtml(m) {
+  function msgHtml(m, c) {
     if (m.deleted_at) return '<li class="dk-lv-msg gone"><span class="t-foot">A message was deleted.</span></li>';
     var office = staffRole(m.author);
-    return '<li class="dk-lv-msg' + (m.internal ? " note" : "") + (office ? " office" : "") + '"><p class="dk-msg-by">' + esc(nameOf(m.author, "A member")) + (office ? " · league office" : "") + (m.internal ? " · staff-only note" : "") +
-      " <span>" + esc(M.etDateTime(m.created_at)) + '</span></p><p class="dk-msg-b">' + esc(m.body || "") + "</p></li>";
+    /* v5.01 (R8, Rule 1.3): the author edits and deletes their own while the case is open and the message came after its last
+       decision; a commissioner, or a staffer who neither filed the case nor is named in it, deletes any (delete_message) */
+    var G = LV.G || {}, r = c && c.raw, me0 = myId(), mine = m.author_id === me0 && S2.msgOpen(r, m);
+    var mod = !!r && (G.commish || (G.staff && r.profile_id !== me0 && r.target_profile_id !== me0));
+    return '<li class="dk-lv-msg' + (m.internal ? " note" : "") + (office ? " office" : "") + '"' + (S2.msgAttrs ? S2.msgAttrs("action", m, { edit: mine, del: mine || mod }) : "") + '><p class="dk-msg-by">' + esc(nameOf(m.author, "A member")) + (office ? " · league office" : "") + (m.internal ? " · staff-only note" : "") +
+      " <span>" + esc(M.etDateTime(m.created_at)) + "</span>" + (S2.msgEdited ? S2.msgEdited(m) : "") + '</p><p class="dk-msg-b">' + esc(m.body || "") + "</p></li>";
   }
   function lvThread(c) {
     var L = LV.msgs[c.id];
     if (L === undefined) return '<p class="t-foot" data-lv-thread="' + esc(c.id) + '">Loading the conversation…</p>';
     if (L && L.err) return stateBox("err", "The conversation did not load", esc(L.err), '<button type="button" class="btn sm secondary" data-act="lv-msgs">Try again</button>');
-    return L.length ? '<ol class="dk-lv-thread" id="dkLvThread">' + L.map(msgHtml).join("") + "</ol>" : '<p class="t-foot">No messages on this case yet.</p>';
+    return L.length ? '<ol class="dk-lv-thread" id="dkLvThread">' + L.map(function (m) { return msgHtml(m, c); }).join("") + "</ol>" : '<p class="t-foot">No messages on this case yet.</p>';
   }
   function lvComposer(c) {
     if (!isOpen(c)) return "";
@@ -1842,7 +1851,8 @@
     x.ballots = lvAllBallots(a).filter(function (b) { return b !== mine0; }).map(function (b) { var my = b.voter_id === myId();
       return { who: my ? myName() : nameOf(b.voter, "A voter"), mine: my, earlier: !lvCounts(a, b), v: b.vote, note: b.note || "", h: (Date.now() - Date.parse(b.updated_at)) / 36e5 }; });
     var L = LV.amsgs[a.id];
-    x.msgs = { app: L && !L.err ? L.filter(function (m) { return !m.deleted_at; }).map(function (m) { var off = m.sender_id !== a.profile_id; return { by: off ? "office" : "app", who: off ? nameOf(m.sender, "League office") : a.who, t: m.body || "", h: (Date.now() - Date.parse(m.created_at)) / 36e5 }; }) : [], staff: [] };
+    x.msgs = { app: L && !L.err ? L.filter(function (m) { return !m.deleted_at; }).map(function (m) { var off = m.sender_id !== a.profile_id; return { by: off ? "office" : "app", who: off ? nameOf(m.sender, "League office") : a.who, t: m.body || "", h: (Date.now() - Date.parse(m.created_at)) / 36e5,
+      id: m.id, sender_id: m.sender_id, edited_at: m.edited_at || null }; }) : [], staff: [] };   /* v5.01 (R8): id, sender and edited_at for the message menu */
     return x;
   }
   function lvAfterApp(a, msg, parts) {
@@ -1894,6 +1904,20 @@
       return loadAppMsgs(a).then(function () { repaintApp(["dkAConv", "dkAHist"]); var ni = $("#dkAMsg"); if (ni) ni.focus({ preventScroll: true }); }, function (e) { S2.toast("Sent. The conversation could not be read again: " + e.message, "err"); });
     }, function (e) { busyBtn(b, false); if (err) err.textContent = e.message; });
   }
+  /* v5.01 (R8): a message edited or deleted from the menu: the open case's or application's thread is read again and
+     repainted in place */
+  document.addEventListener("s2:msgchanged", function (e) {
+    var src = e.detail && e.detail.src;
+    if (src === "action" && st.caseId) {
+      var c = caseById(st.caseId); if (!c) return;
+      loadMsgs(c.id).then(null, function (er) { S2.toast("Saved. The conversation could not be read again: " + er.message, "err"); }).then(function () {
+        var box = $("#dkLvConv"), d = $('[data-lv-case="' + c.id + '"]'); if (box && d) box.innerHTML = lvThread(c);
+      });
+    } else if (src === "application") {
+      var a = curApp(); if (!a) return;
+      loadAppMsgs(a).then(function () { if (curApp() === a) repaintApp(["dkAConv", "dkAHist"]); }, function (er) { S2.toast("Saved. The conversation could not be read again: " + er.message, "err"); });
+    }
+  });
   function lvMountApp() {
     var a = curApp(); if (!a || LV.amsgs[a.id] !== undefined) return;
     loadAppMsgs(a).then(null, function (e) { console.error("Staff Desk: the application's messages could not be read", e); }).then(function () { if (curApp() === a) repaintApp(["dkAConv", "dkAHist"]); });

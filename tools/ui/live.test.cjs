@@ -400,9 +400,9 @@ function init(cfg) {
   const ago = (m) => new Date(Date.now() - m * 60000).toISOString(), CASE = "6a1d0d6e-0000-4000-8000-0000000000c1";
   const other = league.people.filter((y) => y.id !== MEMBER.profileId)[2].id, official = league.people.filter((y) => y.id !== MEMBER.profileId)[5].id;
   const inboxTables = {
-    action_requests: [{ id: CASE, profile_id: MEMBER.profileId, type: "complaint", route: "league", status: "reviewing", subject: "A no-show", details: "They did not show.", response: null, created_at: ago(600), updated_at: ago(30) }],
-    action_messages: [{ id: "m1", request_id: CASE, author_id: official, body: "We are looking at it.", internal: false, created_at: ago(30), deleted_at: null }],
-    direct_messages: [{ id: "d1", sender_id: other, recipient_id: MEMBER.profileId, body: "Free Thursday?", created_at: ago(90), read_at: null, deleted_at: null }] };
+    action_requests: [{ id: CASE, profile_id: MEMBER.profileId, type: "complaint", route: "league", status: "reviewing", subject: "A no-show", details: "They did not show.", response: null, created_at: ago(600), updated_at: ago(30), decided_at: null /* v5.01 (R8) */ }],
+    action_messages: [{ id: "m1", request_id: CASE, author_id: official, body: "We are looking at it.", internal: false, created_at: ago(30), deleted_at: null, edited_at: null }],
+    direct_messages: [{ id: "d1", sender_id: other, recipient_id: MEMBER.profileId, body: "Free Thursday?", created_at: ago(90), read_at: null, deleted_at: null, edited_at: null }] };
   x = await page("#/you?tab=inbox", { persona: "member", tables: inboxTables, routes: {
     "POST /rest/v1/action_messages": () => ({ status: 201, json: [{ id: "m2" }] }), "POST /rest/v1/rpc/mark_dm_read": () => ({ status: 200, json: null }) } });
   await until(x.p, () => S2.notifs.cases && S2.notifs.dms && S2.$('#page .hqx-msg[data-id^="c-"]'), null, 10000); await wait(300);

@@ -124,8 +124,13 @@
   function threadHtml(i) {
     var me = uid(), rows = i.kind === "cases" ? [{ author_id: me, body: i.rec.details || "", created_at: i.rec.created_at }].concat(i.rec.thread || []) : i.rec;
     /* the kit's grouped list (ui.css .list and .row): who and when above each message, the message in the reading size */
-    var line = function (who, at, body) { return '<div class="row"><span class="grow"><span class="sub">' + esc(who) + " · " + esc(M.ago(mins(at))) + '</span><span class="title">' + esc(body) + "</span></span></div>"; };
-    var out = rows.filter(function (m) { return m.body; }).map(function (m) { return line(m.author_id === me || m.sender_id === me ? "You" : S2.notifs.name(m.author_id || m.sender_id), m.created_at, m.body); });
+    /* v5.01 (R8): the member's own message carries the menu (edit and delete while the case is open and the message came
+       after its last decision; a direct message any time), and an edited one says so */
+    var line = function (who, at, body, m) {
+      var can = m && m.id ? (i.kind === "cases" ? { edit: m.author_id === me && S2.msgOpen(i.rec, m), del: m.author_id === me && S2.msgOpen(i.rec, m) } : { edit: m.sender_id === me, del: m.sender_id === me }) : null;
+      return '<div class="row"' + (can && S2.msgAttrs ? S2.msgAttrs(i.kind === "cases" ? "action" : "direct", m, can) : "") + '><span class="grow"><span class="sub">' + esc(who) + " · " + esc(M.ago(mins(at))) + (m && S2.msgEdited ? S2.msgEdited(m) : "") + '</span><span class="title">' + esc(body) + "</span></span></div>";
+    };
+    var out = rows.filter(function (m) { return m.body; }).map(function (m) { return line(m.author_id === me || m.sender_id === me ? "You" : S2.notifs.name(m.author_id || m.sender_id), m.created_at, m.body, m); });
     if (i.kind === "cases" && i.rec.response) out.push(line("The decision", i.rec.updated_at || i.rec.created_at, i.rec.response));
     return '<div class="list" role="list" aria-label="The conversation">' + out.join("") + "</div>";
   }
@@ -182,6 +187,107 @@
   /* a new alert, or the bell marking them read, repaints the Inbox widgets in place when the Inbox is on screen (the
      standing rule: never the router, never a page reset) */
   S2.live.on("notifs", function () { if (S2.$('#page [data-w="inbox"]')) paintInbox(me()); else { refreshNav(); S2.nav.sync(); } });
+  /* ---------- v5.01 (commissioner, 2026-12-02: "Yes, send all", ruling R8): v4.56's message edit and delete, on the Season 2
+     site. The commissioner's words of 2026-11-23: "allow people to edit and delete messages ... right click the text on
+     desktop, or hold on mobile and a mini menu pops up with a copy, edit or delete option". The rulings then: a deleted
+     message is gone for members and the league office keeps a copy; an edited one is marked (edited) and the office keeps
+     what it said; the author changes their own only until the filing or application is decided (a direct message any
+     time), and a message written before a filing's decision stays the record even when a reply reopens it (the v5.01 record);
+     league staff and the commissioners delete any message on a filing or an application, but not on one they filed or are
+     named in, nor on their own application. edit_message and delete_message are the only doors and re-check all of it;
+     a row says only what this reader may try: S2.msgAttrs(source, message, { edit, del }). The menu opens on a
+     right-click, a 450 ms hold, the Menu key or Shift+F10 on a focused row (Rule 1.3) ---------- */
+  var MSGS = {};   /* id -> { src, body, edit, del }, written as each row is drawn */
+  S2.msgAttrs = function (src, m, can) {
+    if (!m || !m.id || !can || !(can.edit || can.del)) return "";
+    MSGS[m.id] = { src: src, body: m.body || "", edit: !!can.edit, del: !!can.del };
+    return ' data-msg="' + S2.esc(m.id) + '" tabindex="0" aria-haspopup="dialog" aria-label="' + S2.esc("Message actions: right-click, hold, or press Shift+F10") + '"';
+  };
+  S2.msgEdited = function (m) { return m && m.edited_at ? ' <span class="t-foot">(edited)</span>' : ""; };
+  /* a filing's message is the author's to change while the filing is open and the message came after its last decision */
+  S2.msgOpen = function (rec, m) {
+    return !!rec && rec.status !== "resolved" && rec.status !== "denied" && (!rec.decided_at || !m || Date.parse(m.created_at) > Date.parse(rec.decided_at));
+  };
+  var SAID = { LOCKED: "This has been decided, so its messages stand as the record and can no longer be changed (Rule 1.3).",
+    NOT_AUTHORIZED: "This account cannot change that message.", NOT_FOUND: "That message no longer exists.", GONE: "That message was deleted.",
+    EMPTY: "A message needs some text. Delete it instead.", TOO_LONG: "A direct message holds at most 2,000 characters." };
+  function said(e) { var m = (e && e.message) || "", k = m.split(":")[0]; return SAID[k] || m || "That did not save. Try again."; }
+  function changed(id, src) { document.dispatchEvent(new CustomEvent("s2:msgchanged", { detail: { id: id, src: src } })); }
+  function editSheet(id) {
+    var x = MSGS[id]; if (!x) return;
+    var sh = S2.sheet({ title: "Edit your message", html: '<div class="field"><label for="msgEdit">Your message</label><textarea class="input" id="msgEdit" rows="4" maxlength="2000" data-autofocus></textarea></div>' +
+      '<p class="t-foot">It is marked (edited), and the league office keeps what it said before (Rule 1.3).</p><p class="hqx-err" role="alert"></p>' +
+      '<div class="fl-actions"><button type="button" class="btn" data-x="save">Save</button><button type="button" class="btn secondary" data-x="keep">Cancel</button></div>' });
+    var ta = S2.$("#msgEdit", sh.el), err = S2.$(".hqx-err", sh.el); ta.value = x.body;
+    sh.el.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-x]"); if (!b || b.disabled) return;
+      if (b.dataset.x === "keep") return sh.close();
+      var t = (ta.value || "").trim();
+      if (!t) { err.textContent = SAID.EMPTY; return; }
+      b.disabled = true; err.textContent = "";
+      S2.write("edit_message", { p_source: x.src, p_id: id, p_body: t }).then(function () {
+        x.body = t; sh.close(); S2.toast("Message edited", "ok"); changed(id, x.src);
+      }, function (e2) { b.disabled = false; err.textContent = said(e2); });
+    });
+  }
+  function deleteSheet(id) {
+    var x = MSGS[id]; if (!x) return;
+    var sh = S2.sheet({ title: "Delete this message?", html: '<p class="t-sub">It leaves the conversation for everyone in it. The league office keeps a copy (Rule 1.3).</p><p class="hqx-err" role="alert"></p>' +
+      '<div class="fl-actions"><button type="button" class="btn danger" data-x="del" data-autofocus>Delete</button><button type="button" class="btn secondary" data-x="keep">Keep it</button></div>' });
+    var err = S2.$(".hqx-err", sh.el);
+    sh.el.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-x]"); if (!b || b.disabled) return;
+      if (b.dataset.x === "keep") return sh.close();
+      b.disabled = true; err.textContent = "";
+      S2.write("delete_message", { p_source: x.src, p_id: id }).then(function () {
+        delete MSGS[id]; sh.close(); S2.toast("Message deleted", "ok"); changed(id, x.src);
+      }, function (e2) { b.disabled = false; err.textContent = said(e2); });
+    });
+  }
+  function openMenu(id) {
+    var x = MSGS[id]; if (!x) return;
+    var sh = S2.sheet({ title: "Message", html: '<div class="fl-actions">' + '<button type="button" class="btn secondary" data-x="copy" data-autofocus>Copy text</button>' +
+      (x.edit ? '<button type="button" class="btn secondary" data-x="edit">Edit message</button>' : "") +
+      (x.del ? '<button type="button" class="btn secondary" data-x="del">Delete message</button>' : "") + "</div>" });
+    sh.el.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-x]"); if (!b) return;
+      sh.close();
+      if (b.dataset.x === "copy") {
+        var done = function () { S2.toast("Copied", "ok"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(x.body).then(done, function () { S2.toast("Copy was blocked by the browser.", "err"); });
+        else S2.toast("Copy is not available in this browser.", "err");
+      } else if (b.dataset.x === "edit") editSheet(id);
+      else deleteSheet(id);
+    });
+  }
+  document.addEventListener("contextmenu", function (e) {
+    var r = e.target.closest && e.target.closest("[data-msg]"); if (!r || !MSGS[r.dataset.msg]) return;
+    e.preventDefault(); openMenu(r.dataset.msg);
+  });
+  document.addEventListener("keydown", function (e) {
+    var r = e.target.closest && e.target.closest("[data-msg]"); if (!r || r !== e.target) return;
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) { e.preventDefault(); openMenu(r.dataset.msg); }
+  });
+  /* a 450 ms hold on a touch screen (iOS Safari never fires contextmenu for one); a move or a lift first cancels it */
+  var hold = null;
+  document.addEventListener("pointerdown", function (e) {
+    if (e.pointerType !== "touch") return;
+    var r = e.target.closest && e.target.closest("[data-msg]"); if (!r) return;
+    var x0 = e.clientX, y0 = e.clientY;
+    hold = { id: r.dataset.msg, x: x0, y: y0, t: setTimeout(function () { var id = hold && hold.id; hold = null; if (id) openMenu(id); }, 450) };
+  });
+  ["pointerup", "pointercancel"].forEach(function (k) { document.addEventListener(k, function () { if (hold) { clearTimeout(hold.t); hold = null; } }); });
+  document.addEventListener("pointermove", function (e) { if (hold && (Math.abs(e.clientX - hold.x) > 8 || Math.abs(e.clientY - hold.y) > 8)) { clearTimeout(hold.t); hold = null; } });
+  /* v5.01 (R8): a message edited or deleted in an open thread: the member's cases and conversations are read again and
+     the open thread repaints in place (never the router) */
+  document.addEventListener("s2:msgchanged", function (e) {
+    var src = e.detail && e.detail.src; if (src !== "action" && src !== "direct") return;
+    var f = S2.$("[data-inbox-reply]"), id = f && f.getAttribute("data-inbox-reply");
+    S2.notifs.mine(true).then(function () {
+      var now = id && inbox(me()).filter(function (x) { return x.id === id; })[0], host = f && f.parentNode && S2.$("[data-inbox-thread]", f.parentNode);
+      if (now && host) host.innerHTML = threadHtml(now);
+    });
+  });
   /* what js/pages/hq.js and js/pages/you.js use from this file, looked up by name when called */
   S2._inbox = { KIND: KIND, inbox: inbox, inboxInner: inboxInner, isRead: isRead, openMsg: openMsg,
     paintInbox: paintInbox, paneInbox: paneInbox };
