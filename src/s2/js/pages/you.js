@@ -319,7 +319,7 @@
     var n = M.view.season, su = p.signup && p.signup.status !== "declined" ? p.signup : null, a = (S2.auth && S2.auth.profile) || {};
     var pos = su ? su.pos : p.pos, posName = pos ? (M.posName(pos) || pos) + " (" + pos + ")" : "Not set yet";
     var check = [
-      [!!su, su ? "Signed up for " + sn() : "Not signed up for " + sn(), su ? stamp(Date.parse(su.at)) + " · change your sign-up" : "Sign up with your EA ID, console and position", ' data-flow="register"'],
+      [!!su, su ? "Signed up for " + sn() : "Not signed up for " + sn(), su ? stamp(Date.parse(su.at)) + " · update your details" : "Sign up with your EA ID, console and position", ' data-flow="register"'],
       [!!a.in_guild, a.in_guild ? "In the CGHL Discord" : "Not in the CGHL Discord yet", a.in_guild ? "Your club talks there" : "Join it with the account the league follows (Rule 1.1)", ' href="#/you?tab=settings"'],
       [!!su, "EA ID and console", "On your league profile; change them in Settings", ' href="#/you?tab=settings"'],
       /* v4.95 (FAQ rewrite audit, item 9): after the movement deadline a position is fixed for the season (Rule 2.9 p2) */

@@ -212,7 +212,26 @@ function answers(o, reads, base) {
       && /What you have on file is filled in/.test(await sheet(p)));
     await next(p); await wait(250); await next(p); await wait(250); await send(p); const ok = await settled(p);
     const c = calls(x);
-    A("unchanged details are not written again: the registration is the only write", ok && c.length === 1 && c[0].rpc === "season_registrations.upsert" && c[0].args.row.profile_id === MEMBER.profileId, c);
+    A("unchanged details are not written again: the registration is the only write", ok && c.length === 1 && c[0].rpc === "season_registrations.upsert" && c[0].args.row.profile_id === MEMBER.profileId
+      && c[0].args.row.position === "C", c);
+    await done(x);
+  }
+  {
+    /* v4.99 (commissioner, 2026-12-02, "No, by request only"): a member with a sign-up on file re-opens the form to update
+       their details; the position is shown read-only, the pills are gone, and the upsert sends the position on file */
+    const x = await open({ persona: "member", reads: Object.assign(onFile({ ea_id: "SavedEa", platform: "XSX", platform_gamertag: "SavedTag" }), noSurvey,
+      { "from:season_registrations": () => ({ data: { position: "RW", status: "pending" } }) }),
+      writes: { "season_registrations.upsert": () => mock.ok([{ id: "reg-3" }]) } }), p = x.p;
+    await flow(p, "register");
+    const rd = reads.filter((q) => q.name === "season_registrations")[0];
+    A("v4.99: the form reads the member's own sign-up for the season taking sign-ups", rd && rd.args.f.profile_id === MEMBER.profileId && /position/.test(rd.args.sel), rd);
+    await next(p); await wait(250);
+    const pos = await p.evaluate(() => ({ pills: document.querySelectorAll('.sheet input[name="flpos"]').length, text: (document.querySelector(".sheet") || {}).textContent || "" }));
+    A("v4.99: with a sign-up on file the position is read-only, with the request route named",
+      pos.pills === 0 && /Right Wing \(RW\)/.test(pos.text) && /Your sign-up keeps this position\. To change it, file a Position change request in the Action Center \(Rule 2\.9\)\./.test(pos.text), pos);
+    await next(p); await wait(250); await send(p); const ok = await settled(p);
+    const c = calls(x), t = await sheet(p);
+    A("v4.99: the upsert sends the position on file, and the receipt says it stays", ok && c.length === 1 && c[0].args.row.position === "RW" && /Your sign-up is updated/.test(t) && /your position stays as it was/.test(t), { c, t: t.slice(0, 200) });
     await done(x);
   }
 

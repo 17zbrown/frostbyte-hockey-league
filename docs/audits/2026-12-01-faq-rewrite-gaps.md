@@ -63,6 +63,11 @@ in v4.NN", one fixed only on the site says so and names what is left, and one th
    request's own test), and You > Settings and Your season say the position is fixed for the season (Rule 2.9).
 10. **"Change your sign-up" reopens the Register form with the position pills** (You > Your season), which may let a
     member change position without the request Rule 2.9 p1 requires. Not checked against the database.
+    Closed in v4.99: commissioner, 2026-12-02, "No, by request only". The database allowed it (the "update own pending
+    reg" policy and guard_registration_columns); guard_registration_columns now refuses a signed-in member changing a
+    position by editing a sign-up (hint position_by_request), staff decisions and commissioners excepted, and the form
+    shows a sign-up's position read-only and keeps it (sql/2026-12-02-position-by-request-v499.sql). Rules 0.3 p4 and 2.9
+    p1 already said so. Left on purpose: withdrawing a sign-up and signing up again declares a position afresh.
 11. **Forfeit appeal is still offered** (flows.js:223-225) and listed in Rule 1.4 p1, but in Season 2 it covers only
     weekly-limit forfeits, which Season 2 does not have. The guides send front offices to Complaint.
     Changed in v4.88 and v4.93: the appeal now has 48 hours from the forfeit (guard_forfeit_appeal,

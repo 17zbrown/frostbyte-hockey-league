@@ -99,7 +99,7 @@ function tablesFor(b, s) {
   if (s.seat) teams.find((t) => t.id === s.teamId)[s.seat + "_profile_id"] = s.profileId;
   return {
     profiles: b.people.map((x, i) => ({ id: x.id, gamertag: x.gamertag, display_name: x.display_name, avatar_url: x.avatar_url, role: x.role, banned: !!x.banned, ban_reason: null, discord_id: null, discord_username: null, in_guild: true, preferred_server: SRV(i) })),
-    teams, seasons: clone(b.seasons),
+    teams, seasons: clone(b.seasons), season_registrations: [],   /* v4.99: the Register form reads the member's own sign-up */
     roster_spots: b.rosters.spots.map((x) => Object.assign({ season_id: cur.id, teams: { code: x.team } }, x)),
     availability: [], team_lines: [], team_line_plan: [], games_public: [], game_lineups: [], game_vetoes: [], pickup_stats: []
   };
@@ -158,7 +158,7 @@ const kit = {
     const W = kit.market(), base = W.rpcs(persona).s2_league;
     const people = fictional(clone(W.S2B.people));
     const { ctx, p } = await W.open(run.browser, persona, hash, Object.assign({}, o, { width: o.width || 1440, height: o.height || 810, ctx: { reducedMotion: "reduce", deviceScaleFactor: o.dsf || 2 },
-      tables: Object.assign({ availability: [], team_lines: [], team_line_plan: [], games_public: [], game_lineups: [], game_vetoes: [],
+      tables: Object.assign({ season_registrations: [], availability: [], team_lines: [], team_line_plan: [], games_public: [], game_lineups: [], game_vetoes: [],
         profiles: people.map((x, i) => ({ id: x.id, gamertag: x.gamertag, display_name: x.display_name, avatar_url: x.avatar_url, role: x.role, banned: !!x.banned, ban_reason: null, discord_id: null, discord_username: null, in_guild: true, preferred_server: SRV(i) })) }, o.tables || {}),
       rpcs: Object.assign({ s2_league: (a) => { const r = base(a); if (r.data) { r.data = fictional(r.data); r.data.generated = iso(Date.now()); (r.data.teams || []).forEach((t) => { if (t.logo_url) t.logo_url = "assets/logos/" + t.logo_url.split("/").pop(); }); } return r; } }, o.rpcs || {}) }));
     run.ctxs.push(ctx);

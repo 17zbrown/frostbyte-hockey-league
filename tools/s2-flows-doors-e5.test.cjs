@@ -18,7 +18,8 @@ const typeSql = R("sql/2026-10-12-over-limit-forfeit-v393.sql");
 console.log("## the doors, as the current site files each form");
 const door = (re, label) => A(label, re.test(flows));
 door(/S2\.write\("profiles\.update", \{ set: \{ ea_id: trim\(d\.ea\), platform: d\.console, platform_gamertag: trim\(d\.tag\) \}, match: \{ id: id \} \}\)/, "sign-up: the three details on the profile first (CG.savePlayerDetails)");
-door(/S2\.write\("season_registrations\.upsert", \{ row: \{ season_id: s\.id, profile_id: id, position: d\.pos \}, onConflict: "season_id,profile_id" \}, \{ sections: \["signups"\] \}\)/, "sign-up: then the registration, one per member and season, re-read (CG.registerForSeason)");
+/* v4.99: a sign-up on file keeps its position (d.regPos; commissioner, 2026-12-02, "No, by request only") */
+door(/S2\.write\("season_registrations\.upsert", \{ row: \{ season_id: s\.id, profile_id: id, position: d\.regPos \|\| d\.pos \}, onConflict: "season_id,profile_id" \}, \{ sections: \["signups"\] \}\)/, "sign-up: then the registration, one per member and season, re-read (CG.registerForSeason)");
 A("the classic site keys the same two conflicts", /upsert\(payload,\{onConflict:"season_id,profile_id"\}\)/.test(live) && /owner_applications"\)\.upsert\(payload,\{onConflict:"profile_id,season_id"\}\)/.test(live) && /staff_applications"\)\.upsert\(payload,\{onConflict:"profile_id"\}\)/.test(live));
 door(/S2\.write\("owner_applications\.upsert", \{[\s\S]*?onConflict: "profile_id,season_id", select: "id,status,edited_at" \}\)/, "owner application: one per member and season (v3.95)");
 door(/S2\.write\("staff_applications\.upsert", \{[\s\S]*?departments: keys[\s\S]*?onConflict: "profile_id", select: "id,status" \}\)/, "staff application: one per member, committees as keys in departments");
@@ -30,7 +31,7 @@ door(/S2\.write\("set_my_jersey_number", \{ p_number: \+d\.num \}/, "the jersey 
 /* review 2026-11-24: the League profile form opened empty and its save wrote preferred_server null over a saved one */
 const flowDef = (k) => (flows.split("\n    " + k + ": {")[1] || "").split("\n    },")[0];
 A("the sign-up and the League profile both start from the profile on file (no row is an error, never an empty form)",
-  /prep: function \(d, ctx\) \{ return mine\("profile"\)/.test(flowDef("register")) && /prep: function \(d, ctx\) \{\s*return mine\("profile"\)[\s\S]*?d\.server = p\.preferred_server/.test(flowDef("profile"))
+  /prep: function \(d, ctx\) \{\s*return Promise\.all\(\[mine\("profile"\), mine\("signup"\)\]\)/.test(flowDef("register")) && /prep: function \(d, ctx\) \{\s*return mine\("profile"\)[\s\S]*?d\.server = p\.preferred_server/.test(flowDef("profile"))
   && /kind === "profile" \? sb\.from\("profiles"\)\.select\(PROFILE_COLS\)\.eq\("id", id\)/.test(flows) && /if \(kind === "profile" && !r\.data\) throw/.test(flows));
 A("the sign-up writes the details only when one is missing or changed (CG.regMissing), and the number only when changed (v3.78)",
   /p && !detailsChanged\(d, p\) \? Promise\.resolve\(\)/.test(flowDef("register")) && /num === "" \|\| num === \(was\.jersey_number == null/.test(flowDef("profile")));

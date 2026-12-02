@@ -188,7 +188,8 @@ function liveDefaults(s) {
     /* v4.95: preferred_server is a production column (Team HQ's Game nights reads the roster's answers, Rule 4.2 p9) */
     banned: !!x.banned, ban_reason: null, discord_id: null, discord_username: null, in_guild: true, preferred_server: null }));
   return {
-    tables: { profiles, teams, seasons: clone(b.seasons), notifications: [],
+    /* v4.99: the Register form reads the member's own sign-up first (its position is kept); none on file by default */
+    tables: { profiles, teams, seasons: clone(b.seasons), notifications: [], season_registrations: [],
       committees: s.committees.map((k) => ({ key: k, manager_profile_id: s.profileId })),
       roster_spots: ((b.rosters || {}).spots || []).map((x) => Object.assign({ season_id: cur.id, teams: { code: x.team } }, x)).concat(mine),
       live_pulse: [Object.assign({ id: 1, at: b.generated }, clone(b.pulse))],

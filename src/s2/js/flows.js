@@ -92,7 +92,9 @@
       var sb = S2.ensureSb && S2.ensureSb(), id = signedIn(), s = regSeason();
       if (!sb) throw fail("Not connected to the league. Reload the page and try again.", "S2_OFFLINE");
       if (kind === "owner" && !s) throw fail("Owner applications are not open: no season is taking sign-ups.");
+      if (kind === "signup" && !s) return null;   /* v4.99: no season taking sign-ups, so no sign-up to keep */
       var q = kind === "owner" ? sb.from("owner_applications").select(OWN_COLS).eq("profile_id", id).eq("season_id", s.id)
+        : kind === "signup" ? sb.from("season_registrations").select("position,status").eq("profile_id", id).eq("season_id", s.id)
         : kind === "profile" ? sb.from("profiles").select(PROFILE_COLS).eq("id", id)
         : sb.from("staff_applications").select(STAFF_COLS).eq("profile_id", id);
       return q.maybeSingle().then(function (r) {
@@ -290,7 +292,11 @@
      Types: text, textarea, select, pills (one), multi (several, max), check, number, date, cards, players, html. */
   var FLOWS = {
     register: {
-      title: "Register for Season 2", who: "member",
+      /* v4.99 (commissioner, 2026-12-02, on FAQ rewrite audit item 10: "No, by request only"): re-submitting the form never
+         changes a sign-up's position. With a sign-up on file the form says it is an update, shows the position read-only
+         and keeps it; a change is a Position change request (Rule 2.9), and the database refuses one made here
+         (guard_registration_columns, hint position_by_request) */
+      title: function () { return signedUp() ? "Update your Season 2 sign-up" : "Register for Season 2"; }, who: "member",
       lede: "Every player signs up again for Season 2, including everyone who played in Season 1 (Rule S2.2).",
       steps: [
         { t: "Your details", note: function () { return "The league needs your EA ID, console and tag before you can register. What you have on file is filled in: change anything that is wrong."; }, fields: [
@@ -299,9 +305,14 @@
           { k: "tag", label: function (d) { var c = CONSOLES.filter(function (x) { return x[0] === d.console; })[0]; return c ? c[2] : "Xbox Gamertag or PSN Name"; },
             type: "text", req: true, help: "Shown to your club's management and to league staff, never publicly.", min: 2 } ] },
         { t: "Position", fields: [
-          { k: "pos", label: "Primary position", type: "pills", req: true, opts: POS, value: "C" } ] }
+          { k: "pos", label: "Primary position", type: "pills", req: true, opts: POS, value: "C", show: function (d) { return !d.regPos; } },
+          { k: "posKept", type: "html", show: function (d) { return !!d.regPos; }, html: function (d) {
+            var n = (POS.filter(function (x) { return x[0] === d.regPos; })[0] || [d.regPos, d.regPos])[1];
+            return '<p class="fl-l">Primary position</p><p class="t-body"><b>' + esc(n + " (" + d.regPos + ")") + "</b></p>" +
+              '<p class="fl-help">Your sign-up keeps this position. To change it, file a Position change request in the Action Center (Rule 2.9).</p>';
+          } } ] }
       ],
-      submit: "Submit registration",
+      submit: function (d) { return d.regPos ? "Save my sign-up" : "Submit registration"; },
       /* the database refuses a sign-up from outside the league Discord (require_registration_details, JOIN_DISCORD), as
          the current site checks first (CG.registerForSeason): the form says so before the member fills it in (QA nits
          2026-11-25) */
@@ -312,7 +323,14 @@
       },
       /* the details on file fill the first step (review 2026-11-24: a member with all three on file had to type their EA ID
          again, and the sign-up then wrote what they typed over the one the importer matches on) */
-      prep: function (d, ctx) { return mine("profile").then(function (p) { ctx.onFile = p; detailsFrom(d, p); }); },
+      prep: function (d, ctx) {
+        return Promise.all([mine("profile"), mine("signup")]).then(function (r) {
+          ctx.onFile = r[0]; detailsFrom(d, r[0]);
+          /* v4.99: a sign-up on file keeps its position (a declined one is no sign-up) */
+          d.regPos = r[1] && r[1].status !== "declined" ? r[1].position || null : null;
+          if (d.regPos) d.pos = d.regPos;
+        });
+      },
       readWhat: "Your details on file",
       /* CG.savePlayerDetails then CG.registerForSeason: the three details go on the profile first when one is missing or
          the member changed one (CG.regMissing: the live site asks only then), because the database refuses a sign-up
@@ -326,11 +344,12 @@
             ctx.onFile = Object.assign({}, p, { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag) });   /* a refused sign-up retried does not write them twice */
           });
         return details.then(function () {
-          return S2.write("season_registrations.upsert", { row: { season_id: s.id, profile_id: id, position: d.pos }, onConflict: "season_id,profile_id" }, { sections: ["signups"] });
+          return S2.write("season_registrations.upsert", { row: { season_id: s.id, profile_id: id, position: d.regPos || d.pos }, onConflict: "season_id,profile_id" }, { sections: ["signups"] });
         });
       },
       /* the cutoff only ends draft entry (part_live.js:3424) */
-      done: function (d) { return { t: "You're registered for Season 2!", lines: ["Sign up by the draft cutoff, 11:59 PM ET the day before the draft, to be in the draft. A later sign-up, or a player not drafted, joins the league-wide training camp pool (Rule S2.5).",
+      done: function (d) { if (d.regPos) return { t: "Your sign-up is updated", lines: ["Your details are saved, and your position stays as it was. A position changes only through a Position change request in the Action Center (Rule 2.9)."], go: ["#/you?tab=season", "See Your season"] };
+        return { t: "You're registered for Season 2!", lines: ["Sign up by the draft cutoff, 11:59 PM ET the day before the draft, to be in the draft. A later sign-up, or a player not drafted, joins the league-wide training camp pool (Rule S2.5).",
         "Leaving the Discord server withdraws a sign-up after one day's grace (Rule 1.1)."], go: ["#/you?tab=season", "See Your season"] }; }
     },
 
