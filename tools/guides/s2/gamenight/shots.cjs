@@ -108,10 +108,18 @@ module.exports = {
     await kit.snap(p, "camp", { box: { x: sh.x, y: rk.y - 16, width: sh.width, height: pl.y + pl.height + 16 - (rk.y - 16) } });
 
     /* 4. the server picks on Game nights at 5:00 PM ET: home first and second choice, away veto and preferred. No puck: the
-       rows leave no clear spot beside the 9:00 home picks, so they are ringed alone ("home") */
+       rows leave no clear spot beside the 9:00 home picks, so they are ringed alone ("home").
+       v4.96: Game nights also lists "What your roster suggests" under the picks until the freeze (Rule 4.2 p9; hq.js
+       sugHtml, from each fictional member's suggested server). The whole block shrank the capture to 1.13x, so the box
+       starts at the picks list (the block's heading and intro are cut; the slide's words give the 8:30 PM ET freeze) and
+       ends under the suggestions' fine print */
     ({ p } = await kit.open(base("#/hq?tab=nights", { width: 940, height: 900, tables: { game_vetoes: vetoes } })));
-    kit.check("servers: picks shown, freeze at 8:30 PM ET", /Picks freeze at 8:30 PM ET/i.test(await kit.text(p, '[data-w="servers"]')));
-    await kit.snap(p, "servers", { scroll: '[data-w="servers"]', clip: '[data-w="servers"]', pad: 16, marks: { home: '.hqx-srv-r .hqx-srv-c' } });
+    const srvText = await kit.text(p, '[data-w="servers"]');
+    kit.check("servers: picks shown, freeze at 8:30 PM ET", /Picks freeze at 8:30 PM ET/i.test(srvText));
+    kit.check("servers: the roster's suggestions shown", /What your roster suggests/.test(srvText) && /A suggestion, not a vote/.test(srvText), srvText.slice(-300));
+    await p.evaluate(() => { document.querySelector(".hqx-srv").scrollIntoView({ block: "start" }); window.scrollBy(0, -110); });
+    const sw = await rect(p, '[data-w="servers"]'), sl = await rect(p, ".hqx-srv");
+    await kit.snap(p, "servers", { box: { x: sw.x - 16, y: sl.y - 16, width: sw.width + 32, height: sw.y + sw.height + 16 - (sl.y - 16) }, marks: { home: '.hqx-srv-r .hqx-srv-c' } });
 
     /* 5. where to get help: the Action Center's File a case list (Statistics correction shows to a front office only) */
     ({ p } = await kit.open(base("#/hq?tab=lineups", { width: 1440, height: 810 })));

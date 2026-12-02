@@ -19,7 +19,9 @@ A("Rule 4.1 p1 still incorporates the box by reference",
   R("src/live/part3_content.js").includes("using the lobby settings shown in the Lobby settings box of each game's match card, which form part of this rulebook by reference"));
 
 console.log("\n2. The week guide and the audit");
-A("the week guide's lobby slide names both settings", R("tools/guides/s2/week/deck.html").includes('<div class="fact"><b>Settings</b><span>Grudge Match off, Allow Replay Skips on</span></div>'));
+/* FAQ guides follow-up (2026-12-02, after v5.00): the FAQ guides' v4.96 pass made the week guide's lobby slide a step slide beside the site's own Lobby settings
+   box (it no longer prints the settings as facts tiles); the words still name both settings, which is what this pins */
+A("the week guide's lobby slide names both settings", /Grudge Match off/.test(R("tools/guides/s2/week/deck.html")) && /Allow Replay Skips on/.test(R("tools/guides/s2/week/deck.html")));
 const audit = R("docs/audits/2026-12-01-faq-rewrite-gaps.md"), it1 = audit.slice(audit.indexOf("\n1. "), audit.indexOf("\n2. "));
 A("item 1 records the ruling and v4.98", /Closed in v4\.98/.test(it1) && it1.includes('"Yes, add both"'));
 

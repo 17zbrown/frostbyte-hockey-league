@@ -99,18 +99,20 @@ module.exports = {
     /* Boston offers its listed winger for Pittsburgh's listed center; Pittsburgh has an offer out to Dallas */
     const offers = [offer("00000000-0000-4000-8000-00000000b001", W.CA, W.MINE, bosWing, pitC, "We need a center, you need a winger.", 95),
       offer("00000000-0000-4000-8000-00000000b002", W.MINE, W.CB, byTag("ColdDrift25"), cb[3], null, 40)];
-    /* the office deck's request (Mon, Dec 14, 5 h before its capture), in its words */
-    const reqs = [{ id: "rq-1", profile_id: pitC.profile_id, type: "trade_request", route: "manager", team_id: tid(W.MINE), status: "open", subject: "Trade request",
+    /* the office deck's request (Mon, Dec 14, 5 h before its capture), in its words; v5.00 (ruling R6) reads a club's requests
+       by season, so the row carries the season (without it the mock answers 42703 and the whole front office fails to read) */
+    const reqs = [{ id: "rq-1", profile_id: pitC.profile_id, type: "trade_request", route: "manager", team_id: tid(W.MINE), season_id: W.S, decided_at: null, status: "open", subject: "Trade request",
       details: "I would like more ice time at center. Happy to go anywhere that needs one.", response: null, created_at: ago(60 * 29), updated_at: ago(60 * 29), filer: fake(pitC.profile_id) }];
     const office = { trades: () => offers, action_requests: () => reqs, action_messages: () => [] };
     r = await kit.openMarket("gm", "#/hq?tab=trades", { session: OWNER, tables: office, rpcs: RPC, width: 920, height: 760 });
     await top(r.p, '[data-w="troffers"] .hqx-tgrp', 40);
     const grps = await r.p.$$eval('[data-w="troffers"] .hqx-tgrp', (els) => els.map((e) => { const x = e.getBoundingClientRect(); return { x: x.left, y: x.top, w: x.width, h: x.height }; }));
-    /* both pucks sit under their buttons, in the empty lower right of the offer (review 2026-12-01: beside Decline the
+    /* the pucks sit under their buttons, in the empty lower right of the offer (review 2026-12-01: beside Decline the
        puck straddled the frame, and the 920 px page has no room to its right: kit.snap clamps a box to the viewport
-       without moving the marks, so a box past the edge misplaces every puck) */
+       without moving the marks, so a box past the edge misplaces every puck). v4.96 retake: v4.95 put Counter between
+       Accept and Decline (hq.js trRow, a link to #/trade?counter=), so it is step 2 and Decline step 3 */
     if (await clean(kit, r.p, "offers")) await kit.snap(r.p, "answer", { box: { x: grps[0].x - 16, y: grps[0].y - 16, width: grps[0].w + 32, height: grps[grps.length - 1].y + grps[grps.length - 1].h - grps[0].y + 32 },
-      marks: { "1": '[data-act="tr-accept"]', "2": '[data-act="tr-decline"]' } });
+      marks: { "1": '[data-act="tr-accept"]', "2": '[data-w="troffers"] .hqx-ap-b a.btn[href*="counter="]', "3": '[data-act="tr-decline"]' } });
     /* the trade block alone, its head (List a player) down to the three listings. The player's request above it is the
        office guide's now (cross-deck critic 2026-12-01: two decks wrote trade requests two ways); puck 1 sits right of
        List a player, in the empty row beside it */
@@ -138,7 +140,9 @@ module.exports = {
     await r.p.fill("#tpNote", "Looking to shake up our forward lines."); await kit.wait(300);
     /* the send's words, note and buttons, with 72 px of margin on the left where both pucks sit. The picture ends at the
        buttons: the fine print under them promises the receiving club a counter, and Team HQ's offer rows give it only
-       Accept and Decline (review 2026-12-01; pages/hq.js trRow, pages/tradebuild.js sendActs) */
+       Accept and Decline (review 2026-12-01; pages/hq.js trRow, pages/tradebuild.js sendActs). v4.96 retake: v4.95 gave
+       the offer rows Counter, so the fine print is true now; the crop stays, as that line runs the section's full width
+       and the deck's answer slide shows Counter */
     await top(r.p, "#tpSend", 60);
     const sk = await rect(r.p, "#tpSend .kicker"), nt = await rect(r.p, "#tpNote"), ac = await rect(r.p, "#tpSend .tp-acts");
     /* the right edge: the widest line of words above the buttons (the section's blocks run the page's width), and the

@@ -83,10 +83,31 @@ module.exports = {
     await at("2026-12-17T01:40:00Z", async () => {
       ({ p } = await kit.open(Object.assign({}, base, { hash: "#/game/" + G1, tables: { games_public: codes, availability: avail({ [G1]: "yes", [G2]: "yes", [G3]: "no" }) } })));
     });
-    const lb = await p.evaluate(() => { const s = document.querySelector(".lb-sec"); s.scrollIntoView({ block: "center" }); const r = s.getBoundingClientRect(); return { x: r.left - 24, y: r.top - 24, width: 640, height: r.height + 48 }; });
+    /* v4.96: the section now ends with the Lobby settings box (v4.95, Rule 4.1 p1), so the code's crop stops above its
+       heading and the box is its own capture for step 5 */
+    const lb = await p.evaluate(() => { const s = document.querySelector(".lb-sec"); s.scrollIntoView({ block: "start" }); scrollBy(0, -40);
+      const r = s.getBoundingClientRect(), rel = s.querySelector(".lb-spec:not(.lb-set)").getBoundingClientRect(), h = s.querySelector(".lb-set-h").getBoundingClientRect();
+      if (!(h.top > rel.bottom)) throw new Error("code: the Lobby settings heading is not below the Released row");
+      return { x: r.left - 24, y: r.top - 24, width: 640, height: Math.round((rel.bottom + h.top) / 2) - (r.top - 24) }; });
     await kit.snap(p, "code", { box: lb, marks: { "4": ".lb-code" } });
 
-    /* 5. help: the Action Center open, its File a case column (a heading over the case types, not a button: core.js S2.NAV) */
+    /* 5. the same section's Lobby settings box: the heading and the six rows (the line under them runs the section's full
+       width, so the slide says it instead). Mark 5 is an unseen box over the heading's words (a text range, as in help) */
+    const set = await p.evaluate(() => { const hd = document.querySelector(".lb-set-h"), dl = document.querySelector(".lb-set");
+      hd.scrollIntoView({ block: "center" });
+      const h = hd.getBoundingClientRect(), d = dl.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(hd); const t = rg.getBoundingClientRect();
+      const a = document.createElement("i"); a.id = "guide-mark-set";
+      Object.assign(a.style, { position: "fixed", left: t.left + "px", top: t.top + "px", width: t.width + "px", height: t.height + "px", pointerEvents: "none" });
+      document.body.appendChild(a);
+      const rows = [...dl.querySelectorAll("dt")].map((e) => e.textContent.trim()).join(",");
+      if (rows !== "Server,Mode,Grudge Match,Allow Replay Skips,Periods,Overtime,Sides,Streaming") throw new Error("settings: rows read " + rows);
+      /* the pads stop halfway to the Released row above and the full-width line below, so neither shows a cut edge */
+      const up = document.querySelector(".lb-sec .lb-spec:not(.lb-set)").getBoundingClientRect().bottom, dn = dl.nextElementSibling.getBoundingClientRect().top;
+      const top = h.top - Math.min(20, (h.top - up) / 2), bottom = d.bottom + Math.min(20, (dn - d.bottom) / 2);
+      return { x: Math.min(h.left, d.left) - 24, y: top, width: d.width + 48, height: bottom - top }; });
+    await kit.snap(p, "settings", { box: set, marks: { "5": "#guide-mark-set" } });
+
+    /* 6. help: the Action Center open, its File a case column (a heading over the case types, not a button: core.js S2.NAV) */
     ({ p } = await kit.open(Object.assign({}, base, { hash: "#/today" })));
     await p.click("#navT-action"); await kit.wait(500);
     /* the header from Rulebook to Action Center, and the open menu under it down to the last case type. Decision 2

@@ -116,11 +116,20 @@ module.exports = {
        Game nights row (server picks, not on the slide) is left out of this one capture and shown again after it.
        The builder sizes a wide frame by its width first, so the 378 px crop is 1236 px wide (padX 190): 1.36x, and 514 px
        tall under the slide's one-line note (516 px of room). The table (856 px, fixed) has that much room on both sides
-       only in a wider window, so this one capture is taken at 1920 px and the window goes back to 1440 after it */
+       only in a wider window, so this one capture is taken at 1920 px and the window goes back to 1440 after it.
+       v4.96: the row is "Waivers and bidding" (v4.95) and the note names no row; its claims and bids are that row and its
+       pool requests the Lineups row (market_pool_request gates on 'lines'), so both stay in the crop. The row's text is
+       shorter now: the crop is 360 px (1.37x, about 493 px tall), still too tall to bring Game nights back.
+       v4.96 recheck r1: the note names both rows again (an Owner who sets Waivers and bidding to Owner approves to stop pool
+       requests changes nothing; one who sets Lineups to it only to review lineups finds the GM's pool requests refused,
+       never queued: _market_ctx, v463). No wording with both names fits one line, so the note is two and the room under
+       it is 464 px: padX 255 (1360 px wide, 1.24x, about 447 px tall; padX 232 filled the room and the frame touched the
+       note, since a wide frame is centered in its slot). Hiding Roster as well would keep 1.37x but drop
+       the row that holds waiving your own players, which the note's "waiver claims" must not be mistaken for */
     await r.p.setViewportSize({ width: 1920, height: 810 }); await kit.wait(400);
     await rail(r.p, "hidden");
     await r.p.evaluate(() => { document.querySelector(".hqx-perm tbody tr:nth-child(3)").style.display = "none"; });
-    await kit.snap(r.p, "perms", { box: await span(r.p, ".hqx-perm thead", ".hqx-perm tbody tr:nth-child(5)", ".hqx-perm", 190, 4),
+    await kit.snap(r.p, "perms", { box: await span(r.p, ".hqx-perm thead", ".hqx-perm tbody tr:nth-child(5)", ".hqx-perm", 255, 4),
       marks: { "1": '[data-perm-seat="agm"][data-perm-page="tradehub"]' } });   /* the whole control: its puck sits in the margin right of the table */
     await r.p.evaluate(() => { document.querySelector(".hqx-perm tbody tr:nth-child(3)").style.display = ""; });
     await rail(r.p, "");
@@ -129,10 +138,11 @@ module.exports = {
     await kit.snap(r.p, "approvals", { box: await span(r.p, ".hqx-approvals", '[data-w="approvals"] .hqx-list:last-child', '[data-w="approvals"]', 76, 14),
       marks: { "1": '[data-act="mv-decide"][data-v="1"]', "2": '[data-act="mv-decide"][data-v="0"]' } });
 
-    /* slide 8: a player's trade request in Team HQ > Trades */
-    r = await kit.open({ persona: "gm", session: owner, world: "schedule", edit: seat({ agm: true }), hash: "#/hq?tab=trades",
+    /* slide 8: a player's trade request on Team HQ's Overview (v5.00, ruling R7: requests left the Trades tab, so every seat
+       answers them whatever the Owner set for Trades; R6: a seat reads only the current season's, so the row carries it) */
+    r = await kit.open({ persona: "gm", session: owner, world: "schedule", edit: seat({ agm: true }), hash: "#/hq?tab=overview",
       tables: {
-        action_requests: () => [{ id: "rq-1", profile_id: ids.player, type: "trade_request", route: "manager", team_id: tid, status: "open", subject: "Trade request",
+        action_requests: () => [{ id: "rq-1", profile_id: ids.player, type: "trade_request", route: "manager", team_id: tid, season_id: kit.CUR.seasons.find((x) => x.number === kit.CUR.season).id, decided_at: null, status: "open", subject: "Trade request",
           details: "I would like more ice time at center. Happy to go anywhere that needs one.", response: null, created_at: ago(60 * 5), updated_at: ago(60 * 5), filer: fake(ids.player) }],
         action_messages: []
       } });

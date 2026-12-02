@@ -25,7 +25,9 @@ console.log("\n3. Game nights: the suggested servers stand apart from the picks 
 A("a gap above the block, and the count set off from the title", R("src/s2/css/hq.css").includes(".hqx-srv + .hqx-tgrp { margin-top: 22px; }") && hq.includes("h + ' · <span class=\"num\">' + answered + \" of \" + ids.length + \" answered</span></h4>\""));
 
 console.log("\n4. The guides");
-A("the office guide's note no longer names the old Waivers row (the table beside it names the rows)", R("tools/guides/s2/office/deck.html").includes("only you claim waived players, bid or request pool players.</p>") && !R("tools/guides/s2/office/deck.html").includes("(<b>Waivers</b>)"));
+/* FAQ guides follow-up (2026-12-02, after v5.00): the FAQ guides' v4.96 pass rewrote this note to name the rows by their new labels; what this pins stays: the
+   note never names the old "Waivers" row */
+A("the office guide's note no longer names the old Waivers row (the table beside it names the rows)", !R("tools/guides/s2/office/deck.html").includes("(<b>Waivers</b>)") && /Waivers and bidding/.test(R("tools/guides/s2/office/deck.html")));
 const shots = R("tools/ui/guides/shots.test.cjs");
 A("the guide suite's fictional members carry a suggested server, in both profiles tables", (shots.match(/in_guild: true, preferred_server: SRV\(i\) \}\)\)/g) || []).length === 2 && shots.includes('const SRV = (i) => [null, "NA Central"'));
 

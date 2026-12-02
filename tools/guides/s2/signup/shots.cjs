@@ -72,7 +72,9 @@ module.exports = {
     await kit.snap(p, "form-position", { clip: ".sheet", pad: 0, marks: { "5": '.sheet .fl-pill input[value="LD"] + span' } });
 
     /* 6. signed up: the member's sign-up as Step 5 made it (Left Defense, a minute before the clock), then Your season's
-       checklist (review 2026-12-01: the recorded row read Tue, Nov 3 on a walkthrough staged on Tue, Dec 8) */
+       checklist (review 2026-12-01: the recorded row read Tue, Nov 3 on a walkthrough staged on Tue, Dec 8). v4.96 retake:
+       the section now ends with Withdraw my sign-up (a pending sign-up, no roster spot, registration open), and the clip
+       keeps it because Step 6 names it */
     const justSigned = (b) => { const r = b.signups.find((x) => x.profile_id === ME); if (!r) throw new Error("signed-up: the member has no sign-up row");
       r.position = "LD"; r.created_at = "2026-12-08T22:58:00.000Z"; return b; };
     ({ p } = await kit.open({ persona: "member", world: "signup", edit: justSigned, hash: "#/you?tab=season" }));
