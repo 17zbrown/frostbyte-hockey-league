@@ -1164,12 +1164,20 @@
     return L.filter(function (x) { return x.status === "active"; })[0] || L.filter(function (x) { return x.status === "upcoming"; }).sort(function (a, b) { return a.number - b.number; })[0] || null;
   }
   function curSeasonNo() { var c = curSeason(); return c ? c.number : M.view.season; }
-  /* qa (nits 19): the position change deadline as public.position_change_deadline reads it for a basic season: the sign-up
-     cutoff (signup_deadline_at, else registration_deadline); after it decide_position_change lets only a commissioner
-     approve. shortcut: the full format's Tuesday-before-pre-season rule is not mirrored (every season runs basic, standing
+  /* qa (nits 19): the position change deadline for a basic season was the sign-up cutoff until v4.90 (see below); after
+     the deadline decide_position_change lets only a commissioner approve. shortcut: the full format's Tuesday-before-pre-season rule is not mirrored (every season runs basic, standing
      order), so a full season offers Approve and the database rules; read the RPC if a full season is ever designated */
-  function posDeadline() { var c = curSeason(), x = c && c.settings; return x && x.format === "basic" ? x.signup_deadline_at || x.registration_deadline || null : null; }
-  function posClosed() { var d = posDeadline(); return !!d && Date.now() > Date.parse(d); }
+  /* v4.90 (commissioner, 2026-12-01: "Allow position change requests at any point up until the trade deadline."): a basic
+     season closes position changes when moves lock (public.moves_locked: the commissioner's override, else the movement
+     deadline once a schedule fixes it). shortcut: reads Season 2's deadline (M.s2cal.deadline), as flows.js does; Season 3
+     needs the model to carry each season's own. The database rules either way (decide_position_change). */
+  function posClosed() {
+    var c = curSeason(), x = c && c.settings; if (!x || x.format !== "basic") return false;
+    if (x.moves_lock_override === "locked") return true;
+    if (x.moves_lock_override === "open") return false;
+    var d = M.s2cal && !M.s2cal.deadlineProjected ? M.s2cal.deadline : null;
+    return !!d && Date.now() >= Date.parse(d);
+  }
   /* qa (nits 19): a committee manager decides a suspension request only inside their ceiling (decide_suspension_request in
      the staff powers record): 18 games, or a last day at most 15 days from now (manager_date_ceiling), never a season;
      past it a commissioner decides. shortcut: an extension's total also counts the running suspension, which this list

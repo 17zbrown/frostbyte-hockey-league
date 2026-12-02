@@ -215,7 +215,7 @@
     ["complaint", "Complaint", "Conduct, cheating, no-shows or anything else the league office should know about."],
     ["appeal", "Suspension or ban appeal", "Appeal a suspension, ban or penalty at any time (Rule 7.6)."],
     ["trade_request", "Trade request", "Ask your club's front office to trade you. Private to them (Rule 2.3)."],
-    ["position_change", "Position change", "Ask to change your registered position."],
+    ["position_change", "Position change", "Ask to change your registered position. Open until the trade deadline (Rule 2.9)."],
     /* the key is the database's (action_requests_type_check): "stat_fix" was the old form's own and would be refused */
     ["stats_correction", "Statistics correction", "Club management only: a box score the EA import got wrong (Rule 6.3)."],
     /* guard_forfeit_appeal takes only an automatic game-limit forfeit (Rule 5.2); Season 2 has no weekly limit, so any

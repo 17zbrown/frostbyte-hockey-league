@@ -582,7 +582,7 @@
           '<h3 class="d-1">' + (N ? esc(N.n.label) : "No games tonight") + '</h3><p class="cc-night-s">' + line + "</p></div>" +
           '<div class="cc-clockface"><span class="kicker">League time</span><span class="d-num" id="ccClock">' + hms(t) + "</span></div></div>" +
         healthHtml(), first) +
-      band("a", slots + about([["The times", "They follow the rules: codes are issued at the first puck drop minus 30 (Rule 4.2), lineups lock at T-30, the EA window opens at T-10, and at T+10 the club that was ready may take the forfeit or play the late club (Rule 3.2). Game codes never appear here. A live game shows how long it has run, never a score: EA sends the result only after the final buzzer."],
+      band("a", slots + about([["The times", "They follow the rules: codes are issued at the first puck drop minus 30 (Rule 4.2), lineups lock at T-30, the EA window opens at T-10, and at T+10 the club that was ready may take the forfeit or play the late club (Rule 3.2). Lobby codes never appear here. A live game shows how long it has run, never a score: EA sends the result only after the final buzzer."],
         ["The two health lines", "The EA poller's heartbeat and the live-flush job, from ops_job_health(), read when this page opens."]]), first);
   }
   /* the two health lines, their own block because the live read feeds them (liveRepaint). ops_job_health() returns a

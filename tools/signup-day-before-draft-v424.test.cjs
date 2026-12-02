@@ -26,7 +26,8 @@ A("Chapter 0.3 (basic, binding): the cutoff is 11:59 PM Eastern Time on the day 
 A("Rule 1.1 (basic): each season's cutoff is the day before that season's draft (Chapter 0, Step two)",
   /Each season's sign-up cutoff is 11:59 PM Eastern Time on the day before that season's draft \(Chapter 0, Step two\);/.test(bound(basic, "1.1")));
 A("Rule 2.8 (basic): the draft pool sentence", /Every player who registers by the sign-up cutoff, 11:59 PM Eastern Time on the day before the draft \(Chapter 0, Step two\), enters the draft pool\./.test(bound(basic, "2.8")));
-A("Rule 2.9 (basic): position changes close at the same cutoff", /Position changes close at the sign-up cutoff, which is 11:59 PM Eastern Time on the day before the draft\./.test(bound(basic, "2.9")));
+/* v4.90 (commissioner, 2026-12-01: "Allow position change requests at any point up until the trade deadline."): a basic season closes position changes at the movement deadline, no longer at the sign-up cutoff */
+A("Rule 2.9 (basic): position changes no longer close at the sign-up cutoff (v4.90)", /A position-change request may be filed at any time until the movement deadline of Rule 2\.4 \(the trade deadline\)\./.test(bound(basic, "2.9")) && !/Position changes close at the sign-up cutoff/.test(bound(basic, "2.9")));
 /* v4.31 (commissioner, 2026-10-24): "Lets push the season 2 start up to what we discussed the other day where we play on vetrans day week so we can get season 2 week 1 in before christmas and the new year." The Season 2 draft moved up to Saturday, December 12. */
 /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Chapter S2.1 already says the same, so the general rule and Season 2 agree", /Player registration for the draft closes at 11:59 PM Eastern Time the day before the draft\./.test(bound(basic, "S2.1")) &&

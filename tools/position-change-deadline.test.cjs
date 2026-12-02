@@ -166,20 +166,23 @@ console.log("— the rulebook says the same thing");
      game" wording is preserved verbatim as the full-format variant */
   /* v4.24 (commissioner, 2026-10-20): "Yes say 'the day before the draft.'" The cutoff moved from the Thursday
      preceding the draft to the day before it; the deadline is still the sign-up cutoff itself. */
-  A("basic states the deadline is the sign-up cutoff, not a pre-season-relative date",
-    /Position changes close at the sign-up cutoff, which is 11:59 PM Eastern Time on the day before the draft\./.test(sec("2.9")) && !/Thursday/.test(sec("2.9")));
+  /* v4.90 (commissioner, 2026-12-01: "Allow position change requests at any point up until the trade deadline."): a basic season closes position changes at the movement deadline, no longer at the sign-up cutoff */
+  A("basic states the deadline is the trade deadline, not the sign-up cutoff or a pre-season-relative date",
+    /A position-change request may be filed at any time until the movement deadline of Rule 2\.4 \(the trade deadline\)\./.test(sec("2.9")) && !/sign-up cutoff|Thursday/.test(sec("2.9")));
   A("...(full format) states the old Tuesday-before-pre-season deadline exactly",
     /Position changes close at 11:59 PM Eastern Time on the Tuesday before the first pre-season game\./.test(secFull("2.9"))); /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...says filing AND approving both close", /no request may be filed and none may be approved/.test(sec("2.9")));
-  A("...but a pending request can still be declined", /already pending may be declined and closed/.test(sec("2.9")));
-  A("basic says it follows the published calendar rather than a fixed date",
-    /follows the published calendar rather than a fixed date/.test(sec("2.9")));
+  A("...but a pending request can still be declined", /A request pending at the deadline may be declined and closed/.test(sec("2.9"))); /* v4.90 wording */
+  /* v4.90: the deadline is Rule 2.4's, which carries its own calendar; after it the position is fixed */
+  A("basic fixes the position after the movement deadline",
+    /After the movement deadline a member's position is fixed for the season: no request may be filed and none may be approved\./.test(sec("2.9")));
   A("...(full) says it follows the published schedule rather than a fixed calendar date",
     /follows the published schedule rather than a fixed calendar date/.test(secFull("2.9")));
   A("...and separates 'registered at' from Rule 2.1's 'dressed at'",
     /governs the position at which a player is registered; Rule 2\.1 governs where a rostered player may be dressed/.test(sec("2.9")));
-  A("Chapter 0.3 (basic) warns members at sign-up that it closes at the cutoff itself",
-    /may be changed only by request to the league office filed before the sign-up cutoff \(Rule 2\.9\)/.test(sec("0.3")));
+  /* v4.90 (commissioner, 2026-12-01: "Allow position change requests at any point up until the trade deadline."): a basic season closes position changes at the movement deadline, no longer at the sign-up cutoff */
+  A("Chapter 0.3 (basic) tells members at sign-up that it closes at the movement deadline",
+    /may be changed only by request to the league office filed before the movement deadline \(Rule 2\.9\)/.test(sec("0.3")));
   A("...(full) warns members it closes the Tuesday before the first pre-season game",
     /Tuesday before the first pre-season\s*game \(Rule 2\.9\)/.test(secFull("0.3")));
 }
