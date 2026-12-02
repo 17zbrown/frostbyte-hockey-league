@@ -71,6 +71,12 @@ exports.CHANNEL_LAYOUT = {
   "front-office": [
     { name: "management-announcements" }, { name: "owners-chat" }, { name: "management-chat" },
     { name: "trade-block", from: ["player-transactions"] },
+    /* v5.04 (2026-12-02): the front office's guides in a forum of their own, just above the one where clubs ask the office
+       (as #player-faq sits above #league-forums). Commissioner: "put the management faq posts into its own front office
+       faq forum in the front office category". jobs/discord-sync.js ensureFaqForums keeps it (stored id, permissions,
+       topic, tags); the old names are the forum's September name, which the sweep gave its replacement that day, and the
+       name the September forum carried by hand */
+    { name: "front-office-faq", type: 15, old: ["management-faq", "mgnt-faq"] },
     { name: "front-office-help", type: 15, old: ["management-forums", "management-help"] },
     { name: "club-ids" }, { name: "Management Voice", type: 2 },
   ],

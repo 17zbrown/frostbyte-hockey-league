@@ -1,6 +1,7 @@
 /* v4.94: the Season 2 FAQ guides, one definition for the slide builder (build-deck.cjs) and the poster
    (tools/discord/post-faq-guides.mjs). Posting order is this order. forum "player" posts to #player-faq, "management" to
-   #front-office-help (the old #mgnt-faq is not a destination: its Season 1 guides retire with it), "both" to each. */
+   #front-office-faq (v5.04; v5.02 posted them in #front-office-help, and the old #mgnt-faq is not a destination: its
+   Season 1 guides retire with it), "both" to each. */
 const fs = require("fs"), path = require("path");
 exports.GUIDES = ["signup", "week", "pool", "loadout", "office", "draft", "gamenight", "moves", "bidding"];
 exports.FORUMS = { player: ["player"], management: ["management"], both: ["player", "management"] };

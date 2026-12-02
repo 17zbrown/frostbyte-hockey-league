@@ -1,7 +1,7 @@
 /* v4.94: the Season 2 FAQ guides as 16:9 slide decks (commissioner, 2026-12-01: "rewrite all the FAQs to match the new site
    design and rules", then "Make sure they are all in 16x9 ratio").
-   Pins, with no browser and no Discord: the nine guides and where each posts (#player-faq, #front-office-help; never the
-   old #mgnt-faq), every guide's words against the house rules and the Season 1 numbers that must not come back, every
+   Pins, with no browser and no Discord: the nine guides and where each posts (#player-faq, #front-office-help until v5.04
+   and #front-office-faq since; never the old #mgnt-faq), every guide's words against the house rules and the Season 1 numbers that must not come back, every
    capture a deck names being one its shots file takes, the builder's 16:9 and legibility gates, the capture suite's
    fictional-names guard, and the poster's refusals (more than ten files, a slide not 16:9, a missing PDF or tag) in place
    of the September script's silent trimming. node tools/faq-guides-v494.test.cjs */
@@ -49,8 +49,13 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
     const missing = named.filter((s) => !new RegExp("snap\\(\\s*[a-zA-Z_$.]+\\s*,\\s*[\"'`]" + s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\"'`]").test(shots));
     A(t + ": every capture the deck shows is one its shots file takes", !missing.length, missing.join(", "));
   }
-  A("the management guides point at #front-office-help's key, never the old forum", /DISCORD_FRONT_OFFICE_HELP/.test(R("tools/discord/post-faq-guides.mjs")) &&
-    /discord_mgmt_room_management_help_id/.test(R("tools/discord/post-faq-guides.mjs")) && !/forumIds\s*=\s*\{[^}]*DISCORD_MANAGEMENT_FAQ/.test(R("tools/discord/post-faq-guides.mjs")));
+  /* v5.04 (commissioner, 2026-12-02: "put the management faq posts into its own front office faq forum in the front office
+     category"): the management guides moved from #front-office-help to #front-office-faq, which keeps the September
+     forum's stored-id key; tools/front-office-faq-v504.test.mjs pins the forum itself */
+  A("the management guides point at #front-office-faq's key, never #front-office-help or the old forum",
+    /management: process\.env\.DISCORD_FRONT_OFFICE_FAQ \}/.test(R("tools/discord/post-faq-guides.mjs")) &&
+    /discord_management_faq_channel_id, #front-office-faq/.test(R("tools/discord/post-faq-guides.mjs")) &&
+    !/forumIds\s*=\s*\{[^}]*(DISCORD_MANAGEMENT_FAQ|DISCORD_FRONT_OFFICE_HELP)/.test(R("tools/discord/post-faq-guides.mjs")));
 
   console.log("\u2014 the slide builder");
   const bd = R("tools/guides/s2/build-deck.cjs"), css = R("tools/guides/s2/slides.css");

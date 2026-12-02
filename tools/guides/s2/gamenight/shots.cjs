@@ -1,4 +1,4 @@
-/* v4.94: the captures for the "Game night: lineups and servers" guide (#front-office-help). Run:
+/* v4.94: the captures for the "Game night: lineups and servers" guide (#front-office-faq since v5.04). Run:
      GUIDE_TOPIC=gamenight node tools/ui/run.cjs --suite guides/shots
    Pittsburgh's front office on Week 1's first night (Wed, Dec 16, 2026, 5:00 PM ET): the night's plan, one game's sheet,
    a pool player dressed for one game, the server picks and the Action Center. Every club carries twelve (Rule S2.4: two

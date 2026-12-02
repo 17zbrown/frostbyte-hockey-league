@@ -1,4 +1,4 @@
-/* v4.94: the captures for the "Draft night" guide (#front-office-help). Run:
+/* v4.94: the captures for the "Draft night" guide (#front-office-faq since v5.04). Run:
      GUIDE_TOPIC=draft node tools/ui/run.cjs --suite guides/shots
    Draft night, Sat, Dec 12, 2026, seen by the Pittsburgh Owner: the order drawn and the board built before
    the draft, then the room live with Pittsburgh on the clock in round 2. The draft room reads the league body's draft

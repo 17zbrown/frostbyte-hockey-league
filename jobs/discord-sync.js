@@ -532,7 +532,20 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
    forum, whatever it has been renamed to. The name+parent lookup only serves a forum with no
    stored id, and creation happens only when neither finds one. The day this shipped, #management-faq
    was renamed by hand and the name-keyed version of this code created an empty duplicate beside
-   the one holding the seeded guides. */
+   the one holding the seeded guides.
+
+   v5.04 (2026-12-02): the front office's forum is #front-office-faq. Commissioner: "put the management faq posts into
+   its own front office faq forum in the front office category" (v5.02 had posted the Season 2 management guides in
+   #front-office-help, the forum where clubs ask the office). It keeps the September forum's stored-id key, as
+   #front-office-help keeps management_help. INCIDENT that day: #mgnt-faq (the September forum, its Season 1 guides
+   archived in it) was deleted between 22:10 and 22:12 UTC, outside the reap (no reap record), and the next sweep, which
+   still declared "management-faq", made an empty #management-faq in its place and stored its id. That forum is adopted
+   by its stored id and renamed in place by the layout (shared/discord-layout.cjs); a dead stored id falls back to the
+   forum's name OR a name it carried before, so a forum on its way to the new name is adopted, never duplicated. The
+   topic and the tags are kept too: the tags are the Season 2 guides' (tools/guides/s2/<topic>/meta.json; the poster
+   refuses a guide whose tag the forum lacks), and `retiredTags` are the September tags that sweep re-made, which no
+   guide uses. A tag is added or retired by name, never the list replaced wholesale, so a tag on a post the office made
+   by hand stays. */
 const FAQ_VIEW = 1024n | 65536n;                                   /* VIEW + READ_HISTORY */
 const FAQ_MEMBER_ALLOW = FAQ_VIEW | 64n | (1n << 38n);              /* + ADD_REACTIONS + SEND_IN_THREADS */
 const FAQ_MEMBER_DENY = 2048n | (1n << 35n) | (1n << 36n);          /* no posts of their own (SEND, CREATE_*_THREADS) */
@@ -551,31 +564,51 @@ async function ensureFaqForums(guildChannels, roleId, sum) {
     ...office.map((id) => ({ id, type: 0, allow: String(FAQ_OFFICE_ALLOW), deny: "0" })),
   ];
   const FORUMS = [
-    { name: "management-faq", parent: mgmtCat, ow: overwrites(0n, 1024n, front),
-      topic: "How-to guides for the front office — lineups, trades, waivers, the draft, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to; for anything else, #front-office-help.",
-      tags: [{ name: "Lineups" }, { name: "Trades" }, { name: "Waivers" }, { name: "Draft" }, { name: "Rules" }] },
+    /* v5.04: the front office's guides, hidden from everyone but the front office seats and the office (Front Office's
+       privacy), posted and replied in exactly as #player-faq is */
+    { name: "front-office-faq", key: "discord_management_faq_channel_id", old: ["management-faq", "mgnt-faq"], parent: mgmtCat,
+      ow: overwrites(0n, 1024n, front),
+      topic: "How-to guides for club front offices: your front office, draft night, game night, waivers and trades, pool requests and bidding, and the banned X-Factors and builds. One post per guide, kept current by the league office. Ask under the guide it belongs to; for anything else, #front-office-help.",
+      tags: [{ name: "Front office" }, { name: "Draft" }, { name: "Game night" }, { name: "Trades and waivers" }, { name: "Bidding" }, { name: "Rules" }],
+      retiredTags: ["Lineups", "Trades", "Waivers"] },
     { name: "player-faq", parent: genCat, ow: overwrites(FAQ_MEMBER_ALLOW, FAQ_MEMBER_DENY, []),
       topic: "How-to guides for every player — signing up, availability, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to.",
-      tags: [{ name: "Getting started" }, { name: "Availability" }, { name: "Rules" }] },
+      tags: [{ name: "Getting started" }, { name: "Game week" }, { name: "Training camp" }, { name: "Rules" }] },   /* v5.04: the Season 2 guides' */
   ];
-  const cfg = await sbCfgMany(FORUMS.map((f) => FAQ_CFG_KEY(f.name)));
+  const keyOf = (f) => f.key || FAQ_CFG_KEY(f.name);
+  const cfg = await sbCfgMany(FORUMS.map(keyOf));
   for (const f of FORUMS) {
-    const key = FAQ_CFG_KEY(f.name);
+    const key = keyOf(f);
     /* by stored id first — a forum, wherever it sits and whatever it is called now */
     let ch = cfg[key] ? (guildChannels || []).find((c) => c.id === cfg[key] && c.type === 15) : null;
     if (ch && (ch.name !== f.name || (f.parent && ch.parent_id !== f.parent.id))) sum.faqForumsAdopted = (sum.faqForumsAdopted || 0) + 1;
     if (!ch) {
       if (!f.parent) continue;
-      ch = (guildChannels || []).find((c) => c.name === f.name && c.parent_id === f.parent.id && c.type === 15);
+      const names = [f.name, ...(f.old || [])];
+      ch = (guildChannels || []).find((c) => names.includes(c.name) && c.parent_id === f.parent.id && c.type === 15);
     }
     try {
       if (!ch) {
         ch = await dApi("POST", `/guilds/${GUILD}/channels`, { name: f.name, type: 15, parent_id: f.parent.id, topic: f.topic,
           permission_overwrites: f.ow, available_tags: f.tags, default_sort_order: 0 });
         guildChannels.push(ch); sum.faqForumsCreated = (sum.faqForumsCreated || 0) + 1;
-      } else if (!sameOverwrites(ch.permission_overwrites, f.ow)) {
-        await dApi("PATCH", `/channels/${ch.id}`, { permission_overwrites: f.ow });
-        ch.permission_overwrites = f.ow; sum.faqForumsHealed = (sum.faqForumsHealed || 0) + 1;
+      } else {
+        /* v5.04: the overwrites, the topic and the declared tags, in one write and only when one of them is off. When a
+           tag is added or retired, the declared tags come first in their order (an existing one keeps its id, so its
+           posts keep it), then every other tag the forum carries */
+        const patch = {};
+        if (!sameOverwrites(ch.permission_overwrites, f.ow)) patch.permission_overwrites = f.ow;
+        if ((ch.topic || "") !== f.topic) patch.topic = f.topic;
+        const have = ch.available_tags || [];
+        const retire = have.filter((t) => (f.retiredTags || []).includes(t.name));
+        if (retire.length || f.tags.some((t) => !have.some((h) => h.name === t.name))) {
+          patch.available_tags = [...f.tags.map((t) => have.find((h) => h.name === t.name) || t),
+            ...have.filter((h) => !retire.includes(h) && !f.tags.some((t) => t.name === h.name))];
+        }
+        if (Object.keys(patch).length) {
+          await dApi("PATCH", `/channels/${ch.id}`, patch);
+          Object.assign(ch, patch); sum.faqForumsHealed = (sum.faqForumsHealed || 0) + 1;
+        }
       }
       if (ch && ch.id && cfg[key] !== ch.id) await sbUpsertCfg(key, ch.id).catch(() => {});
     } catch (e) { sum.errors.push({ faqForum: f.name, error: String(e.message || e) }); }
@@ -2907,6 +2940,8 @@ export const ops = {
            a layout audit reads every channel's activity in this one call (commissioner, 2026-11-28: "reduce unused
            channels") instead of one channel read per channel */
         lastMessageAt: c.last_message_id && /^\d+$/.test(String(c.last_message_id)) ? new Date(snowflakeMs(c.last_message_id)).toISOString() : null,
+        /* v5.04: a forum's tags by name, so the tags the FAQ poster needs can be checked without the bot token */
+        tags: c.type === 15 ? (c.available_tags || []).map((t) => t.name) : undefined,
       })),
       categories: chans.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => ({ id: c.id, name: c.name })),
     };

@@ -1,4 +1,4 @@
-/* v4.94: the captures for the "Your front office" guide (#front-office-help). Run:
+/* v4.94: the captures for the "Your front office" guide (#front-office-faq since v5.04). Run:
      GUIDE_TOPIC=office node tools/ui/run.cjs --suite guides/shots
    The Pittsburgh front office on Mon, Dec 14, 2026 (after the draft, before puck drop), seen by its Owner; the GM
    nomination is shot in the "draft" world (before the draft, the GM seat open). Every name is the kit's fictional one. */

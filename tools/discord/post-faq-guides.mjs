@@ -2,18 +2,22 @@
 /* Post the FAQ guides into the Discord forums, one thread per guide: its 16:9 slides inline and the same guide as one PDF.
    v4.94 (2026-12-01), for the Season 2 guides (tools/guides/s2; commissioner: "rewrite all the FAQs to match the new site
    design and rules", then "Make sure they are all in 16x9 ratio"). The September version posted the Season 1 posters.
-     node tools/discord/post-faq-guides.mjs <out-dir> [--only a,b] [--dry | --post] [--no-tags]
+     node tools/discord/post-faq-guides.mjs <out-dir> [--only a,b] [--forum player|management] [--dry | --post] [--no-tags]
      node tools/discord/post-faq-guides.mjs --list-old
      node tools/discord/post-faq-guides.mjs --retire <threadId,threadId,...>
    <out-dir> holds build-deck.cjs's output: <topic>/<topic>-01.png ... and <topic>/<topic>.pdf.
    --dry (the default) reads the forums and prints the plan (forum, title, tag, every file with its size and dimensions)
-   and posts NOTHING. --post posts it. --list-old lists every thread in the FAQ forums (read only), so the old Season 1
+   and posts NOTHING. --post posts it. --forum keeps the plan to one forum: v5.04 moved the management guides to
+   #front-office-faq, and "--only loadout" alone would have posted the banned list in #player-faq a second time. --list-old lists every thread in the FAQ forums (read only), so the old Season 1
    guides can be found; there can be two or more under one title (some were reissued). --retire archives and locks the
    named threads (reversible: their replies stay readable); this script never deletes anything.
-   Env: DISCORD_BOT_TOKEN, DISCORD_PLAYER_FAQ (app_config.discord_player_faq_channel_id), DISCORD_FRONT_OFFICE_HELP
-   (app_config.discord_mgmt_room_management_help_id, #front-office-help; the old #mgnt-faq is never a destination), and
-   for --list-old DISCORD_GUILD_ID and, optionally, DISCORD_MANAGEMENT_FAQ (the old forum, read only). The token lives on
-   the bot VM (/etc/chel-bot.env); load it into the process environment, never echo it.
+   Env: DISCORD_BOT_TOKEN, DISCORD_PLAYER_FAQ (app_config.discord_player_faq_channel_id), DISCORD_FRONT_OFFICE_FAQ
+   (app_config.discord_management_faq_channel_id, #front-office-faq), and for --list-old DISCORD_GUILD_ID and, optionally,
+   DISCORD_FRONT_OFFICE_HELP (app_config.discord_mgmt_room_management_help_id, read only: v5.02 posted the management
+   guides there). v5.04 (commissioner, 2026-12-02: "put the management faq posts into its own front office faq forum in
+   the front office category"): the management guides post to #front-office-faq, never #front-office-help (where clubs ask
+   the office) and never the deleted #mgnt-faq. The token lives on the bot VM (/etc/chel-bot.env); load it into the
+   process environment, never echo it.
    Fails loud, before anything is posted: a guide with no PDF or no slides, more than nine slides (ten files a message),
    a slide that is not exactly 16:9, a file over 8 MB, a forum that is not a forum, or a tag the forum does not have
    (unless --no-tags, the commissioner's call). The September version silently dropped files past ten and silently
@@ -44,8 +48,10 @@ export function guideFiles(dir, topic) {
   });
   return out;
 }
-/* the whole plan: one entry per (guide, forum); the management forum is #front-office-help */
-export function buildPlan(dir, only) {
+/* the whole plan: one entry per (guide, forum); the management forum is #front-office-faq (v5.04) */
+export function buildPlan(dir, only, forum = null) {
+  /* a --forum with no value or a wrong one is refused, never read as "every forum" */
+  if (forum !== null && ["player", "management"].indexOf(forum) < 0) throw new Error("--forum is player or management, not " + (forum || "nothing"));
   const plan = [];
   for (const topic of GUIDES) {
     if (only && only.length && only.indexOf(topic) < 0) continue;
@@ -53,7 +59,7 @@ export function buildPlan(dir, only) {
     const files = guideFiles(dir, topic);
     const content = meta.body + "\n\nThe slides are below, and the PDF is the same guide in one file.";
     if (content.length > 2000) throw new Error(topic + ": the opening text is over 2000 characters");
-    for (const forum of FORUMS[meta.forum]) plan.push({ topic, forum, title: meta.title, tag: meta.tag, content, files });
+    for (const f of FORUMS[meta.forum]) if (!forum || f === forum) plan.push({ topic, forum: f, title: meta.title, tag: meta.tag, content, files });
   }
   if (only && only.length) for (const t of only) if (GUIDES.indexOf(t) < 0) throw new Error("no guide " + t + " (known: " + GUIDES.join(", ") + ")");
   return plan;
@@ -78,7 +84,7 @@ async function main(argv) {
     }
     throw new Error("rate limited five times: " + method + " " + p);
   }
-  const forumIds = { player: process.env.DISCORD_PLAYER_FAQ, management: process.env.DISCORD_FRONT_OFFICE_HELP };
+  const forumIds = { player: process.env.DISCORD_PLAYER_FAQ, management: process.env.DISCORD_FRONT_OFFICE_FAQ };
 
   if (flag("--retire")) {
     const ids = (val("--retire") || "").split(",").filter((x) => /^\d{17,20}$/.test(x));
@@ -93,7 +99,7 @@ async function main(argv) {
   if (flag("--list-old")) {
     const guild = process.env.DISCORD_GUILD_ID;
     if (!guild) throw new Error("--list-old needs DISCORD_GUILD_ID");
-    const parents = Object.assign({}, forumIds, process.env.DISCORD_MANAGEMENT_FAQ ? { "old management-faq": process.env.DISCORD_MANAGEMENT_FAQ } : {});
+    const parents = Object.assign({}, forumIds, process.env.DISCORD_FRONT_OFFICE_HELP ? { "front-office-help": process.env.DISCORD_FRONT_OFFICE_HELP } : {});
     const nameOf = Object.fromEntries(Object.entries(parents).filter((e) => e[1]).map(([k, v]) => [v, k]));
     const rows = (await api("GET", "/guilds/" + guild + "/threads/active")).threads.filter((t) => nameOf[t.parent_id]);
     for (const id of Object.keys(nameOf)) {
@@ -111,13 +117,13 @@ async function main(argv) {
     return;
   }
 
-  const dir = argv.find((a) => !a.startsWith("--") && a !== val("--only"));
-  if (!dir) throw new Error("usage: post-faq-guides.mjs <out-dir> [--only a,b] [--dry | --post] [--no-tags]");
-  const plan = buildPlan(dir, (val("--only") || "").split(",").filter(Boolean));
+  const dir = argv.find((a) => !a.startsWith("--") && a !== val("--only") && a !== val("--forum"));
+  if (!dir) throw new Error("usage: post-faq-guides.mjs <out-dir> [--only a,b] [--forum player|management] [--dry | --post] [--no-tags]");
+  const plan = buildPlan(dir, (val("--only") || "").split(",").filter(Boolean), flag("--forum") ? val("--forum") || "" : null);
   const post = flag("--post"), noTags = flag("--no-tags");
   const forums = {};
   for (const f of new Set(plan.map((x) => x.forum))) {
-    if (!forumIds[f]) throw new Error((f === "player" ? "DISCORD_PLAYER_FAQ" : "DISCORD_FRONT_OFFICE_HELP") + " is unset");
+    if (!forumIds[f]) throw new Error((f === "player" ? "DISCORD_PLAYER_FAQ" : "DISCORD_FRONT_OFFICE_FAQ") + " is unset");
     forums[f] = await api("GET", "/channels/" + forumIds[f]);
     if (forums[f].type !== 15) throw new Error("#" + forums[f].name + " is type " + forums[f].type + ", not a forum (15)");
   }

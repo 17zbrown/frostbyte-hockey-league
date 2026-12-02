@@ -1,4 +1,4 @@
-/* The pool requests and Saturday bidding guide (#front-office-help): the Season 2 market world (tools/ui/market-world.cjs)
+/* The pool requests and Saturday bidding guide (#front-office-faq since v5.04): the Season 2 market world (tools/ui/market-world.cjs)
    on Sat, Dec 19, 2026 at 9:20 PM ET, the first bid night, as the GM persona (Pittsburgh). The world dates its game night
    "tomorrow" and its bid nights from "today", so both are moved onto the real Season 2 calendar (Rules S2.1, S2.6): the
    next game night is Wed, Jan 6 (Week 2, after the holiday weeks of Dec 21 and Dec 28), and the bid nights are Dec 19

@@ -1,4 +1,4 @@
-/* v4.94: the captures for the "Waivers and trades" guide (#front-office-help). Run:
+/* v4.94: the captures for the "Waivers and trades" guide (#front-office-faq since v5.04). Run:
      GUIDE_TOPIC=moves node tools/ui/run.cjs --suite guides/shots
    The Season 2 market world (tools/ui/market-world.cjs) on Tue, Dec 15, 2026, 6:00 PM ET: the draft is done, puck drop
    is tomorrow, waivers and trades are open. Seen by Pittsburgh's Owner (the gm persona, NorthDeke85, in the Owner's
