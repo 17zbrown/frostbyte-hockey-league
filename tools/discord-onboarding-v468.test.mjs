@@ -14,10 +14,12 @@ process.env.DISCORD_BOT_TOKEN ||= "t";
 process.env.DISCORD_GUILD_ID ||= "guild1";
 import fs from "fs";
 import vm from "vm";
+import { fileURLToPath } from "url";
 
 let ok = true;
 const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"} ${l}${x ? "  — " + x : ""}`); };
-const REPO = new URL("..", import.meta.url).pathname;
+/* fileURLToPath, not .pathname: .pathname keeps %20 and the repo path has a space (ENOENT, 2026-12-02). */
+const REPO = fileURLToPath(new URL("..", import.meta.url));
 const src = fs.readFileSync(REPO + "jobs/discord-sync.js", "utf8");
 
 /* ---- a fixture server shaped like production after the v4.78 layout (shared/discord-layout.cjs); it was the

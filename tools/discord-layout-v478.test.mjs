@@ -20,10 +20,12 @@ process.env.DISCORD_GUILD_ID ||= "guild1";
 import fs from "fs";
 import vm from "vm";
 import { createRequire } from "module";
+import { fileURLToPath } from "url";
 
 let ok = true;
 const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"} ${l}${x ? "  — " + x : ""}`); };
-const REPO = new URL("..", import.meta.url).pathname;
+/* fileURLToPath, not .pathname: .pathname keeps %20 and the repo path has a space (ENOENT, 2026-12-02). */
+const REPO = fileURLToPath(new URL("..", import.meta.url));
 const R = (f) => fs.readFileSync(REPO + f, "utf8");
 const require = createRequire(import.meta.url);
 const L = require(REPO + "shared/discord-layout.cjs");

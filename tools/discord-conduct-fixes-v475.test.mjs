@@ -14,8 +14,10 @@ process.env.DISCORD_GUILD_ID ||= "guild1";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
+/* fileURLToPath, not .pathname: .pathname keeps %20 and the repo path has a space (ENOENT, 2026-12-02). */
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const R = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 let fail = 0, n = 0;
 const A = (name, cond, got) => { n++; if (cond) console.log("ok   " + name); else { fail++; console.log("FAIL " + name + (got === undefined ? "" : "  got: " + String(got).slice(0, 300))); } };
