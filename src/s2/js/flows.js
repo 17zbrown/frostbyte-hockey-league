@@ -69,7 +69,8 @@
      has said so in this tab.
      shortcut: reads Season 2's deadline (M.s2cal.deadline); Season 3 needs the model to carry each season's own */
   var tradeClosedSaid = false;
-  function tradeRequestsClosed() { var c = M() && M().s2cal; return tradeClosedSaid || !!(c && c.deadline && Date.now() >= Date.parse(c.deadline)); }
+  function movesLocked() { var c = M() && M().s2cal; return !!(c && c.deadline && Date.now() >= Date.parse(c.deadline)); }
+  function tradeRequestsClosed() { return tradeClosedSaid || movesLocked(); }
   /* members by name, for the "who" and "to" boxes: a typed name resolves to the member's profile. Every member the
      league read lists (M.members), not only the players (QA nits 2026-11-25: a member who never played or signed up, a
      Discord-only member for one, could not be picked) */
@@ -231,7 +232,15 @@
   S2.caseTypes = function () {
     return CASE_TYPES.filter(function (c) {
       return ((c[0] !== "stats_correction" && c[0] !== "forfeit_appeal") || S2.has("office")) &&
-        (c[0] !== "trade_request" || !tradeRequestsClosed()) && (c[0] !== "trade_request" || !!(S2.session && S2.session.teamId));
+        (c[0] !== "trade_request" || !tradeRequestsClosed()) && (c[0] !== "trade_request" || !!(S2.session && S2.session.teamId)) &&
+        /* v4.95 (FAQ rewrite audit, item 9): a position change is open until the movement deadline (Rule 2.9 p2); after it
+           the database refuses the filing (guard_position_change_deadline), so the door goes as the trade request's does */
+        (c[0] !== "position_change" || !movesLocked()) &&
+        /* v4.95 (FAQ rewrite audit, item 11): the forfeit appeal takes only an automatic weekly-limit forfeit (Rule 5.2,
+           guard_forfeit_appeal), and from Season 2 there is no weekly limit (Rule S2.7), so it is offered only in a season
+           that has one. shortcut: reads the season number, as hq.js limitOf does; read the season's own limit if a later
+           season brings one back */
+        (c[0] !== "forfeit_appeal" || ((S2.currentSeason && S2.currentSeason()) || {}).number < 2);
     });
   };
   var COMPLAINT_ABOUT = ["Player conduct or toxicity", "Harassment or abuse", "Cheating or exploiting", "Trolling or griefing in game", "No-show or forfeit",
@@ -1040,9 +1049,21 @@
       return S2.write("management_applications.update", { set: { status: "withdrawn", updated_at: new Date().toISOString() }, match: { id: appId } });
     });
   }
-  S2.forms = { said: said, regSeason: regSeason, signedUp: signedUp, ownerAppsOpen: ownerAppsOpen, tradeRequestsClosed: tradeRequestsClosed, mine: mine,
+  /* v4.95 (FAQ rewrite audit, item 2; Rules 1.1 p3 and 0.3 p3): a registered player withdraws their own sign-up while
+     the season's registration is open, through the classic site's door (part_live.js #regWithdraw, withdraw_registration:
+     a pending sign-up only, never once placed or on a roster, and the staff hear of it). A pending owner application for
+     the season goes with it (owner_app_follows_signup). The Season 2 site only ever upserted the sign-up */
+  function withdrawSignup() {
+    return Promise.resolve().then(function () {
+      signedIn();
+      var s = regSeason();
+      if (!s || !s.id) throw fail("No season is taking sign-ups right now, so a sign-up is withdrawn only through the league office (Rule 1.1).", "S2_BAD_CALL");
+      return S2.write("withdraw_registration", { p_season: s.id }, { sections: ["signups"] });
+    });
+  }
+  S2.forms = { said: said, regSeason: regSeason, signedUp: signedUp, ownerAppsOpen: ownerAppsOpen, tradeRequestsClosed: tradeRequestsClosed, movesLocked: movesLocked, mine: mine,
     withdrawOwner: function (id) { return withdrawApp("owner", id); }, withdrawStaff: function (id) { return withdrawApp("staff", id); },
-    nominate: nominate, withdrawNomination: withdrawNomination };
+    nominate: nominate, withdrawNomination: withdrawNomination, withdrawSignup: withdrawSignup };
 
   /* one list of franchises: the owner form here and the edit-once sheet in Applications (hq.js) */
   S2.FRANCHISES = FRANCHISES;

@@ -185,8 +185,9 @@
   function drBind(root) {
     var room = S2.$("#drRoom", root); if (!room) return;
     room.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-dr], [data-draft], [data-star], [data-cell], [data-round], [data-sec]"); if (!b) return;
+      var b = e.target.closest("[data-dr], [data-draft], [data-star], [data-mv], [data-cell], [data-round], [data-sec]"); if (!b) return;
       if (b.dataset.dr) drActLive(b.dataset.dr);
+      else if (b.dataset.mv) drMoveLive(b.dataset.pid, b.dataset.mv);
       else if (b.dataset.draft) drTryLive(b.dataset.draft);
       else if (b.dataset.star) drStarLive(b.dataset.star);
       else if (b.dataset.cell) drCell(+b.dataset.cell);
@@ -456,12 +457,14 @@
     if (DR.boardErr) return '<p class="lg-dr-note" role="alert">' + esc("Your board could not be read: " + DR.boardErr + ". It reads again when you reopen the room.") + "</p>";
     var ids = DR.board[mine];
     if (!ids) return '<p class="lg-dr-note">Reading your board.</p>';
-    if (!ids.length) return '<p class="lg-dr-note">Star players in the pool to rank them here, in the order you add them. Your club&rsquo;s management shares one board. On the clock, draft from it in one tap.</p>';
+    if (!ids.length) return '<p class="lg-dr-note">Star players in the pool to rank them here, in the order you add them, then move them up or down. Your club&rsquo;s management shares one board. On the clock, draft from it in one tap.</p>';
     var taken = drTaken(), open = DR.status !== "done";
     return '<ol class="lg-dr-bl">' + ids.map(function (pid, i) {
       var p = M.player(pid) || { tag: "A player", href: "#/player/" + pid }, by = taken[pid], gone = by || p.rostered;
+      var mv = function (d, off) { return '<button type="button" class="icon-btn lg-dr-' + (d === "up" ? "up" : "dn") + '" data-mv="' + d + '" data-pid="' + pid + '" data-key="' + d + "-" + pid + '"' + (off ? " disabled" : "") + ' aria-label="Move ' + esc(p.tag) + (d === "up" ? " up" : " down") + '">' + S2.ic("chev") + "</button>"; };
       return '<li class="' + (gone ? "gone" : "") + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (by ? ", drafted by " + esc(by) : "") + "</span></span>" +
         (gone || !open ? "" : '<button type="button" class="btn sm" data-draft="' + pid + '" data-key="b-' + pid + '"' + (DR.busy.pick ? " disabled" : "") + ">" + (DR.busy.pick === pid ? "Drafting" : "Draft") + "</button>") +
+        (open && ids.length > 1 ? '<span class="lg-dr-mv">' + mv("up", i === 0) + mv("down", i === ids.length - 1) + "</span>" : "") +
         '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button></li>";
     }).join("") + "</ol>";
   }
@@ -499,7 +502,7 @@
   }
   function drEmptyHtml() {
     var me = drMeLive();
-    return '<div class="lg-empty"><p class="d-3">No draft board yet</p><p>' + esc("A commissioner draws the order before draft night, " + drWhen() + ". The board appears here the moment they do, and every pick lands on it live.") + "</p>" +
+    return '<div class="lg-empty"><p class="d-3">No draft board yet</p><p>' + esc("A commissioner draws the order before the draft, " + drWhen() + ". The board appears here the moment they do, and every pick lands on it live.") + "</p>" +
       (me.commish ? drBtn("redraw", "Draw the order") : "") + "</div>";
   }
 
@@ -588,6 +591,17 @@
     if (i >= 0) b.splice(i, 1);
     else if (b.length >= 60) { S2.toast("A board holds at most 60 players. Remove one first.", "err"); return; }
     else b.push(pid);
+    drPaint(); drBoardSave(mine);
+  }
+  /* v4.95 (FAQ rewrite audit, item 29): Rule 2.8 p6 calls the board a ranked list, and the room could only add and remove
+     (the rank was the order players were starred in). A player moves one place up or down, and the order saves through the
+     same door, once it settles (save_draft_board takes the ranked ids) */
+  function drMoveLive(pid, dir) {
+    var mine = drMeLive().mine; if (!mine || DR.status === "done") return;
+    var b = DR.board[mine]; if (!b) { S2.toast("Your board is still being read. Try again in a moment."); return; }
+    var i = b.indexOf(pid), j = dir === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= b.length) return;
+    b[i] = b[j]; b[j] = pid;
     drPaint(); drBoardSave(mine);
   }
   /* one save once the ranking settles, as CG.saveMyBoard; a refusal says why and reads the board back from the league */

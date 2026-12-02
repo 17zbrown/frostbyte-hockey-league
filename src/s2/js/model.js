@@ -54,6 +54,12 @@ window.S2.fillModel = function (D) {
   M.etMonthDay = fmt("md");      /* "Oct 21" */
   M.etFull = fmt("full");        /* "Wed, Oct 21, 2026" */
   M.etDateTime = (x) => { const d = toDate(x); return d ? F.date.format(d) + ", " + F.time.format(d) + " ET" : null; };
+  /* v4.95 (FAQ rewrite audit, item 6): a movement deadline in words, the one definition. It falls at midnight ET after the
+     deadline week's last game night, so it reads "the end of Friday, January 22" (Rule 0.3 p4), never the Saturday its
+     instant names (the camp page and the Bidding tab printed that Saturday); any other instant reads as its date and time.
+     Takes an ISO string or milliseconds (the market's K.deadline) */
+  M.deadlineWords = (x) => { const d = toDate(x); if (!d) return null;
+    return F.hm.format(d) === "00:00" ? "the end of " + F.long.format(new Date(d.getTime() - 60000)) : F.long.format(d) + ", " + F.time.format(d) + " ET"; };
   M.ago = (minutes) => { const m = Math.round(num(minutes)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
   /* zero reads "$0" and a shortfall carries its sign (a club pushed over the cap reads as a negative room) */
   M.money = (n) => (n == null ? "–" : n === 0 ? "$0" : n < 0 ? "-" + M.money(-n) : "$" + (n >= 1e6 ? fmtN(n / 1e6, n % 1e6 ? 2 : 0) + "M" : fmtN(n / 1e3) + "K"));
@@ -1064,7 +1070,7 @@ window.S2.fillModel = function (D) {
              the market, once the draft is complete), and after the movement deadline, when waivers, bidding, trades and the
              Rule S2.4 draw stop, that request is the one way a club adds a player for a game */
           return "The training camp pool forms at the draft, " + M.etDate(M.s2cal.draft) + ", from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5), " +
-            "and after the movement deadline, " + M.etMonthDay(M.s2cal.deadline) + ", that is the only way to add a player. Saturday bidding from " + held[0] + ". Bid nights " + held.join(", ") +
+            "and after the movement deadline, " + M.deadlineWords(M.s2cal.deadline) + ", that is the only way to add a player. Saturday bidding from " + held[0] + ". Bid nights " + held.join(", ") +
             (off.length ? " (" + off.join(" and ") + " skipped, holiday weeks)" : "") + "; none after the movement deadline."; })() },
       { step: 8, key: "schedule", label: "Schedule", state: s2 && arr(s2.settings.skip_holidays).length ? "todo" : "blocked", gate: "holidays", detail: "Generate after holidays are set (they are); puck drop " + M.etDate(M.s2cal.puckDrop) },
       { step: 9, key: "playoffs", label: "Playoffs", state: "todo", detail: "Three per division, three rounds, best of seven; games-played floor " + M.RULES.s2.floor + ", prorated for a late placement (Rule 8.3)" },

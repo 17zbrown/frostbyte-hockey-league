@@ -88,9 +88,12 @@ const PERSONA = { guest: "anon", player: "member", office: "gm", staff: "staff",
     offered[r] = o;
   }
   const has = (r, id, t) => !!(offered[r][id] || []).some((l) => l[0] === t);
-  A("Statistics correction and Forfeit appeal only for a front office and a commissioner",
-    ROLES.every((r) => has(r, "action", "Statistics correction") === (r === "office" || r === "commish") && has(r, "action", "Forfeit appeal") === (r === "office" || r === "commish")));
-  A("Saturday bidding only for a front office and a commissioner", ROLES.every((r) => has(r, "season", "Saturday bidding") === (r === "office" || r === "commish")));
+  /* v4.95 (FAQ rewrite audit, item 11): the forfeit appeal takes only a weekly-limit forfeit, and Season 2 has no weekly
+     limit, so in Season 2 no one is offered it */
+  A("Statistics correction only for a front office and a commissioner, and no Forfeit appeal in Season 2",
+    ROLES.every((r) => has(r, "action", "Statistics correction") === (r === "office" || r === "commish") && !has(r, "action", "Forfeit appeal")));
+  /* v4.95 (audit item 25): the club's own board is "Your bid board", never a second name for the Bid room */
+  A("Your bid board only for a front office and a commissioner", ROLES.every((r) => has(r, "season", "Your bid board") === (r === "office" || r === "commish") && !has(r, "season", "Saturday bidding")));
   A("Own a club and Join the staff are not offered to the league office", ROLES.every((r) => has(r, "season", "Own a club") === !(r === "staff" || r === "commish") && has(r, "season", "Join the staff") === !(r === "staff" || r === "commish")));
   A("Join with Discord only for a guest", ROLES.every((r) => has(r, "season", "Join with Discord") === (r === "guest")));
   A("a guest has no Action Center and no workspaces", !offered.guest.action && !offered.guest.work);

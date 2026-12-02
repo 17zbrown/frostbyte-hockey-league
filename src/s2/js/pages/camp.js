@@ -89,8 +89,10 @@
      to the page, so the door that waits is remembered (CP.door, its data-k) and the repaint after the database's answer
      gives focus back to it, or to what stands in its place (i3e, 2026-11-25) */
   function busy(b, on) { if (!b) return; b.disabled = !!on; if (on) { b.setAttribute("aria-busy", "true"); CP.door = b.getAttribute("data-k"); } else { b.removeAttribute("aria-busy"); CP.door = null; } }
-  /* the time a night's requests close: its lineup lock (8:30 PM for a 9:00 first game) */
-  function lockTime(tn) { return M.etTime(iso(tn.requestsCloseAt)); }
+  /* the time a night's requests close: the night's lock, 30 minutes before its first puck drop, when the server picks
+     freeze (8:30 PM ET for a 9:00 first game). v4.95 (FAQ rewrite audit, items 22 and 23): it says ET, and it is the
+     NIGHT's lock, never "when lineups lock": each game's own lineup locks 30 minutes before that game (Rules S2.5, 5.3) */
+  function lockTime(tn) { return M.etTime(iso(tn.requestsCloseAt)) + " ET"; }
 
   /* ---------- the hero: how many are in the pool, how many can be bid on, when the next bid night is ---------- */
   function liveRoom() { var r = K.room(); return r && (r.state === "live" || r.state === "closing") ? r : null; }
@@ -107,7 +109,7 @@
     if (K.deadline == null) return ". The bid nights follow the Season 2 schedule, which is not set yet.";
     if (K.now() >= K.deadline) return ". Bidding ended at the movement deadline, so clubs now add players only through single-game requests from the training camp pool (Rule S2.5).";
     var held = K.bidNights().filter(function (b) { return !b.skipped && b.newUntil <= K.now(); }).pop();
-    return "." + (held ? " The last bid night was " + esc(held.label) + "." : "") + " No Saturday bidding is left before the movement deadline, " + esc(M.etLong(iso(K.deadline))) + ".";
+    return "." + (held ? " The last bid night was " + esc(held.label) + "." : "") + " No Saturday bidding is left before the movement deadline, " + esc(M.deadlineWords(K.deadline)) + ".";
   }
   /* the market before it has answered, when it could not be read, and before the draft: said, never an empty pool */
   function liveHero() {
@@ -115,7 +117,7 @@
     var t = st.error ? "The training camp pool could not be read" : !st.loaded ? "Reading the training camp pool" : !st.draftDone ? "The pool opens after the draft" : null;
     if (!t) return null;
     var lede = st.error ? "The league did not answer just now (" + esc(st.error) + "). Reload the page to try again."
-      : !st.loaded ? "One moment while the league's market is read." : "The training camp pool is every Season 2 player without a club roster spot once the draft is complete" + (draft ? ", " + esc(M.etLong(draft)) : "") + ". Clubs then request them for games, claim waived players and bid on Saturdays.";
+      : !st.loaded ? "One moment while the league's market is read." : "The training camp pool is every player signed up for Season 2 who holds no club roster spot once the draft is complete" + (draft ? ", " + esc(M.etLong(draft)) : "") + ". Clubs then request them for games, claim waived players and bid on Saturdays.";
     return '<div class="cp-hero-copy"><span class="kicker">Season 2, training camp</span><h1 class="d-hero cp-h1">' + esc(t) + "</h1></div>" +
       '<div class="cp-hero-foot"><div class="cp-hero-text"><p class="lede-l"' + (st.error ? ' role="alert"' : ' aria-live="polite"') + ">" + lede + '</p><div class="cp-cta"><a class="btn site" href="#/bidding">Open the bid room</a></div></div>' +
       '<div class="cp-hero-side" id="cpHeroSide"></div></div>';
@@ -131,7 +133,7 @@
     var lh = liveHero(); if (lh) return lh;
     var pool = K.pool(), el = pool.filter(function (x) { return x.eligible; }).length, nb = K.nextBidNight(), w = K.waivers().length;
     var title = nb ? plural(pool.length, "player") + ", " + (el ? el + " ready for Saturday" : "none ready for Saturday yet") : plural(pool.length, "player") + " in the pool";
-    var lede = "The training camp pool is every player without a club roster spot. Clubs request them for game nights, and a pool player with six games can be bid on at Saturday bidding" +
+    var lede = "The training camp pool is every player signed up for the season who holds no club roster spot. Clubs request them for game nights, and a pool player with six games can be bid on at Saturday bidding" +
       (liveRoom() ? ". Bidding is open now, until 10:00 PM ET." : nb ? ", next on " + esc(nb.label) + " from 9:00 PM ET." : noBidLeft()) +
       (w ? " " + cap(word(w)) + (w === 1 ? " player is" : " players are") + " on waivers." : "");
     /* QA 2026-11-25: a public page's hero wears the website button (.btn.site, the rule recorded at js/core.js S2.footer),
@@ -189,7 +191,7 @@
         (past.length ? '<h3 class="kicker cp-subh" id="cpPastH">Earlier waivers</h3><ul class="cp-list cp-quiet" aria-labelledby="cpPastH">' + past.map(pastRow).join("") + "</ul>" : "") + "</div></div>";
   }
 
-  /* ---------- Tonight: who is available, who is requested; requests and withdrawals close when lineups lock, 30 minutes
+  /* ---------- Tonight: who is available, who is requested; requests and withdrawals close at the night's lock, 30 minutes
      before the first puck drop (S2.market's requestsCloseAt, 8:30 PM for a 9:00 first game) ---------- */
   function reqOpen(tn) { return !!tn && K.now() < tn.requestsCloseAt; }
   /* who may see which club asked (PROPOSED 2026-11-23, commissioner): the requesting club and the staff until the lineup
@@ -217,15 +219,18 @@
     if (!tn || !x) return '<p class="t-sub">' + esc(tagOf(pid)) + " is not in the pool tonight.</p>";
     var games = K.clubGames(c, tn.key);
     if (!games.length) return '<p class="t-sub">' + esc(city(c)) + " has no game " + esc(tn.short) + ", so there is nothing to request.</p>";
-    return '<p class="t-sub">Ask ' + esc(x.tag) + " for one of " + esc(city(c)) + "'s games " + esc(tn.short) + ". They accept or decline each game on the site before lineups lock at " + esc(lockTime(tn)) + ", and they play for one club a night (" + rule("S2.5") + ").</p>" +
+    return '<p class="t-sub">Ask ' + esc(x.tag) + " for one of " + esc(city(c)) + "'s games " + esc(tn.short) + ". They accept or decline each game on the site before the night's lock at " + esc(lockTime(tn)) + ", and they play for one club a night (" + rule("S2.5") + ").</p>" +
       '<div class="list cp-games">' + games.map(function (g) {
         var k = g.k, a = mine.filter(function (q) { return q.game === k; }).pop(), st = placed.indexOf(k) >= 0 ? "accepted" : a ? a.state : "";
         var time = M.etTime(iso(g.at)) + (g.opp ? " vs " + city(g.opp) : "");
-        /* a club releases an accepted guest until the lock (sql v4.59, decision 2026-11-24) */
+        /* a club releases an accepted guest until the lock (sql v4.59, decision 2026-11-24). v4.95 (audit item 24): a game the
+           player declined, or withdrew from after accepting (stored as declined), cannot be asked again by this club
+           (market_pool_request: "already declined this game"), so it offers no Request button; a request the club itself
+           withdrew may be made again */
         var btn = st === "pending" ? '<button type="button" class="btn sm secondary" data-cg="release" data-game="' + k + '">Withdraw</button>' :
           st === "accepted" ? '<button type="button" class="btn sm secondary" data-cg="release" data-game="' + k + '">Release</button>' :
-          st === "lapsed" ? "" : '<button type="button" class="btn sm" data-cg="request" data-game="' + k + '">Request this game</button>';
-        var line = { accepted: "Accepted: add them to this game's lineup in Team HQ", pending: "Waiting for their answer", declined: "Declined", withdrawn: "Withdrawn", closed: "Closed: " + ((a && a.why) || "no longer open"), lapsed: "Lapsed unanswered" }[st] || "Not requested";
+          st === "lapsed" || st === "declined" ? "" : '<button type="button" class="btn sm" data-cg="request" data-game="' + k + '">Request this game</button>';
+        var line = { accepted: "Accepted: add them to this game's lineup in Team HQ", pending: "Waiting for their answer", declined: "Declined: your club cannot ask them for this game again", withdrawn: "Withdrawn", closed: "Closed: " + ((a && a.why) || "no longer open"), lapsed: "Lapsed unanswered" }[st] || "Not requested";
         return '<div class="row cp-game" data-game="' + k + '"><span class="grow"><span class="title">Game ' + k + " · " + esc(time) + '</span><span class="sub">' + esc(line) + "</span></span>" + btn + "</div>";
       }).join("") + '</div><p class="cp-say" role="alert" data-cg-say></p>';
   }
@@ -273,7 +278,7 @@
     var head0 = '<div class="cp-ask" id="cpAsk"' + only + ' aria-labelledby="cpAskH"><' + hl + ' class="cp-ask-h" id="cpAskH">Requests for you</' + hl + ">";
     var mine = K.asksFor(me).filter(function (a) { return !gameId || a.gameId === gameId; }), open = mine.filter(function (a) { return a.state === "pending"; });
     if (gameId && !mine.length) return none;
-    return head0 + '<p class="t-foot">' + (open.length ? "Answer by " + esc(lockTime(tn)) + ", when lineups lock; an unanswered request lapses." : "Nothing waits for an answer.") + "</p>" +
+    return head0 + '<p class="t-foot">' + (open.length ? "Answer by " + esc(lockTime(tn)) + ", the night's lock; an unanswered request lapses." : "Nothing waits for an answer.") + "</p>" +
       '<div class="list cp-ask-l">' + mine.map(function (a) {
         var ids = ' data-pid="' + esc(a.pid) + '" data-club="' + esc(a.club) + '" data-game="' + a.game + '"' + (a.id ? ' data-id="' + esc(a.id) + '"' : "");
         /* the player withdraws an acceptance until the lock (sql v4.59, decision 2026-11-24) */
@@ -300,8 +305,8 @@
   } };
   function tnLeft(tn) {
     if (!reqOpen(tn)) return "";
-    var at = M.etTime(new Date(tn.requestsCloseAt).toISOString());
-    return '<div class="cp-cd">' + big(tn.requestsCloseAt - K.now()) + ' <span class="cp-cd-l">' + (sameDay(K.now(), tn.at) ? "until requests close at " + at + ", when lineups lock" : "until requests close, " + esc(tn.short) + " at " + at) + "</span></div>";
+    var at = lockTime(tn);
+    return '<div class="cp-cd">' + big(tn.requestsCloseAt - K.now()) + ' <span class="cp-cd-l">' + (sameDay(K.now(), tn.at) ? "until requests close at " + at + ", the night's lock" : "until requests close, " + esc(tn.short) + " at " + at) + "</span></div>";
   }
   /* no night tonight and none ahead: over only once the season's regular nights exist and every one has passed. With none
      scheduled yet (K.gameNights(), the same regular nights K.tonight() reads) the schedule is simply not set (QA
@@ -323,10 +328,10 @@
     var asked = rows.filter(function (x) { return x.tonight.requestedBy; }), free = rows.filter(function (x) { return !x.tonight.requestedBy; });
     var same = sameDay(t, tn.at), when = same ? "Tonight, " + tn.short : "Next game night, " + tn.short, before = tn.state === "before";
     var nAsk = asked.length, nAv = free.length + nAsk, mine = reqs.filter(function (q) { return q.club === c; });
-    var title = reqOpen(tn) ? (same ? "Requests close at " + M.etTime(new Date(tn.requestsCloseAt).toISOString()) : "Requests are open for " + tn.label.split(",")[0])
-      : tn.state === "done" ? "Tonight's games are done" : "Requests closed when lineups locked";
+    var title = reqOpen(tn) ? (same ? "Requests close at " + lockTime(tn) : "Requests are open for " + tn.label.split(",")[0])
+      : tn.state === "done" ? "Tonight's games are done" : "Requests closed at the night's lock";
     var text = tn.state === "before" ? cap(plural(nAv, "pool player")) + " can be asked, and " + (nAsk ? word(nAsk) + (nAsk === 1 ? " has" : " have") + " been requested" : "no club has requested one yet") +
-        '. A club requests a camp player for one of its games, and the player accepts or declines that game on the site; the first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close when lineups lock with the server picks at ' + lockTime(tn) + ', an unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
+        '. A club requests a camp player for one of its games, and the player accepts or declines that game on the site; the first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close at the night\'s lock, ' + lockTime(tn) + ', when the server picks freeze; an unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
       : tn.state === "live" ? cap(plural(nAsk, "camp player")) + (nAsk === 1 ? " is" : " are") + " filling in for the clubs whose games they accepted. Each game counts toward six once the night ends."
       : cap(plural(nAsk, "camp player")) + " filled in tonight, one game toward six for each game played. Requests for the next game night open at midnight.";
     var waits = office() ? K.asks(c).filter(function (a) { return a.state === "pending"; }) : [];
@@ -414,9 +419,9 @@
   function howHtml() {
     var off = K.bidNights().filter(function (b) { return b.skipped; }).map(function (b) { return b.label; });
     var blocks = [
-      ["Who is in it", "S2.5", "Every player without a club roster spot. A rostered player joins only through waivers: for twenty-four hours any other club with an open roster spot and cap room may claim them at their salary, and the first claim wins. A club never waives a player for being inactive; it reports them to the league office instead.",
+      ["Who is in it", "S2.5", "Every player signed up for the season who holds no club roster spot, the players not drafted included. A rostered player joins only through waivers: for twenty-four hours any other club with an open roster spot and cap room may claim them at their salary, and the first claim wins. A club never waives a player for being inactive; it reports them to the league office instead.",
         '<button type="button" class="cp-link" data-flow="case" data-type="complaint">Report an inactive player</button>'],
-      ["Game nights", "S2.5", "A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night, and the same club may ask for more of its games. A club uses up to three different camp players a night and three in any one game, so at least half of every lineup, three of its six, comes from its own roster. Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock. An accepted request is a one-game permission slip, with no roster spot, contract or cap figure; the player's stats count in full and toward six. Requests and withdrawals both close when lineups lock with the server picks, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 game); until then only the requesting club and the staff see who asked, and after it everyone does. The pool's Discord channel, #free-agency, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts. It gets one automatic post at the movement deadline.", ""],
+      ["Game nights", "S2.5", "A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night, and the same club may ask for more of its games. A club uses up to three different camp players a night and three in any one game, so at least half of every lineup, three of its six, comes from its own roster. Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock. An accepted request is a one-game permission slip, with no roster spot, contract or cap figure; the player's stats count in full and toward six. A club cannot ask again for a game the player declined. Requests and withdrawals both close at the night's lock, when the server picks freeze, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 PM first game), while each game's lineup locks 30 minutes before its own puck drop; until the night's lock only the requesting club and the staff see who asked, and after it everyone does. The pool's Discord channel, #training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts. It gets one automatic post at the movement deadline.", ""],
       ["Saturday bidding", "S2.6", "Once a pool player has six games, clubs may bid on them on Saturdays from 9 to 10 PM ET before the movement deadline. Bids open at " + (K.MIN != null ? M.money(K.MIN) + " and rise by exactly " + M.money(K.STEP) : "the season's opening price and rise by exactly one step") + "; a club holding the top bid waits for another club to raise it. A player nobody bids on stays in the pool, still eligible." +
         (off.length ? " No bidding on " + off.join(" or ") + ": holiday weeks." : ""), '<a class="cp-link" href="#/bidding">The bid room</a>'],
       ["Roster and cap", "S2.4", "A club carries up to " + word(M.RULES.s2.limit) + " active players all season and keeps at least " + word(M.RULES.s2.min.F) + " forwards, " + word(M.RULES.s2.min.D) + " defense and " + word(M.RULES.s2.min.G) + " goaltender. Season 2 cap room is the " + M.money(M.RULES.s2.cap) + " cap less the active roster, and no claim or bid may take a club past " + word(M.RULES.s2.limit) + " or over the cap, counting every bid it leads.", ""]
@@ -543,7 +548,7 @@
         '<section class="cp-sec reveal" id="cpHow" aria-labelledby="cpHowH">' + howHtml() + "</section>" +
         S2.about([
           "The pool, the games toward six, the waivers and the requests come from the league's own market, the same one the bid room and Team HQ read, and they follow it as it changes.",
-          "Games toward six count box scores of the season's regular-season games at any club. Which club asked a player stays between that club, the player and the staff until the night's lineups lock, and is open to everyone after it."
+          "Games toward six count box scores of the season's regular-season games at any club. Which club asked a player stays between that club, the player and the staff until the night's lock, and is open to everyone after it."
         ]) + "</div>";
     },
     after: function (root) {

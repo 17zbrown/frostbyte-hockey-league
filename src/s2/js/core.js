@@ -497,7 +497,9 @@
         { t: "Join the staff", get href() { return seasonNow(); }, flow: "staff", not: "staff" },
         /* v4.72: #/pickup-import left the Season menu and claims no tab; the page stays, reached only from the LFG bot's
            lobby rooms (commissioner, 2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom Pickup Game lobby channels") */
-        { t: "Saturday bidding", href: "#/hq?tab=bidding", hat: "office" }] },
+        /* v4.95 (FAQ rewrite audit, item 25): this opens the club's own bid board in Team HQ; the public Bid room is the link
+           above, so the two never share a name (the camp page calls this one Your bid board too) */
+        { t: "Your bid board", href: "#/hq?tab=bidding", hat: "office" }] },
       { h: "Key dates", wide: 1, draw: "dates", links: [{ t: "Full calendar", get href() { return seasonNow(); }, arrow: 1 }] }] },
     { id: "rulebook", t: "Rulebook", href: "#/rulebook", here: ["rulebook"] },
     { id: "work", side: "work", count: "work", here: ["hq", "trade", "desk", "control"],   /* trade: the Team HQ trade builder (js/pages/tradebuild.js) */

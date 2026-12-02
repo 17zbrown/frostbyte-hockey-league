@@ -835,11 +835,18 @@
 .lg-dr-rp { font-size: .875rem; font-weight: 600; text-align: right; }
 .lg-dr-boardw { display: grid; gap: 12px; }
 .lg-dr-note { margin: 0; font: 400 .9375rem/1.5 var(--font); color: var(--muted); }
-.lg-dr-bl li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--separator); }
+.lg-dr-bl li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--separator); }
 .lg-dr-bl li.gone .lg-dr-bn a { color: var(--muted); text-decoration: line-through; }
 .lg-dr-bn { display: grid; gap: 2px; min-width: 0; font: 600 .9375rem/1.3 var(--font); }
 .lg-dr-x { width: 40px; height: 40px; }
 .lg-dr-x svg { width: 16px; height: 16px; }
+/* v4.95 (FAQ rewrite audit, item 29): a board player moves up or down one place; the one chevron, turned */
+.lg-dr-mv { display: flex; }
+.lg-dr-up, .lg-dr-dn { width: 40px; height: 40px; }
+.lg-dr-up svg, .lg-dr-dn svg { width: 16px; height: 16px; }
+.lg-dr-up svg { transform: rotate(-90deg); }
+.lg-dr-dn svg { transform: rotate(90deg); }
+.lg-dr-up:disabled, .lg-dr-dn:disabled { opacity: .35; }
 
 /* the pool: rating, name and Season 1 line, then the star and Draft */
 .lg-dr-pool { border-top: 2px solid var(--ink); }
@@ -933,8 +940,8 @@
   .lg-tbl thead th:first-child > button { padding-left: 4px; justify-content: flex-start; }
   .lg-dr-pool .btn.sm { min-height: 44px; }   /* the pool's Draft buttons (review 2026-10-20: 34 px) */
   .lg-dv-list li { min-height: 52px; }
-  .lg-dr-rt, .lg-dr-sec, .lg-dr-x { min-height: 44px; }
-  .lg-dr-x { width: 44px; }
+  .lg-dr-rt, .lg-dr-sec, .lg-dr-x, .lg-dr-up, .lg-dr-dn { min-height: 44px; }
+  .lg-dr-x, .lg-dr-up, .lg-dr-dn { width: 44px; }
 }
 
 /* ---- the award ballot (Rule 9.2), back 2026-11-23: one row per award, the select holds its vote ---- */

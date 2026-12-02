@@ -158,7 +158,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   W = X.reset(); W.locked = true;
   ({ ctx, p } = await open("gm"));
   r = Object.assign(await s1row() || {}, await p.evaluate(() => ({ doors: document.querySelectorAll('#cpTn [data-cp="games"]').length, h: document.getElementById("cpTnH").textContent, you: !!document.querySelector("#cpTn .cp-you") })));
-  A("after the lineup lock the acceptance is public, requests are closed, and no request door is offered", new RegExp("Accepted game \\d, " + cityA).test(r.row || "") && r.doors === 0 && r.h === "Requests closed when lineups locked" && !r.you, r.h);
+  A("after the lineup lock the acceptance is public, requests are closed, and no request door is offered", new RegExp("Accepted game \\d, " + cityA).test(r.row || "") && r.doors === 0 && r.h === "Requests closed at the night's lock" && !r.you, r.h);
   await ctx.close();
   W = X.reset();
   ({ ctx, p } = await open("member"));
@@ -166,7 +166,8 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("How the pool works says per game, first acceptance, one club a night, three and three, the withdrawals, the lapse, the permission slip", /A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night/.test(r) &&
     /up to three different camp players a night and three in any one game/.test(r) && /Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock/.test(r) &&
     /one-game permission slip, with no roster spot, contract or cap figure/.test(r) && !/marks themselves available/.test(r), r.length);
-  A("and says who sees a request, and that #free-agency is private to staff, management and the pool, where only a site request counts", /until then only the requesting club and the staff see who asked, and after it everyone does/.test(r) && /#free-agency, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts/.test(r) && /one automatic post at the movement deadline\./.test(r) && !/proposed/.test(r), r.length);
+  /* v4.95 (FAQ rewrite audit, item 7): the channel is #training-camp since v4.78; the night's lock, not "when lineups lock" */
+  A("and says who sees a request, and that #training-camp is private to staff, management and the pool, where only a site request counts", /until the night's lock only the requesting club and the staff see who asked, and after it everyone does/.test(r) && /#training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts/.test(r) && !/#free-agency/.test(r) && /one automatic post at the movement deadline\./.test(r) && !/proposed/.test(r), r.length);
   A("and the bid ladder in the season's own figures", /Bids open at \$750K and rise by exactly \$250K/.test(r), r.length);
   await ctx.close();
 
@@ -232,7 +233,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
     game_nights: [], bid_nights: [{ night: BK, skipped: false, why: null, opens_at: iso(Date.now() - 3 * 86400e3), new_until: iso(Date.now() - 3 * 86400e3 + 3600e3), id: null, state: "missed", paused: false }], next_bid_night: null });
   W = X.reset(); W.nights = []; W.lots = []; W.bids = []; W.calendar = heldCal(Date.now() + 2 * 86400e3);
   ({ ctx, p } = await open("gm"));
-  r = await p.evaluate(() => ({ lede: document.querySelector("#cpHeroIn .lede-l").textContent, nb: S2.market.nextBidNight(), label: S2.market.bidNights()[0].label, dl: S2.M.etLong(new Date(S2.market.deadline).toISOString()) }));
+  r = await p.evaluate(() => ({ lede: document.querySelector("#cpHeroIn .lede-l").textContent, nb: S2.market.nextBidNight(), label: S2.market.bidNights()[0].label, dl: S2.M.deadlineWords(S2.market.deadline) }));   /* v4.95: the one deadline-in-words helper (audit item 6) */
   /* review 2026-11-02: between the last bid night and the movement deadline the hero said bidding "ended at the movement
      deadline" while waivers and claims still ran */
   A("between the last bid night and the movement deadline, the hero names both and never says the deadline passed",

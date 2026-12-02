@@ -287,7 +287,10 @@
     var reach = Object.keys(perWeek).reduce(function (a, w) { return a + Math.min(perWeek[w], lim); }, 0), limWords = "Rule 5.2: " + (lim === 3 ? "three a week in training camp" : "six a week on the active roster");
     var ring = S2.charts.rings({ size: 168, stroke: 16, label: fl.floor ? "Playoff floor: " + gp + " of " + fl.floor + " games" : "Playoff floor: none required",
       rings: [{ value: fl.floor ? Math.min(1, gp / fl.floor) : 1, color: "var(--accent)", label: "Playoff floor", text: fl.floor ? gp + " of " + fl.floor : gp + " played" }] });
-    var head_ = !fl.floor ? "No games required" : need ? need + " more " + (need === 1 ? "game" : "games") + atGroup(fl) + " to be playoff-eligible" : "Playoff-eligible on games played";
+    /* v4.95 (FAQ rewrite audit, item 12): a member on no roster has no club to prorate from (M.playoffFloor reads a
+       share of zero games), so the pane said "No games required" over "Floor: None (prorated)"; it names where they
+       stand instead, and the floor reads None */
+    var head_ = !p.rostered ? unrostered(p).where : !fl.floor ? "No games required" : need ? need + " more " + (need === 1 ? "game" : "games") + atGroup(fl) + " to be playoff-eligible" : "Playoff-eligible on games played";
     var sub = !p.rostered ? unrostered(p).say :
       !fl.floor ? "You were placed on " + fl.since + " with " + plural(fl.leftAtPlacement, "game") + " left, so the prorated floor is zero (Rule 8.3). You must still be on the roster at the movement deadline and not suspended." :
       need ? (leftG < need ? t.city + " has only " + plural(leftG, "regular-season game") + " left, fewer than the " + need + " you need." :
@@ -300,7 +303,7 @@
     return '<div class="hqx-stack">' + youSummary(p) +
       '<section class="hqx-block hqx-floor">' + head({ k: "Playoff floor · Rule 8.3", h: esc(head_), p: esc(sub) }) +
         '<div class="hqx-floor-b"><div class="hqx-ring">' + ring + '<span class="hqx-ring-c"><b class="d-num">' + gp + "</b><small>" + (fl.floor ? "of " + fl.floor + " games" : "played") + "</small></span></div>" +
-          '<dl class="spec hqx-floor-spec"><div><dt>Played</dt><dd class="num">' + gp + "</dd></div><div><dt>Floor</dt><dd class=\"num\">" + (fl.floor || "None") + (fl.prorated ? " (prorated)" : "") + "</dd></div>" +
+          '<dl class="spec hqx-floor-spec"><div><dt>Played</dt><dd class="num">' + gp + "</dd></div><div><dt>Floor</dt><dd class=\"num\">" + (fl.floor || "None") + (fl.prorated && p.rostered ? " (prorated)" : "") + "</dd></div>" +
             "<div><dt>Club games left</dt><dd class=\"num\">" + leftG + "</dd></div><div><dt>Most you can add</dt><dd class=\"num\">" + reach + "</dd></div></dl></div></section>" +
       seasonLines(p) +
       '<div class="hqx-two hqx-pair">' +
@@ -319,9 +322,30 @@
       [!!su, su ? "Signed up for " + sn() : "Not signed up for " + sn(), su ? stamp(Date.parse(su.at)) + " · change your sign-up" : "Sign up with your EA ID, console and position", ' data-flow="register"'],
       [!!a.in_guild, a.in_guild ? "In the CGHL Discord" : "Not in the CGHL Discord yet", a.in_guild ? "Your club talks there" : "Join it with the account the league follows (Rule 1.1)", ' href="#/you?tab=settings"'],
       [!!su, "EA ID and console", "On your league profile; change them in Settings", ' href="#/you?tab=settings"'],
-      [!!pos, "Position", posName + " · ask for a change", ' data-flow="case" data-type="position_change"']];
+      /* v4.95 (FAQ rewrite audit, item 9): after the movement deadline a position is fixed for the season (Rule 2.9 p2) */
+      [!!pos, "Position", posName + (posFixed() ? " · fixed for the season (Rule 2.9)" : " · ask for a change"), posFixed() ? ' href="#/you?tab=settings"' : ' data-flow="case" data-type="position_change"']];
     return head({ k: esc(sn()), h: su ? "You are signed up" : "You have not signed up", size: "d-2 sec-h-sm", p: "Sign-ups close " + esc(calText(n, "registration_deadline")) + "; the draft is " + esc(calText(n, "draft_at")) + "." }) +
-      '<div class="list hqx-list hqx-checklist">' + check.map(function (c) { var el = /href/.test(c[3]) ? "a" : "button"; return "<" + el + ' class="row hqx-ck' + (c[0] ? "" : " is-todo") + '"' + c[3] + '><span class="hqx-ck-i" aria-hidden="true">' + S2.ic(c[0] ? "check" : "plus") + '</span><span class="grow"><span class="hqx-ck-t">' + esc(c[1]) + '</span><span class="t-foot">' + esc(c[2]) + "</span></span>" + S2.chev() + "</" + el + ">"; }).join("") + "</div>";
+      '<div class="list hqx-list hqx-checklist">' + check.map(function (c) { var el = /href/.test(c[3]) ? "a" : "button"; return "<" + el + ' class="row hqx-ck' + (c[0] ? "" : " is-todo") + '"' + c[3] + '><span class="hqx-ck-i" aria-hidden="true">' + S2.ic(c[0] ? "check" : "plus") + '</span><span class="grow"><span class="hqx-ck-t">' + esc(c[1]) + '</span><span class="t-foot">' + esc(c[2]) + "</span></span>" + S2.chev() + "</" + el + ">"; }).join("") + "</div>" +
+      /* v4.95 (FAQ rewrite audit, item 2): the withdraw door Rules 1.1 p3 and 0.3 p3 promise, offered only where the
+         database takes it (withdraw_registration: registration open, the sign-up still pending, no roster spot) */
+      (su && su.status === "pending" && !p.rostered && regOpen() ? '<div class="hqx-actions"><button class="btn secondary sm" data-ya="su-withdraw">Withdraw my sign-up</button></div>' : "");
+  }
+  /* the classic confirm's substance (part_live.js #regWithdraw); the sheet waits for the database and shows its words */
+  function posFixed() { return !!(S2.forms && S2.forms.movesLocked && S2.forms.movesLocked()); }
+  function withdrawSignupSheet() {
+    S2.confirm({ open: function (o) { o.back = ['[data-ya="su-withdraw"]']; return sheet(o); },
+      title: "Withdraw your " + sn() + " sign-up?", danger: true, ok: "Withdraw", cancel: "Keep it",
+      why: ["You come off the sign-up board and out of the draft pool. You may sign up again while registration is open; a sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).",
+        "A pending owner application for this season is withdrawn with it."],
+      html: '<p class="hqx-err" role="alert"></p>',
+      onOk: function (sh) {
+        var ok = S2.$('[data-cf="ok"]', sh.el); ok.disabled = true; S2.$(".hqx-err", sh.el).textContent = "";
+        S2.forms.withdrawSignup().then(function () {
+          sh.close(); repaint("s2reg", function () { return s2RegInner(self()); });
+          S2.toast("Sign-up withdrawn. You may sign up again while registration is open.", "ok");
+        }, function (e) { ok.disabled = false; S2.$(".hqx-err", sh.el).textContent = said(e); });
+        return false;   /* the sheet stays until the database answers */
+      } });
   }
   function lastRow(p, l) {
     var line = l.goalie ? (l.sv + " saves · " + (l.sa ? (l.sv / l.sa).toFixed(3).replace(/^0/, "") : "–")) :
@@ -505,7 +529,8 @@
     return '<section><h3 class="hqx-group-h">League profile</h3><div class="list hqx-list">' +
         /* the name on its own line, never a trailing column: a long gamertag squeezed the sentence to one word a line at 375 */
         '<div class="row"><span class="grow"><span class="title">Gamertag</span><span class="sub"><b class="yx-tag">' + esc(p.tag) + "</b> · follows your Discord display name; change it there and it flows here.</span></span></div>" +
-        '<button class="row" data-flow="case" data-type="position_change"><span class="grow title">Position</span><span class="trail">' + esc(p.posName || "Not set yet") + "</span>" + S2.chev() + "</button></div>" +
+        (posFixed() ? '<div class="row"><span class="grow"><span class="title">Position</span><span class="sub">Fixed for the season since the movement deadline (Rule 2.9).</span></span><span class="trail">' + esc(p.posName || "Not set yet") + "</span></div></div>"
+          : '<button class="row" data-flow="case" data-type="position_change"><span class="grow title">Position</span><span class="trail">' + esc(p.posName || "Not set yet") + "</span>" + S2.chev() + "</button></div>") +
       '<div class="hqx-form yx-prof" data-w="pform">' +
         '<div class="field"><label for="yxEa">EA ID</label><input class="input" id="yxEa" data-pf="ea" autocomplete="off" spellcheck="false" value="' + esc(r.ea_id || "") + '">' +
           '<p class="hqx-fine">' + (r.ea_player_id ? "Linked to your EA account: your box scores find you automatically now, whatever you rename yourself to." :
@@ -765,6 +790,7 @@
       else if (x === "pf-reload") { PF.state = "idle"; loadProfile(); }
       else if (x === "wear") wear(b);
       else if (x === "ap-reload") loadApps(true);
+      else if (x === "su-withdraw") withdrawSignupSheet();
       else if (x === "data") dataSheet();
       else if (x === "signout") {
         var sh = sheet({ title: "Sign out?", back: ['[data-ya="signout"]'], html: '<p class="t-body">You can sign back in with Discord at any time.</p><div class="hqx-actions"><button class="btn danger" data-x="out" data-autofocus>Sign out</button><button class="btn secondary" data-x="stay">Cancel</button></div>' });

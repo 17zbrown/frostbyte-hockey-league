@@ -152,6 +152,10 @@
       var g = M.games.filter(function (x) { return x.id === id; })[0];
       S2.$$('[data-lb="' + id + '"]').forEach(function (el) { if (g) el.outerHTML = section(g); });
     });
+    /* v4.95 (FAQ rewrite audit, item 3): Team HQ's Game nights block draws the settled server and the code too, and it
+       repaints only on "s2:lobby", which only the picks read fired; past the freeze it said "Still settling" and "code
+       being read" until the page was drawn again. Every codes read now tells it as well */
+    document.dispatchEvent(new CustomEvent("s2:lobby", { detail: { codes: ids } }));
   }
   /* the pulse (js/live.js): a code or server changed somewhere; the games already read are read again */
   S2.live.on("codes", function () {
@@ -172,12 +176,27 @@
     else if (c && c.can && c.code) {
       h = "Lobby code"; big = ' <span class="lb-code">' + esc(c.code) + "</span>";
       p = "On " + (c.server || "a server the league is still settling") + ". Keep it inside the two clubs: posting a code anywhere public is a conduct violation (Rule 4.2).";
-      body = '<dl class="spec lb-spec"><div><dt>Server</dt><dd>' + esc(c.server || "Still settling") + "</dd></div><div><dt>Released</dt><dd>" + esc(at) + "</dd></div></dl>";
+      body = '<dl class="spec lb-spec"><div><dt>Released</dt><dd>' + esc(at) + "</dd></div></dl>";
     } else {
       h = "The code is out to the two clubs";
       p = "It went to both rosters, their front offices and any training camp player each club has for this game at " + at + ". No one else sees it (Rule 4.2).";
     }
-    return '<section class="td-sec lb-sec" data-lb="' + esc(g.id) + '" aria-labelledby="lbH">' + S2.secHead({ kicker: "Lobby", id: "lbH", hh: esc(h) + big, p: esc(p) }) + body + "</section>";
+    return '<section class="td-sec lb-sec" data-lb="' + esc(g.id) + '" aria-labelledby="lbH">' + S2.secHead({ kicker: "Lobby", id: "lbH", hh: esc(h) + big, p: esc(p) }) + body + settingsHtml(c) + "</section>";
+  }
+  /* v4.95 (FAQ rewrite audit, item 1): Rule 4.1 p1 plays every game "using the lobby settings shown in the Lobby settings
+     box of each game's match card, which form part of this rulebook by reference", and the Season 2 Game Center had no
+     such box. Each row says what Chapter 4 and Rule 6.2 state, as the classic box did (part5b_public2.js); the classic
+     box's "Grudge Match: Off" and "Allow Replay Skips: On" are not here, because no rule states them and they wait for the
+     commissioner. The server is the database's once read (games_public), never guessed */
+  function settingsHtml(c) {
+    var rows = [["Server", c && c.server ? c.server : STANDARD + " unless the clubs' picks name another, settled at the night's lock (Rule 4.2)"],
+      ["Mode", "EASHL 6v6 club game in a private lobby, on the game's code (Rules 4.1 and 4.2)"],
+      ["Periods", "Three periods of 4:00; the game clock shows 20:00, and the last minute of the third runs in real time"],
+      ["Overtime", "Sudden death, five on five, in continuous 4:00 periods until a club scores; no shootout and no tie"],
+      ["Sides", "The club listed Home selects Home, and the club listed Away selects Away"],
+      ["Streaming", "Not required, in the regular season or the playoffs; recommended as evidence (Rule 6.2)"]];
+    return '<h3 class="kicker lb-set-h">Lobby settings</h3><dl class="spec lb-spec lb-set">' + rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl>" +
+      '<p class="t-foot">A game played on any other settings is unofficial and is replayed on the right ones at the league office\'s direction (Rule 4.1).</p>';
   }
   S2.lobby = { SERVERS: SERVERS, STANDARD: STANDARD, releaseAt: releaseAt, code: code, picks: picks, setPick: setPick, settle: settle, sees: sees, section: section,
     savePick: savePick, teamId: teamId,

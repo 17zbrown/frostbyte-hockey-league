@@ -585,7 +585,10 @@
     if (s === "AGM" && !ph.done) return S2.toast("An Assistant General Manager is named only after the draft is complete, from your own roster (Rule S2.3).", "err");
     var pool = nomPool(code, s), q = "", chosen = null, big = pool.length > 24;
     var say = s === "AGM" ? "From your club's active roster only, never another club or the training camp pool (Rule S2.3)." : ph.started ? "From your club's active roster only, now that the draft has begun (Rule S2.3)." :
-      "Before the draft, anyone signed up for the season who holds no club seat, on your club or not (Rule S2.3).";
+      "Before the draft, anyone signed up for the season who holds no club seat, on your club or not (Rule S2.3). A General Manager seat still open before the draft is filled by the league office (Rule 2.8).";
+    /* v4.95 (FAQ rewrite audit, item 13): the list filters only seats; the database also refuses league staff and
+       commissioners (guard_mgmt_nominee), and the vote weighs the former-staff wait, so the note says both (Rule 2.7) */
+    say += " League staff and commissioners cannot hold a seat, and a former staff member waits one full season before taking one, and a former commissioner two (Rule 2.7).";
     var list = function () {
       var hit = pool.filter(function (p) { return !q || p.tag.toLowerCase().indexOf(q) >= 0; }), shown = hit.slice(0, 30);
       return shown.length ? shown.map(function (p) { return '<button type="button" class="row" data-pick="' + esc(p.id) + '" aria-pressed="' + (p.id === chosen) + '">' + M.crest(p.club) + '<span class="grow"><span class="title">' + esc(p.tag) + '</span><span class="sub">' + esc(p.posName + (p.club ? " · " + team(p.club).city : "")) + "</span></span>" + (p.id === chosen ? '<span class="hqx-tick">' + S2.ic("check") + "</span>" : "") + "</button>"; }).join("") +
@@ -636,7 +639,9 @@
     if (!isOwnerish()) return S2.toast("Only the club's Owner removes a General Manager or Assistant General Manager (Rule 2.6).", "err");
     S2.confirm({ open: function (o) { o.back = ['[data-act="seat-nominate"][data-seat="' + s + '"]', '[data-act="seat-remove"][data-seat="' + s + '"]']; return sheet(o); },
       title: "Remove " + p.tag + " as " + SEAT_NAME[s] + "?", danger: true, ok: "Remove", cancel: "Keep " + p.tag,
-      why: [p.tag + " keeps their roster spot, position and number. Only the seat ends: their cap figure becomes the league minimum unless the seat paid more (Rule 2.6).",
+      /* v4.95 (FAQ rewrite audit, item 33): the cap figure is the database's (_set_team_seat: the highest of the seat's
+         figure, the salary held before the first seat and the league minimum), so the confirm names all three (Rule 2.6) */
+      why: [p.tag + " keeps their roster spot, position and number. Only the seat ends: their cap figure becomes the highest of the league minimum, the seat's figure and the salary they earned before their first seat (Rule 2.6).",
         "It takes effect at once, the move posts to the transaction wire, and the league office is told. No vote is needed to remove a manager."],
       html: '<p class="hqx-err" role="alert"></p>',
       onOk: function (sh) {
@@ -685,7 +690,9 @@
     ["lines", "Lineups", "The lineup for each game", true],
     ["schedule", "Game nights", "Server picks for each game", true],
     ["tradehub", "Trades", "Propose, accept, decline and withdraw trades", true],
-    ["freeagents", "Waivers", "Claims on players other clubs waived. A claim cannot wait for approval, so under Owner approves only the Owner claims", true],
+    /* v4.95 (FAQ rewrite audit, item 25): one permission, "freeagents", gates the Bidding tab, live bids and waiver claims
+       (TAB_PAGE, market_claim, market_bid), so the row names both */
+    ["freeagents", "Waivers and bidding", "Claims on players other clubs waived, and Saturday bids. A claim or a live bid cannot wait for approval, so under Owner approves only the Owner claims and bids", true],
     ["draft", "Draft", "The club's draft board and its picks on the clock", true],
     ["management", "Front office", "This tab: the Owner's alone unless opened. Opening it lets a manager read the seats, the queue and these settings", false]
   ];
@@ -837,8 +844,9 @@
      offer is private to the two front offices and the league office; accepting completes the trade at once and posts it
      to the transaction wire, the only part of a trade that is public. Each door is queued for the Owner when the seat's
      Trades page is set to Owner approves (accept_trade's own mgmt_gate; the trades table's trigger for a decline or a
-     withdrawal, named trade_decline and trade_cancel). Counter and the full reading open the trade page (stream e4) once
-     it reads live offers; until then they are not offered here ---- */
+     withdrawal, named trade_decline and trade_cancel). v4.95 (FAQ rewrite audit, item 5): the trade page reads live offers,
+     so a received offer also offers Counter, which opens it there as a build with the sides swapped (#/trade?counter=,
+     S2.tradePage.href); the send page and Rule 2.3 promise a counter, and nothing linked to it before ---- */
   var TR_STATE = { proposed: ["warn", "Open"], accepted: ["win", "Accepted"], declined: ["loss", "Declined"], cancelled: ["", "Withdrawn"], reversed: ["", "Reversed"] };
   function tagsOf(ids) { return (ids || []).map(function (id) { return tagOf(id); }).join(", ") || "nobody"; }
   function picksOf(ids) { return ids && ids.length ? " and " + plural(ids.length, "draft pick") : ""; }
@@ -850,7 +858,7 @@
     return '<div class="row hqx-ap hqx-off" data-tr="' + esc(x.id) + '">' + (them ? M.crest(them) : "") + '<span class="grow"><span class="title">' + esc((inn ? "From the " : "To the ") + (them ? team(them).full : "another club")) + "</span>" +
       '<span class="sub"><b class="hqx-ink">You get</b> ' + esc(get) + '</span><span class="sub"><b class="hqx-ink">You send</b> ' + esc(give) + "</span>" +
       (x.note ? '<span class="t-foot hqx-reply">' + esc(x.note) + "</span>" : "") + '<span class="t-foot">' + esc(agoAt(open ? x.created_at : x.updated_at || x.created_at)) + "</span></span>" +
-      (open && !ro() ? '<span class="hqx-ap-b">' + (inn ? b("accept", "Accept", " ") + b("decline", "Decline") : b("withdraw", "Withdraw")) + "</span>" : '<span class="hqx-ap-done">' + tag(st[0], st[1]) + (ro() ? "" : officeAct(x, b)) + "</span>") + "</div>";
+      (open && !ro() ? '<span class="hqx-ap-b">' + (inn ? b("accept", "Accept", " ") + '<a class="btn secondary sm" href="' + esc(S2.tradePage.href({ counter: x.id })) + '">Counter</a>' + b("decline", "Decline") : b("withdraw", "Withdraw")) + "</span>" : '<span class="hqx-ap-done">' + tag(st[0], st[1]) + (ro() ? "" : officeAct(x, b)) + "</span>") + "</div>";
   }
   /* gaps (2026-11-25): the league office's doors on an answered offer, as the classic Transactions desk offers them (Send
      back on a completed trade, Resend on a declined or withdrawn offer), through the site's one reversal and resend doors
@@ -1013,7 +1021,33 @@
           (frozen ? '<span class="grow hqx-srv-s"><span class="title">' + esc(st.server) + '</span><span class="sub">' + esc(st.why.charAt(0).toUpperCase() + st.why.slice(1)) + " · code " + esc(L.code(g)) + "</span></span>"
             : '<span class="hqx-srv-c">' + (home ? sel(g, "home", "first", "First choice", pk.home.first, "Not named") + sel(g, "home", "second", "Second choice", pk.home.second, "Not named")
               : sel(g, "away", "veto", "Veto", pk.away.veto, "No veto") + sel(g, "away", "prefer", "Preferred", pk.away.prefer, "No preference")) + "</span>") + "</div>";
-      }).join("") + "</div>";
+      }).join("") + "</div>" + (frozen ? "" : sugHtml(code));
+  }
+  /* v4.95 (FAQ rewrite audit, item 4; Rule 4.2 p9): the roster's suggested servers beside the picks, as the classic
+     CG.serverSuggestCard drew them, most-suggested first. Advisory only. The answers are profiles.preferred_server (You,
+     Settings), read once for the club's active roster and again when the roster changes; the block repaints through the
+     same owed repaint as the picks, so a select in use is never redrawn under the finger. A failed read is said, never
+     drawn as nobody answering */
+  var SUG = { key: "", rows: null, err: null };
+  function sugHtml(code) {
+    var L = S2.lobby, r = M.roster(code), list = r ? r.active : [], ids = list.map(function (p) { return p.id; }), key = code + ":" + ids.slice().sort().join(",");
+    if (!ids.length) return "";
+    if (SUG.key !== key) {
+      SUG.key = key; SUG.rows = null; SUG.err = null;
+      rd(function (c) { return c.from("profiles").select("id,preferred_server").in("id", ids); }).then(function (rows) {
+        if (SUG.key === key) { SUG.rows = rows; SRV_OWED = true; paintServers(); }
+      }, function (e) { console.error("[hq] the roster's suggested servers could not be read", e); if (SUG.key === key) { SUG.err = e.message; SRV_OWED = true; paintServers(); } });
+    }
+    var h = '<h4 class="hqx-group-h">What your roster suggests';
+    if (SUG.err) return '<div class="hqx-tgrp">' + h + '</h4><p class="t-sub">' + esc("The roster's answers could not be read: " + SUG.err) + "</p></div>";
+    if (!SUG.rows) return '<div class="hqx-tgrp">' + h + '</h4><p class="t-sub">Reading the roster\'s answers.</p></div>';
+    var by = {}, answered = 0;
+    SUG.rows.forEach(function (x) { var p = M.player(x.id); if (L.SERVERS.indexOf(x.preferred_server) < 0) return; answered++; (by[x.preferred_server] = by[x.preferred_server] || []).push(p ? p.tag : "A player"); });
+    var top = L.SERVERS.filter(function (s) { return by[s]; }).sort(function (a, b) { return by[b].length - by[a].length || L.SERVERS.indexOf(a) - L.SERVERS.indexOf(b); });
+    return '<div class="hqx-tgrp">' + h + ' <span class="num">' + answered + " of " + ids.length + " answered</span></h4>" +
+      (top.length ? '<div class="list hqx-list">' + top.map(function (s) { return '<div class="row"><span class="grow"><span class="title">' + esc(s) + '</span><span class="sub">' + esc(by[s].join(", ")) + '</span></span><span class="trail num">' + by[s].length + "</span></div>"; }).join("") + "</div>"
+        : '<p class="t-sub">Nobody on the roster has named one yet. Players choose theirs in You, Settings, under Suggested server.</p>') +
+      '<p class="hqx-fine">A suggestion, not a vote: the picks and the veto are the front office\'s (Rule 4.2).</p></div>';
   }
   /* the lobby read the club's picks again (js/lobby.js fires "s2:lobby", e2's hand-over 2026-11-24): the servers block
      repaints in place, never under a select in use (a native list would close under the finger); the field's focusout
@@ -1249,6 +1283,14 @@
      camp are gone (review 2026-11-02: a one-click send-down put an active player in the pool with no waiver, under the
      S2.4 minimums, and a call-up took a pool player off a running lot). The block and Waive are the league's doors, Trade
      opens the trade page; a manager's seat is a hard rule, said in place */
+  /* v4.95 (FAQ rewrite audit, item 6): the trade row read movement_deadline_fixed, which the database sets only once the
+     deadline has passed, so it said "date to be set" all season; M.s2cal.deadline is the one reading (fixed, from the
+     schedule, or projected from the game weeks).
+     shortcut: Season 2's deadline, as flows.js reads it; Season 3 needs the model to carry each season's own */
+  function tradeUntil() {
+    var c = M.s2cal || {}, w = M.deadlineWords(c.deadline);
+    return w ? "Open until the Season 2 movement deadline, " + w + (c.deadlineProjected ? ", projected until the schedule is set" : "") + " (Rule 2.4)" : "Open until the Season 2 movement deadline, set with the schedule (Rule 2.4)";
+  }
   function playerSheet(pid) {
     var p = M.player(pid); if (!p) return;
     var code = club(), fl = floorOf(p), seat = seatHeld(p);
@@ -1258,7 +1300,7 @@
       (fl.prorated ? '<p class="t-foot">*Prorated: placed ' + esc(fl.since) + " with " + fl.leftAtPlacement + " of " + fl.total + " games left.</p>" : "") +
       '<div class="list hqx-list"><a class="row" href="' + esc(p.href) + '"><span class="grow title">Open profile</span>' + S2.chev() + "</a>" +
         (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? "; taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "Only front offices and the league office see a listing (Rule 2.3)") +
-        row("trade", "Trade", seat ? "Holds the " + seat + " seat: a manager can't be traded (Rule 2.6)" : "Open until the Season 2 movement deadline, " + calText(2, "movement_deadline_fixed") + " (Rule 2.4)") +
+        row("trade", "Trade", seat ? "Holds the " + seat + " seat: a manager can't be traded (Rule 2.6)" : tradeUntil()) +
         row("waive", "Put on waivers", seat ? "Holds the " + seat + " seat: a manager can't be waived (Rule 2.6)" : "Season 2: 24 hours of claims, then the training camp pool (Rule S2.5)")) + "</div>" +
       (ro() ? '<p class="hqx-fine">' + esc(archErr().message) + "</p>" : "");
     var sh = sheet({ title: (p.num != null ? "#" + p.num + " " : "") + p.tag, back: ['[data-act="player"][data-pid="' + pid + '"]'], html: '<div class="hqx-ps">' + body + '<p class="hqx-err" role="alert"></p></div>' });
@@ -1511,7 +1553,7 @@
       st === "closing" ? "No new player opens after 10:00 PM. The countdowns already running finish, and the room closes when the last one does." :
       /* a closed room is the last bid night; the movement deadline can still be days off, and waivers and claims run until
          it (review 2026-11-02: Jan 17 to 22 said the deadline had passed) */
-      early ? "The last bid night was " + b.label + ". No Saturday bidding is left before the movement deadline, " + M.etLong(iso(K.deadline)) + ", and waivers and claims run until then." :
+      early ? "The last bid night was " + b.label + ". No Saturday bidding is left before the movement deadline, " + M.deadlineWords(K.deadline) + ", and waivers and claims run until then." :
       PAST_DEADLINE;
     var big = st === "before" ? mcd(r.opens, "Opening", true) + "<span>until bidding opens</span>" : st === "live" ? mcd(r.newUntil, "10:00 PM", true) + "<span>until new bidding closes</span>" :
       st === "closing" ? '<b class="d-num">' + r.running + "</b><span>" + (r.running === 1 ? "countdown" : "countdowns") + " still running</span>" : '<b class="d-num">Done</b><span>no bid nights left</span>';
@@ -1963,7 +2005,11 @@
     /* "<section> · Team HQ", which the router gives S2.setTitle (QA round 2 A1, 2026-11-25: a tab named itself alone,
        "Roster & cap · CGHL", with no word of the workspace it is in) */
     title: function (r) { var t = valid(HQ_TABS, r.q.tab); return t ? tabName(HQ_TABS, t) + " · Team HQ" : "Team HQ"; },
-    tab: "hq", views: HQ_TABS,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
+    tab: "hq",
+    /* the header's Workspaces menu lists these (js/core.js navTabs). v4.95 (FAQ rewrite audit, item 33): read when the menu
+       opens, through the same access test as the page's own tab list, so a GM or AGM is not offered a tab the Owner hid
+       (Front office is hidden by default) */
+    get views() { return hqTabs(); },
     render: function (r) { try { if (!M) throw new Error("S2.M is missing"); return hqHtml(r); } catch (e) { return fail("Team HQ", e); } },
     after: function (root, r) { try { after(root, r, "hq"); } catch (e) { console.error("[hq] Team HQ failed to wire up", e); } }
   });

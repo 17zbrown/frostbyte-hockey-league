@@ -329,8 +329,9 @@ function answers(o, reads, base) {
     const x = await open({ persona: "gm", reads: Object.assign({ "from:staff_applications": () => ({ data: null }) }, noSurvey),
       writes: { "staff_applications.upsert": () => mock.fail("42501", words) } }), p = x.p;
     A("the GM persona is the front office", (await p.evaluate(() => S2.state.role)) === "office");
-    A("the front office's case types add the database's stats_correction and the forfeit appeal, never stat_fix",
-      await p.evaluate(() => { const k = S2.caseTypes().map((c) => c[0]); return k.indexOf("stats_correction") >= 0 && k.indexOf("forfeit_appeal") >= 0 && k.indexOf("stat_fix") < 0; }));
+    /* v4.95 (FAQ rewrite audit, item 11): the forfeit appeal takes only a weekly-limit forfeit, and Season 2 has none */
+    A("the front office's case types add the database's stats_correction, never stat_fix, and no forfeit appeal in Season 2",
+      await p.evaluate(() => { const k = S2.caseTypes().map((c) => c[0]); return k.indexOf("stats_correction") >= 0 && k.indexOf("forfeit_appeal") < 0 && k.indexOf("stat_fix") < 0; }));
     await flow(p, "staff");
     A("a GM's staff application opens as a form with the seat sentence as a note, never a lock", !(await p.$(".sheet [data-lk]")) && (await sheet(p)).indexOf(words) >= 0 && !!(await p.$('.sheet [data-k="areas"]')));
     await p.click('.sheet [data-k="areas"] input[value="Draft and Bidding"]', { force: true }); await next(p); await wait(250);

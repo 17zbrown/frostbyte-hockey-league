@@ -185,7 +185,8 @@ function liveDefaults(s) {
   if (s.seat) teams.filter((t) => t.id === s.teamId)[0][s.seat + "_profile_id"] = s.profileId;
   const mine = s.teamId && !s.seat ? [{ id: "mock-spot", profile_id: s.profileId, team_id: s.teamId, team: s.teamCode, season_id: cur.id, teams: { code: s.teamCode } }] : [];
   const profiles = b.people.map((x) => ({ id: x.id, gamertag: x.gamertag, display_name: x.display_name, avatar_url: x.avatar_url, role: x.role,
-    banned: !!x.banned, ban_reason: null, discord_id: null, discord_username: null, in_guild: true }));
+    /* v4.95: preferred_server is a production column (Team HQ's Game nights reads the roster's answers, Rule 4.2 p9) */
+    banned: !!x.banned, ban_reason: null, discord_id: null, discord_username: null, in_guild: true, preferred_server: null }));
   return {
     tables: { profiles, teams, seasons: clone(b.seasons), notifications: [],
       committees: s.committees.map((k) => ({ key: k, manager_profile_id: s.profileId })),
