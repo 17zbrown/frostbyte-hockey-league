@@ -1,0 +1,103 @@
+/* v4.94: the Season 2 FAQ guides as 16:9 slide decks (commissioner, 2026-12-01: "rewrite all the FAQs to match the new site
+   design and rules", then "Make sure they are all in 16x9 ratio").
+   Pins, with no browser and no Discord: the nine guides and where each posts (#player-faq, #front-office-help; never the
+   old #mgnt-faq), every guide's words against the house rules and the Season 1 numbers that must not come back, every
+   capture a deck names being one its shots file takes, the builder's 16:9 and legibility gates, the capture suite's
+   fictional-names guard, and the poster's refusals (more than ten files, a slide not 16:9, a missing PDF or tag) in place
+   of the September script's silent trimming. node tools/faq-guides-v494.test.cjs */
+const fs = require("fs"), os = require("os"), path = require("path");
+const ROOT = path.resolve(__dirname, "..");
+const R = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+let fails = 0, n = 0;
+const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); else { fails++; console.log("FAIL " + name + (more == null ? "" : "  got: " + (typeof more === "string" ? more : JSON.stringify(more)))); } };
+
+(async () => {
+  console.log("\u2014 the guide list");
+  const G = require(path.join(ROOT, "tools/guides/s2/guides.cjs"));
+  A("nine guides, in posting order", JSON.stringify(G.GUIDES) === JSON.stringify(["signup", "week", "pool", "loadout", "office", "draft", "gamenight", "moves", "bidding"]), G.GUIDES);
+  const WHERE = { signup: "player", week: "player", pool: "player", loadout: "both", office: "management", draft: "management", gamenight: "management", moves: "management", bidding: "management" };
+  const metas = {};
+  for (const t of G.GUIDES) {
+    let m = null;
+    try { m = G.readMeta(t).meta; } catch (e) { A(t + ": meta.json reads", false, e.message); continue; }
+    metas[t] = m;
+    A(t + ": posts to the " + WHERE[t] + " forum", m.forum === WHERE[t], m.forum);
+  }
+  A("a guide carries at most nine slides (Discord's ten files with the PDF)", G.MAX_SLIDES === 9);
+
+  console.log("\u2014 the words, every guide");
+  const strip = (h) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  /* Season 1 numbers and mechanics a Season 2 guide must never state (rulebook S2.3, S2.4, S2.5, S2.7; v4.85 2.3) */
+  const STALE = [[/\$50(,000,000|M)\b/, "the Season 1 cap"], [/\bnine rounds\b|\b9 rounds\b|\btwelve rounds\b|\b12 rounds\b/i, "a Season 1 or retired draft length"],
+    [/\b15[- ]man\b|\bfifteen\b/i, "the Season 1 roster"], [/\bfree agen/i, "free agency (Season 2 has none)"], [/\bSeptember\b/, "a Season 1 date"],
+    [/\bweekly (game )?limit of\b|\bsix games a week\b/i, "the Season 1 weekly limit"], [/trade block is public|public trade block/i, "a public trade block (private since v4.85)"],
+    [/\bwithdraw (your|a) sign-?up\b/i, "a withdraw button the Season 2 site does not have"]];
+  for (const t of G.GUIDES) {
+    const f = "tools/guides/s2/" + t + "/deck.html";
+    if (!fs.existsSync(path.join(ROOT, f))) { A(t + ": deck.html exists", false); continue; }
+    const deck = R(f), text = strip(deck) + " " + (metas[t] ? metas[t].title + " " + metas[t].sub + " " + metas[t].body + " " + metas[t].headline : "");
+    const slides = (deck.match(/<section class="slide[ "]/g) || []).length;
+    A(t + ": 1 to 8 content slides (the title slide makes it 9 at most)", slides >= 1 && slides <= G.MAX_SLIDES - 1, slides);
+    A(t + ": no em dash, en dash or spaced hyphen", !/[\u2014\u2013]|\s-\s/.test(text), (text.match(/.{0,25}([\u2014\u2013]|\s-\s).{0,25}/) || [""])[0]);
+    const stale = STALE.filter((s) => s[0].test(text)).map((s) => s[1]);
+    A(t + ": no Season 1 number or retired mechanic", !stale.length, stale.join(", "));
+    A(t + ": no British spelling the house bans", !/\b(colour|centre|defence|cancelled|grey|licence|organis)/i.test(text));
+    A(t + ": no gendered pronoun for a member", !/\b(he|him|his|she|her|hers)\b/i.test(text), (text.match(/.{0,25}\b(he|him|his|she|her)\b.{0,25}/i) || [""])[0]);
+    A(t + ": cites the rulebook", /Rule (S2\.\d|\d+\.\d+)/.test(text));
+    const shots = fs.existsSync(path.join(ROOT, "tools/guides/s2", t, "shots.cjs")) ? R("tools/guides/s2/" + t + "/shots.cjs") : "";
+    const named = [...deck.matchAll(/data-shot="([^"]+)"/g)].map((m) => m[1]);
+    const missing = named.filter((s) => !new RegExp("snap\\(\\s*[a-zA-Z_$.]+\\s*,\\s*[\"'`]" + s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\"'`]").test(shots));
+    A(t + ": every capture the deck shows is one its shots file takes", !missing.length, missing.join(", "));
+  }
+  A("the management guides point at #front-office-help's key, never the old forum", /DISCORD_FRONT_OFFICE_HELP/.test(R("tools/discord/post-faq-guides.mjs")) &&
+    /discord_mgmt_room_management_help_id/.test(R("tools/discord/post-faq-guides.mjs")) && !/forumIds\s*=\s*\{[^}]*DISCORD_MANAGEMENT_FAQ/.test(R("tools/discord/post-faq-guides.mjs")));
+
+  console.log("\u2014 the slide builder");
+  const bd = R("tools/guides/s2/build-deck.cjs"), css = R("tools/guides/s2/slides.css");
+  A("a slide is exactly 1920x1080, checked", /\.slide \{ width: 1920px; height: 1080px;/.test(css) && /not 1920x1080/.test(bd));
+  A("the PNGs are read back at 3840x2160 and the PDF pages at 1440x810 pt", /w !== 3840 \|\| h !== 2160/.test(bd) && /MediaBox\\s\*\\\[\\s\*0 0 1440 810/.test(bd));
+  A("the legibility floors fail the build: body 36 px, 60 words, captures at 1.1x", /px < 36/.test(bd) && /words > 60/.test(bd) && /x < 1\.1/.test(bd));
+  A("the builder refuses the house's banned dashes", /\[\\u2014\\u2013\]\|\\s-\\s/.test(bd));
+  A("the slides use the Season 2 site's own tokens", /src\/s2\/css\/tokens\.css/.test(bd));
+  A("no purple, gradient or glass in the slide styles", !/gradient|backdrop-filter|#5865f2|var\(--discord\)/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
+
+  console.log("\u2014 the capture suite");
+  const sh = R("tools/ui/guides/shots.test.cjs");
+  A("captures come from the real site through the mock (live mode), never production", /live: true/.test(sh) && /S2_MOCK/.test(sh));
+  A("every member is renamed and every capture is checked against the private denylist", /function fictional\(/.test(sh) && /nameMatcher\(loadDenylist/.test(sh) && /no real member name on the page/.test(sh));
+  A("a hit deletes the capture", /fs\.rmSync\(file, \{ force: true \}\); return null;/.test(sh));
+  A("captures are written outside the repo", /cghl-private/.test(sh) && /cghl-private/.test(bd));
+  A("the bodies are the b-current recording (ten rounds, $30M), not the harness's older default", /s2_league-anon-2026-11-24b-current\.json/.test(sh));
+
+  console.log("\u2014 the poster");
+  const P = await import(path.join(ROOT, "tools/discord/post-faq-guides.mjs"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "faq-v494-"));
+  const png = (w, h) => { const b = Buffer.alloc(33); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0); b.write("IHDR", 12, "ascii"); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
+  const guide = (topic, count, w, h, pdf) => { const d = path.join(tmp, topic); fs.mkdirSync(d, { recursive: true });
+    for (let i = 1; i <= count; i++) fs.writeFileSync(path.join(d, topic + "-" + String(i).padStart(2, "0") + ".png"), png(w, h));
+    if (pdf) fs.writeFileSync(path.join(d, topic + ".pdf"), "%PDF-1.4\n"); };
+  const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.test(e.message); } };
+  guide("signup", 9, 3840, 2160, true);
+  const ok = P.guideFiles(tmp, "signup");
+  A("nine 16:9 slides and the PDF make ten files, the PDF last", ok.length === 10 && ok[9].name === "signup.pdf" && ok[0].name === "signup-01.png");
+  guide("week", 10, 3840, 2160, true);
+  A("a tenth slide is refused, never trimmed", throws(() => P.guideFiles(tmp, "week"), /at most 9/));
+  guide("pool", 3, 2400, 4800, true);
+  A("a slide that is not 16:9 is refused", throws(() => P.guideFiles(tmp, "pool"), /not 16:9/));
+  guide("loadout", 3, 3840, 2160, false);
+  A("a guide with no PDF is refused", throws(() => P.guideFiles(tmp, "loadout"), /no loadout\.pdf/));
+  A("a guide with no slides is refused", throws(() => P.guideFiles(tmp, "office"), /no slides/));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  const body = P.threadBody({ title: "T", content: "C https://chelgamingleague.com", files: ok }, "123");
+  A("the thread's message has no link previews and pings nobody", (body.message.flags & 4) === 4 && JSON.stringify(body.message.allowed_mentions) === JSON.stringify({ parse: [] }));
+  A("the thread carries its tag and names every file", JSON.stringify(body.applied_tags) === '["123"]' && body.message.attachments.length === 10);
+  const post = R("tools/discord/post-faq-guides.mjs");
+  /* the September defect was [...pages, pdf].slice(0, 10): an eleventh file dropped without a word */
+  A("no silent cut at ten files", !/\]\.slice\(0, ?10\)/.test(post));
+  A("a missing forum tag stops the run unless --no-tags", /tags not on the forum/.test(post) && /--no-tags/.test(post));
+  A("dry run is the default and nothing is ever deleted", /const post = flag\("--post"\)/.test(post) && !/"DELETE"/.test(post));
+  A("old threads are retired by archive and lock, which is reversible", /archived: true, locked: true/.test(post));
+
+  console.log("\n" + (fails ? fails + " of " + n + " FAILED" : "all " + n + " passed"));
+  process.exit(fails ? 1 : 0);
+})();

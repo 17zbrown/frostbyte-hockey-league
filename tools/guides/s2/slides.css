@@ -1,0 +1,78 @@
+/* v4.94: the Season 2 FAQ guide slides. Every slide is exactly 1920x1080 CSS px (16:9; commissioner, 2026-12-01: "Make
+   sure they are all in 16x9 ratio"), rendered at 2x to 3840x2160 PNGs and bound into a 16:9 PDF by build-deck.cjs.
+   The colors, faces and radii are the Season 2 site's own (src/s2/css/tokens.css, linked first by the builder), so a
+   guide looks like the site it explains: Apple restraint, Glacier accent, type and crests only (no photos, no glass, no
+   gradients, no purple, no emoji in headings).
+   Readability floor (a phone shows a 1920 px slide at about 0.44x in landscape): body text 36 px or more, step titles
+   72 px, headlines 120 px; the builder fails a slide whose text overflows its box. */
+@page { size: 1920px 1080px; margin: 0; }
+html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+.slide { width: 1920px; height: 1080px; box-sizing: border-box; position: relative; overflow: hidden; break-after: page; page-break-after: always;
+  padding: 96px 120px 132px; background: var(--canvas); }
+.slide:last-child { break-after: auto; page-break-after: auto; }
+
+/* type */
+.kicker { font: 700 28px/1 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); margin: 0 0 22px; }
+.slide h1, .slide h2 { font-family: var(--font-brand); font-stretch: 75%; font-weight: 800; text-transform: uppercase; letter-spacing: -.005em; margin: 0; }
+.slide h2 { font-size: 76px; line-height: .98; margin-bottom: 30px; }
+.slide p, .slide li { font-size: 38px; line-height: 1.36; color: var(--ink-2); margin: 0 0 22px; }
+.slide p b, .slide li b { color: var(--ink); font-weight: 650; }
+.slide ol, .slide ul { margin: 0; padding: 0; list-style: none; }
+.slide li { position: relative; padding-left: 64px; }
+.slide ol { counter-reset: n; }
+.slide ol > li { counter-increment: n; }
+.slide ol > li::before { content: counter(n); position: absolute; left: 0; top: 4px; width: 46px; height: 46px; border-radius: 50%; background: var(--accent-fill);
+  color: var(--accent-on); font: 700 26px/46px var(--font-num); text-align: center; }
+.slide ul > li::before { content: ""; position: absolute; left: 14px; top: 22px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.rule { display: inline-block; font: 650 26px/1 var(--font); color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 10px 18px; margin: 6px 10px 0 0; white-space: nowrap; }
+.note { font-size: 36px; line-height: 1.36; color: var(--ink); background: var(--surface); border-left: 8px solid var(--warn); border-radius: var(--r-md); padding: 26px 32px; margin-top: 26px; }
+.note.ok { border-left-color: var(--accent); }
+.slide .note { margin: 26px 0 0; }   /* beats .slide p's margin, so a note never sits flush against what is above it */
+
+/* step: words on the left, the site on the right */
+.slide.step { display: grid; grid-template-columns: 660px 1fr; gap: 72px; align-items: center; }
+.slide.step.flip { grid-template-columns: 1fr 660px; }
+.slide.step.flip > .copy { order: 2; }
+.copy { min-width: 0; max-height: 852px; overflow: hidden; }
+.shot { margin: 0; min-width: 0; display: flex; align-items: center; justify-content: center; max-height: 852px; }
+.frame { position: relative; display: inline-block; max-width: 100%; line-height: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-2); outline: 1px solid var(--hairline); background: var(--surface); }
+.frame img { display: block; max-width: 100%; max-height: 852px; border-radius: var(--r-lg); }
+.slide.step .frame img { max-width: 100%; }
+
+/* wide: a title over a full-width capture */
+.slide.wide { display: flex; flex-direction: column; }
+.slide.wide > .copy { max-height: none; flex: none; }
+.slide.wide > .copy p { max-width: 1500px; }
+.slide.wide > .shot { flex: 1; min-height: 0; }
+.slide.wide .frame img { max-width: 1680px; max-height: 620px; }
+
+/* the numbered pucks over a capture: placed by the builder from the capture's manifest (% of the image) */
+.mark { position: absolute; width: 72px; height: 72px; border-radius: 50%; background: var(--accent-fill); color: var(--accent-on); font: 700 36px/72px var(--font-num);
+  text-align: center; font-style: normal; box-shadow: 0 0 0 5px #fff, 0 6px 18px rgba(0, 0, 0, .28); transform: translate(-50%, -50%); z-index: 2; }
+.ring { position: absolute; border: 5px solid var(--accent); border-radius: 14px; box-shadow: 0 0 0 4px rgba(255, 255, 255, .9); z-index: 1; pointer-events: none; }
+
+/* facts: a few exact numbers, each with its label and rule */
+.slide.facts { display: flex; flex-direction: column; justify-content: center; }
+.slide.facts > .copy { max-height: none; }
+.facts-grid { display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); gap: 28px; margin-top: 18px; }
+.fact { background: var(--surface); border-radius: var(--r-xl); padding: 40px 40px 36px; box-shadow: var(--shadow-1); outline: 1px solid var(--hairline); }
+.fact b { display: block; font-family: var(--font-brand); font-stretch: 75%; font-weight: 800; font-size: 112px; line-height: .92; color: var(--ink); letter-spacing: -.01em; margin-bottom: 18px; }
+.fact span { display: block; font-size: 36px; line-height: 1.3; color: var(--ink-2); }
+.fact .rule { display: inline-block; font: 650 26px/1 var(--font); color: var(--accent-ink); margin-top: 18px; }
+
+/* the title slide: the forum card's thumbnail, so one big line and nothing small near the middle */
+.slide.title { background: var(--ink-band); color: #fff; padding: 112px 140px; display: flex; flex-direction: column; justify-content: center; }
+.slide.title .brand { position: absolute; left: 140px; top: 96px; display: flex; align-items: center; gap: 22px; font: 800 40px/1 var(--font-brand); font-stretch: 75%; letter-spacing: .02em; }
+.slide.title .brand svg { --ink: #fff; --canvas: #0b0b0c; width: 72px; height: 72px; }
+.slide.title .kicker { color: var(--accent-2); font-size: 34px; margin-bottom: 30px; }
+.slide.title h1 { font-size: 168px; line-height: .9; max-width: 1560px; color: #fff; }
+.slide.title p { color: #c7c7cc; font-size: 44px; margin-top: 40px; max-width: 1400px; }
+.slide.title .crests { position: absolute; left: 140px; right: 140px; bottom: 88px; display: flex; gap: 26px; align-items: center; }
+.slide.title .crests img { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 50%; padding: 8px; }
+.slide.title .crests span { margin-left: auto; font: 600 26px/1 var(--font); color: #8e8e93; letter-spacing: .08em; text-transform: uppercase; }
+
+/* the footer every slide but the title carries: CGHL, the guide, page n of N */
+.foot { position: absolute; left: 120px; right: 120px; bottom: 52px; display: flex; gap: 20px; align-items: center; font: 650 24px/1 var(--font); letter-spacing: .1em;
+  text-transform: uppercase; color: var(--muted); }
+.foot b { color: var(--ink); letter-spacing: .06em; }
+.foot .pg { margin-left: auto; font-family: var(--font-num); letter-spacing: 0; }

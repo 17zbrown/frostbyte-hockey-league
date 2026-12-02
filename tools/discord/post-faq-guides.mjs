@@ -1,65 +1,140 @@
 #!/usr/bin/env node
-/* Post (or re-post) the how-to guides into the two FAQ forums as one thread per guide, each
-   carrying the guide's pages inline and the one-file PDF (2026-09-17).
-     node tools/discord/post-faq-guides.mjs <dir-with-pages-and-pdfs> [--only lineup,draft]
-   Env: DISCORD_BOT_TOKEN plus the forum ids DISCORD_MANAGEMENT_FAQ and DISCORD_PLAYER_FAQ
-   (app_config.discord_management_faq_channel_id / discord_player_faq_channel_id — written by
-   discord-sync's ensureFaqForums). Runs on the bot VM, where the token lives (/etc/chel-bot.env).
-   Re-running for a guide that already has a thread with the same title archives nothing: it posts
-   a new thread and reports the old one's id so the office can close it — the guide history stays. */
+/* Post the FAQ guides into the Discord forums, one thread per guide: its 16:9 slides inline and the same guide as one PDF.
+   v4.94 (2026-12-01), for the Season 2 guides (tools/guides/s2; commissioner: "rewrite all the FAQs to match the new site
+   design and rules", then "Make sure they are all in 16x9 ratio"). The September version posted the Season 1 posters.
+     node tools/discord/post-faq-guides.mjs <out-dir> [--only a,b] [--dry | --post] [--no-tags]
+     node tools/discord/post-faq-guides.mjs --list-old
+     node tools/discord/post-faq-guides.mjs --retire <threadId,threadId,...>
+   <out-dir> holds build-deck.cjs's output: <topic>/<topic>-01.png ... and <topic>/<topic>.pdf.
+   --dry (the default) reads the forums and prints the plan (forum, title, tag, every file with its size and dimensions)
+   and posts NOTHING. --post posts it. --list-old lists every thread in the FAQ forums (read only), so the old Season 1
+   guides can be found; there can be two or more under one title (some were reissued). --retire archives and locks the
+   named threads (reversible: their replies stay readable); this script never deletes anything.
+   Env: DISCORD_BOT_TOKEN, DISCORD_PLAYER_FAQ (app_config.discord_player_faq_channel_id), DISCORD_FRONT_OFFICE_HELP
+   (app_config.discord_mgmt_room_management_help_id, #front-office-help; the old #mgnt-faq is never a destination), and
+   for --list-old DISCORD_GUILD_ID and, optionally, DISCORD_MANAGEMENT_FAQ (the old forum, read only). The token lives on
+   the bot VM (/etc/chel-bot.env); load it into the process environment, never echo it.
+   Fails loud, before anything is posted: a guide with no PDF or no slides, more than nine slides (ten files a message),
+   a slide that is not exactly 16:9, a file over 8 MB, a forum that is not a forum, or a tag the forum does not have
+   (unless --no-tags, the commissioner's call). The September version silently dropped files past ten and silently
+   posted untagged. */
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { noLinkPreviews } from "../../shared/discord-links.cjs";
-const [dir, ...rest] = process.argv.slice(2);
-if (!dir) { console.error("usage: post-faq-guides.mjs <dir> [--only a,b]"); process.exit(2); }
-const only = (rest.indexOf("--only") > -1 ? rest[rest.indexOf("--only") + 1] : "").split(",").filter(Boolean);
-const BOT = process.env.DISCORD_BOT_TOKEN, MGMT = process.env.DISCORD_MANAGEMENT_FAQ, PLAYER = process.env.DISCORD_PLAYER_FAQ;
-if (!BOT || !MGMT || !PLAYER) { console.error("missing DISCORD_BOT_TOKEN / DISCORD_MANAGEMENT_FAQ / DISCORD_PLAYER_FAQ"); process.exit(2); }
+import { GUIDES, FORUMS, MAX_SLIDES, readMeta } from "../guides/s2/guides.cjs";
 
-const GUIDES = [
-  { key: "getting_started", forum: "player", tag: "Getting started", title: "How to sign up to play",
-    body: "From Discord sign-in to the draft pool in three boxes — join the server, add your EA ID, register — and what happens at the sign-up cutoff. Rulebook 1.1 · 2.8 · 2.9." },
-  { key: "availability", forum: "player", tag: "Availability", title: "How to mark your availability",
-    body: "Available or Not Available for each of the week's nine games, in by Wednesday 7:30 PM ET. No weekly quota, but 16 regular-season games (Season 1's published floor) to be dressed in the playoffs. Rulebook 5.1 · 5.2 · 8.3." },
-  { key: "loadout", forum: "both", tag: "Rules", title: "Banned X-Factors, builds, loadouts and cosmetics",
-    body: "Six abilities banned at every tier, two more at Red tier only, no pre-built loadouts, no special-character cosmetics, no enforcer build, builds locked to your position — and what happens if you load in with one. Rulebook 4.5." },
-  { key: "lineup", forum: "management", tag: "Lineups", title: "How to set your lineups",
-    body: "Three saved lines, the night plan, dressing the week, the per-game page, the 30-minute lock and free late changes — and how the six-game week is counted from the box score. Rulebook 5.2 · 5.3 · 8.3." },
-  { key: "tradehub", forum: "management", tag: "Trades", title: "How to make a trade",
-    body: "Build an offer, propose it, counter, decline or accept — players for players, live the moment the other club accepts. Rulebook 2.3 · 2.4 · 2.5 · 2.6." },
-  { key: "waive", forum: "management", tag: "Waivers", title: "How to waive a player",
-    body: "One button on the Roster page: he leaves immediately, his cap hit clears, and any club with room may sign him at the league minimum until the movement deadline. Rulebook 2.2 · 2.4 · 2.5 · 2.6." },
-  { key: "draft", forum: "management", tag: "Draft", title: "How to draft your team",
-    body: "Rank your board before draft day, pick in one click when your clock runs, the snake order, make-up picks and the public draft room. The draft starts at 9:00 PM ET. Rulebook 2.1 · 2.3 · 2.5 · 2.6 · 2.8." },
-];
-async function api(method, p, body, headers) {
-  for (let i = 0; i < 4; i++) {
-    const r = await fetch("https://discord.com/api/v10" + p, { method, headers: { Authorization: "Bot " + BOT, ...(headers || {}) }, body });
-    if (r.status === 429) { await new Promise((res) => setTimeout(res, 1250 * (i + 1))); continue; }
-    const t = await r.text();
-    if (!r.ok) throw new Error(method + " " + p + " -> " + r.status + " " + t.slice(0, 200));
-    return t ? JSON.parse(t) : null;
-  }
-  throw new Error("rate limited: " + p);
+const MAX_BYTES = 8 * 1024 * 1024;
+export const pngSize = (buf) => (buf.length > 24 && buf.toString("ascii", 1, 4) === "PNG" ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null);
+/* one guide's files, checked: the slides in order, then the PDF; throws with the reason instead of trimming anything */
+export function guideFiles(dir, topic) {
+  const at = path.join(dir, topic);
+  const slides = fs.existsSync(at) ? fs.readdirSync(at).filter((f) => new RegExp("^" + topic + "-\\d+\\.png$").test(f)).sort() : [];
+  const pdf = path.join(at, topic + ".pdf");
+  if (!slides.length) throw new Error(topic + ": no slides in " + at + " (run tools/guides/s2/build-deck.cjs " + topic + ")");
+  if (!fs.existsSync(pdf)) throw new Error(topic + ": no " + topic + ".pdf in " + at);
+  if (slides.length > MAX_SLIDES) throw new Error(topic + ": " + slides.length + " slides; a post carries at most " + MAX_SLIDES + " and the PDF (split the guide)");
+  slides.forEach((f, i) => { if (f !== topic + "-" + String(i + 1).padStart(2, "0") + ".png") throw new Error(topic + ": slide files are not numbered 01 to " + slides.length + " (" + f + ")"); });
+  const out = slides.map((f) => path.join(at, f)).concat([pdf]).map((file) => {
+    const buf = fs.readFileSync(file), wh = file.endsWith(".png") ? pngSize(buf) : null;
+    if (file.endsWith(".png") && (!wh || wh[0] * 9 !== wh[1] * 16)) throw new Error(path.basename(file) + " is " + (wh ? wh.join("x") : "not a PNG") + ", not 16:9");
+    if (buf.length > MAX_BYTES) throw new Error(path.basename(file) + " is " + (buf.length / 1048576).toFixed(1) + " MB; the limit here is 8 MB");
+    if (file.endsWith(".pdf") && buf.toString("ascii", 0, 5) !== "%PDF-") throw new Error(path.basename(file) + " is not a PDF");
+    return { file, name: path.basename(file), bytes: buf.length, wh, type: file.endsWith(".pdf") ? "application/pdf" : "image/png" };
+  });
+  return out;
 }
-const forums = { management: await api("GET", `/channels/${MGMT}`), player: await api("GET", `/channels/${PLAYER}`) };
-const tagId = (forum, name) => ((forums[forum].available_tags || []).find((t) => t.name === name) || {}).id;
-const pageFiles = (key) => fs.readdirSync(dir).filter((f) => new RegExp("^" + key + "-\\d+\\.png$").test(f)).sort((a, b) => +a.match(/-(\d+)\.png$/)[1] - +b.match(/-(\d+)\.png$/)[1]).map((f) => path.join(dir, f));
-for (const g of GUIDES) {
-  if (only.length && !only.includes(g.key)) continue;
-  const pages = pageFiles(g.key), pdf = path.join(dir, g.key + ".pdf");
-  if (!fs.existsSync(pdf) || !pages.length) { console.log("skip " + g.key + " (no pages/pdf in " + dir + ")"); continue; }
-  for (const forum of (g.forum === "both" ? ["player", "management"] : [g.forum])) {
-    const chan = forum === "management" ? MGMT : PLAYER;
-    const files = [...pages, pdf].slice(0, 10);
+/* the whole plan: one entry per (guide, forum); the management forum is #front-office-help */
+export function buildPlan(dir, only) {
+  const plan = [];
+  for (const topic of GUIDES) {
+    if (only && only.length && only.indexOf(topic) < 0) continue;
+    const { meta } = readMeta(topic);
+    const files = guideFiles(dir, topic);
+    const content = meta.body + "\n\nThe slides are below, and the PDF is the same guide in one file.";
+    if (content.length > 2000) throw new Error(topic + ": the opening text is over 2000 characters");
+    for (const forum of FORUMS[meta.forum]) plan.push({ topic, forum, title: meta.title, tag: meta.tag, content, files });
+  }
+  if (only && only.length) for (const t of only) if (GUIDES.indexOf(t) < 0) throw new Error("no guide " + t + " (known: " + GUIDES.join(", ") + ")");
+  return plan;
+}
+/* the thread create body: no link previews, no pings */
+export function threadBody(item, tagId) {
+  return noLinkPreviews({ name: item.title, applied_tags: tagId ? [tagId] : [],
+    message: { content: item.content, allowed_mentions: { parse: [] }, attachments: item.files.map((f, i) => ({ id: i, filename: f.name })) } });
+}
+
+async function main(argv) {
+  const flag = (n) => argv.indexOf(n) > -1, val = (n) => (argv.indexOf(n) > -1 ? argv[argv.indexOf(n) + 1] : null);
+  const BOT = process.env.DISCORD_BOT_TOKEN;
+  if (!BOT) throw new Error("DISCORD_BOT_TOKEN is unset");
+  async function api(method, p, body, headers) {
+    for (let i = 0; i < 5; i++) {
+      const r = await fetch("https://discord.com/api/v10" + p, { method, headers: { Authorization: "Bot " + BOT, ...(headers || {}) }, body });
+      if (r.status === 429) { const j = await r.json().catch(() => ({})); await new Promise((res) => setTimeout(res, Math.ceil((j.retry_after || 1.5) * 1000))); continue; }
+      const t = await r.text();
+      if (!r.ok) throw new Error(method + " " + p + " -> " + r.status + " " + t.slice(0, 200));
+      return t ? JSON.parse(t) : null;
+    }
+    throw new Error("rate limited five times: " + method + " " + p);
+  }
+  const forumIds = { player: process.env.DISCORD_PLAYER_FAQ, management: process.env.DISCORD_FRONT_OFFICE_HELP };
+
+  if (flag("--retire")) {
+    const ids = (val("--retire") || "").split(",").filter((x) => /^\d{17,20}$/.test(x));
+    if (!ids.length) throw new Error("--retire needs thread ids, comma separated");
+    for (const id of ids) {
+      const th = await api("PATCH", "/channels/" + id, JSON.stringify({ archived: true, locked: true }),
+        { "Content-Type": "application/json", "X-Audit-Log-Reason": encodeURIComponent("Season 1 guide retired; the Season 2 guide replaces it") });
+      console.log("retired " + id + " \"" + th.name + "\" (archived " + th.thread_metadata.archived + ", locked " + th.thread_metadata.locked + ")");
+    }
+    return;
+  }
+  if (flag("--list-old")) {
+    const guild = process.env.DISCORD_GUILD_ID;
+    if (!guild) throw new Error("--list-old needs DISCORD_GUILD_ID");
+    const parents = Object.assign({}, forumIds, process.env.DISCORD_MANAGEMENT_FAQ ? { "old management-faq": process.env.DISCORD_MANAGEMENT_FAQ } : {});
+    const nameOf = Object.fromEntries(Object.entries(parents).filter((e) => e[1]).map(([k, v]) => [v, k]));
+    const rows = (await api("GET", "/guilds/" + guild + "/threads/active")).threads.filter((t) => nameOf[t.parent_id]);
+    for (const id of Object.keys(nameOf)) {
+      let before = null;
+      for (;;) {
+        const pg = await api("GET", "/channels/" + id + "/threads/archived/public?limit=100" + (before ? "&before=" + encodeURIComponent(before) : ""));
+        rows.push(...pg.threads);
+        if (!pg.has_more || !pg.threads.length) break;
+        before = pg.threads[pg.threads.length - 1].thread_metadata.archive_timestamp;
+      }
+    }
+    const made = (id) => new Date(Number((BigInt(id) >> 22n) + 1420070400000n)).toISOString().slice(0, 10);
+    for (const t of rows.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)))
+      console.log([t.id, nameOf[t.parent_id], made(t.id), t.thread_metadata.archived ? "archived" : "open", t.thread_metadata.locked ? "locked" : "", (t.message_count || 0) + " msgs", "owner " + t.owner_id, JSON.stringify(t.name)].join("\t"));
+    return;
+  }
+
+  const dir = argv.find((a) => !a.startsWith("--") && a !== val("--only"));
+  if (!dir) throw new Error("usage: post-faq-guides.mjs <out-dir> [--only a,b] [--dry | --post] [--no-tags]");
+  const plan = buildPlan(dir, (val("--only") || "").split(",").filter(Boolean));
+  const post = flag("--post"), noTags = flag("--no-tags");
+  const forums = {};
+  for (const f of new Set(plan.map((x) => x.forum))) {
+    if (!forumIds[f]) throw new Error((f === "player" ? "DISCORD_PLAYER_FAQ" : "DISCORD_FRONT_OFFICE_HELP") + " is unset");
+    forums[f] = await api("GET", "/channels/" + forumIds[f]);
+    if (forums[f].type !== 15) throw new Error("#" + forums[f].name + " is type " + forums[f].type + ", not a forum (15)");
+  }
+  const tagOf = (item) => { const t = (forums[item.forum].available_tags || []).find((x) => x.name === item.tag); return t ? t.id : null; };
+  const missing = plan.filter((x) => !tagOf(x));
+  if (missing.length && !noTags) throw new Error("tags not on the forum: " + [...new Set(missing.map((x) => "#" + forums[x.forum].name + " \"" + x.tag + "\""))].join(", ") + " (add them, or pass --no-tags)");
+  for (const item of plan) {
+    console.log((post ? "POST " : "PLAN ") + "#" + forums[item.forum].name + " \"" + item.title + "\" tag " + (noTags ? "(none)" : item.tag) + ", " + item.files.length + " files: " +
+      item.files.map((f) => f.name + (f.wh ? " " + f.wh.join("x") : "") + " " + Math.round(f.bytes / 1024) + " KB").join(", "));
+    if (!post) continue;
     const fd = new FormData();
-    const applied = tagId(forum, g.tag) ? [tagId(forum, g.tag)] : [];
-    /* no link previews in anything the league posts (commissioner, 2026-10-01); the flag leaves attachments showing */
-    fd.append("payload_json", JSON.stringify(noLinkPreviews({ name: g.title, applied_tags: applied,
-      message: { content: g.body + "\n\nThe pages are below; the PDF is the same guide as one scrollable file.",
-        attachments: files.map((f, i) => ({ id: i, filename: path.basename(f) })) } })));
-    files.forEach((f, i) => fd.append(`files[${i}]`, new Blob([fs.readFileSync(f)], { type: f.endsWith(".pdf") ? "application/pdf" : "image/png" }), path.basename(f)));
-    const th = await api("POST", `/channels/${chan}/threads`, fd);
-    console.log(`${forum}/${g.key}: thread ${th.id} "${g.title}" (${files.length} files)`);
+    fd.append("payload_json", JSON.stringify(threadBody(item, noTags ? null : tagOf(item))));
+    item.files.forEach((f, i) => fd.append("files[" + i + "]", new Blob([fs.readFileSync(f.file)], { type: f.type }), f.name));
+    const th = await api("POST", "/channels/" + forumIds[item.forum] + "/threads", fd);
+    console.log("  thread " + th.id + " https://discord.com/channels/" + th.guild_id + "/" + th.id);
   }
+  if (!post) console.log("dry run: nothing posted (" + plan.length + " threads planned); --post posts them");
 }
+/* run only as a command; a test imports the checks above without touching Discord */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2)).catch((e) => { console.error("post-faq-guides: " + (e && e.message || e)); process.exit(1); });
