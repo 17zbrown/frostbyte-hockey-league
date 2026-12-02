@@ -28,6 +28,8 @@
 -- Shipped as v5.00: a parallel session pushed v4.98 and v4.99 (the FAQ rewrite fixes) to origin/main after this
 -- migration was applied, so the release took the next free number. The text below is the migration as applied; the
 -- comments it wrote into the functions say v4.98 and mean this release.
+-- INCIDENT: the s2_league part of R3 below broke the Season 2 site's league read for about eight minutes (s2_league runs as
+-- the caller, who cannot read public.suspensions); sql/2026-12-02-league-read-hotfix-v500b.sql took it out again.
 -- Rehearsal: sql/2026-12-02-rulings-r1-r7-v500.rehearsal.sql.
 -- REHEARSAL (2026-12-02, main session, one execute_sql transaction, rolled back): raised "REHEARSAL OK (rolled back):
 -- R0 before: R2 a committee manager denied an expulsion appeal 1; R3 an appeal of the extension after one of the

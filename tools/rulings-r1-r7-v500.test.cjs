@@ -30,7 +30,11 @@ A("R3: extended_at stamped by both extensions, appeal_of set under the lock, one
   && body.includes("create unique index if not exists action_requests_one_appeal_per_decision on public.action_requests (suspension_id, appeal_of) nulls not distinct")
   && body.includes("' An extension is a new decision: you may appeal it on its own, once, at any time (Rule 7.6).'")
   && body.includes("a.appeal_of is not distinct from coalesce(x.extended_at, x.created_at)"));
-A("R3: the Season 2 league read carries extended_at", body.includes("'extended_at', (select s.extended_at from public.suspensions s where s.id = x.id)"));
+/* v5.00b INCIDENT: that line made every league read fail (s2_league runs as the caller, who cannot read suspensions); the
+   hotfix record takes it out again, and the record says so */
+A("R3: the league read's extended_at line was applied, and the v5.00b hotfix took it out (the incident is recorded)",
+  body.includes("'extended_at', (select s.extended_at from public.suspensions s where s.id = x.id)") && /INCIDENT: the s2_league part of R3/.test(rec)
+  && R("sql/2026-12-02-league-read-hotfix-v500b.sql").includes("v_new text := $n$)$n$;") && /must be probed as that role/.test(R("sql/2026-12-02-league-read-hotfix-v500b.sql")));
 A("R4: a departure suspension is lifted by a non-commissioner only after a granted appeal",
   body.includes("if not public.is_commissioner() and coalesce(s.grounds, '') = 'departure'")
   && body.includes("a.suspension_id = p_id and a.status = 'resolved'"));
