@@ -98,6 +98,14 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("dry run is the default and nothing is ever deleted", /const post = flag\("--post"\)/.test(post) && !/"DELETE"/.test(post));
   A("old threads are retired by archive and lock, which is reversible", /archived: true, locked: true/.test(post));
 
+  console.log("— the release (v5.02: the guides went up on Discord)");
+  /* v5.02 (2026-12-02, commissioner: "Post them for me"): the nine guides were posted from the bot server; the changelog
+     entry is found by version, never by changelog[0] */
+  const vm = require("vm"), cx = { window: {}, CG: {} }; vm.createContext(cx); vm.runInContext(R("src/live/part3_content.js"), cx);
+  const e = (cx.CG.CONTENT.rulebook.changelog || []).find((c) => c.version === "5.02");
+  A("the 5.02 changelog entry records the guides", !!e && /FAQ guides/.test(e.summary) && e.items.some((x) => /#player-faq/.test(x)) && e.items.some((x) => /#front-office-help/.test(x)));
+  A("the entry keeps the house rules (no em or en dashes, no spaced hyphens)", !!e && !/[\u2014\u2013]|\s-\s/.test(e.summary + " " + e.items.join(" ")));
+  A("the Season 2 site carries the same entry", /The Discord FAQ guides are rewritten for Season 2/.test(R("src/s2/js/rulebook.js")));
   console.log("\n" + (fails ? fails + " of " + n + " FAILED" : "all " + n + " passed"));
   process.exit(fails ? 1 : 0);
 })();
