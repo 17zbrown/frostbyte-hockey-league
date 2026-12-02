@@ -1514,6 +1514,10 @@
     if (R0 === undefined) return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + stateBox("muted", "Loading the record", "Reading every warning and suspension on file.") + "</div>";
     if (R0.err) return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + stateBox("err", "The record did not load", esc(R0.err) + " An empty record here would not mean a clean one.", '<button type="button" class="btn sm secondary" data-lv-tool="reload" data-pid="' + esc(p.id) + '">Try again</button>') + "</div>";
     var run = lvRunning(p.id), rows = R0.rows, canSusp = may("suspend"), cm = (LV.G || {}).commish;
+    /* v4.92 (review of v4.89, L2): lift_suspension and extend_suspension refuse a non-commissioner on a suspension of a
+       member of league staff or a commissioner, so those buttons are not offered there (LV.staff lists both) */
+    var office = staffRole(p) || (LV.staff || []).some(function (x) { return x.id === p.id; });
+    var mine = function (r) { return r.mode === "warning" && r.created_by === myId(); };
     var rec = rows.length ? '<ol class="dk-tl dk-lv-rec">' + rows.map(function (r) {
       var live0 = r.status === "active" && (r.mode === "warning" || r.running);
       /* shortcut: a committee manager is offered Lift on a sanction decided by vote (past the limits, entered on or after
@@ -1521,9 +1525,9 @@
          REC_COLS and hide the button if managers trip on it */
       /* v4.89 (review of v4.84, item B7): Rule 7.1, no official rules on their own matter; lift_suspension refuses a
          self-lift for anyone but a commissioner, so the button is not offered on the reader's own record */
-      var lift = live0 && (cm || p.id !== myId()) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
+      var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
       /* a committee manager has both: Extend inside their limits, Request an extension past them */
-      var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
+      var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp && (cm || (p.id !== myId() && !office)) ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
         (may("request") ? '<button type="button" class="btn sm secondary" data-lv-tool="extend-request" data-id="' + esc(r.id) + '">Request an extension</button>' : "") : "";
       /* v4.75 (review #7): a commissioner corrects where the conduct took place (correct_suspension_venue, audited); a
          suspension for leaving the Discord (Rule 1.1) is not a ruling on conduct */

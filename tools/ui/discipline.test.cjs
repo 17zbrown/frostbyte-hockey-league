@@ -272,6 +272,35 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: a season-long request names the final season", c && c.args.p_mode === "seasons" && c.args.p_until_season === (await p.evaluate(() => +S2.M.view.season)) && c.args.p_profile === sid, c);
     lerr.push.apply(lerr, L.errors); await L.close();
 
+    /* v4.92 (review of v4.89, site-book-tests 7 and L2): the desk edits driven, not only read as text. A withdrawn warning
+       reads Withdrawn; on a staff member's record a committee manager is offered no Lift and no Extend (lift_suspension and
+       extend_suspension refuse them), but keeps Withdraw on a warning they gave; on their own record, no Lift */
+    console.log("## live: v4.92, what a committee manager is offered on a withdrawn warning, a staff record and their own");
+    L = await live.open(b, BASE, { persona: "manager", flip: true, subject: "rostered", hash: "#/desk?tab=people" }); p = L.p;
+    L.db.suspension_record.push({ id: "sr-wd", profile_id: L.subject, mode: "warning", status: "lifted", running: false, created_at: L.db.iso(400), scope: "play", reason: "Placeholder withdrawn warning.", created_by: "u-off2" });
+    sid = await record(L);
+    const w5 = await p.$$eval(".sheet [data-lv-tool]", (l) => l.map((e) => e.dataset.lvTool + (e.dataset.id ? ":" + e.dataset.id : "")));
+    A("v4.92: a withdrawn warning reads Withdrawn on the record", /Withdrawn/.test(await T(p, ".sheet [data-lv-rec]")) && w5.indexOf("lift:sr-wd") < 0, await T(p, ".sheet [data-lv-rec]"));
+    A("v4.92: on a member's record the manager still has Lift and Extend", w5.indexOf("lift:sr-run") >= 0 && w5.indexOf("extend:sr-run") >= 0, w5);
+    /* the desk reads its staff list again on the way to a record (s2_desk), so the office's own list carries the change */
+    L.db.s2_desk.staff.push({ id: L.subject, gamertag: "Member S", role: "staff" });
+    await p.evaluate((s) => { S2._desk.LV.staff.push({ id: s, gamertag: "Member S", role: "staff" }); delete S2._desk.LV.rec[s]; location.hash = "#/desk"; }, L.subject);
+    await p.waitForSelector("#dkDiscWait"); await wait(200);
+    sid = await record(L);
+    const w6 = await p.$$eval(".sheet [data-lv-tool]", (l) => l.map((e) => e.dataset.lvTool + (e.dataset.id ? ":" + e.dataset.id : "")));
+    A("v4.92: on a staff member's record the manager is offered no Lift and no Extend, and keeps Withdraw on the warning they gave",
+      w6.indexOf("lift:sr-run") < 0 && w6.indexOf("extend:sr-run") < 0 && w6.indexOf("lift:sr-warn") >= 0, w6);
+    L.db.s2_desk.staff = L.db.s2_desk.staff.filter((x) => x.id !== L.subject);
+    await p.evaluate((s) => { S2._desk.LV.staff = S2._desk.LV.staff.filter((x) => x.id !== s); }, L.subject);
+    const me = await p.evaluate(() => S2.session.profileId);
+    L.db.suspension_record.push({ id: "sr-own", profile_id: me, mode: "games", games_total: 3, games_served: 0, status: "active", running: true, created_at: L.db.iso(50), season_id: "s2", scope: "play", venue: "ice", reason: "Placeholder own suspension.", created_by: "u-off2" });
+    await p.evaluate((i) => { location.hash = "#/desk/person/" + i; }, me);
+    await p.waitForSelector(".sheet #dkPsTabs"); await p.click('.sheet #dkPsTabs [data-v="discipline"]');
+    await p.waitForFunction(() => { const x = document.querySelector(".sheet [data-lv-rec]"); return x && !/Loading the record/.test(x.textContent); }, null, { timeout: 8000 });
+    const w7 = await p.$$eval(".sheet [data-lv-tool]", (l) => l.map((e) => e.dataset.lvTool + (e.dataset.id ? ":" + e.dataset.id : "")));
+    A("v4.92: on their own record the manager is offered no Lift and no Extend", w7.indexOf("lift:sr-own") < 0 && w7.indexOf("extend:sr-own") < 0 && /3-game suspension/.test(await T(p, ".sheet [data-lv-rec]")), w7);
+    lerr.push.apply(lerr, L.errors); await L.close();
+
     console.log("## live: the commissioner: a ban, its lift, and discipline from a case");
     L = await live.open(b, BASE, { persona: "commissioner", subject: "rostered", hash: "#/desk?tab=people" }); p = L.p;
     sid = await record(L);

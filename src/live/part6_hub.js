@@ -2989,7 +2989,7 @@ CG.hubComplaints = function(){
   }).join("")+'</div>'
   : '<div class="card"><div class="empty"><div class="e-art">'+CG.ic("flag",22)+'</div><b>No cases on file</b><p>Complaints you submit appear here with live status. Everything stays confidential to you, assigned staff, and the commissioner.</p></div></div>';
   return h + body +
-    '<div class="note" style="margin-top:18px">Complaints follow Chapter 7: submission → staff assignment → review → written decision, with appeals within 48 hours (Rule 7.6). Access to every case is logged.</div>';
+    '<div class="note" style="margin-top:18px">Complaints follow Chapter 7: submission → staff assignment → review → written decision, with appeals of discipline at any time and of a decision on a game within 48 hours (Rule 7.6). Access to every case is logged.</div>';
 };
 CG.hubComplaintDetail = function(caseId){
   var c = CG.visibleComplaints().find(function(x){ return x.caseId===caseId; });
@@ -3006,7 +3006,7 @@ CG.hubComplaintDetail = function(caseId){
     '<div class="card"><div class="card-h"><h3>Summary</h3></div><div class="card-b"><p class="small" style="line-height:1.7">'+esc(c.detail||c.summary)+'</p>'+
     '<div style="display:flex;gap:14px;margin-top:14px;flex-wrap:wrap" class="caption"><span><b>Filed by:</b> '+esc(c.filedBy)+'</span>'+(c.against&&c.against!=="—"?'<span><b>Against:</b> '+esc(c.against)+'</span>':"")+'</div></div></div>'+
     (c.decision?'<div class="card"><div class="card-h"><h3>Decision</h3><span class="chip chip-win">Published</span></div><div class="card-b"><p class="small" style="line-height:1.7">'+esc(c.decision)+'</p>'+
-      '<p class="caption" style="margin-top:10px">Appeals within 48 hours of a ruling (Rule 7.6).</p></div></div>':"")+
+      '<p class="caption" style="margin-top:10px">Discipline may be appealed at any time; a decision on a game, within 48 hours (Rule 7.6).</p></div></div>':"")+
     (canReview && c.status!=="Resolved"?'<div class="card"><div class="card-h"><h3>Reviewer actions</h3><span class="chip chip-chrome">Staff only</span></div><div class="card-b" style="display:flex;gap:9px;flex-wrap:wrap">'+
       '<button class="btn btn-ghost btn-sm" data-case-act="info">Request more information</button>'+
       '<button class="btn btn-ghost btn-sm" data-case-act="note">Add internal note</button>'+

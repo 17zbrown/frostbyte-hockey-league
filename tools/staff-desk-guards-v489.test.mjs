@@ -101,7 +101,9 @@ A("A2: an 'actions' notice with no case id opens the reader's own cases (hub/act
   core.includes('actions: caseUrl || "#/hub/actions"') && core.includes('"hub/actions": "#/you?tab=inbox&show=cases"'));
 A("A3: the desk labels a withdrawn warning Withdrawn and names both log keys in Recent activity",
   desk.includes('r.status === "lifted" ? (r.mode === "warning" ? "Withdrawn" : "Lifted")') && desk.includes('warning_withdrawn: "Warning withdrawn"') && desk.includes('suspension_lifted: "Suspension lifted"'));
-A("B7: Lift is not offered on the reader's own record unless they are a commissioner", desk.includes("var lift = live0 && (cm || p.id !== myId()) && (canSusp ||"));
+/* v4.92 (review of v4.89, L2, approved "Yes, send fixes"): the same own-record test, now beside the staff-record one; the
+   behavior is driven in tools/ui/discipline.test.cjs */
+A("B7: Lift is not offered on the reader's own record unless they are a commissioner", desk.includes("var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp ||"));
 
 console.log("\n5. The rulebook and the changelog");
 const ctx = { window: {}, CG: {} }; vm.createContext(ctx);

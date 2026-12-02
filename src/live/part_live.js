@@ -9037,7 +9037,7 @@ CG.extendSuspensionPrompt = function(susId, name){
   });
 };
 CG.liftUserSuspension = function(susId, name){
-  CG.confirm("Lift "+esc(name)+"’s suspension?","They can be rostered and make moves again immediately. The record stays on their profile as served.","Lift suspension", function(){
+  CG.confirm("Lift "+esc(name)+"’s suspension?","It no longer appears on the public record (Rule 7.2). A lift does not by itself restore a roster spot, seat or sign-up the suspension took.","Lift suspension", function(){
     CG.sb.rpc("lift_suspension",{ p_id:susId }).then(function(r){
       if(r.error){ CG.toast("Couldn’t lift: "+r.error.message,"err"); return; }
       CG.toast(name+"’s suspension lifted","ok"); CG.reloadLeague();

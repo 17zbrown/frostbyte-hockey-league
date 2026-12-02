@@ -80,8 +80,8 @@ async function postWithRetry(url, headers, payload) {
 // Informational posts (the schedule slate, the standings table) name every club, and every club
 // name is a role mention — parse:["roles"] would fire a league-wide notification twice a week for
 // a table, which trains people to mute the exact channels that later carry game reminders. The
-// role pills still RENDER with parse:[], they just don't notify. Pass { ping: true } only when the
-// post is genuinely FOR the people it names.
+// role pills still RENDER with parse:[], they just don't notify. A post that is genuinely FOR the people it names lists
+// them: { users } or { roles } (v4.92: the broad { ping: true } is gone; it let member-written text ping any role).
 /* Discord caps a message at 2000 characters. Split on line boundaries so nothing is lost; a
    single line longer than the cap is the only thing ever truncated. */
 function splitForDiscord(text) {
@@ -107,8 +107,7 @@ async function postWebhook(url, content, opts = {}) {
      shortcut: Discord honors at most 100 listed users, so past 100 the rest are named but not pinged; revisit if the
      office ever owes more than 100 people in one nudge */
   const mentions = opts.users ? { parse: [], users: opts.users.slice(0, 100).map(String) }
-    : (opts.roles && opts.roles.length) ? { parse: [], roles: opts.roles.map(String) }
-    : opts.ping ? { parse: ["users", "roles"] } : { parse: [] };
+    : (opts.roles && opts.roles.length) ? { parse: [], roles: opts.roles.map(String) } : { parse: [] };
   if (text.length <= 1990) {
     return postWithRetry(url, { "Content-Type": "application/json" }, { content: text, allowed_mentions: mentions });
   }
@@ -620,7 +619,9 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
     sbGet("staff_applications?status=eq.pending&select=id,profile_id,filed_at"),
     sbGet("management_applications?status=eq.pending&select=id,role,team_id,nominee_id"),
     sbGet("application_ballots?select=app_type,application_id,voter_id,updated_at"),
-    sbGet("action_requests?status=not.in.(resolved,denied)&assigned_to=not.is.null&select=id,subject,type,assigned_to"),
+    /* v4.92 (review of v4.89, L4): a case routed to a club's front office (a trade request, Rule 2.3) is never the office's,
+       so it never appears here; _staff_attention leaves it out the same way */
+    sbGet("action_requests?status=not.in.(resolved,denied)&assigned_to=not.is.null&or=(route.is.null,route.neq.manager)&select=id,subject,type,assigned_to"),
     sbGet("seasons?select=id,owner_app_deadline"),
   ]);
   // v3.98: an owner application is decided only after its season's applications close (v3.95), so nobody owes a vote

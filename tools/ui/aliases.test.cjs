@@ -162,6 +162,13 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   A("staff: an 'actions' notice with no case id opens the reader's own cases", r.ownNotice === "#/you?tab=inbox&show=cases", r.ownNotice);
   A("every alias that depends on the reader is held until the role is known (the router's role-guess hold)", r.held, r.held);
   await done(p);
+  /* v4.92 (review of v4.89, site-book-tests 7): the commissioner's hat too. A case notice with an id opens that case on the
+     desk; the suspension notice ('actions', no id) opens the commissioner's own cases, like everyone's */
+  p = await page("#/today", "commish");
+  r = await p.evaluate((u) => ({ withId: S2.notifRoute("actions", u), noId: S2.notifRoute("actions", null) }), U);
+  A("a commissioner: an 'actions' notice with a case id opens that case on the desk, and one with none their own cases",
+    r.withId === "#/desk?tab=cases&case=" + U && r.noId === "#/you?tab=inbox&show=cases", r);
+  await done(p);
   p = await page("#/today", "office");
   r = await p.evaluate(() => ({ notif: S2.notifRoute("lineups", ""), lineup: S2.notifRoute("lineup", "6a1d0d6e-0000-4000-8000-000000000001"), lines: S2.alias("#/hub/lines"), mgr: S2.notifRoute("manager", "lineups"), roster: S2.alias("#/hub/roster") }));
   A("a front office: lineup notices and the old sheet links open Team HQ's Lineups", r.notif === "#/hq?tab=lineups" && r.lineup === "#/hq?tab=lineups" && r.lines === "#/hq?tab=lineups" && r.mgr === "#/hq?tab=lineups" && r.roster === "#/hq?tab=roster", r);

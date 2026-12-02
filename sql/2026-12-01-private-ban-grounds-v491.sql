@@ -22,6 +22,8 @@
 --     depth), which also covers any later archive of such a row; commissioners read every row, as before.
 -- Nothing here posts to Discord or DMs anyone.
 --
+-- Applied as migration v491_private_ban_grounds (2026-12-01), right after the site that reads through ban_grounds went
+-- live; its self-checks passed and tools/sql/grant-audit.sql returned zero rows, check 11 included.
 -- Rehearsal: sql/2026-12-01-private-ban-grounds-v491.rehearsal.sql.
 -- REHEARSAL (2026-12-01, main session, one execute_sql transaction, rolled back): raised "REHEARSAL OK (rolled back): R0
 -- before: a member reads 5 ban grounds; a staffer reads 10 archived trade requests; R1 record ran; R2 member ban_reason

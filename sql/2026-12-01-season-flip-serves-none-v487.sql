@@ -15,6 +15,8 @@
 -- first reached the member with no notice, against Rule 7.2). mark_served_suspensions stays the one door that serves.
 -- Nothing here posts to Discord.
 --
+-- Applied as migration v487_season_flip_serves_none (2026-12-01); its self-checks passed and tools/sql/grant-audit.sql
+-- returned zero rows (the "Applied as" line added in v4.92).
 -- Rehearsal: sql/2026-12-01-season-flip-serves-none-v487.rehearsal.sql.
 -- REHEARSAL (2026-12-01, main session, one execute_sql transaction, rolled back): raised "REHEARSAL OK (rolled back): R0
 -- before: the flip serves through mark_served_suspensions; R1 record ran; R2 the flip left the due suspension active and
