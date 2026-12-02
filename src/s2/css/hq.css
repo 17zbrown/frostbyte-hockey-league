@@ -581,6 +581,8 @@
 
 /* ---- Trades (2026-10-19): offers, requests and the block are lists with their answers beside them, like Approvals ---- */
 .hqx-tgrp + .hqx-tgrp { margin-top: 22px; }
+/* v4.96: the roster's suggested servers under Game nights' picks card (v4.95 drew its heading flush against the card) */
+.hqx-srv + .hqx-tgrp { margin-top: 22px; }
 .hqx-off .sub b { font-weight: 600; }
 .hqx-bl-main { min-width: 0; color: inherit; text-decoration: none; }
 .hqx-bl > .crest { flex: none; }

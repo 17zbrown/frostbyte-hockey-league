@@ -692,7 +692,8 @@
     ["tradehub", "Trades", "Propose, accept, decline and withdraw trades", true],
     /* v4.95 (FAQ rewrite audit, item 25): one permission, "freeagents", gates the Bidding tab, live bids and waiver claims
        (TAB_PAGE, market_claim, market_bid), so the row names both */
-    ["freeagents", "Waivers and bidding", "Claims on players other clubs waived, and Saturday bids. A claim or a live bid cannot wait for approval, so under Owner approves only the Owner claims and bids", true],
+    /* v4.96: one plain line; v4.95's two sentences ran to six lines in the table (the office guide's capture) */
+    ["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids; under Owner approves, only the Owner makes them", true],
     ["draft", "Draft", "The club's draft board and its picks on the clock", true],
     ["management", "Front office", "This tab: the Owner's alone unless opened. Opening it lets a manager read the seats, the queue and these settings", false]
   ];
@@ -1044,7 +1045,7 @@
     var by = {}, answered = 0;
     SUG.rows.forEach(function (x) { var p = M.player(x.id); if (L.SERVERS.indexOf(x.preferred_server) < 0) return; answered++; (by[x.preferred_server] = by[x.preferred_server] || []).push(p ? p.tag : "A player"); });
     var top = L.SERVERS.filter(function (s) { return by[s]; }).sort(function (a, b) { return by[b].length - by[a].length || L.SERVERS.indexOf(a) - L.SERVERS.indexOf(b); });
-    return '<div class="hqx-tgrp">' + h + ' <span class="num">' + answered + " of " + ids.length + " answered</span></h4>" +
+    return '<div class="hqx-tgrp">' + h + ' · <span class="num">' + answered + " of " + ids.length + " answered</span></h4>" +
       (top.length ? '<div class="list hqx-list">' + top.map(function (s) { return '<div class="row"><span class="grow"><span class="title">' + esc(s) + '</span><span class="sub">' + esc(by[s].join(", ")) + '</span></span><span class="trail num">' + by[s].length + "</span></div>"; }).join("") + "</div>"
         : '<p class="t-sub">Nobody on the roster has named one yet. Players choose theirs in You, Settings, under Suggested server.</p>') +
       '<p class="hqx-fine">A suggestion, not a vote: the picks and the veto are the front office\'s (Rule 4.2).</p></div>';

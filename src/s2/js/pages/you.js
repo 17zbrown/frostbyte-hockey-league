@@ -325,10 +325,13 @@
       /* v4.95 (FAQ rewrite audit, item 9): after the movement deadline a position is fixed for the season (Rule 2.9 p2) */
       [!!pos, "Position", posName + (posFixed() ? " · fixed for the season (Rule 2.9)" : " · ask for a change"), posFixed() ? ' href="#/you?tab=settings"' : ' data-flow="case" data-type="position_change"']];
     return head({ k: esc(sn()), h: su ? "You are signed up" : "You have not signed up", size: "d-2 sec-h-sm", p: "Sign-ups close " + esc(calText(n, "registration_deadline")) + "; the draft is " + esc(calText(n, "draft_at")) + "." }) +
-      '<div class="list hqx-list hqx-checklist">' + check.map(function (c) { var el = /href/.test(c[3]) ? "a" : "button"; return "<" + el + ' class="row hqx-ck' + (c[0] ? "" : " is-todo") + '"' + c[3] + '><span class="hqx-ck-i" aria-hidden="true">' + S2.ic(c[0] ? "check" : "plus") + '</span><span class="grow"><span class="hqx-ck-t">' + esc(c[1]) + '</span><span class="t-foot">' + esc(c[2]) + "</span></span>" + S2.chev() + "</" + el + ">"; }).join("") + "</div>" +
+      /* v4.96: the checklist and its Withdraw door are ONE child of the section. Beside Last three games the section is a
+         two-row subgrid (head, card; hq.css .hqx-pair), so a third child was laid over the card (v4.95's button sat on the
+         first row in the signup guide's capture) */
+      '<div><div class="list hqx-list hqx-checklist">' + check.map(function (c) { var el = /href/.test(c[3]) ? "a" : "button"; return "<" + el + ' class="row hqx-ck' + (c[0] ? "" : " is-todo") + '"' + c[3] + '><span class="hqx-ck-i" aria-hidden="true">' + S2.ic(c[0] ? "check" : "plus") + '</span><span class="grow"><span class="hqx-ck-t">' + esc(c[1]) + '</span><span class="t-foot">' + esc(c[2]) + "</span></span>" + S2.chev() + "</" + el + ">"; }).join("") + "</div>" +
       /* v4.95 (FAQ rewrite audit, item 2): the withdraw door Rules 1.1 p3 and 0.3 p3 promise, offered only where the
          database takes it (withdraw_registration: registration open, the sign-up still pending, no roster spot) */
-      (su && su.status === "pending" && !p.rostered && regOpen() ? '<div class="hqx-actions"><button class="btn secondary sm" data-ya="su-withdraw">Withdraw my sign-up</button></div>' : "");
+      (su && su.status === "pending" && !p.rostered && regOpen() ? '<div class="hqx-actions"><button class="btn secondary sm" data-ya="su-withdraw">Withdraw my sign-up</button></div>' : "") + "</div>";
   }
   /* the classic confirm's substance (part_live.js #regWithdraw); the sheet waits for the database and shows its words */
   function posFixed() { return !!(S2.forms && S2.forms.movesLocked && S2.forms.movesLocked()); }

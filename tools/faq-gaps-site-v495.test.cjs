@@ -67,7 +67,8 @@ A("29: before the draft the GM note says the league office fills an open seat", 
 A("33: the Remove confirm names all three figures, as _set_team_seat sets them", hq.includes("their cap figure becomes the highest of the league minimum, the seat's figure and the salary they earned before their first seat (Rule 2.6).")
   && !hq.includes("becomes the league minimum unless the seat paid more"));
 A("33: the header menu reads Team HQ's tabs through the access test (a hidden Front office is not listed)", hq.includes("get views() { return hqTabs(); },") && !hq.includes("views: HQ_TABS"));
-A("25: the one freeagents permission is named for both doors it gates", hq.includes('["freeagents", "Waivers and bidding", "Claims on players other clubs waived, and Saturday bids. A claim or a live bid cannot wait for approval, so under Owner approves only the Owner claims and bids", true],'));
+/* v4.96 cut the row's description to one line (tools/faq-gaps-site-v496.test.cjs pins it); the name is v4.95's */
+A("25: the one freeagents permission is named for both doors it gates", hq.includes('["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids;'));
 A("25: the Season menu's club link is Your bid board, the public room stays Bid room", core.includes('{ t: "Your bid board", href: "#/hq?tab=bidding", hat: "office" }') && core.includes('{ t: "Bid room", href: "#/bidding" }') && !core.includes('{ t: "Saturday bidding", href: "#/hq?tab=bidding"'));
 
 console.log("\n5. You and the Action Center (items 2, 9, 11, 12)");
