@@ -1159,6 +1159,8 @@
   function maybe(p, what) { return p.then(function (v) { return { v: v }; }, function (e) { if (notYet(e, what)) return null; throw e; }); }
   function nameOf(p, dflt) { return (p && p.gamertag) || dflt; }
   function staffRole(p) { return !!p && (p.role === "staff" || p.role === "commissioner"); }
+  /* v5.00 (ruling R2): the ban screen's appeal names no suspension; its filer is banned while it waits */
+  function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!(a.filer && a.filer.banned); }
   /* qa (nits 11): the season the league runs or is about to run, as current_season_id() picks it (the active season, else
      the next upcoming one), never the season on screen: ?season=1 (league.js seasonHref) points that at the archive.
      Falls back to the season on screen only when the league read carried no seasons rows */
@@ -1222,7 +1224,9 @@
       case "rule": return office && (G.commish || !involved(x));
       /* an appeal (guard_appeal_decider): before the flip the department it was routed to; after it a committee manager, and an
          appeal by a member of league staff only a commissioner (Rule 7.6) */
-      case "appeal": return may("rule", x) && (G.commish || (LV.flip ? G.cm && !staffRole(x.filer) : x.dept === "community" ? G.com : G.off));
+      /* v5.00 (commissioner, 2026-12-02, ruling R2): an appeal that names no suspension, from a banned member, is the appeal
+         of an expulsion, which only a commissioner decides (guard_appeal_decider) */
+      case "appeal": return may("rule", x) && (G.commish || (!expulsionAppeal(x) && (LV.flip ? G.cm && !staffRole(x.filer) : x.dept === "community" ? G.com : G.off)));
       case "forfeit-appeal": return G.commish;
       case "position": return office && (G.commish || x.profile_id !== myId());
       case "note": return office;
@@ -1236,7 +1240,7 @@
   /* -------- the reads -------- */
   var CASE_TYPE = { complaint: "Complaint", appeal: "Appeal", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal" };
   var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,current_position,requested_position,dept,suspension_id,game_id,team_id," +
-    "filer:profiles!action_requests_profile_id_fkey(gamertag,role),about:profiles!action_requests_target_profile_id_fkey(gamertag,role),claimer:profiles!action_requests_assigned_to_fkey(gamertag)";
+    "filer:profiles!action_requests_profile_id_fkey(gamertag,role,banned),about:profiles!action_requests_target_profile_id_fkey(gamertag,role),claimer:profiles!action_requests_assigned_to_fkey(gamertag)";
   function caseOf(a) {
     var closed = a.status === "resolved" || a.status === "denied";
     return { id: a.id, live: true, raw: a, type: a.type, typeLabel: CASE_TYPE[a.type] || a.type, c: S2.caseCommittee(a.type), status: a.status === "acknowledged" ? "reviewing" : a.status,
@@ -1294,12 +1298,18 @@
   var REC_COLS = "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds";
   function loadRecord(pid) {
     return Promise.all([rd(function (c) { return c.from("suspension_record").select(REC_COLS).eq("profile_id", pid).order("created_at", { ascending: false }); }),
-      rd(function (c) { return c.from("profiles").select("id,banned").eq("id", pid).maybeSingle(); })]).then(function (r) {
-      var banned = !!(r[1] && r[1].banned);
+      rd(function (c) { return c.from("profiles").select("id,banned").eq("id", pid).maybeSingle(); }),
+      /* v5.00 (ruling R4): the member's appeals of their suspensions; a departure suspension is lifted by a non-commissioner
+         only once its appeal is granted (lift_suspension) */
+      rd(function (c) { return c.from("action_requests").select("id,suspension_id,status").eq("profile_id", pid).eq("type", "appeal").not("suspension_id", "is", null); })]).then(function (r) {
+      var banned = !!(r[1] && r[1].banned), appeals = r[2] || [];
       /* v4.91 (review of v4.89, P1): profiles.ban_reason is no longer readable through the API; staff and commissioners
          read a ban's grounds through public.ban_grounds, only for a banned member */
-      return (banned ? rd(function (c) { return c.rpc("ban_grounds", { p_profile: pid }); }) : Promise.resolve(null)).then(function (why) {
-        LV.rec[pid] = { rows: r[0] || [], banned: banned, why: why || null };
+      /* v5.00 (ruling R2): and, for a banned member only, when the ban was entered (Lift the ban names who decides by it) */
+      return (banned ? Promise.all([rd(function (c) { return c.rpc("ban_grounds", { p_profile: pid }); }),
+        rd(function (c) { return c.from("profiles").select("banned_at").eq("id", pid).maybeSingle(); })]) : Promise.resolve([null, null])).then(function (g) {
+        var why = g[0], bannedAt = g[1] && g[1].banned_at || null;
+        LV.rec[pid] = { rows: r[0] || [], banned: banned, bannedAt: bannedAt, why: why || null, appeals: appeals };
       });
     }).then(null, function (e) { LV.rec[pid] = { err: e.message }; throw e; });
   }
@@ -1400,7 +1410,8 @@
     }
     else if (o && a.type === "forfeit_appeal") { if (may("forfeit-appeal")) decide = '<button class="btn sm" data-act="lv-ffa" data-v="overturn">Overturn the forfeit</button><button class="btn sm danger" data-act="lv-ffa" data-v="deny">Deny the appeal</button>'; else note = "Only a commissioner decides a forfeit appeal (Rule 5.2)."; }
     else if (o && a.type === "appeal") { if (may("appeal", a)) decide = '<button class="btn sm secondary" data-act="resolve">' + S2.ic("check") + "Resolve" + k("E") + '</button><button class="btn sm danger" data-act="deny">Deny</button>';
-      else if (rule) note = LV.flip && staffRole(a.filer) ? "An appeal by a member of league staff is decided by a commissioner (Rule 7.6)." : LV.flip ? "A committee manager or a commissioner decides an appeal of a sanction not decided by vote; an appeal of a voted sanction goes to a new vote of league staff and the commissioners, and a commissioner enters the result (Rule 7.6)." : "The " + (a.dept === "community" ? "community" : "officiating") + " department or a commissioner decides this appeal (Rule 7.6)."; }
+      else if (rule) note = expulsionAppeal(a) ? "An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026, the commissioner enters the result of a new vote (Rules 7.2 and 7.6)." /* v5.00 (R2) */
+        : LV.flip && staffRole(a.filer) ? "An appeal by a member of league staff is decided by a commissioner (Rule 7.6)." : LV.flip ? "A committee manager or a commissioner decides an appeal of a sanction not decided by vote; an appeal of a voted sanction goes to a new vote of league staff and the commissioners, and a commissioner enters the result (Rule 7.6)." : "The " + (a.dept === "community" ? "community" : "officiating") + " department or a commissioner decides this appeal (Rule 7.6)."; }
     else if (o && rule) decide = '<button class="btn sm secondary" data-act="resolve">' + S2.ic("check") + "Resolve" + k("E") + '</button><button class="btn sm danger" data-act="deny">Deny</button>';
     /* after the flip a staffer who manages no committee warns from the case, and files a suspension request for anything more */
     var disc = o && rule && a.type === "complaint" ? (may("suspend") || may("warn") ? '<button class="btn sm plain" data-act="lv-disc">Issue discipline</button>' : "") +
@@ -1528,7 +1539,10 @@
          REC_COLS and hide the button if managers trip on it */
       /* v4.89 (review of v4.84, item B7): Rule 7.1, no official rules on their own matter; lift_suspension refuses a
          self-lift for anyone but a commissioner, so the button is not offered on the reader's own record */
-      var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
+      /* v5.00 (commissioner, 2026-12-02, ruling R4): a suspension for leaving the Discord is lifted by a non-commissioner only
+         once the member's appeal of it is granted (Rules 7.2 and 7.6) */
+      var granted = r.grounds !== "departure" || (R0.appeals || []).some(function (q) { return q.suspension_id === r.id && q.status === "resolved"; });
+      var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) && (cm || granted) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
       /* a committee manager has both: Extend inside their limits, Request an extension past them */
       var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp && (cm || (p.id !== myId() && !office)) ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
         (may("request") ? '<button type="button" class="btn sm secondary" data-lv-tool="extend-request" data-id="' + esc(r.id) + '">Request an extension</button>' : "") : "";
@@ -1548,7 +1562,10 @@
       if (canSusp && cm) tools.push(["Suspend through a season", "seasons", "Only once the vote of league staff and the commissioners has passed (Rule 7.2)."]);
       if (may("request")) tools.push(["Request a suspension", "request", canSusp ? "Longer than you may issue, or through a season: it goes to the vote of league staff and the commissioners (Rule 7.2)." : "A committee manager or a commissioner acts on it within the limits of Rule 7.2; anything longer goes to the vote."]);
     }
-    if (may("ban")) tools.push(R0.banned ? ["Lift the ban", "unban", "Only as the result of a new vote of league staff and the commissioners on appeal (Rule 7.6). They regain access to the league."] : ["Ban", "ban", "Only once the vote of league staff and the commissioners has passed (Rule 7.2). Removes them from every roster, seat and sign-up."]);
+    /* v5.00 (ruling R2): a ban entered from November 30, 2026 was decided by vote, so it is lifted only on a new vote's result;
+       an earlier one was a commissioner's own ruling, whose appeal a commissioner decides (Rules 7.2 and 7.6) */
+    var votedBan = !!R0.bannedAt && Date.parse(R0.bannedAt) >= Date.parse("2026-11-30T05:00:00Z");
+    if (may("ban")) tools.push(R0.banned ? ["Lift the ban", "unban", (votedBan ? "Only as the result of a new vote of league staff and the commissioners on appeal (Rule 7.6)." : "This ban predates the vote (November 30, 2026), so a commissioner decides its appeal (Rule 7.6).") + " They regain access to the league."] : ["Ban", "ban", "Only once the vote of league staff and the commissioners has passed (Rule 7.2). Removes them from every roster, seat and sign-up."]);
     return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + (R0.banned ? '<p class="dk-private">' + ic("lock") + "Banned" + (R0.why ? ": " + esc(R0.why) : "") + "</p>" : "") +
       '<p class="t-cap">On record</p>' + rec + (run ? '<p class="t-foot dk-mt">' + (run.mode === "seasons" ? "They are suspended for the rest of the season, so there is nothing to extend: further misconduct is a formal warning or goes to the vote (Rule 7.2)." : "They are serving a suspension now, so another one extends it (one suspension at a time, Rule 7.2).") + '</p>' : "") +
       (tools.length ? '<p class="t-cap dk-mt">Tools</p><div class="list dk-tools">' + tools.map(function (t) {

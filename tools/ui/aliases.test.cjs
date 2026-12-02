@@ -167,7 +167,7 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   A("every alias that depends on the reader is held until the role is known (the router's role-guess hold)", r.held, r.held);
   await done(p);
   /* every column the inbox (CASE_COLS) and Team HQ's requests (RQ_COLS) read, so a page's other reads find their rows */
-  const CASE_ROW = (o) => Object.assign({ id: U, team_id: null, status: "open", subject: "Placeholder", details: "Placeholder.", response: null,
+  const CASE_ROW = (o) => Object.assign({ id: U, team_id: null, season_id: null /* v5.00: Team HQ reads requests by season (R6) */, status: "open", subject: "Placeholder", details: "Placeholder.", response: null,
     created_at: "2026-11-30T12:00:00Z", updated_at: "2026-11-30T12:00:00Z", filer: { gamertag: "Placeholder" } }, o);
   /* v4.93 (review of v4.89, P6): #/case opens a case where its reader can see it: the filer's own case in their inbox, a
      trade request in Team HQ's Trades for a seat of the club (the inbox lists only what a seat filed) */
@@ -179,7 +179,8 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
   p = await page("#/case?id=" + U, "office", null, { action_requests: [CASE_ROW({ profile_id: "6a1d0d6e-0000-4000-8000-0000000000ff", type: "trade_request", route: "manager" })] });
   await p.waitForFunction(() => location.hash !== "" && location.hash.indexOf("#/case") !== 0, null, { timeout: 8000 }).catch(() => null);
   r = await p.evaluate(() => location.hash);
-  A("v4.93: a seat's trade request notice opens Team HQ's Trades", r === "#/hq?tab=trades", r);
+  /* v5.00 (commissioner, 2026-12-02, ruling R7): trade requests are drawn on the Overview, outside the Trade Hub setting */
+  A("v5.00: a seat's trade request notice opens Team HQ's Overview, where the requests are", r === "#/hq?tab=overview", r);
   await done(p);
   /* v4.97 (review of v4.93, site-book-tests 1): on a cold load the first route runs before the stored session lands.
      page: false injects no session, so live.js builds it through the network, as on the real site; the case must survive */

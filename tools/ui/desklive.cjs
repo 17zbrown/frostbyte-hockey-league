@@ -44,7 +44,7 @@ const COLS = {
   application_messages: "id,app_type,application_id,sender_id,body,created_at,deleted_at,sender",
   suspension_requests: "id,profile_id,mode,games,ends_at,until_season,days,extends_id,reason,filed_by,case_id,status,created_at,member,filer",
   suspension_record: "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds",
-  profiles: "id,gamertag,display_name,avatar_url,role,banned,ban_reason,discord_id,discord_username,in_guild",
+  profiles: "id,gamertag,display_name,avatar_url,role,banned,banned_at,ban_reason,discord_id,discord_username,in_guild",   /* v5.00: banned_at (the Lift the ban caption) */
   committees: "key,name,sort,manager_profile_id,manager",
   trades: "id,season_id,from_team_id,to_team_id,from_profile_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at"
 };

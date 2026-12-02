@@ -10575,7 +10575,10 @@ CG.loadActionRequests = async function(){
     var ids = CG.lg._actionReqs.map(function(a){ return a.id; }).filter(Boolean);
     var msgs = {};
     if (ids.length){
-      var mq = await CG.sbAll("action_messages","*, profiles(gamertag,role)","created_at",true,
+      /* v5.00 (review of v4.93, column-revoke-blast 3): action_messages has two keys to profiles since v4.56 (author_id and
+         deleted_by), so the bare embed was ambiguous and PostgREST refused the whole read (PGRST201); the hint keeps the
+         response key "profiles" (tools/profiles-embeds-v500.test.cjs) */
+      var mq = await CG.sbAll("action_messages","*, profiles!action_messages_author_id_fkey(gamertag,role)","created_at",true,
         function(qb){ return qb.in("request_id", ids); });
       if (mq && mq.error) throw new Error("case messages: "+(mq.error.message||mq.error.code||"query failed"));
       (mq.data||[]).forEach(function(m){ (msgs[m.request_id]=msgs[m.request_id]||[]).push(m); });

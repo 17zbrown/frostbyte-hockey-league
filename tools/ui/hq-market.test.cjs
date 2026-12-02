@@ -80,7 +80,7 @@ function body(args, o, seats) {
 const COLS = { team_mgmt_policy: "team_id,policy,updated_at", team_mgmt_moves: "id,team_id,page,action,summary,requested_by,status,note,result,decided_at,created_at,requester",
   management_applications: "id,team_id,role,status,nominee_id,submitted_by,pitch,response,seat_block,created_at,decided_at,nominee", club_notices: "id,team_id,kind,title,body,created_at,posted_at",
   trades: "id,season_id,from_team_id,to_team_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at",
-  action_requests: "id,team_id,route,type,profile_id,status,subject,details,response,created_at,updated_at,filer", action_messages: "id,request_id,author_id,body,created_at,deleted_at,author" };
+  action_requests: "id,team_id,season_id,route,type,profile_id,status,subject,details,response,created_at,updated_at,filer" /* v5.00: season_id (R6) */, action_messages: "id,request_id,author_id,body,created_at,deleted_at,author" };
 const shaped = (t, rows) => rows.map((x) => { const o = {}; COLS[t].split(",").forEach((k) => { o[k] = k in x ? x[k] : null; }); return Object.assign(o, x); });
 /* a filter as the page sent it, in one readable string: "eq:team_id:<id>", "neq:status:pending", "in:request_id:a,b",
    "or:from_team_id.eq.<id>,to_team_id.eq.<id>" (the URL's own order) */
@@ -128,7 +128,7 @@ async function liveSuite(b, errors) {
     H = { ctx, seats, delay: o.delay || 0, reads: [], fail: Object.assign({}, o.fail), T: {
       team_mgmt_policy: o.policy ? [{ team_id: TIDS.DET, policy: o.policy, updated_at: "2026-11-20T12:00:00Z" }] : [],
       team_mgmt_moves: fill(o.moves), management_applications: fill(o.apps), club_notices: fill(o.notices),
-      action_requests: (o.reqs || []).map((x) => Object.assign({ team_id: TIDS.DET, route: "manager", type: "trade_request", created_at: new Date(Date.now() - 7200000).toISOString() }, x, x.profile_id === "@roster0" ? { profile_id: R0 } : {})),
+      action_requests: (o.reqs || []).map((x) => Object.assign({ team_id: TIDS.DET, route: "manager", type: "trade_request", season_id: SID /* v5.00 (R6) */, created_at: new Date(Date.now() - 7200000).toISOString() }, x, x.profile_id === "@roster0" ? { profile_id: R0 } : {})),
       action_messages: (o.msgs || []).map((x) => Object.assign({ created_at: new Date(Date.now() - 3600000).toISOString(), deleted_at: null }, x)),
       /* each listed offer a second older than the one before it, so "newest first" is the list's own order (two rows stamped
          by two Date.now() calls could tie or flip by a millisecond, and the answered list came back either way) */
@@ -414,7 +414,8 @@ async function liveSuite(b, errors) {
     await close(x);
 
     console.log("## live: players' trade requests (Rule 2.3): reply, resolve and deny with the decision statement, no reopen");
-    x = await open("owner", "#/hq?tab=trades", { draft: "complete",
+    /* v5.00 (commissioner, 2026-12-02, ruling R7): the requests are on the Overview, outside the Trade Hub setting */
+    x = await open("owner", "#/hq?tab=overview", { draft: "complete",
       reqs: [{ id: "rq-1", profile_id: "@roster0", filer: { gamertag: "A player" }, status: "open", details: "I would like more ice time somewhere." },
         { id: "rq-0", profile_id: "@roster0", filer: { gamertag: "A player" }, status: "denied", details: "An older request.", response: "Not this season." },
         { id: "rq-other", team_id: TIDS.BOS, profile_id: "someone", status: "open", details: "Another club's request." }],
@@ -424,7 +425,7 @@ async function liveSuite(b, errors) {
     await x.p.waitForFunction(() => !!document.querySelector('[data-w="treqs"] .hqx-req'), null, { timeout: 5000 }).catch(() => {});
     r = await x.p.evaluate(() => ({ t: S2.$('[data-w="treqs"]').textContent, acts: [...document.querySelectorAll('[data-w="treqs"] [data-act]')].map((b) => b.dataset.act + ":" + (b.dataset.v || "") + ":" + b.dataset.id) }));
     r.reads = H.reads.filter((q) => /^action_/.test(q.t)).map((q) => q.t + "|" + q.f.join(","));
-    A("the requests are the club's own (route manager, this club), with their replies read by request", r.reads.some((q) => /^action_requests\|eq:route:manager,eq:team_id:/.test(q)) && r.reads.some((q) => /^action_messages\|in:request_id:rq-1,rq-0$/.test(q)), r.reads);
+    A("the requests are the club's own (route manager, this club, this season: v5.00 R6), with their replies read by request", r.reads.some((q) => /^action_requests\|eq:route:manager,eq:team_id:[^,]+,eq:season_id:/.test(q)) && r.reads.some((q) => /^action_messages\|in:request_id:rq-1,rq-0$/.test(q)), r.reads);
     A("an open request offers Reply, Resolve and Deny; an answered one only its state and statement; no Reopen; no other club's request; a deleted reply hidden",
       r.acts.join() === "rq-reply::rq-1,rq:resolved:rq-1,rq:denied:rq-1" && /1 player has asked to be traded/.test(r.t) && /A player: Any update\?/.test(r.t) && /Decision: Not this season\./.test(r.t) && /Denied/.test(r.t) &&
       !/Reopen|Another club's request|A deleted line/.test(r.t), r);

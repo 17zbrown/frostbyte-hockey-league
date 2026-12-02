@@ -1076,7 +1076,7 @@
             if (!tm || !S2._hq || !S2._hq.setClub) { say("This trade request is with a club the season on screen does not list, so Team HQ cannot open it here."); return; }
             S2._hq.setClub(tm.code);
           }
-          to = "#/hq?tab=trades";
+          to = "#/hq?tab=overview";   /* v5.00 (ruling R7): trade requests are on the Overview, outside the Trade Hub setting */
         } else to = S2.has("staff") ? "#/desk?tab=cases&case=" + encodeURIComponent(row.id) : "#/you?tab=inbox&show=cases";
         location.replace(to);
       }, function (e) { if (here()) say(e && e.message ? e.message : "The case could not be read. Reload the page and try again."); });

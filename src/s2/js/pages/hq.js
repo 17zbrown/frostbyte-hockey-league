@@ -460,8 +460,10 @@
       rd(function (c) { return c.from("trades").select(TR_COLS).or(mine).eq("season_id", sid).eq("status", "proposed").order("created_at", { ascending: false }); }),
       rd(function (c) { return c.from("trades").select(TR_COLS).or(mine).eq("season_id", sid).neq("status", "proposed").order("updated_at", { ascending: false }).limit(10); }),
       /* the club's players' trade requests (Rule 2.3): route "manager", which RLS opens to the club's seats and the league
-         office only. shortcut: the newest forty, a club holds a handful; page them by key if one ever nears it */
-      rd(function (c) { return c.from("action_requests").select(RQ_COLS).eq("route", "manager").eq("team_id", tid).order("created_at", { ascending: false }).limit(40); })
+         office only. shortcut: the newest forty, a club holds a handful; page them by key if one ever nears it.
+         v5.00 (commissioner, 2026-12-02, ruling R6): the season on screen's only, as the offers above; a club's seats read
+         only the current season's (ar_read), so a later front office does not read what players wrote to an earlier one */
+      rd(function (c) { return c.from("action_requests").select(RQ_COLS).eq("route", "manager").eq("team_id", tid).eq("season_id", sid).order("created_at", { ascending: false }).limit(40); })
     ]).then(function (r) {
       /* the replies on those requests (action_messages, the player's and the front office's; staff-only notes never reach a seat) */
       var ids = (r[7] || []).map(function (a) { return a.id; });
@@ -1105,6 +1107,11 @@
     return '<div class="hqx-stack"><div data-w="next">' + nextInner(code) + "</div>" +
       '<div class="hqx-two"><div data-w="cap">' + capCard(code, true) + "</div>" + playoffSec(code) + "</div>" +
       '<section class="hqx-block" data-w="approvals">' + approvalsLive(code) + "</section>" +
+      /* v5.00 (commissioner, 2026-12-02, ruling R7): players' trade requests reach every seat whatever the Owner's Trade Hub
+         setting, so they are drawn here, outside the page settings (the Overview maps to none in TAB_PAGE), not in Trades,
+         where a hidden or Owner-approved Trade Hub kept a GM or AGM from the request they were told about (as the classic
+         site's Player requests page sat outside them too) */
+      '<section class="hqx-block" data-w="treqs">' + reqsLive(code) + "</section>" +
       '<section class="hqx-block" data-w="ovtrades">' + ovTradesInner(code) + "</section>" +
       '<section class="hqx-block" data-w="forfeits">' + forfeitInner(code) + "</section>" +
       '<div data-w="ready">' + readyInner(code) + "</div>" +
@@ -1425,8 +1432,8 @@
   /* the minutes since a moment, on the league's clock (js/inbox.js reads it too) */
   function minsAgo(at) { return Math.max(0, (Date.now() - Date.parse(at)) / 60000); }
   function paneTrades(code) {
+    /* v5.00 (R7): players' trade requests moved to the Overview, outside the Trade Hub setting */
     return '<div class="hqx-stack"><section class="hqx-block" data-w="troffers">' + offersLive(code) + "</section>" +
-      '<section class="hqx-block" data-w="treqs">' + reqsLive(code) + "</section>" +
       '<section class="hqx-block"><div data-w="tblockh">' + blockHead(code) + "</div>" +
         '<div class="hqx-tools"><div class="seg" id="hqxBlk" aria-label="Position">' + BLK.map(function (b) { return '<button data-v="' + b[0] + '" aria-pressed="' + (ST.blk === b[0]) + '">' + b[1] + "</button>"; }).join("") + "</div></div>" +
         '<div data-w="tblock">' + blockInner(code) + "</div></section></div>";
