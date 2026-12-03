@@ -14,7 +14,9 @@ const S2_ROOT = process.env.S2_ROOT || (() => { throw new Error("S2_ROOT unset: 
    The games, clubs, members and EA ids are made up; no member's name is written here.
    What is checked, for each action: the door and its exact arguments, that nothing shows as done before the league
    confirms it, that a refusal is shown in place with the input kept, that the page repaints in place, that a member sees
-   no control, and that no write ever reaches a league table (pickup lines never count toward league totals). */
+   no control, and that no write ever reaches a league table (pickup lines never count toward league totals). 
+   v5.09 (review of v5.03, THE REST): the pins follow v4.78's ruled name, Drop-in games (commissioner, Rule 4.7: new text
+   says Drop-In); they failed on main since v4.78 */
 const mock = require(process.env.S2_MOCK);
 const { chromium } = require(mock.PW);
 let fails = 0, n = 0;
@@ -129,7 +131,7 @@ function writes(H) {
 
   console.log("## the page registers; a visitor reads the games and gets no control; a refused read says so (" + process.env.S2_MODE + " mode)");
   o = await open("anon", "#/pickups");
-  A("#/pickups is a page of its own, titled Pickup games", await o.p.evaluate(() => !!S2.pages.pickups && /Pickup games/.test(document.getElementById("page").textContent)));
+  A("#/pickups is a page of its own, titled Pickup games", await o.p.evaluate(() => !!S2.pages.pickups && /Drop-in games/.test(document.getElementById("page").textContent)));
   A("a visitor reads the league's games", await until(o.p, () => document.querySelectorAll("#puList tbody tr").length === 2), await txt(o.p, "#puList"));
   A("a visitor gets no import, no delete and no editor", await o.p.evaluate(() => document.getElementById("puImp").hidden && !document.getElementById("puQ") && !document.querySelector('[data-pu="list-del"]')));
   A("nothing was posted to the import function", o.H.posts.length === 0);
@@ -140,7 +142,7 @@ function writes(H) {
   mock.respond(o.ctx, "table:pickup_stats", mock.fail("57014", "canceling statement due to statement timeout"));
   await o.p.reload();
   A("a refused list read says the league's words, with Try again", await until(o.p, () => /statement timeout/.test((document.getElementById("puList") || {}).textContent || "")) &&
-    /Couldn’t load the pickup games/.test(await txt(o.p, "#puList")) && !!(await o.p.$('#puList [data-pu="list-retry"]')), await txt(o.p, "#puList"));
+    /Couldn’t load the drop-in games/.test(await txt(o.p, "#puList")) && !!(await o.p.$('#puList [data-pu="list-retry"]')), await txt(o.p, "#puList"));
   await o.p.goto(S2_BASE + "#/pickups/" + GID);
   A("one game's page says the same, in place of the box score", await until(o.p, () => /Couldn’t load this game/.test((document.getElementById("puHead") || {}).textContent || "")), await txt(o.p, "#puHead"));
   mock.respond(o.ctx, "table:pickup_games", tables(o.H).pickup_games);
@@ -173,7 +175,7 @@ function writes(H) {
   const readsAt = o.H.reads.length;
   await o.p.evaluate(() => { location.hash = "#/pickup/abc"; });
   A("health crawl 9: a game address that is not an id is 'Pickup game not found' with the way to the list, and asks the league nothing",
-    await until(o.p, () => location.hash === "#/pickups/abc" && /Pickup game not found/.test((document.getElementById("puHead") || {}).textContent || "")) &&
+    await until(o.p, () => location.hash === "#/pickups/abc" && /Drop-in game not found/.test((document.getElementById("puHead") || {}).textContent || "")) &&
     !!(await o.p.$('#puHead a[href="#/pickups"]')) && !/invalid input|22P02|uuid/i.test(await txt(o.p, "#puHead")) && o.H.reads.slice(readsAt).filter((x) => /^pickup_(games|stats)\?/.test(x) && /abc/.test(x)).length === 0,
     { head: await txt(o.p, "#puHead"), reads: o.H.reads.slice(readsAt) });
   A("no request went past the recorded reads and this suite's routes", mock.unexpected(o.ctx).length === 0, mock.unexpected(o.ctx));
@@ -190,7 +192,7 @@ function writes(H) {
   /* e7's one line, placed by hand until profile.js carries it: the section after the player's body, before About */
   const place = (pid) => o.p.evaluate((id) => { const old = document.getElementById("puProf"); if (old) old.remove(); document.getElementById("pfBody").insertAdjacentHTML("afterend", S2.pickups.profileHtml(id)); }, pid);
   await place(PA);
-  A("the section is hidden while the league is asked, then fills in place", await until(o.p, () => { const x = document.getElementById("puProf"); return x && !x.hidden && /Pickup games/.test(x.textContent); }), await txt(o.p, "#puProf"));
+  A("the section is hidden while the league is asked, then fills in place", await until(o.p, () => { const x = document.getElementById("puProf"); return x && !x.hidden && /Drop-in games/.test(x.textContent); }), await txt(o.p, "#puProf"));
   A("the read is the member's pickup lines with their games", o.H.reads.some((x) => /^pickup_stats\?/.test(x) && x.indexOf("profile_id=eq." + PA) >= 0 && /pickup_games%28|pickup_games\(/.test(x)), o.H.reads);
   r = await txt(o.p, "#puProf");
   A("it says these are not league play and never count toward league totals", /Not league play/.test(r) && /never count toward league totals/.test(r) && /2 games/.test(r), r);
@@ -207,7 +209,7 @@ function writes(H) {
   const statsOk = tables(o.H).pickup_stats;
   mock.respond(o.ctx, "table:pickup_stats", (q) => (q.filters.some((f) => f[0] === "profile_id") ? Object.assign(mock.fail("57014", "upstream timed out"), { status: 500 }) : statsOk(q)));
   await place(PB);
-  A("a failed read is said in the section, with the league's words and Try again", await until(o.p, () => /Couldn’t load pickup stats/.test((document.getElementById("puProf") || {}).textContent || "")) &&
+  A("a failed read is said in the section, with the league's words and Try again", await until(o.p, () => /Couldn’t load drop-in stats/.test((document.getElementById("puProf") || {}).textContent || "")) &&
     /upstream timed out/.test(await txt(o.p, "#puProf")) && !!(await o.p.$('#puProf [data-pu="prof-retry"]')), await txt(o.p, "#puProf"));
   mock.respond(o.ctx, "table:pickup_stats", statsOk);
   await o.p.click('#puProf [data-pu="prof-retry"]');
@@ -280,7 +282,7 @@ function writes(H) {
   await o.p.click('#puImpBar [data-pu="import"]');
   A("Imported, only after the league reads the game back", await until(o.p, () => !!document.getElementById("puImpRes")) && o.H.reads.some((x) => x.indexOf("pickup_games?") === 0 && x.indexOf("id=eq." + NEW) >= 0), o.H.reads.slice(-3));
   r = await txt(o.p, "#puImpRes");
-  A("the result is the classic's: sittings merged, who matched, the unmatched first", /2 sittings merged into one pickup game\. 2 of 3 players matched to CGHL profiles, 1 unmatched/.test(r) &&
+  A("the result is the classic's: sittings merged, who matched, the unmatched first", /2 sittings merged into one drop-in game\. 2 of 3 players matched to CGHL profiles, 1 unmatched/.test(r) &&
     (await o.p.$eval("#puImpRes li", (li) => li.textContent)).indexOf("EA Zulu") === 0, r);
   A("the result opens the new game", (await o.p.$eval('#puImpRes a', (a) => a.getAttribute("href"))) === "#/pickups/" + NEW);
   A("the list below is read again and holds the new game, in place", await until(o.p, () => document.querySelectorAll("#puList tbody tr").length === 3) && /Northside Blades 4, Harbor Wolves 3/.test(await txt(o.p, "#puList tbody tr:first-child")), await txt(o.p, "#puList"));
@@ -401,7 +403,7 @@ function writes(H) {
   await o.p.click('#puMeta [data-pu="game-del"]'); await sheetOk(o.p);
   await until(o.p, () => location.hash === "#/pickups" && /was deleted/.test((document.getElementById("puListRes") || {}).textContent || ""));
   await o.p.goBack();
-  A("qa (nits 17): Back after the delete never redraws the deleted game: the page reads it again and finds none", await until(o.p, () => /Pickup game not found/.test((document.getElementById("puHead") || {}).textContent || "")) && !(await o.p.$("#puMeta")), await txt(o.p, "#puRoot"));
+  A("qa (nits 17): Back after the delete never redraws the deleted game: the page reads it again and finds none", await until(o.p, () => /Drop-in game not found/.test((document.getElementById("puHead") || {}).textContent || "")) && !(await o.p.$("#puMeta")), await txt(o.p, "#puRoot"));
   await o.ctx.close();
   o = await open("member", "#/pickups/" + GID);
   mock.respond(o.ctx, "rpc:is_stats_staff", Object.assign(mock.fail("57014", "upstream timed out"), { status: 503 }));

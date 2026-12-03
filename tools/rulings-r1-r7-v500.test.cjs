@@ -71,7 +71,8 @@ A("R2: the desk offers an expulsion appeal's decision to a commissioner only, an
 A("R2: Lift the ban says whether a new vote or a commissioner decides, by the ban's date",
   desk.includes('var votedBan = !!R0.bannedAt && Date.parse(R0.bannedAt) >= Date.parse("2026-11-30T05:00:00Z");') && desk.includes("This ban predates the vote (November 30, 2026), so a commissioner decides its appeal (Rule 7.6)."));
 A("R4: Lift on a departure suspension waits for a granted appeal, for anyone but a commissioner",
-  desk.includes('var granted = r.grounds !== "departure" || (R0.appeals || []).some(function (q) { return q.suspension_id === r.id && q.status === "resolved"; });')
+  /* v5.09 (review of v5.03, rulings-v500 3): the grant is read through a reopen (last_decision), not the status a reply reopens */
+  desk.includes('var granted = r.grounds !== "departure" || (R0.appeals || []).some(function (q) { return q.suspension_id === r.id && (q.status === "resolved" || q.last_decision === "resolved"); });')
   && desk.includes(") && (cm || granted) ? '<button") && desk.includes('.eq("type", "appeal").not("suspension_id", "is", null)'));
 A("R6: Team HQ reads the season's requests only", hq.includes('.eq("route", "manager").eq("team_id", tid).eq("season_id", sid)'));
 const ov = hq.slice(hq.indexOf("function paneOverview(code)"), hq.indexOf("function nextInner(code)"));

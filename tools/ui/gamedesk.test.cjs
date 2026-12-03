@@ -10,7 +10,9 @@ const S2_ROOT = process.env.S2_ROOT || (() => { throw new Error("S2_ROOT unset: 
    browser context. The league on screen is the recorded Season 1 (Season 2 has no game played yet), with one fixture
    moved to next week so a game is still open; no member's name is written here.
    What is checked, for each action: the door and its exact arguments, that nothing shows as done before the league
-   confirms it, that a refusal is shown in place with the staffer's input kept, and that the page repaints in place. */
+   confirms it, that a refusal is shown in place with the staffer's input kept, and that the page repaints in place. 
+   v5.09 (review of v5.03, THE REST): the pins follow v4.78's ruled names, the #games channel and Drop-in games (they failed
+   on main since v4.78) */
 const mock = require(process.env.S2_MOCK);
 const { chromium } = require(mock.PW);
 let fails = 0;
@@ -130,7 +132,7 @@ const DESK = {
   const pv = H.posts.filter((x) => x.body && x.body.leagueMerge);
   A("the preview went first, nothing else", pv.length === 1 && pv[0].body.leagueMerge.preview === true && JSON.stringify(pv[0].body.leagueMerge.matchIds) === '["s1","s2"]' && pv[0].body.leagueMerge.restart === false && pv[0].body.leagueMerge.gameId === F.id, pv.map((x) => x.body));
   r = await txt(p, ".sheet");
-  A("the confirm says what it will file and what posts", /files as final/.test(r) && /a Corrected line posts in #game-scores/.test(r) && /Merge 2 sittings into/.test(r), r);
+  A("the confirm says what it will file and what posts", /files as final/.test(r) && /a Corrected line posts in #games/.test(r) && /Merge 2 sittings into/.test(r), r);
   A("nothing is shown as merged before the confirm", !(await p.$("#gdSitRes")));
   await sheetOk(p);
   A("the merge is sent once, without the preview flag", await until(p, () => !!document.getElementById("gdSitRes")) && merges === 1 && !H.posts.filter((x) => x.body && x.body.leagueMerge)[1].body.leagueMerge.preview);
@@ -232,7 +234,7 @@ const DESK = {
   back = { status: "final", home_score: F.hs + up, away_score: F.as, went_ot: false };
   await p.click('#dkRes [data-act="res-save"]');
   await p.waitForSelector(".sheet"); r = await txt(p, ".sheet");
-  A("the confirm shows now and after, and that a Corrected line posts", /Now: /.test(r) && /After: /.test(r) && /A Corrected line posts in #game-scores/.test(r), r);
+  A("the confirm shows now and after, and that a Corrected line posts", /Now: /.test(r) && /After: /.test(r) && /A Corrected line posts in #games/.test(r), r);
   await sheetOk(p);
   A("the door gets the classic arguments", await until(p, () => !!document.getElementById("gdFixRes")) &&
     JSON.stringify(H.writes[0].args) === JSON.stringify({ p_game: F.id, p_home: F.hs + up, p_away: F.as, p_final: true, p_ot: false }), H.writes);
@@ -336,7 +338,7 @@ const DESK = {
   await done(p);
   p = await page("#/desk/game/" + F.id, { ans: { read: baseRead(), write: {}, ingest: (body) => body.leagueSessions ? { sessions: [sit({ matchId: "pk1", kind: "not-league", canMerge: false, canPickup: false, pickupGameId: "00000000-0000-4000-8000-0000000000a1", minutes: 60, length: "full", endedAt: end(65), source: "archive",
     clubs: [{ eaId: EA[F.home], team: F.home, score: 2, via: "linked" }, { eaId: "777", team: null, name: "Outside Club B", score: 1 }] })], ea: { ok: true } } : { error: "x" } } });
-  A("a sitting imported as a pickup game says so and links to that game", await until(p, () => !!document.querySelector('#dkSit a[href="#/pickups/00000000-0000-4000-8000-0000000000a1"]'), null, 8000) && /Imported as a pickup game/.test(await txt(p, "#dkSit")), await txt(p, "#dkSit"));
+  A("a sitting imported as a pickup game says so and links to that game", await until(p, () => !!document.querySelector('#dkSit a[href="#/pickups/00000000-0000-4000-8000-0000000000a1"]'), null, 8000) && /Imported as a drop-in game/.test(await txt(p, "#dkSit")), await txt(p, "#dkSit"));
   await done(p);
 
   /* QA round 2 (A10): the Game desk reads through S2.rd (js/live.js), the one read door, and keeps no copy of it */

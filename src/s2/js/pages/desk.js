@@ -473,7 +473,9 @@
   /* every case act is a write (the live layer's lvCaseAct): claim, assign, mark in review, resolve and deny */
   function caseAct(act, kb, arg) { lvCaseAct(act, kb, arg); }
   /* the officials a case can go to: the league's staff list (s2_desk) */
-  function assignees(c) { return LV.staff.map(function (s) { return { key: s.id, name: s.gamertag || "Staff member", sub: s.role === "commissioner" ? "Commissioner" : "Staff", on: c.claimantId === s.id }; }); }
+  /* v5.09 (review of v5.03, v503-rule71-desk-notices 9; Rule 7.1): the case's filer and the member it names are not offered,
+     unless a commissioner, as assign_case refuses them */
+  function assignees(c) { return LV.staff.filter(function (s) { return s.role === "commissioner" || !c.raw || (s.id !== c.raw.profile_id && s.id !== c.raw.target_profile_id); }).map(function (s) { return { key: s.id, name: s.gamertag || "Staff member", sub: s.role === "commissioner" ? "Commissioner" : "Staff", on: c.claimantId === s.id }; }); }
   function assignMenu(btn, kb) {
     var c = caseById(st.caseId); if (!c) return;
     var L = assignees(c);
@@ -1330,7 +1332,7 @@
       rd(function (c) { return c.from("profiles").select("id,banned").eq("id", pid).maybeSingle(); }),
       /* v5.00 (ruling R4): the member's appeals of their suspensions; a departure suspension is lifted by a non-commissioner
          only once its appeal is granted (lift_suspension) */
-      rd(function (c) { return c.from("action_requests").select("id,suspension_id,status").eq("profile_id", pid).eq("type", "appeal").not("suspension_id", "is", null); })]).then(function (r) {
+      rd(function (c) { return c.from("action_requests").select("id,suspension_id,status" + ",last_decision").eq("profile_id", pid).eq("type", "appeal").not("suspension_id", "is", null); })]).then(function (r) {
       var banned = !!(r[1] && r[1].banned), appeals = r[2] || [];
       /* v4.91 (review of v4.89, P1): profiles.ban_reason is no longer readable through the API; staff and commissioners
          read a ban's grounds through public.ban_grounds, only for a banned member */
@@ -1600,7 +1602,7 @@
          once the member's appeal of it is granted (Rules 7.2 and 7.6) */
       /* v5.03 (review of v4.93, lift-served-rule71 5): nor Lift on a sanction decided by vote (only a new vote lifts it), nor
          Extend past a committee manager's limit (votedRow, atCeiling) */
-      var granted = r.grounds !== "departure" || (R0.appeals || []).some(function (q) { return q.suspension_id === r.id && q.status === "resolved"; });
+      var granted = r.grounds !== "departure" || (R0.appeals || []).some(function (q) { return q.suspension_id === r.id && (q.status === "resolved" || q.last_decision === "resolved"); });   /* v5.09 (rulings-v500 3): the grant, through a reopen */
       var lift = live0 && (cm || (p.id !== myId() && (!office || mine(r)))) && (canSusp || (r.mode === "warning" && LV.flip && r.created_by === myId())) && (cm || !votedRow(r)) && (cm || granted) ? '<button type="button" class="btn sm secondary" data-lv-tool="lift" data-id="' + esc(r.id) + '">' + (r.mode === "warning" ? "Withdraw" : "Lift") + "</button>" : "";
       /* a committee manager has both: Extend inside their limits, Request an extension past them */
       var ext = r.mode !== "warning" && r.running && r.mode !== "seasons" && r.status === "active" ? (canSusp && (cm || (p.id !== myId() && !office)) && (cm || !atCeiling(r)) ? '<button type="button" class="btn sm secondary" data-lv-tool="extend" data-id="' + esc(r.id) + '">Extend</button>' : "") +
