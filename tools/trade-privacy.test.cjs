@@ -92,8 +92,9 @@ console.log("\n— the published rule says it");
     /it is posted to the official transaction log automatically/.test(r23[0]));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("a reversal is still communicated to both clubs", /The reversal is posted to the transaction log and is communicated to both clubs with the reasons of the official who reversed the trade\./.test(r23[2]));
-  A("the player's own trade request is still front-office only",
-    /and to nobody else/.test(r23[3]));
+  /* v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners can read and answer every trade request (Rule 2.6); league staff never see one */
+  A("the player's own trade request goes to the front office, readable by the commissioners and never by league staff",
+    /The commissioners may also read and answer any request \(Rule 2\.6\); league staff do not receive it and do not rule on it\./.test(r23[3]));
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.35"));
 }
 

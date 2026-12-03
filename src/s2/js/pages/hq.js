@@ -915,17 +915,18 @@
 
   /* ---- players' trade requests (Rule 2.3): the classic club view (CG.hubClubRequests and CG.actionCard's club mode, v3.76
      and v4.32). A request comes to the club's Owner, GM and AGM and to nobody else; the league office neither receives
-     nor rules on it. A seat replies (action_messages.insert, never a staff-only note) or answers it for good, Resolve or
+     nor rules on it. v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners can read and answer every request (Rules 2.3 and 2.6); league staff
+     never see one. A seat replies (action_messages.insert, never a staff-only note) or answers it for good, Resolve or
      Deny, with the final decision statement the player reads on the request (action_requests.update status and response
      together: guard_decision_statement refuses one without the other; Rule 1.4). The live site has no door to reopen an
      answered request, so none is offered; a player's own reply is how it opens again ---- */
   var RQ_STATE = { resolved: ["win", "Resolved"], denied: ["", "Denied"] };
   function rqOpen(a) { return a.status !== "resolved" && a.status !== "denied"; }
   function reqsLive(code) {
-    var k = "Trade requests · private", wait = offWait(code); if (wait) return head({ k: k, h: "Trade requests" }) + wait;
+    var k = "Trade requests", wait = offWait(code);   /* v5.08 (ruling R11): not private from the commissioners */ if (wait) return head({ k: k, h: "Trade requests" }) + wait;
     var all = OFF.reqs, open = all.filter(rqOpen).length, me_ = S2.session && S2.session.profileId;
     return head({ k: k, h: open ? plural(open, "player") + (open === 1 ? " has" : " have") + " asked to be traded" : "No open trade requests",
-        p: "A player's request comes to the Owner, GM and AGM and to nobody else. The league office neither receives it nor rules on it, and the club is under no obligation to act on it. Resolving or denying one takes a final decision statement, which the player reads on the request (Rules 1.4 and 2.3)." }) +
+        p: "A player's request comes to the Owner, GM and AGM. The commissioners can also read and answer it; league staff never see it. The club is under no obligation to act on it. Resolving or denying one takes a final decision statement, which the player reads on the request (Rules 1.4 and 2.3)." }) +
       (all.length ? '<div class="list hqx-list">' + all.map(function (a) {
         var st = RQ_STATE[a.status] || ["", a.status], msgs = (OFF.msgs[a.id] || []).filter(function (m) { return !m.deleted_at; });
         return '<div class="row hqx-ap hqx-req" data-rq="' + esc(a.id) + '"><span class="grow"><span class="title">' + esc(tagOf(a.profile_id, a.filer)) + '</span><span class="sub">' + esc(a.details || a.subject || "") + "</span>" +
@@ -944,7 +945,7 @@
     var a = OFF.reqs.filter(function (x) { return x.id === id; })[0]; if (!a) return S2.toast("That request is no longer on file.", "err");
     var who = tagOf(a.profile_id, a.filer), reply = v === "reply";
     var sh = sheet({ title: reply ? "Reply to " + who : (v === "resolved" ? "Resolve " : "Deny ") + who + "'s request", back: ['[data-act="' + (reply ? "rq-reply" : "rq") + '"][data-id="' + id + '"]' + (reply ? "" : '[data-v="' + v + '"]')],
-      html: '<div class="hqx-rev"><p class="t-sub">' + (reply ? "The exchange stays private to " + esc(who) + " and your front office (Rule 2.3)." : "Your final decision statement: " + esc(who) + " reads it on the request and in the notice that tells them. It closes the request (Rules 1.4 and 2.3).") + "</p>" +
+      html: '<div class="hqx-rev"><p class="t-sub">' + (reply ? "The exchange is between " + esc(who) + ", your front office and the commissioners; league staff never see it (Rule 2.3)." : "Your final decision statement: " + esc(who) + " reads it on the request and in the notice that tells them. It closes the request (Rules 1.4 and 2.3).") + "</p>" +
         '<div class="field"><label for="hqxRq">' + (reply ? "Your reply" : "Decision statement") + '</label><textarea class="input" id="hqxRq" rows="4" maxlength="2000" data-autofocus></textarea></div><p class="hqx-err" role="alert"></p>' +
         '<div class="hqx-actions"><button type="button" class="btn' + (v === "denied" ? " danger" : "") + '" data-x="go">' + (reply ? "Send reply" : v === "resolved" ? "Resolve" : "Deny") + '</button><button type="button" class="btn secondary" data-x="keep">Cancel</button></div></div>' });
     pinFoot(sh);

@@ -63,7 +63,8 @@ console.log("\n4. The site and the test mock");
 const flows = R("src/s2/js/flows.js"), live = R("src/s2/js/live.js"), desk = R("src/s2/js/pages/desk.js"), mockjs = R("tools/ui/mock/index.cjs");
 A("the forms: no trade request card for a seat, no club sent, a true confirmation, Rule 7.2's words, a decision already appealed left out, Which one? shows",
   flows.includes('(c[0] !== "trade_request" || !(S2.session && S2.session.seat))') && !/row\.team_id = S2\.session\.teamId/.test(flows)
-  && flows.includes("The commissioners can read every request, and act on one only where the club has no front office (Rule 2.3).")
+  /* v5.08 (ruling R11): the commissioners may read and answer any request (Rule 2.6), not only where a club has no front office */
+  && flows.includes("The commissioners can also read and answer it; league staff never see it (Rule 2.3).")
   && !/"Permanent ban"|"Season ban"/.test(flows.replace(/\/\*[\s\S]*?\*\//g, "")) && flows.includes("!appealed(x)")
   && flows.includes('show: is("type", "appeal"), refresh: true },'));
 A("the ban screen shows the appeal filed or its decision, and a failed read with Try again",

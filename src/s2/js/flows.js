@@ -227,7 +227,8 @@
     /* v4.93 (review of v4.89, P10): discipline may be appealed at any time; a decision on a game has 48 hours (Rule 7.6),
        so this card no longer promises "any time" for a penalty */
     ["appeal", "Suspension or ban appeal", "Appeal a suspension, a ban or a formal warning at any time (Rule 7.6)."],
-    ["trade_request", "Trade request", "Ask your club's front office to trade you. Private to them (Rule 2.3)."],
+    /* v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners can read and answer every trade request (Rules 2.3 and 2.6); league staff never see one */
+    ["trade_request", "Trade request", "Ask your club's front office to trade you. The commissioners can read it too; league staff never see it (Rule 2.3)."],
     ["position_change", "Position change", "Ask to change your registered position. Open until the trade deadline (Rule 2.9)."],
     /* v5.07 (commissioner, 2026-12-03, "Yes, send all", ruling R10): the EA ID is fixed once a member has signed up; a change
        is this request, decided by the league office like a position change (decide_ea_id_change) */
@@ -539,7 +540,8 @@
         return { t: front ? "Sent to your club's front office" : "Filed. The league office has it",
           /* v5.03 (review of v4.93, trade-requests 5): what is true: the commissioners can read every request (ar_read), and
              act only where the club has no front office */
-          lines: front ? ["Your club's Owner, GM and AGM receive a trade request, and they are notified on the site and on Discord. The commissioners can read every request, and act on one only where the club has no front office (Rule 2.3)."] :
+          /* v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners may read and answer any request (Rule 2.6), not only where the club has no front office */
+          lines: front ? ["Your club's Owner, GM and AGM receive a trade request, and they are notified on the site and on Discord. The commissioners can also read and answer it; league staff never see it (Rule 2.3)."] :
             ["Commissioners are notified at once. You can follow the case and reply to the official in your Inbox."], go: ["#/you?tab=inbox", "Open your Inbox"] };
       }
     },

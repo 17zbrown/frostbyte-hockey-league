@@ -71,14 +71,15 @@ console.log("\n— the published rule");
   const body = r23.paragraphs.join(" ");
   A("Rule 2.3 covers a player asking to be traded", /A player may ask to be traded/.test(body));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...naming all three seats and nobody else",
-    /front office \(the Owner, General Manager and Assistant General Manager\) and to nobody else\./.test(body));
-  A("...and saying the league office neither receives it nor rules on it",
-    /The league office neither receives it nor rules on it\./.test(body));
+  /* v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners can read and answer every trade request (Rule 2.6); league staff never see one */
+  A("...naming all three seats",
+    /front office \(the Owner, General Manager and Assistant General Manager\)\. The commissioners may also read and answer any request/.test(body));
+  A("...and saying league staff neither receive it nor rule on it",
+    /league staff do not receive it and do not rule on it\./.test(body));
   A("...that a club need not act and a player need not explain",
     /under no obligation to act on a request/.test(body) && /under no obligation to explain one/.test(body));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...the no-front-office case", /Where a club has no front office, the league office is notified, and the league office appoints or acts as the front office would\./.test(body));
+  A("...the no-front-office case", /Where a club has no front office, the commissioners are notified, and a commissioner appoints or acts as the front office would\./.test(body));   /* v5.08 (R11) */
   A("...and that a request is not a trade", /A request is not a trade/.test(body));
   A("the changelog records it", obj.rulebook.changelog.some((e) => e.version === "3.23"));
 }
