@@ -352,6 +352,13 @@ export const handler = async (event) => {
   const token = String(h.authorization || h.Authorization || "").replace(/^Bearer\s+/i, "");
   const uid = await authUser(token);
   if (!uid) return reply({ error: "Sign in to import a game." }, 401);
+  /* v5.06 (review of v5.03, critic 0): an expelled member keeps a session (the ban screen) but imports nothing (Rule 7.2); this
+     endpoint writes with the service role, so it reads the ban itself. A failed read refuses, never lets through */
+  let who;
+  try { who = (await sbGet(`profiles?id=eq.${uid}&select=banned&limit=1`))[0]; }
+  catch (e) { console.error("pickup-import: the member's profile could not be read:", e && e.message); return reply({ error: "The league could not check your account. Try again." }, 503); }
+  if (!who) return reply({ error: "Your league profile was not found. Sign in again." }, 403);
+  if (who.banned) return reply({ error: "Your access to the league has been revoked, so you cannot import a game (Rule 7.2)." }, 403);
 
   let body; try { body = JSON.parse(event.body || "{}"); } catch (e) { return reply({ error: "bad json" }, 400); }
   const action = body.action;

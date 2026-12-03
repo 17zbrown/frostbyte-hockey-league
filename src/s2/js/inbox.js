@@ -39,7 +39,9 @@
   function seen() { return S2.store.get("inbox.seen", {}) || {}; }
   /* when someone other than the member last answered a case: a message in its thread, or the decision on it */
   function answeredAt(c) {
-    var t = 0; (c.thread || []).forEach(function (m) { if (m.author_id !== uid()) t = Math.max(t, Date.parse(m.created_at)); });
+    /* v5.06 (review of v5.03, site-book-tests 1): a club filing another seat made is the club's: its filer's messages are not
+       answers to this reader */
+    var t = 0; (c.thread || []).forEach(function (m) { if (m.author_id !== uid() && m.author_id !== c.profile_id) t = Math.max(t, Date.parse(m.created_at)); });
     if (c.response && (c.status === "resolved" || c.status === "denied")) t = Math.max(t, Date.parse(c.updated_at || c.created_at));
     return t;
   }
@@ -122,7 +124,9 @@
   }
   /* a case's or a conversation's thread, oldest first, and the box that answers it */
   function threadHtml(i) {
-    var me = uid(), rows = i.kind === "cases" ? [{ author_id: me, body: i.rec.details || "", created_at: i.rec.created_at }].concat(i.rec.thread || []) : i.rec;
+    /* v5.06 (review of v5.03, messages-v501 4 and site-book-tests 1): a case's first message is its filer's, which on a club
+       filing another seat made is not this reader's own (it was drawn as "You") */
+    var me = uid(), rows = i.kind === "cases" ? [{ author_id: i.rec.profile_id || me, body: i.rec.details || "", created_at: i.rec.created_at }].concat(i.rec.thread || []) : i.rec;
     /* the kit's grouped list (ui.css .list and .row): who and when above each message, the message in the reading size */
     /* v5.01 (R8): the member's own message carries the menu (edit and delete while the case is open and the message came
        after its last decision; a direct message any time), and an edited one says so */
@@ -133,6 +137,14 @@
     var out = rows.filter(function (m) { return m.body; }).map(function (m) { return line(m.author_id === me || m.sender_id === me ? "You" : S2.notifs.name(m.author_id || m.sender_id), m.created_at, m.body, m); });
     if (i.kind === "cases" && i.rec.response) out.push(line("The decision", i.rec.updated_at || i.rec.created_at, i.rec.response));
     return '<div class="list" role="list" aria-label="The conversation">' + out.join("") + "</div>";
+  }
+  /* v5.06 (commissioner, 2026-12-03, "Yes, send all"; Rule 2.3): the player who filed a trade request may withdraw it while
+     it is open (withdraw_trade_request). A request left open no longer blocks every later one, and this is the way to close
+     one the player no longer wants */
+  function withdrawHtml(i) {
+    var r = i.kind === "cases" && i.rec;
+    if (!r || r.type !== "trade_request" || r.profile_id !== uid() || r.status === "resolved" || r.status === "denied") return "";
+    return '<div class="hqx-actions" style="margin-top:12px"><button type="button" class="btn secondary" data-inbox-withdraw="' + esc(i.id) + '">Withdraw this request</button></div>';
   }
   function replyHtml(i) {
     return '<form class="field" data-inbox-reply="' + esc(i.id) + '" style="margin-top:16px"><label for="ibReply">' + "Reply to " + (i.kind === "cases" ? (i.rec.route === "manager" ? "your front office" : "the league office") : esc(i.from)) + "</label>" +
@@ -154,7 +166,7 @@
      never a staff-only note; direct_messages.insert), then the thread is read again and repainted in the open sheet */
   function openThread(p, i) {
     var sh = closeOnLinks(sheet({ title: i.kind === "cases" ? i.title : i.from, html: '<div class="hqx-sheet-msg">' + (i.kind === "cases" ? '<p class="t-foot">' + esc(i.from) + (i.status ? " · " + esc(i.status) : "") + "</p>" : "") +
-      '<div data-inbox-thread>' + threadHtml(i) + "</div>" + replyHtml(i) + "</div>" }));
+      '<div data-inbox-thread>' + threadHtml(i) + "</div>" + withdrawHtml(i) + replyHtml(i) + "</div>" }));
     if (i.kind === "messages" && !i.read && S2.write) S2.write("mark_dm_read", { p_other: i.other }).then(function () { return S2.notifs.mine(true); })
       .catch(function (e) { console.error("inbox: the conversation could not be marked read:", e && e.message); });
     return sh;
@@ -181,6 +193,31 @@
       if (now && host) host.innerHTML = threadHtml(now);
       S2.toast(i.kind === "cases" ? "Reply sent" : "Message sent", "ok");
     }, function (er) { btn.disabled = false; err.textContent = S2.forms ? S2.forms.said(er) : er && er.message || "Not sent. Try again."; err.hidden = false; });
+  });
+  /* v5.06: Withdraw this request, through the one confirm sheet; the request closes with a statement saying it was withdrawn,
+     the front office is told, and the open thread repaints in place */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-inbox-withdraw]"); if (!b) return;
+    var id = b.getAttribute("data-inbox-withdraw"), i = inbox(me()).filter(function (x) { return x.id === id; })[0]; if (!i) return;
+    var busy = false;
+    S2.confirm({ title: "Withdraw your trade request?", ok: "Withdraw it", cancel: "Keep it", danger: true,
+      why: ["Your front office is told, and the request closes with a statement saying you withdrew it. You may file another while trade requests are open (Rule 2.3)."],
+      html: '<p class="fl-err" role="alert" data-wd-err hidden></p>',
+      onOk: function (sh) {
+        var ok = S2.$('[data-cf="ok"]', sh.el), err = S2.$("[data-wd-err]", sh.el);
+        if (busy) return false;
+        busy = true; ok.disabled = true; err.hidden = true;
+        S2.write("withdraw_trade_request", { p_request: i.rec.id }).then(function () { return S2.notifs.mine(true); }).then(function () {
+          busy = false; sh.close();
+          var now = inbox(me()).filter(function (x) { return x.id === id; })[0], host = b.closest(".hqx-sheet-msg");
+          if (now && host) { var th = S2.$("[data-inbox-thread]", host); if (th) th.innerHTML = threadHtml(now); var w = b.parentNode; if (w && w.parentNode) w.parentNode.removeChild(w); }
+          S2.toast("Trade request withdrawn", "ok");
+        }, function (er) {
+          busy = false; ok.disabled = false;
+          err.textContent = S2.forms ? S2.forms.said(er) : er && er.message || "Not withdrawn. Try again."; err.hidden = false;
+        });
+        return false;
+      } });
   });
   /* a case or a message just filed shows here at once */
   document.addEventListener("s2:filed", function (e) { var f = e.detail && e.detail.flow; if ((f === "case" || f === "message") && S2.notifs && S2.notifs.mine) S2.notifs.mine(true); });

@@ -1416,9 +1416,11 @@ async function isCommissioner(jwt) {
     if (!r.ok) return false;
     const u = await r.json();
     if (!u || !u.id) return false;
-    const prof = await sbGet(`profiles?id=eq.${u.id}&select=role&limit=1`);
-    return !!(prof[0] && prof[0].role === "commissioner");
-  } catch { return false; }
+    /* v5.06 (review of v5.03, critic 0): an expelled commissioner holds no commissioner power (Rule 7.2); the role alone let a
+       banned one replay an archived payload, a service-role write */
+    const prof = await sbGet(`profiles?id=eq.${u.id}&select=role,banned&limit=1`);
+    return !!(prof[0] && prof[0].role === "commissioner" && !prof[0].banned);
+  } catch (e) { console.error("ingest-stats: the commissioner check failed, so the replay is refused:", e && e.message); return false; }
 }
 
 /* Statistics staff (or a commissioner): the same set the Stats Manager page is gated to. v463: one definition, staffActor

@@ -95,6 +95,7 @@ console.log("\n— the handler: merged import persists, and segments can't re-en
     const u = String(url), m = opts.method || "GET";
     const J = (b, c) => new Response(JSON.stringify(b), { status: c || 200, headers: { "content-type": "application/json" } });
     if (u.includes("/auth/v1/user")) return J({ id: "uid1" });
+    if (u.includes("/rest/v1/profiles?id=eq.uid1&select=banned")) return J([{ banned: !!globalThis.__BANNED }]);   /* v5.06: the import reads the ban (Rule 7.2) */
     if (u.includes("proclubs.ea.com")) throw new Error("Netlify must never call EA itself (v4.34): " + u);
     if (u.includes("/rest/v1/ea_lookups")) return LOOKUPS.handle(u, opts);
     if (u.includes("/rest/v1/pickup_games") && m === "GET") { dupHit = u.includes("ea_match_ids.ov"); return J([]); }
@@ -129,6 +130,7 @@ console.log("\n— the handler: merged import persists, and segments can't re-en
       const u = String(url), m = opts.method || "GET";
       const J = (b, c) => new Response(JSON.stringify(b), { status: c || 200, headers: { "content-type": "application/json" } });
       if (u.includes("/auth/v1/user")) return J({ id: "uid1" });
+    if (u.includes("/rest/v1/profiles?id=eq.uid1&select=banned")) return J([{ banned: !!globalThis.__BANNED }]);   /* v5.06: the import reads the ban (Rule 7.2) */
       if (u.includes("/rest/v1/pickup_games") && m === "GET") return J([{ id: "existing" }]);   // a segment already lives in a merged game
       return J([]);
     };
@@ -152,6 +154,7 @@ console.log("\n# v4.36: a league sitting is never a pickup game");
     const u = String(url), m = opts.method || "GET";
     const J = (b, c) => new Response(JSON.stringify(b), { status: c || 200, headers: { "content-type": "application/json" } });
     if (u.includes("/auth/v1/user")) return J({ id: "uid1" });
+    if (u.includes("/rest/v1/profiles?id=eq.uid1&select=banned")) return J([{ banned: !!globalThis.__BANNED }]);   /* v5.06: the import reads the ban (Rule 7.2) */
     if (u.includes("proclubs.ea.com")) throw new Error("Netlify must never call EA itself (v4.34): " + u);
     if (u.includes("/rest/v1/ea_lookups")) return LOOKUPS.handle(u, opts);
     if (u.includes("/rest/v1/games?ea_match_id=in.") && m === "GET") return J(FILED);
@@ -183,6 +186,17 @@ console.log("\n# v4.36: a league sitting is never a pickup game");
     A(`${label} imports`, o.ok === true && writes.games.length === 1, JSON.stringify(o).slice(0, 160));
     A("...and the reply names both clubs", o.clubA === "Alpha" && o.clubB === "Bravo", JSON.stringify({ a: o.clubA, b: o.clubB }));
   }
+}
+
+/* v5.06 (review of v5.03, critic 0): an expelled member keeps a session but imports nothing (Rule 7.2); this endpoint writes
+   with the service role, so it reads the ban itself */
+console.log("\n# v5.06: an expelled member's import is refused");
+{
+  globalThis.__BANNED = true;
+  const r = await handler({ httpMethod: "POST", headers: { authorization: "Bearer tok" }, body: JSON.stringify({ action: "import", clubId: "111", matchIds: ["m1"] }) });
+  globalThis.__BANNED = false;
+  const o = JSON.parse(r.body || "{}");
+  A("an expelled member's import is refused (403), in the rule's words", r.statusCode === 403 && /Rule 7\.2/.test(o.error || ""), r.statusCode + " " + JSON.stringify(o));
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

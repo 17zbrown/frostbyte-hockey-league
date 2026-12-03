@@ -246,7 +246,7 @@ function init(cfg) {
 
   console.log("## a banned member keeps the session but not the league");
   /* v4.91: profiles.ban_reason is closed to the API, so the row carries none and the grounds come from public.ban_grounds */
-  x = await page("#/today", { persona: "member", pageMock: true, tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null }) : y)) },
+  x = await page("#/today", { persona: "member", pageMock: true, tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null, banned_at: "2026-11-20T12:00:00+00:00" /* v5.06: a ban always carries its date, which marks its appeal */ }) : y)) },
     rpcs: { ban_grounds: mock.ok("Test ban") }, writes: { "action_requests.insert": mock.ok([{ id: "6a1d0d6e-0000-4000-8000-0000000000aa" }]) } });
   await until(x.p, () => /Test ban/.test((document.getElementById("banScreen") || {}).textContent || ""), null, 10000);
   r = await sb(x, () => (document.getElementById("banScreen") || {}).textContent);
@@ -263,6 +263,19 @@ function init(cfg) {
   if (Array.isArray(r)) r = r[0];
   A("v4.93: ...and files one appeal with the league office, then says it is filed", !!r && r.type === "appeal" && r.route === "commissioner"
     && r.profile_id === MEMBER.profileId && /grounds of my appeal/.test(r.details) && !!(await sb(x, () => document.getElementById("banAppealDone"))), r);
+  await done(x);
+  /* v5.06 (review of v5.03, v503-trade-appeals 0): an older appeal naming no ruling, filed before this ban (no mark), is not this
+     ban's appeal: the screen reads the appeal marked with the ban's date, so the Appeal button stays */
+  x = await page("#/today", { persona: "member", pageMock: true, tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null, banned_at: "2026-11-20T12:00:00+00:00" }) : y)),
+      action_requests: [{ id: "6a1d0d6e-0000-4000-8000-0000000000ab", profile_id: MEMBER.profileId, type: "appeal", route: "commissioner", status: "denied", subject: "An older appeal",
+        details: "rehearsal", response: "Denied.", created_at: "2026-10-01T12:00:00+00:00", updated_at: "2026-10-02T12:00:00+00:00", decided_at: "2026-10-02T12:00:00+00:00",
+        suspension_id: null, appeal_of: null, team_id: null, season_id: null }] },
+    rpcs: { ban_grounds: mock.ok("Test ban") } });
+  await until(x.p, () => /Test ban/.test((document.getElementById("banScreen") || {}).textContent || ""), null, 10000);
+  r = await sb(x, () => ({ open: !!document.getElementById("banAppealOpen"), text: (document.getElementById("banScreen") || {}).textContent }));
+  A("v5.06: an older appeal naming no ruling leaves the Appeal button, and is not shown as this ban's", r.open && !/An older appeal|Your appeal was/.test(r.text), r);
+  r = (reqs(x, "GET", "/rest/v1/action_requests").filter((q) => /appeal_of=eq\./.test(q.q)).pop() || {}).q || "";
+  A("v5.06: ...the screen asks for the appeal marked with this ban's date", /appeal_of=eq\./.test(r), r);
   await done(x);
 
   console.log("## S2.write: fail loud, ids back, nothing faked");

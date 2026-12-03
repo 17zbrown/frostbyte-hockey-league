@@ -1174,7 +1174,10 @@
       (r.mode === "seasons" || (r.mode === "games" && (r.games_total || 0) > 18) || (r.mode === "date" && Date.parse(r.ends_at) > Date.parse(r.created_at) + 15 * DAY));
   }
   function atCeiling(r) { return r.mode === "games" ? (r.games_total || 0) >= 18 : r.mode === "date" ? Date.parse(r.ends_at) >= Date.parse(r.created_at) + 14 * DAY : true; }
-  function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!(a.filer && a.filer.banned); }
+  /* v5.06 (review of v5.03, v503-trade-appeals 0 and rulings-v500 5): an expulsion appeal is the one link_appeal marked when
+     it was filed (appeal_of holds the ban it contests), as guard_appeal_decider reads it: the filer's ban today labeled an
+     older appeal as the expulsion's, and an appeal still waiting after an unban as an ordinary one a manager could deny */
+  function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!a.appeal_of; }
   /* qa (nits 11): the season the league runs or is about to run, as current_season_id() picks it (the active season, else
      the next upcoming one), never the season on screen: ?season=1 (league.js seasonHref) points that at the archive.
      Falls back to the season on screen only when the league read carried no seasons rows */
@@ -1255,7 +1258,7 @@
   /* -------- the reads -------- */
   var CASE_TYPE = { complaint: "Complaint", appeal: "Appeal", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal" };
   /* v5.01 (R8): decided_at, for the message menu (a message from before a filing's last decision stays the record) */
-  var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,game_id,team_id," +
+  var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,game_id,team_id,appeal_of," +   /* v5.06: the mark of an expulsion appeal (expulsionAppeal) */
     "filer:profiles!action_requests_profile_id_fkey(gamertag,role,banned),about:profiles!action_requests_target_profile_id_fkey(gamertag,role),claimer:profiles!action_requests_assigned_to_fkey(gamertag)";
   function caseOf(a) {
     var closed = a.status === "resolved" || a.status === "denied";
@@ -1551,7 +1554,7 @@
   function appealMeta(a) {
     if (a.type !== "appeal") return "";
     var r = a.suspension_id && (LV.rulings || {})[a.suspension_id];
-    var named = !a.suspension_id ? (a.filer && a.filer.banned ? "The expulsion" : "No ruling named") : r ? recWhat(r) + " · " + (r.status === "lifted" ? "lifted" : r.running ? "in force" : r.status) +
+    var named = !a.suspension_id ? (expulsionAppeal(a) ? "The expulsion of " + M.etDate(a.appeal_of) : "No ruling named") : r ? recWhat(r) + " · " + (r.status === "lifted" ? "lifted" : r.running ? "in force" : r.status) +
       (r.created_by ? " · issued by " + (staffName(r.created_by) || "a colleague") : "") + (r.extended_at ? " · extended " + M.etDate(r.extended_at) : "") : "The named ruling (not on the record)";
     var earlier = (LV.cases || []).filter(function (x) { return x.raw && x.raw.type === "appeal" && x.raw.profile_id === a.profile_id && x.raw.id !== a.id; });
     return "<dt>Appeals</dt><dd>" + esc(named) + "</dd>" + (earlier.length ? "<dt>Earlier appeals</dt><dd>" + esc(earlier.map(function (x) { return ago(x.raw.created_at) + " (" + x.status + ")"; }).join(", ")) + "</dd>" : "");

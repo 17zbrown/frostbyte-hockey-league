@@ -63,7 +63,9 @@ A("both files record the result", [rec, reh].every((s) => flat(s).includes("R3 a
 console.log("\n3. The site");
 const desk = R("src/s2/js/pages/desk.js"), hq = R("src/s2/js/pages/hq.js"), core = R("src/s2/js/core.js");
 A("R2: the desk offers an expulsion appeal's decision to a commissioner only, and says why",
-  desk.includes('function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!(a.filer && a.filer.banned); }')
+  /* v5.06 (review of v5.03, v503-trade-appeals 0, "Yes, send all"): the expulsion appeal is read by the mark link_appeal sets
+     (appeal_of), not by the filer's ban today, which mislabeled an older appeal and freed one decided after an unban */
+  desk.includes('function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!a.appeal_of; }')
   && desk.includes("(G.commish || (!expulsionAppeal(x) && (LV.flip ? G.cm && !staffRole(x.filer)") && desk.includes("filer:profiles!action_requests_profile_id_fkey(gamertag,role,banned)")
   && desk.includes("An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026"));
 A("R2: Lift the ban says whether a new vote or a commissioner decides, by the ban's date",
@@ -91,7 +93,9 @@ const T = {
   "7.2": "Notwithstanding the preceding sentence, a commissioner may lift it at any time.",
   "S2.8": "A committee manager lifts a suspension under paragraph 7 of Rule 7.2 only once the member's appeal of it is granted, and does not decide the appeal of an expulsion, which only a commissioner decides (Rule 7.6).",
   "2.3": "each may read and answer the request whatever access the Owner has set for that seat (Rule 2.6)",
-  "2.3b": "A player may have one open trade request at a time, and may file another once the front office has resolved or denied it. A club's front office reads only the requests filed in the current season."
+  /* v5.06 (commissioner, 2026-12-03, "Yes, send all"; review of v5.03, rulings-v500 0): R5 counts the open request with the
+     club the player is on, this season, and the filer may withdraw one */
+  "2.3b": "A player may have one (1) open trade request at a time with the club they are rostered on in the current season, and may file another once the front office has resolved or denied it or the player has withdrawn it. The player who filed a request may withdraw it at any time before it is decided. A request filed in an earlier season, or with a club the player has since left, does not count against this limit. A club's front office reads only the requests filed in the current season."
 };
 for (const fmt of ["basic", "full"]) {
   const book = ctx.CG.rulebookForFormat(rb, fmt);

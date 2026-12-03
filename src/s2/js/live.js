@@ -58,7 +58,9 @@
   /* v5.03 (review of v4.93, appeals-cases 4): two filings sent at once can both pass the checks and meet a unique index;
      Postgres's own words name the index, so each is said in the rule's words instead */
   var UNIQUE_SAID = { action_requests_one_appeal_per_decision: "You have already appealed this decision. Each decision may be appealed once, and an extension is a new decision you may appeal on its own (Rule 7.6).",
-    action_requests_one_forfeit_appeal: "This forfeit has already been appealed. A forfeit is appealed once, by the forfeiting club's front office (Rules 5.2 and 7.6)." };
+    action_requests_one_forfeit_appeal: "This forfeit has already been appealed. A forfeit is appealed once, by the forfeiting club's front office (Rules 5.2 and 7.6).",
+    /* v5.06: one appeal per expulsion, by the mark link_appeal sets */
+    action_requests_one_expulsion_appeal: "You have already appealed this expulsion. It may be appealed once (Rule 7.6); its decision is shown on this screen." };
   function fromDb(err) {
     var said = err.code === "23505" ? Object.keys(UNIQUE_SAID).filter(function (k) { return String(err.message || "").indexOf(k) >= 0; })[0] : null;
     var e = fail(said ? UNIQUE_SAID[said] : err.message || "The league could not save that.", err.code, err.hint); if (err.details) e.details = err.details; return e;
@@ -161,8 +163,16 @@
      filed shows as filed or with its decision, so the screen never offers a second one (the database refuses it too) */
   function banFacts(sb, uid, p) {
     return Promise.all([Promise.resolve(sb.rpc("ban_grounds", { p_profile: uid })).then(function (r) { return r || {}; }, function (e) { return { error: e }; }),
-      Promise.resolve(sb.from("action_requests").select("id,status,response,created_at").eq("profile_id", uid).eq("type", "appeal").is("suspension_id", null)
-        .order("created_at", { ascending: false }).limit(1)).then(function (r) { return r || {}; }, function (e) { return { error: e }; })]).then(function (x) {
+      /* v5.06 (review of v5.03, v503-trade-appeals 0): the appeal of THIS ban, by the mark link_appeal sets when it is filed
+         (appeal_of holds the ban's banned_at), the database's own one-appeal test. Any appeal naming no ruling, of any date,
+         was taken for it, so an older one, or one of an earlier ban, hid the Appeal button the database would have taken */
+      Promise.resolve(sb.from("profiles").select("banned_at").eq("id", uid).maybeSingle()).then(function (b) {
+        if (b && b.error) return b;
+        var at = b && b.data && b.data.banned_at;
+        if (!at) return { error: { message: "The date of the expulsion could not be read." } };
+        return sb.from("action_requests").select("id,status,response,created_at").eq("profile_id", uid).eq("type", "appeal").is("suspension_id", null)
+          .eq("appeal_of", at).order("created_at", { ascending: false }).limit(1);
+      }).then(function (r) { return r || {}; }, function (e) { return { error: e }; })]).then(function (x) {
       p.ban_reason = x[0].error ? null : x[0].data; p.ban_read_failed = !!(x[0].error || x[1].error);
       p.ban_appeal = !x[1].error && x[1].data && x[1].data[0] || null;
       if (p.ban_read_failed) console.warn("live.js: the ban's grounds or appeal could not be read:", (x[0].error || x[1].error).message || x[0].error || x[1].error);
@@ -546,8 +556,9 @@
   var mineAt = 0, mineBusy = null;
   /* v5.01 (R8): decided_at (a message from before a filing's last decision stays the record) and edited_at (marked) */
   /* v5.03 (appeals-cases 3): suspension_id and appeal_of, so the appeal form leaves out a decision already appealed; kept
-     as their own literal so each version's columns read apart */
-  var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at,decided_at" + ",suspension_id,appeal_of", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at";
+     as their own literal so each version's columns read apart. v5.06 (messages-v501 4): profile_id, so a club filing another
+     seat made is drawn under its filer's name, not "You" */
+  var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at,decided_at" + ",suspension_id,appeal_of" + ",profile_id", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at";
   N.mine = function (force) {
     var sb = S2.ensureSb(), uid = S2.session.profileId;
     if (!sb || !uid) { N.cases = null; N.dms = null; return Promise.resolve(); }
@@ -570,7 +581,7 @@
         var by = {}; msgs.forEach(function (m) { if (!m.deleted_at) (by[m.request_id] = by[m.request_id] || []).push(m); });
         x[0].forEach(function (c) { c.thread = by[c.id] || []; });
         /* the names in the threads: the league read holds most; the rest (a commissioner who never played) are read once */
-        var who = {}; msgs.forEach(function (m) { who[m.author_id] = 1; }); x[1].forEach(function (m) { who[m.sender_id] = 1; who[m.recipient_id] = 1; });
+        var who = {}; msgs.forEach(function (m) { who[m.author_id] = 1; }); x[0].forEach(function (c) { if (c.profile_id) who[c.profile_id] = 1; });   /* v5.06: a club filing's filer */ x[1].forEach(function (m) { who[m.sender_id] = 1; who[m.recipient_id] = 1; });
         var need = Object.keys(who).filter(function (id) { return id !== uid && !N.names[id] && !(S2.M && S2.M.player(id)); });
         return (need.length ? rd(sb.from("profiles").select("id,gamertag,display_name").in("id", need), "Names") : Promise.resolve([])).then(function (ps) {
           ps.forEach(function (p) { N.names[p.id] = p.gamertag || p.display_name || "A member"; });
