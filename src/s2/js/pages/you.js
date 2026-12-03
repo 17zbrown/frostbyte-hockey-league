@@ -535,9 +535,12 @@
         (posFixed() ? '<div class="row"><span class="grow"><span class="title">Position</span><span class="sub">Fixed for the season since the movement deadline (Rule 2.9).</span></span><span class="trail">' + esc(p.posName || "Not set yet") + "</span></div></div>"
           : '<button class="row" data-flow="case" data-type="position_change"><span class="grow title">Position</span><span class="trail">' + esc(p.posName || "Not set yet") + "</span>" + S2.chev() + "</button></div>") +
       '<div class="hqx-form yx-prof" data-w="pform">' +
-        '<div class="field"><label for="yxEa">EA ID</label><input class="input" id="yxEa" data-pf="ea" autocomplete="off" spellcheck="false" value="' + esc(r.ea_id || "") + '">' +
-          '<p class="hqx-fine">' + (r.ea_player_id ? "Linked to your EA account: your box scores find you automatically now, whatever you rename yourself to." :
-            "Enter the name on your EA box score, exactly as it shows in game. If your EA login and your in-game name differ, the league needs the in-game one. Required to sign up.") + "</p></div>" +
+        /* v5.07 (commissioner, 2026-12-03, ruling R10; Rule 1.1): an EA ID on file is shown, not edited (the save sends it back
+           unchanged); a change is an EA ID change request, which the league office decides */
+        '<div class="field"><label for="yxEa">EA ID</label><input class="input" id="yxEa" data-pf="ea" autocomplete="off" spellcheck="false" value="' + esc(r.ea_id || "") + '"' + (r.ea_id ? ' readonly aria-describedby="yxEaFine"' : "") + ">" +
+          '<p class="hqx-fine" id="yxEaFine">' + (r.ea_player_id ? "Linked to your EA account: your box scores find you automatically now, whatever you rename yourself to. " : "") +
+            (r.ea_id ? 'Your EA ID changes only by request, decided by the league office (Rule 1.1). <button type="button" class="link" data-flow="case" data-type="ea_id_change">File an EA ID change request</button>'
+              : "Enter the name on your EA box score, exactly as it shows in game. If your EA login and your in-game name differ, the league needs the in-game one. Required to sign up.") + "</p></div>" +
         '<div class="field"><label for="yxPlat">Console</label><select class="input" id="yxPlat" data-pf="plat">' + opt("", "Pick your console", plat) + cons.map(function (c) { return opt(c[0], c[1], plat); }).join("") + "</select></div>" +
         '<div class="field"><label for="yxTag" id="yxTagL">' + esc(tagLabel(plat)) + '</label><input class="input" id="yxTag" data-pf="tag" autocomplete="off" spellcheck="false" value="' + esc(r.platform_gamertag || "") + '" placeholder="' + esc(tagLabel(plat)) + '">' +
           '<p class="hqx-fine">The name your console shows, so your club and the league can add you and get you into a party. Required to sign up.</p></div>' +

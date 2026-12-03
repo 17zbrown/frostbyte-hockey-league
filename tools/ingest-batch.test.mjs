@@ -124,6 +124,8 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("/rest/v1/notifications") && (m === "DELETE" || m === "POST")) return NIL();
   if (u.includes("/rest/v1/app_config")) return J(world.cfg || []);
   if (u.includes("/rest/v1/rpc/notify_staff_ch")) { world.toStaff.push(JSON.parse(opts.body).p_content); return NIL(); }
+  /* v5.07 (ruling R10): the importer credits a line only with club evidence; this world's members played for their club */
+  if (u.includes("/rest/v1/rpc/_club_evidence")) return J([{ how: "roster", pos: null, squad: null }]);
   throw new Error("unexpected fetch " + m + " " + u);
 };
 const reset = () => {

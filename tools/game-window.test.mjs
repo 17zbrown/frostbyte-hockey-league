@@ -149,6 +149,8 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("/rest/v1/app_config")) return J([]);
   /* v3.53: a game past sixty minutes by more than a goal rings the statistics department's bell */
   if (u.includes("/rest/v1/rpc/notify_department") && m === "POST") { writes.bells.push(JSON.parse(opts.body)); return J(null); }
+  /* v5.07 (ruling R10): the importer credits a line only with club evidence; this world's members played for their club */
+  if (u.includes("/rest/v1/rpc/_club_evidence")) return J([{ how: "roster", pos: null, squad: null }]);
   throw new Error("unexpected fetch " + m + " " + u);
 };
 const reset = () => { world.open = []; world.finals = []; world.held = []; world.logs = []; world.clubOnly = {}; world.withdrawals = []; world.subs = []; world.profiles = []; for (const k of Object.keys(writes)) writes[k].length = 0; };

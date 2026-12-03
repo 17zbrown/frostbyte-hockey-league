@@ -799,7 +799,7 @@ async function postBoxScore(rows) {
   catch (e) { if (isUniqueViolation(e)) return false; throw e; }
 }
 
-export const _internals = { normalizeMatch, mergeSegments, segElapsed, isStatsStaff, authForGame, resolveProfile, gameLookups, batchContext };
+export const _internals = { normalizeMatch, mergeSegments, segElapsed, isStatsStaff, authForGame, resolveProfile, gameLookups, batchContext, clubCheck, leagueBoxRows };
 
 // ---- Ingest ONE normalized match ----
 // opts.relaxed (commissioner re-ingest of an archived payload only): the fixture window widens to
@@ -1531,10 +1531,35 @@ async function leagueBoxRows(game, clubByTeam, cache = new Map()) {
       });
     }
   }
+  await clubCheck(game, rows);   // v5.07 (ruling R10): before the one-credit pass, so a persona is learned only from a checked link
   await oneCreditPerGame(rows);
   await applyCreditWithdrawals(game.id, rows);
   await learnPersonas(rows);
   return rows;
+}
+
+/* v5.07 (commissioner, 2026-12-03, "Yes, send all", ruling R10; review of v5.03, ea-identity 0 and 1; Rule 1.1): a line is
+   credited to a member only when that member was on the line's club for this game: a stint on the club at puck drop, or the
+   club's own lineup naming them (public._club_evidence, the relink's one definition). Every lookup step credited a line to
+   whichever single profile carried the name or the persona, on any club, so a copied EA ID or a persona written by hand took
+   another player's lines, and learnPersonas then stamped that persona for good. A line that fails the check is left
+   unlinked (profile_id null, name and persona kept) and the statistics staff are told; review_game_records flags it again
+   as an unidentified player when the game is final. A failed check fails the build loudly: nothing is credited unchecked */
+async function clubCheck(game, rows) {
+  const off = [];
+  for (const r of rows) {
+    if (!r.profile_id) continue;
+    let ev;
+    try { ev = await sbRpc("_club_evidence", { p_profile: r.profile_id, p_team: r.team_id, p_game: game.id }); }
+    catch (e) { throw new Error(`the club check for ${r.skater_name || "a line"} could not run, so the game was not filed: ${(e && e.message) || e}`); }
+    if (!Array.isArray(ev) || !ev.length) { off.push(r.skater_name || r.ea_player_id || "a player"); r.profile_id = null; }
+  }
+  if (!off.length) return off;
+  const body = `${off.join(", ")} matched a member who was not on that club for this game, so ${off.length === 1 ? "that line was" : "those lines were"} left unlinked (Rule 1.1). Link ${off.length === 1 ? "it" : "them"} in the Stats manager if the player did play for the club.`;
+  console.warn("ingest: club check left lines unlinked:", game.id, off.join(", "));
+  try { await sbRpc("notify_department", { p_dept: "statistics", p_type: "flag", p_title: "A box-score line matched a member on another club", p_body: body, p_view: "game", p_param: game.id }); }
+  catch (e) { console.error("ingest: the club check flag bell failed (the lines stay unlinked):", String((e && e.message) || e)); }
+  return off;
 }
 
 /* v3.82 — one member, one line per game. A person cannot play on two lines of one game, least of all on both

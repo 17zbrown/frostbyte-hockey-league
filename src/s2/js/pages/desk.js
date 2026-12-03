@@ -1247,6 +1247,8 @@
       case "appeal": return may("rule", x) && (G.commish || (!expulsionAppeal(x) && (LV.flip ? G.cm && !staffRole(x.filer) : x.dept === "community" ? G.com : G.off)));
       case "forfeit-appeal": return G.commish;
       case "position": return office && (G.commish || x.profile_id !== myId());
+      /* v5.07 (ruling R10): an EA ID change is decided like a position change (decide_ea_id_change), never one's own (Rule 7.1) */
+      case "ea": return office && (G.commish || (x.profile_id !== myId() && x.target_profile_id !== myId()));
       case "note": return office;
       case "vote": return x.type === "committee" ? LV.cmVote[x.uuid] === true : G.reviewer;
       case "override": return G.commish;
@@ -1256,9 +1258,9 @@
   }
 
   /* -------- the reads -------- */
-  var CASE_TYPE = { complaint: "Complaint", appeal: "Appeal", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal" };
+  var CASE_TYPE = { complaint: "Complaint", appeal: "Appeal", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal", ea_id_change: "EA ID change" };
   /* v5.01 (R8): decided_at, for the message menu (a message from before a filing's last decision stays the record) */
-  var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,game_id,team_id,appeal_of," +   /* v5.06: the mark of an expulsion appeal (expulsionAppeal) */
+  var CASE_COLS = "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,game_id,team_id,appeal_of,requested_ea_id," +   /* v5.06: the mark of an expulsion appeal (expulsionAppeal) */
     "filer:profiles!action_requests_profile_id_fkey(gamertag,role,banned),about:profiles!action_requests_target_profile_id_fkey(gamertag,role),claimer:profiles!action_requests_assigned_to_fkey(gamertag)";
   function caseOf(a) {
     var closed = a.status === "resolved" || a.status === "denied";
@@ -1439,6 +1441,8 @@
       decide = may("position", a) ? (late ? "" : '<button class="btn sm" data-act="lv-pos" data-v="approve">Approve ' + esc((a.current_position || "?") + " to " + (a.requested_position || "?")) + "</button>") + '<button class="btn sm danger" data-act="lv-pos" data-v="deny">Deny</button>' : "";
       if (late && decide) note = "After the deadline only a commissioner approves a change.";
     }
+    /* v5.07 (ruling R10; Rule 1.1): the profile's EA ID and this season's sign-up change on an approval, through the one door */
+    else if (o && a.type === "ea_id_change") { decide = may("ea", a) ? '<button class="btn sm" data-act="lv-ea" data-v="approve">Approve ' + esc(a.requested_ea_id || "?") + '</button><button class="btn sm danger" data-act="lv-ea" data-v="deny">Deny</button>' : ""; }
     else if (o && a.type === "forfeit_appeal") { if (may("forfeit-appeal")) decide = '<button class="btn sm" data-act="lv-ffa" data-v="overturn">Overturn the forfeit</button><button class="btn sm danger" data-act="lv-ffa" data-v="deny">Deny the appeal</button>'; else note = "Only a commissioner decides a forfeit appeal (Rule 5.2)."; }
     else if (o && a.type === "appeal") { if (may("appeal", a)) decide = '<button class="btn sm secondary" data-act="resolve">' + S2.ic("check") + "Resolve" + k("E") + '</button><button class="btn sm danger" data-act="deny">Deny</button>';
       else if (rule) note = expulsionAppeal(a) ? "An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026, the commissioner enters the result of a new vote (Rules 7.2 and 7.6)." /* v5.00 (R2) */
@@ -1459,6 +1463,7 @@
       (note ? '<p class="t-foot dk-lv-note">' + ic("lock") + esc(note) + "</p>" : "") + (!o ? '<p class="t-foot dk-final">' + ic("lock") + (c.status === "resolved" ? "Resolved" : "Denied") + " cases are final.</p>" : "") +
       '<dl class="dk-meta"><dt>Filed</dt><dd>' + esc(ago(a.created_at)) + " by " + esc(c.filer) + "</dd>" + (a.about || a.target ? "<dt>About</dt><dd>" + esc(nameOf(a.about, a.target)) + "</dd>" : "") +
       (a.type === "position_change" ? "<dt>Asks for</dt><dd>" + esc((a.current_position || "?") + " to " + (a.requested_position || "?")) + "</dd>" : "") +
+      (a.type === "ea_id_change" ? "<dt>Asks for</dt><dd>" + esc("EA ID " + (a.requested_ea_id || "?")) + "</dd>" : "") +
       appealMeta(a) +
       "<dt>Committee</dt><dd>" + esc(comName(c.c)) + '</dd><dt>Claimed by</dt><dd data-swap="claimant">' + (c.claimant ? esc(c.claimant) : '<span class="muted">Nobody yet</span>') + "</dd></dl>" +
       '<p class="dk-private">' + ic("lock") + "Private filing</p>" + (a.details ? '<p class="dk-lv-details">' + esc(a.details) + "</p>" : "") +
@@ -1506,7 +1511,7 @@
     }
     if (act === "resolve" || act === "deny") {
       var ok = act === "resolve";
-      if (!(a.type === "appeal" ? may("appeal", a) : a.type !== "position_change" && a.type !== "forfeit_appeal" && may("rule", a))) return;
+      if (!(a.type === "appeal" ? may("appeal", a) : a.type !== "position_change" && a.type !== "forfeit_appeal" && a.type !== "ea_id_change" && may("rule", a))) return;
       writeSheet({ title: (ok ? "Resolve" : "Deny") + " this " + c.typeLabel.toLowerCase(), ok: ok ? "Resolve" : "Deny", danger: !ok, busy: ok ? "Resolving…" : "Denying…",
         html: stmtField("The member who filed sees this on the case and in the notice that tells them of the decision. The case closes as final."),
         read: readStmt,
@@ -1523,6 +1528,16 @@
       html: stmtField("They see this on the request and in the notice that tells them of the decision."), read: readStmt,
       run: function (t) { return S2.write("decide_position_change", { p_request: a.id, p_approve: ok, p_note: t }, { sections: ["signups", "rosters"] }); },
       done: function () { lvAfterCase(a.id, ok ? "Approved: their registration is updated" : "Request denied"); } });
+  }
+  /* v5.07 (commissioner, 2026-12-03, ruling R10): the EA ID change, decided like a position change */
+  function lvDecideEa(v) {
+    var c = caseById(st.caseId); if (!c || !isOpen(c) || !may("ea", c.raw)) return;
+    var a = c.raw, ok = v === "approve";
+    writeSheet({ title: ok ? "Approve this EA ID change" : "Deny this EA ID change", ok: ok ? "Approve the change" : "Deny the request", danger: !ok,
+      why: ok ? "Their profile and this season's sign-up change to " + (a.requested_ea_id || "the requested EA ID") + ", their unlinked games are linked again by the club check, and the case closes. The change is recorded." : "Their EA ID stays as it is and the case closes as denied.",
+      html: stmtField("They see this on the request and in the notice that tells them of the decision."), read: readStmt,
+      run: function (t) { return S2.write("decide_ea_id_change", { p_request: a.id, p_approve: ok, p_note: t }, { sections: ["signups", "people"] }); },
+      done: function () { lvAfterCase(a.id, ok ? "Approved: the EA ID is changed" : "Request denied"); } });
   }
   function lvDecideFfa(v) {
     var c = caseById(st.caseId); if (!c || !isOpen(c) || !may("forfeit-appeal")) return;
@@ -2078,6 +2093,7 @@
     if (act === "lv-reply") { lvReply(); return true; }
     if (act === "lv-review") { lvCaseAct("review"); return true; }
     if (act === "lv-pos") { lvDecidePos(t.dataset.v); return true; }
+    if (act === "lv-ea") { lvDecideEa(t.dataset.v); return true; }
     if (act === "lv-ffa") { lvDecideFfa(t.dataset.v); return true; }
     if (act === "lv-disc" || act === "lv-disc-req") { var c1 = caseById(st.caseId); if (c1) lvDiscSheet({ pid: c1.raw.target_profile_id || null, kind: act === "lv-disc-req" ? "request" : may("warn") ? "warn" : "games", caseId: c1.id }); return true; }
     if (act === "a-retract") { lvRetract(); return true; }

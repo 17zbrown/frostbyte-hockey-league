@@ -32,7 +32,7 @@
      newer than the last time this member opened it on this device (S2.store "inbox.seen"; reading never writes to the
      league). A conversation is one row per member: the newest message, unread while the other member's messages wait
      unread (direct_messages.read_at, which opening it marks through mark_dm_read) */
-  var CASE_NAME = { complaint: "Complaint", appeal: "Appeal", trade_request: "Trade request", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal" };
+  var CASE_NAME = { complaint: "Complaint", appeal: "Appeal", trade_request: "Trade request", position_change: "Position change", stats_correction: "Statistics correction", forfeit_appeal: "Forfeit appeal", ea_id_change: "EA ID change" };
   var CASE_STATUS = { open: ["", "Open"], reviewing: ["warn", "Reviewing"], acknowledged: ["", "Acknowledged"], resolved: ["win", "Resolved"], denied: ["loss", "Denied"] };
   function mins(iso) { return Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); }
   function uid() { return S2.session && S2.session.profileId; }

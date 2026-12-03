@@ -51,10 +51,14 @@ A("a refusal keeps the answers and shows the database's words", /sending = false
 console.log("## the case types are the database's");
 const check = (/add constraint action_requests_type_check\s+check \(type = any \(array\[([^\]]*)\]\)\)/.exec(typeSql) || [])[1] || "";
 const dbTypes = check.split(",").map((s) => s.trim().replace(/'/g, "")).filter(Boolean);
+const check507 = (/add constraint action_requests_type_check check \(type = any \(array\[([^\]]*)\]\)\)/.exec(R("sql/2026-12-03-ea-identity-v507.sql").replace(/\s+/g, " ")) || [])[1] || "";
+const dbTypes507 = check507.split(",").map((s) => s.trim().replace(/'|::text/g, "")).filter(Boolean);
 const caseBlock = (/var CASE_TYPES = \[([\s\S]*?)\n  \];/.exec(flows) || [])[1] || "";
 const formTypes = [...caseBlock.matchAll(/^\s*\["([a-z_]+)"/gm)].map((m) => m[1]);
 A("the database's type check was read", dbTypes.indexOf("stats_correction") >= 0 && dbTypes.length >= 6, dbTypes);
-A("every type the form files is one the database accepts", formTypes.length === 6 && formTypes.every((t) => dbTypes.indexOf(t) >= 0), formTypes);
+/* v5.07 (commissioner, 2026-12-03, ruling R10): the EA ID change is the seventh type the form files; the newest record of
+   the type check is sql/2026-12-03-ea-identity-v507.sql */
+A("every type the form files is one the database accepts", formTypes.length === 7 && formTypes.every((t) => dbTypes.concat(dbTypes507).indexOf(t) >= 0), formTypes);
 A("stat_fix is gone from the form", formTypes.indexOf("stat_fix") < 0);
 
 console.log("## Rule 2.7: the page says the database's own sentences");

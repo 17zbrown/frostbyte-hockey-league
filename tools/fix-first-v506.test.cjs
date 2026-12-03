@@ -61,7 +61,7 @@ A("the inbox draws a club filing under its filer and offers Withdraw on one's ow
   live.includes('+ ",profile_id", THREAD_COLS') && inbox.includes("author_id: i.rec.profile_id || me") && inbox.includes("m.author_id !== c.profile_id")
   && inbox.includes('S2.write("withdraw_trade_request", { p_request: i.rec.id })') && inbox.includes("function withdrawHtml(i)"));
 A("the Staff Desk reads the expulsion appeal's mark", desk.includes('function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!a.appeal_of; }')
-  && desk.includes("team_id,appeal_of,\" +"));
+  && desk.includes("team_id,appeal_of,"));   /* v5.07 adds requested_ea_id after it */
 A("ingest-stats and pickup-import refuse an expelled caller", ing.includes('select=role,banned&limit=1') && ing.includes('prof[0].role === "commissioner" && !prof[0].banned')
   && pick.includes("select=banned&limit=1") && pick.includes("if (who.banned) return reply("));
 A("the grant audit lists the new client door", R("tools/sql/grant-audit.sql").includes("'withdraw_trade_request'"));
