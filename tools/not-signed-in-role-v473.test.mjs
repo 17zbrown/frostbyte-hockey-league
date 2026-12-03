@@ -146,7 +146,7 @@ console.log("\n# a label: it grants no permission, from birth and every sweep af
   A("a bit added by hand is set back to none on the next sweep", patchedRoles.some((p) => p.id === "r-nsi" && p.body.permissions === "0"), JSON.stringify(patchedRoles));
   A("...and a role already at none is not touched", !patchedRoles.some((p) => p.id === "r-nsi2"));
   A("it is not exempt from the AutoMod link gate", !I.AUTOMOD_EXEMPT.includes("not signed in"));
-  A("created unmentionable, and kept unmentionable and unhoisted", /\["Not Signed In", false\]\];/.test(sync) && /\["Not Signed In", false, false\],/.test(sync));
+  A("created unmentionable, and kept unmentionable and unhoisted", /\["Not Signed In", false\][\],]/.test(sync) /* v5.05: Verified now follows it in the list */ && /\["Not Signed In", false, false\],/.test(sync));
   A("its id is published with the league's role map (the database can draw its pill)", /"cghl management", NOT_SIGNED_IN\];/.test(sync));
   A("the limit accepted on purpose (found by name) carries its shortcut marker", /shortcut: found by its plain name/.test(rolesSrc) && /Yes add that role/.test(rolesSrc));
 }

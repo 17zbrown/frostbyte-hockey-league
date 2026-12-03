@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
    member's roles should be — they can only disagree about when. */
 import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   desiredRolesFor, applyManagedRoles, managedRoleIds, STAFF_MODEL_KEY, committeesLive, committeeRoleName,
-  NOT_SIGNED_UP, NOT_SIGNED_IN, notSignedUpName, roleIdMap, notSignedUpStrays } from "../shared/roles.mjs";
+  NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
@@ -1478,6 +1478,16 @@ async function enforcePostingPolicy(guildRoles, teams, sum, roleId) {
     /* integration roles belong to their app and Discord refuses to PATCH them */
     if (r.managed) continue;
 
+    /* v5.05: Verified holds Create Invite and nothing else; a bit added by hand is gone on the next sweep */
+    if (name === ONBOARDED) {
+      if (perms === CREATE_INSTANT_INVITE) continue;
+      try {
+        await dApi("PATCH", `/guilds/${GUILD}/roles/${r.id}`, { permissions: CREATE_INSTANT_INVITE.toString() });
+        sum.postingStripped = (sum.postingStripped || 0) + 1;
+        r.permissions = CREATE_INSTANT_INVITE.toString();
+      } catch (e) { sum.errors.push({ postingPolicy: r.name, error: String(e.message || e) }); }
+      continue;
+    }
     if (LABEL_ROLES.has(name)) {
       if (perms === 0n) continue;
       try {
@@ -1554,6 +1564,7 @@ function rolePermissionsAtBirth(name, guildRoles) {
   perms &= ~(ROLE_STRIP_BITS | MENTION_EVERYONE | CREATE_INSTANT_INVITE);
   const n = String(name || "").toLowerCase();
   if (LABEL_ROLES.has(n)) return "0";   /* v4.73: a label grants nothing (LABEL_ROLES) */
+  if (n === ONBOARDED) return CREATE_INSTANT_INVITE.toString();   /* v5.05: invites, nothing else */
   if (POST_DENY.has(n)) perms = (perms & ~DENY_STRIP_NAMED) | DENY_GRANT_NAMED;
   else perms |= POST_BITS;
   return perms.toString();
@@ -2354,6 +2365,29 @@ async function syncUnlinkedMembers(ctx, sum, outOfTime) {
       // the owner and anyone above the bot cannot be edited — count it rather than fail the run
       sum.unlinkedSkipped = (sum.unlinkedSkipped || 0) + 1;
     }
+  }
+}
+
+/* v5.05 (commissioner, 2026-12-02: "Only allow members to send invites after they have completed the server's onboarding
+   process."): Verified (Create Invite only) follows Discord's COMPLETED_ONBOARDING member flag, for linked and unlinked
+   members alike, one role at a time (PUT or DELETE on that role), so no other role is touched. A member still inside the
+   server's join wait (heldAtGate) waits, as for every other role: a bot that rushes the onboarding gets no invites. */
+async function syncOnboarded(ctx, sum, outOfTime) {
+  const { memberById, memberListOk, roleId } = ctx;
+  if (!memberListOk) return;
+  const rid = roleId[ONBOARDED];
+  if (!rid) { sum.errors.push({ onboardedPass: "the Verified role is missing; nobody can create invites" }); return; }
+  const now = Date.now();
+  for (const [uid, mem] of memberById) {
+    if (outOfTime()) { cutShort(sum, 1); return; }
+    if (mem.user && mem.user.bot) continue;
+    const want = (Number(mem.flags || 0) & COMPLETED_ONBOARDING) === COMPLETED_ONBOARDING && !heldAtGate(mem, now);
+    const has = (mem.roles || []).includes(rid);
+    if (want === has) continue;
+    try {
+      const res = await dApi(want ? "PUT" : "DELETE", `/guilds/${GUILD}/members/${uid}/roles/${rid}`);
+      if (!(res && res.__notfound)) sum[want ? "onboardedAdded" : "onboardedRemoved"] = (sum[want ? "onboardedAdded" : "onboardedRemoved"] || 0) + 1;
+    } catch (e) { sum.onboardedSkipped = (sum.onboardedSkipped || 0) + 1; }
   }
 }
 
@@ -3564,7 +3598,9 @@ export async function runSweep(opts = {}) {
   //  and "Not Signed Up" (the daily sign-up reminder pings this one role).
   const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Restricted Free Agent", true], ["Rookie", true],
     /* v4.73: the unlinked member's role; not mentionable (only the league office, which may mention any role, can ping it) */
-    ["Not Signed In", false]];
+    ["Not Signed In", false],
+    /* v5.05: the one role that may create invites, given to members who completed onboarding (syncOnboarded) */
+    ["Verified", false]];
   /* v463 (FLIP; commissioner 2026-11-23: "only committee managers also wear their committee manager role"): under the
      committee model, one role per public.committees row, mentionable like the department roles so staff can reach a
      committee's manager. Created when missing, never deleted (a retired committee's role is the office's to reap by id). */
@@ -3593,6 +3629,8 @@ export async function runSweep(opts = {}) {
     ["Training Camp", true, false],
     /* v4.73: a label, not a rank: unhoisted, and not mentionable by members (about a hundred accounts wear it) */
     ["Not Signed In", false, false],
+    /* v5.05: a permission carrier, not a rank */
+    ["Verified", false, false],
   ];
   for (const [name, mentionable, hoist] of ROLE_PROPS) {
     const rid = roleId[name.toLowerCase()];
@@ -3710,6 +3748,8 @@ export async function runSweep(opts = {}) {
   await syncLinkedMembers(ctx, sum, outOfTime);
   try { await syncUnlinkedMembers(ctx, sum, outOfTime); }
   catch (e) { sum.errors.push({ unlinkedPass: String(e.message || e) }); }
+  try { await syncOnboarded(ctx, sum, outOfTime); }
+  catch (e) { sum.errors.push({ onboardedPass: String(e.message || e) }); }
   sum.elapsedMs = Date.now() - T0;
 
   console.log("discord-sync:", JSON.stringify(sum));
@@ -3788,6 +3828,6 @@ export const _internals = { keepWelcomeGuideSwitch, PERM_NAMES_OF, ensureLayout,
   AUTOMOD_EXEMPT_CHANNELS, enforcePostOnlyBoards, POST_ONLY_BOARDS,
   BOARD_EVERYONE_ALLOW, BOARD_EVERYONE_DENY, BOARD_POSTER_ALLOW,
   enforceReadOnlyCategories, READ_ONLY_CATEGORIES, INFO_EVERYONE_ALLOW, INFO_EVERYONE_DENY, INFO_POSTER_ALLOW, THREAD_BITS,
-  CREATE_INSTANT_INVITE, POST_DENY, POST_ALLOW_STATIC, MIN_VERIFICATION_LEVEL,
+  CREATE_INSTANT_INVITE, POST_DENY, POST_ALLOW_STATIC, MIN_VERIFICATION_LEVEL, syncOnboarded,
   trackDepartures, announceDepartures, ensureDeparturesChannel, DEPART_SANITY,
   enforceMentionPolicy, MENTION_EVERYONE, MENTION_ALLOWED };

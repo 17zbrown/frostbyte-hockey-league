@@ -87,6 +87,13 @@ export const NOT_SIGNED_UP = "not signed up";
    the old copy on whoever wore it and the sweep builds a new one; store its id the way Not Signed Up does if it is ever
    meant to be renamed. */
 export const NOT_SIGNED_IN = "not signed in";
+/* v5.05 (commissioner, 2026-12-02: "Only allow members to send invites after they have completed the server's onboarding
+   process."): the Verified role carries Create Invite and nothing else, and @everyone keeps that bit stripped. Only the
+   sweep's own pass (jobs/discord-sync.js syncOnboarded) gives or takes it, by Discord's member flag COMPLETED_ONBOARDING,
+   one role at a time; it is NOT in MANAGED_STATIC, so the linked and unlinked passes and the bot's instant sync, which
+   reconcile managed roles only, leave it alone. A member inside the server's ten-minute join wait does not get it yet. */
+export const ONBOARDED = "verified";   /* the role's name, lowercased (commissioner, 2026-12-02: "The role name should be \"Verified\"") */
+export const COMPLETED_ONBOARDING = 1 << 1;
 export const notSignedUpName = (seasonNumber) => (seasonNumber ? `S${seasonNumber} Not Signed Up` : "Not Signed Up");
 const NSU_LIKE = /^(s\d+ )?not signed up$/i;
 
