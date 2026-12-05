@@ -139,7 +139,7 @@ console.log("\n— the layout renames it in place and puts it above #front-offic
     && chans.filter((c) => c.name === "front-office-faq").length === 1);
   A("...and the layout reports nothing about it", !sum.errors.some((e) => /front-office-faq|management-faq/.test(JSON.stringify(e))), JSON.stringify(sum.errors));
   const inFo = chans.filter((c) => c.parent_id === "cat-front-office" && [0, 5, 15].includes(c.type)).sort((a, b) => a.position - b.position).map((c) => c.name);
-  A("Front Office in order: the guides just above the help forum", inFo.join(",") === "management-announcements,owners-chat,management-chat,trade-block,front-office-faq,front-office-help,club-ids", inFo.join(","));
+  A("Front Office in order: the guides just above the help forum", inFo.join(",") === "management-announcements,owners-chat,management-chat,trade-block,front-office-faq,front-office-help", inFo.join(","));   /* v5.10: #club-ids removed */
   calls = [];
   const s2 = { errors: [] };
   await I.ensureFaqForums(chans, ROLE, s2);

@@ -78,7 +78,8 @@ exports.CHANNEL_LAYOUT = {
        name the September forum carried by hand */
     { name: "front-office-faq", type: 15, old: ["management-faq", "mgnt-faq"] },
     { name: "front-office-help", type: 15, old: ["management-forums", "management-help"] },
-    { name: "club-ids" }, { name: "Management Voice", type: 2 },
+    /* v5.10 (commissioner, 2026-12-04): #club-ids removed, no longer kept */
+    { name: "Management Voice", type: 2 },
   ],
   general: [
     { name: "general-chat" }, { name: "trash-talk" }, { name: "highlight-reel" },

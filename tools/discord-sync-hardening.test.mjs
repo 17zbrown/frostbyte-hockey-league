@@ -133,7 +133,7 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
   let sum = { errors: [] };
   await I.ensureMgmtCategory(chans, ROLE, sum);
   A("nothing is created when every room exists by name", created.length === 0, String(created.length));
-  A("every room (and the category) is reconciled, and #management-moves is left alone", patchedChans.length === 6 && !patchedChans.some((p) => p.id === "c-moves"), String(patchedChans.length));
+  A("every room (and the category) is reconciled, and #management-moves is left alone", patchedChans.length === 5 && !patchedChans.some((p) => p.id === "c-moves"), String(patchedChans.length));   /* v5.10: #club-ids no longer kept */
   const ann = patchedChans.find((p) => p.id === "c-ann");
   const gmOnAnn = ann && owOf(ann.body.permission_overwrites, ROLE["general manager"]);
   A("#management-announcements: a GM can view and read", gmOnAnn && (BigInt(gmOnAnn.allow) & (VIEW | HIST)) === (VIEW | HIST));
@@ -141,9 +141,8 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
   const staffOnAnn = ann && owOf(ann.body.permission_overwrites, ROLE.staff);
   A("...Staff may post there", staffOnAnn && (BigInt(staffOnAnn.allow) & SEND) === SEND && BigInt(staffOnAnn.deny) === 0n);
   A("...and @everyone is still hidden", ann && owOf(ann.body.permission_overwrites, GUILD).deny === "1024");
-  const ids = patchedChans.find((p) => p.id === "c-ids");
-  const ownerOnIds = ids && owOf(ids.body.permission_overwrites, ROLE.owner);
-  A("#club-ids is a feed the same way", ownerOnIds && (BigInt(ownerOnIds.deny) & SEND) === SEND);
+  /* v5.10 (commissioner, 2026-12-04: "delete the club ids channel"): the sweep no longer keeps #club-ids */
+  A("#club-ids is no longer a kept room: left alone", !patchedChans.some((p) => p.id === "c-ids") && !I.MGMT_ROOMS.some((r) => r.name === "club-ids"));
   const chat = patchedChans.find((p) => p.id === "c-mchat");
   const agmOnChat = chat && owOf(chat.body.permission_overwrites, ROLE["assistant general manager"]);
   A("#management-chat: the front office keeps VIEW+SEND+READ", agmOnChat && (BigInt(agmOnChat.allow) & (VIEW | SEND | HIST)) === (VIEW | SEND | HIST));
@@ -157,7 +156,7 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
   A("the category carries the chat shape, so a hand-added room inherits it", cat && owOf(cat.body.permission_overwrites, ROLE.owner) && (BigInt(owOf(cat.body.permission_overwrites, ROLE.owner).deny) & (PUB | PRIV)) === (PUB | PRIV));
   A("every room id is now stored under its own key", I.MGMT_ROOMS.every((r) => cfg[I.MGMT_CFG_KEY(r.slug)]) && cfg[I.MGMT_CAT_KEY] === "cat-tm");
   A("...with clear names", I.MGMT_CFG_KEY("club_ids") === "discord_mgmt_room_club_ids_id" && I.MGMT_CAT_KEY === "discord_mgmt_category_id");
-  A("healed rooms are counted", sum.mgmtRoomsHealed === 6, String(sum.mgmtRoomsHealed));
+  A("healed rooms are counted", sum.mgmtRoomsHealed === 5, String(sum.mgmtRoomsHealed));
 
   /* second sweep over the converged state: no writes */
   patchedChans = []; created = [];
@@ -182,13 +181,20 @@ console.log("\n— P2-8/P2-9: the Team Management rooms — adopted by id, recon
 
   /* no stored ids and a room missing by name: created with the right shape, id stored */
   reset();
-  chans = world().filter((c) => c.id !== "c-ids");
+  chans = world().filter((c) => c.id !== "c-ann");
   sum = { errors: [] };
   await I.ensureMgmtCategory(chans, ROLE, sum);
-  A("a missing room is created", created.length === 1 && created[0].name === "club-ids" && created[0].parent_id === "cat-tm");
+  A("a missing room is created", created.length === 1 && created[0].name === "management-announcements" && created[0].parent_id === "cat-tm");
   const ownerAtBirth = owOf(created[0].permission_overwrites, ROLE.owner);
   A("...born as a feed: front office reads, cannot post", ownerAtBirth && (BigInt(ownerAtBirth.deny) & SEND) === SEND);
-  A("...and its id is stored", cfg[I.MGMT_CFG_KEY("club_ids")] === created[0].id);
+  A("...and its id is stored", cfg[I.MGMT_CFG_KEY("management_announcements")] === created[0].id);
+
+  /* v5.10: #management-announcements made an Announcement channel (type 5) by hand is still that room: on 2026-12-04 the
+     sweep matched type 0 only and built an empty second #management-announcements beside the real one */
+  reset();
+  chans = world().map((c) => (c.id === "c-ann" ? { ...c, type: 5 } : c));
+  await I.ensureMgmtCategory(chans, ROLE, { errors: [] });
+  A("an Announcement-type #management-announcements is adopted, not duplicated", created.length === 0 && cfg[I.MGMT_CFG_KEY("management_announcements")] === "c-ann");
   /* v4.78: the moves webhook is no longer made here; the layout moves the one on file into #management-announcements */
   A("the moves webhook is not touched here (the layout keeps it, HOOK_MOVES)", !calls.some((c) => /webhooks/.test(c.u)) && !("discord_mgmt_moves_webhook" in cfg));
 

@@ -427,8 +427,9 @@ const MGMT_ROOMS = [
     topic: "Ask the league office anything: post a thread and staff will help." },
   { name: "management-announcements", slug: "management_announcements", type: 0, kind: "feed", audience: "mgmt",
     topic: "Notices from the league office to every club's front office. Read-only — questions go in #management-help." },
-  { name: "club-ids", slug: "club_ids", type: 0, kind: "feed", audience: "mgmt",
-    topic: "Each club's EA club id and Discord ids, posted by the league office. Read-only." },
+  /* v5.10 (commissioner, 2026-12-04: "delete the club ids channel"): #club-ids is no longer kept. It had been removed by
+     hand, and because it was still declared here the sweep rebuilt it empty on 2026-12-04; the rebuilt copy went through
+     discord_reap. Do not declare it again. */
 ];
 const MGMT_CFG_KEY = (slug) => `discord_mgmt_room_${slug}_id`;
 const MGMT_CAT_KEY = "discord_mgmt_category_id";
@@ -489,8 +490,10 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
   async function ensure(spec) {
     const ours = mgmtOverwrites(spec.kind, audienceOf[spec.audience], office);
     const key = MGMT_CFG_KEY(spec.slug);
-    /* a forum that had to fall back to a text room is still this room — accept either type */
-    const types = spec.type === 15 ? [15, 0] : [spec.type];
+    /* a forum that had to fall back to a text room is still this room — accept either type. v5.10: an Announcement
+       channel (type 5) is still a text room: #management-announcements was made an Announcement channel by hand, the
+       sweep matched type 0 only, and on 2026-12-04 it built an empty second #management-announcements beside it */
+    const types = spec.type === 15 ? [15, 0] : spec.type === 0 ? [0, 5] : [spec.type];
     let { ch, via } = findMgmtChannel(guildChannels, cfg[key], spec.name, catId, types);
     if (ch) {
       if (via === "id" && (ch.name !== spec.name || ch.parent_id !== catId)) sum.mgmtRoomsAdopted = (sum.mgmtRoomsAdopted || 0) + 1;
