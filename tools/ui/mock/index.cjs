@@ -242,7 +242,7 @@ function liveDefaults(s) {
          (2026-11-24); is_any_committee_manager does not exist yet (PGRST202, how the desk tells the two apart) */
       has_department: ok(!!s.isCommissioner), is_app_reviewer: ok(!!(s.isStaff || s.isCommissioner)), staff_voter_count: ok(11), can_vote_committee_app: ok(false),
       /* v4.69: the Rule 7.7 headings the Staff Desk discipline form offers, in public.conduct_reasons()'s shape and order */
-      conduct_reasons: ok([{ code: "vulgar", label: "Vulgar language" }, { code: "slurs", label: "Slurs" }, { code: "inappropriate", label: "Posting inappropriate content" }, { code: "spam", label: "Spamming" }, { code: "other", label: "Other" }]),
+      conduct_reasons: ok([{ code: "vulgar", label: "Vulgar language", league_space: true }, { code: "slurs", label: "Slurs", league_space: true }, { code: "inappropriate", label: "Posting inappropriate content", league_space: true }, { code: "spam", label: "Spamming", league_space: true }, { code: "abandonment", label: "Club abandonment", league_space: false }, { code: "other", label: "Other", league_space: true }]),
       is_any_committee_manager: notYet("function", "is_any_committee_manager(p_profile)"), season_survey_results: ok({ responses: [] }), ea_lookup_health: ok(null),
       /* QA round 2 (2026-11-25): the title race the Stats page's Leaders and Goaltenders tabs read (and the model reads
          for every page that shows the race): an empty board in the RPC's shape, rows of category, place, profile_id,

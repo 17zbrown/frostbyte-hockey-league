@@ -194,7 +194,9 @@ console.log("\n8. The Staff Desk asks where, every time (#7)");
 const desk = R("src/s2/js/pages/desk.js");
 A("a required choice: the league Discord or another league space, or the ice", desk.includes('<input type="radio" name="dkLvVenue" value="discord">') && desk.includes('<input type="radio" name="dkLvVenue" value="ice">')
   && desk.includes('err("Choose where the conduct took place: the league Discord or another league space, or the ice."); return null;'));
-A("a league space needs a heading; the ice sends none", desk.includes('if (v.value === "ice") return { codes: null };') && desk.includes("if (!codes.length) { err(\"Pick at least one heading"));
+/* v5.16 (commissioner, 2026-12-06: Club abandonment "Show it for both places"): the ice now sends only the headings it
+   shows, which are the ones for any place (Club abandonment); a league space still needs a Rule 7.7 heading */
+A("a league space needs a Rule 7.7 heading; the ice sends only a heading for any place", desk.includes('if (v.value === "ice") return { codes: codes.length ? codes : null };') && desk.includes("if (!spaceCodes(el).length) { err(\"Pick at least one heading"));
 A("every discipline form asks it, extensions included", desk.includes('fields += venueField(kind === "extend" || kind === "extend-request") + headingField();') && desk.includes("var vx = readVenue(el, err); if (!vx) return null;"));
 A("an extension and an extension request send the headings", desk.includes('S2.write("extend_suspension", { p_id: s0.id, p_games: x.p_games, p_days: x.p_days, p_reason: x.why || null, p_codes: x.codes }')
   && desk.includes('p_until_season: null, p_reason: x.why, p_codes: x.codes, p_scope: s0.scope || "play"'));

@@ -1660,12 +1660,18 @@
      (read with the desk, LV.reasons), never a list here; the doors check every code against it and refuse a bare Other.
      v4.75 (the v4.74 review #7, commissioner 2026-12-01: "Yes, send fixes"): no heading ticked USED to mean conduct on the
      ice, so a forgotten heading recorded a Discord ruling as an ice one, with no timeout and no bar. Where the conduct took
-     place is now asked every time (venueField), and the headings show, and one is required, only for a league space */
+     place is now asked every time (venueField), and the headings show, and one is required, only for a league space.
+     v5.16 (commissioner, 2026-12-06: "add a check box under the Headings section for Club Abandonment"; asked, they chose
+     "Show it for both places"): a heading the database marks league_space false (Club abandonment, Rule 1.5) shows for
+     either place and is the only one offered for the ice; only a league_space heading makes the ruling one for a league
+     space (public.conduct_league_space), so Club abandonment alone never times the member out in the Discord */
   function headingField() {
-    return '<div class="dk-lv-heads" role="group" aria-labelledby="dkLvHeadsL" hidden><p class="dk-a-lbl" id="dkLvHeadsL">Headings<span class="t-foot">Pick every one that applies (Rule 7.7)</span></p>' +
-      (LV.reasons || []).map(function (r) { return '<label class="dk-lv-check"><input type="checkbox" name="dkLvHead" value="' + esc(r.code) + '"> ' + esc(r.label) + "</label>"; }).join("") + "</div>";
+    return '<div class="dk-lv-heads" role="group" aria-labelledby="dkLvHeadsL" hidden><p class="dk-a-lbl" id="dkLvHeadsL">Headings<span class="t-foot">Pick every one that applies (Rules 1.5 and 7.7)</span></p>' +
+      (LV.reasons || []).map(function (r) { return '<label class="dk-lv-check"' + (r.league_space === false ? "" : " data-lv-space") + '><input type="checkbox" name="dkLvHead" value="' + esc(r.code) + '"> ' + esc(r.label) + "</label>"; }).join("") + "</div>";
   }
-  function headCodes(el) { return $$('input[name="dkLvHead"]', el).filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+  /* the ticked headings still shown: a league-space heading hidden by choosing the ice is not sent */
+  function headCodes(el) { return $$('input[name="dkLvHead"]', el).filter(function (b) { return b.checked && !b.parentNode.hidden; }).map(function (b) { return b.value; }); }
+  function spaceCodes(el) { return $$('[data-lv-space] input[name="dkLvHead"]', el).filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
   function venueField(ext) {
     return '<div class="dk-lv-venue" role="radiogroup" aria-labelledby="dkLvVenueL"><p class="dk-a-lbl" id="dkLvVenueL">' + (ext ? "What is this extension for?" : "Where did it happen?") +
       '<span class="t-foot">Required. Conduct in a league space also times the member out in the Discord and bars their sign-ups and applications while it runs (Rule 7.7)</span></p>' +
@@ -1674,7 +1680,12 @@
   }
   /* the headings follow the choice; pre ({ venue, codes }) fills both in for a correction */
   function wireVenue(el, pre) {
-    var heads = $(".dk-lv-heads", el), show = function () { var v = $('input[name="dkLvVenue"]:checked', el); if (heads) heads.hidden = !(v && v.value === "discord"); };
+    var heads = $(".dk-lv-heads", el), show = function () {
+      var v = $('input[name="dkLvVenue"]:checked', el), space = !!(v && v.value === "discord");
+      $$("[data-lv-space]", el).forEach(function (l) { l.hidden = !space; });
+      /* v5.16: on the ice the list shows only when it holds a heading for any place (Club abandonment) */
+      if (heads) heads.hidden = !v || (!space && !$('.dk-lv-check:not([data-lv-space]) input[name="dkLvHead"]', heads));
+    };
     if (pre) {
       $$('input[name="dkLvVenue"]', el).forEach(function (b) { b.checked = b.value === (pre.venue === "discord" ? "discord" : "ice"); });
       $$('input[name="dkLvHead"]', el).forEach(function (b) { b.checked = (pre.codes || []).indexOf(b.value) >= 0; });
@@ -1686,9 +1697,9 @@
   function readVenue(el, err) {
     var v = $('input[name="dkLvVenue"]:checked', el);
     if (!v) { err("Choose where the conduct took place: the league Discord or another league space, or the ice."); return null; }
-    if (v.value === "ice") return { codes: null };
     var codes = headCodes(el);
-    if (!codes.length) { err("Pick at least one heading: conduct in a league space is written under the headings of Rule 7.7."); return null; }
+    if (v.value === "ice") return { codes: codes.length ? codes : null };
+    if (!spaceCodes(el).length) { err("Pick at least one heading: conduct in a league space is written under the headings of Rule 7.7."); return null; }
     return { codes: codes };
   }
   function reasonField(req) { return '<label class="dk-a-lbl" for="dkLvWhy">Grounds<span class="t-foot">' + (req ? "Required. " : "") + 'The member and league staff see them</span></label><textarea class="input" id="dkLvWhy" rows="3" placeholder="What happened, and the rule it breaks"></textarea>'; }

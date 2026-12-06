@@ -8857,6 +8857,7 @@ CG.CONDUCT_REASONS = [
   { code:"slurs",         label:"Slurs" },
   { code:"inappropriate", label:"Posting inappropriate content" },
   { code:"spam",          label:"Spamming" },   /* v4.69 (commissioner, 2026-11-29): the spamming rule passed (Rule 7.7) */
+  { code:"abandonment",   label:"Club abandonment" },   /* v5.16 (commissioner, 2026-12-06), Rule 1.5: recorded wherever it took place; alone it is no league-space ruling */
   { code:"other",         label:"Other" }
 ];
 /* v3.51 (commissioner, 2026-09-28): "Game suspensions can be issued in intervals of 3, up to 18.
