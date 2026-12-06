@@ -221,6 +221,18 @@ begin
   end if;
 end $check$;
 
+-- REHEARSAL RESULT (2026-12-05, main session, one transaction on the live database through the Supabase CLI, after v511 and
+-- v511b were applied and a discord-sync sweep on the v5.11 build had reported seasonClubs 8; rolled back by the closing
+-- raise): REHEARSAL OK (rolled back): T1 teams 14, DAL [{n 1, West}], OTT [{n 2, null}], BOS [{n 1, East}, {n 2, null}],
+-- ea key false; T2 gaps BOS,CAR,CBJ,CHI,COL,FLA,NYI,OTT; T3 board BOS,CAR,CBJ,CHI,COL,FLA,NYI,OTT, picks 72 (the probe
+-- passes 9 rounds; the real board is drawn with the season's 10); T4 Dallas Stars a club false, Ottawa Senators true;
+-- T5 a DAL spot refused by the guard; T6 reap roles 6, kept rooms 6, new clubs without a role 6; T7 anon refused 42501.
+-- Applied as migration v511c_season_clubs_switch (2026-12-05 about 01:25 UTC, schema_migrations record in the same
+-- transaction). Read back: Season 1 BOS:East,DAL:West,DET:East,NYI:East,PIT:East,SEA:West,UTA:West,VAN:West; Season 2
+-- BOS,CAR,CBJ,CHI,COL,FLA,NYI,OTT with no division; playoff_field 4; team_private 6 rows; teams.ea_club_id kept on BOS and
+-- NYI only. The next sweep reaped the six roles (reapedRoles 6, errCount 0) and created roles and rooms for the six new
+-- clubs; the six old rooms remain, visible to the league office only. tools/sql/grant-audit.sql returned zero rows.
+
 -- REHEARSAL (for the main session; not run by the agent that wrote this). One execute_sql call on production, after v5.11
 -- and the playoffs record are applied and release step (b) is live (the precondition reads a discord-sync result under 15
 -- minutes old carrying seasonClubs; rehearsed earlier, it refuses there, which is the guard working): BEGIN; this record's text from the $pre$ block through the $check$ block; the probe
