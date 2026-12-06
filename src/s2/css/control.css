@@ -547,6 +547,10 @@ a.cc-cr:active { scale: .96; }
    it comes from desk.css (.ea-status), shared with the Game desk ---------- */
 .cc-ea { display: grid; gap: 4px; }
 .cc-ea-row { display: flex; gap: 8px; align-items: center; }
+/* v5.12: a held front office seat: its picker and its Remove button on one line; the button keeps its label on a phone */
+.cc-seat-row { display: flex; gap: 8px; align-items: center; }
+.cc-seat-row select { flex: 1; min-width: 0; }
+.cc-seat-row .btn { flex: none; white-space: nowrap; }
 .cc-ea-row .input { flex: 1 1 0; min-width: 0; }
 .cc-ea-row .btn { flex: none; min-height: 44px; }
 .cc-ea-wait { margin: 10px 0 0; }

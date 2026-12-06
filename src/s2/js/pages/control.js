@@ -1622,6 +1622,16 @@
     return out.sort(function (a, b) { return String(a.tag).toLowerCase().localeCompare(String(b.tag).toLowerCase()); });
   }
   function seatName(pid) { var p = pid && M().player(pid); return p ? p.tag : pid ? "A member" : "Empty"; }
+  /* v5.12 (commissioner, 2026-12-05: "add a button in the club editer in the control center to remove front office seats"):
+     a held seat shows a Remove button beside its picker; drawn by one helper so a removal repaints just that field */
+  function seatField(k, cur, pool) {
+    pool = pool || [];
+    return '<div class="cc-seat-row"><select class="input" id="ccEdSeat' + k + '" data-cc-seat="' + k + '" data-was="' + esc(cur || "") + '">' +
+      (cur ? '<option value="' + esc(cur) + '" selected>' + esc(seatName(cur)) + " (now)</option>" : '<option value="" selected>Empty</option>') +
+      pool.filter(function (p) { return p.id !== cur; }).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.tag + (p.pos ? ", " + p.pos : "")) + "</option>"; }).join("") +
+      (cur ? '<option value="">Vacate the seat</option>' : "") + "</select>" +
+      (cur ? '<button type="button" class="btn danger" data-cc-unseat="' + k + '">Remove</button>' : "") + "</div>";
+  }
   function openClub(code, root) {
     var c = clubData().filter(function (x) { return x.t.code === code; })[0];
     if (!c) return;
@@ -1647,10 +1657,7 @@
          filled, changed or vacated by a commissioner (commissioner powers, standing ruling) */
       '<h4 class="t-cap cc-sub-h">Front office</h4>' + ["Owner", "GM", "AGM"].map(function (k) {
           var cur = c.seats[k];
-          return '<div class="field"><label for="ccEdSeat' + k + '">' + k + "</label>" + '<select class="input" id="ccEdSeat' + k + '" data-cc-seat="' + k + '" data-was="' + esc(cur || "") + '">' +
-            (cur ? '<option value="' + esc(cur) + '" selected>' + esc(seatName(cur)) + " (now)</option>" : '<option value="" selected>Empty</option>') +
-            pool.filter(function (p) { return p.id !== cur; }).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.tag + (p.pos ? ", " + p.pos : "")) + "</option>"; }).join("") +
-            (cur ? '<option value="">Vacate the seat</option>' : "") + "</select></div>";
+          return '<div class="field" data-cc-seat-field="' + k + '"><label for="ccEdSeat' + k + '">' + k + "</label>" + seatField(k, cur, pool) + "</div>";
         }).join("") +
         '<p class="t-foot">One seat, one holder (Rule 2.6). The league refuses a seat its rules forbid and says why; the club is saved first, then each seat in turn.</p>' +
       '<h4 class="t-cap cc-sub-h">This season</h4>' + kv([["Record", s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + s.pts + " points" : "No games"], ["Last box score", c.lastBox || "None yet"],
@@ -1718,6 +1725,30 @@
       }
     });
     S2.$("[data-cc-cancel]", sh.el).addEventListener("click", function () { sh.close(); });
+    /* v5.12: Remove empties a held seat at once through the same door as Save (set_team_manager with no member), after a
+       second press names who leaves; the field repaints in place and the editor stays open (seamless interactions). Rule
+       2.6: the member keeps their roster spot. */
+    sh.el.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-cc-unseat]"); if (!b || b.disabled) return;
+      var k = b.dataset.ccUnseat, cur = c.seats[k], who = seatName(cur);
+      if (!cur) return;
+      if (b.dataset.armed !== "1") {
+        b.dataset.armed = "1"; b.textContent = "Remove " + who + "?"; b.setAttribute("aria-live", "polite");
+        clearTimeout(b._t); b._t = setTimeout(function () { b.dataset.armed = ""; b.textContent = "Remove"; }, 5000);
+        return;
+      }
+      clearTimeout(b._t); b.disabled = true; b.setAttribute("aria-busy", "true"); err.hidden = true;
+      S2.write("set_team_manager", { p_team_code: t.code, p_role: k.toLowerCase(), p_profile: null }, { sections: ["teams", "rosters"] }).then(function () {
+        c.seats[k] = null;
+        var f = S2.$('[data-cc-seat-field="' + k + '"]', sh.el);
+        if (f) f.innerHTML = '<label for="ccEdSeat' + k + '">' + k + "</label>" + seatField(k, null, pool);
+        st.tx = null; loadTeams(root); repaintPane(root);
+        S2.toast("Removed " + who + " as " + k + " of the " + t.name + ". They keep their roster spot (Rule 2.6).", "ok");
+      }, function (er) {
+        b.disabled = false; b.removeAttribute("aria-busy"); b.dataset.armed = ""; b.textContent = "Remove";
+        say("The seat was not removed: " + (er && er.message ? er.message : String(er)));
+      });
+    });
   }
   /* the classic logo upload (CG.uploadTeamLogo, copied into js/cg-engine.js): shrunk to 384 pixels, uploaded to the
      team-logos bucket under a fresh timestamped name, and its public address returned for teams.logo_url.

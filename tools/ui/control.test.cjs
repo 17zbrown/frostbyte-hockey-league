@@ -274,6 +274,31 @@ const DESK = {
       (await p.$eval(".sheet #ccEdSeatOwner", (e) => e.value)) === member);
   }
   await done(p);
+  /* v5.12 (commissioner, 2026-12-05: "add a button in the club editer in the control center to remove front office seats"):
+     a held seat has a Remove button; the first press asks, the second empties the seat through set_team_manager with no
+     member, and the field repaints in place with the editor still open */
+  if (member) {
+    const seatedRead = baseRead({ "from:teams": () => ({ data: TROWS.map((r, i) => (i ? r : Object.assign({}, r, { owner_profile_id: member }))) }), "rpc:ea_lookup_health": () => ({ data: { state: "working", at: new Date().toISOString(), latencyMs: 900 } }) });
+    p = await page("#/control?tab=clubs", { persona: "commissioner", read: seatedRead, writes: { set_team_manager: mock.ok(null) } });
+    await until(p, () => /linked to EA/.test((document.getElementById("ccPane") || {}).textContent || ""));
+    await p.click('[data-cc-club="' + C0 + '"]'); await p.waitForSelector(".sheet #ccEdCity");
+    A("a held seat shows Remove beside its picker; an empty seat does not", (await p.$$(".sheet [data-cc-unseat]")).length === 1 && !!(await p.$('.sheet [data-cc-unseat="Owner"]')));
+    await p.click('.sheet [data-cc-unseat="Owner"]');
+    A("the first press asks who leaves and writes nothing", /^Remove .+\?$/.test(await txt(p, '.sheet [data-cc-unseat="Owner"]')) && calls(p).length === 0, await txt(p, '.sheet [data-cc-unseat="Owner"]'));
+    await p.click('.sheet [data-cc-unseat="Owner"]');
+    A("the second press empties the seat: set_team_manager, the Owner seat, no member", await until(p, () => !document.querySelector('.sheet [data-cc-unseat="Owner"]')) && calls(p)[0] && calls(p)[0].rpc === "set_team_manager" &&
+      calls(p)[0].args.p_team_code === C0 && calls(p)[0].args.p_role === "owner" && calls(p)[0].args.p_profile === null, calls(p)[0]);
+    A("the editor stays open and the Owner field now reads Empty", !!(await p.$(".sheet #ccEdCity")) && (await p.$eval(".sheet #ccEdSeatOwner", (e) => e.options[e.selectedIndex].text)) === "Empty");
+    A("it says who left and that they keep their roster spot", await toastSaid(p, /^Removed .+ as Owner of the .+\. They keep their roster spot \(Rule 2\.6\)\.$/));
+    await done(p);
+    p = await page("#/control?tab=clubs", { persona: "commissioner", read: seatedRead, writes: { set_team_manager: mock.fail("P0001", "Only a commissioner may do that") } });
+    await until(p, () => /linked to EA/.test((document.getElementById("ccPane") || {}).textContent || ""));
+    await p.click('[data-cc-club="' + C0 + '"]'); await p.waitForSelector(".sheet #ccEdCity");
+    await p.click('.sheet [data-cc-unseat="Owner"]'); await p.click('.sheet [data-cc-unseat="Owner"]');
+    A("a refused removal says the league's words and keeps the seat and its button", await until(p, () => /The seat was not removed: Only a commissioner may do that/.test((document.querySelector(".sheet .cc-ed-err") || {}).textContent || "")) &&
+      (await txt(p, '.sheet [data-cc-unseat="Owner"]')) === "Remove" && (await p.$eval(".sheet #ccEdSeatOwner", (e) => e.value)) === member);
+    await done(p);
+  }
   p = await page("#/control?tab=clubs", { persona: "commissioner", read: clubRead, writes: { "teams.update": (args) => mock.ok([Object.assign({ id: args.match.id }, args.set)]) } });
   const eaPosts = [];
   await p.context().route("**/api/pickup-import", async (rt) => { const body = JSON.parse(rt.request().postData() || "{}"); eaPosts.push({ body, auth: rt.request().headers().authorization }); rt.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ clubs: [{ clubId: 778899, name: "Test EA Club", memberCount: 9 }] }) }); });
