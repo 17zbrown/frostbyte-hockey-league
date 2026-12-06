@@ -114,7 +114,9 @@ console.log("\n— the book");
   A("Rule 6.1 says what a rating is built from", s61 && s61.paragraphs.some((p) => /from the league's own regular-season and playoff box scores alone/.test(p)));
   A("...names the categories", /Shooting, Passing, Hand-eye, Physicality and Defense for skaters; Reflexes, Consistency and Clutchness for goaltenders/.test(all));
   A("...the scale and the hold", /scale from 75 to 99 on which the league median is 85/.test(all) && /held toward the middle until a player's sixth league game at that position/.test(all));
-  A("...and never states the formula", !/0\.12/.test(all) && !/1\.5\)/.test(all) && !/0\.372/.test(all));
+  /* v5.14: rule references such as "(Rule 1.5)" are not the formula; they are taken out before the check */
+  const noRefs = all.replace(/\bRules? [0-9S][0-9S.]*(?:(?:, | and )[0-9S][0-9S.]*)*\)/g, "");
+  A("...and never states the formula", !/0\.12/.test(all) && !/1\.5\)/.test(noRefs) && !/0\.372/.test(all));
   A("Rule 0.4 still says ratings come from regular-season play", /Overall ratings are compiled from regular-season play/.test(all));
   const e349 = rb.changelog.find((e) => e.version === "3.49") || { items: [] };
   A("the changelog records v3.49", !!rb.changelog.find((e) => e.version === "3.49"));

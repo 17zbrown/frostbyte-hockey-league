@@ -261,7 +261,11 @@
     });
   };
   var COMPLAINT_ABOUT = ["Player conduct or toxicity", "Harassment or abuse", "Cheating or exploiting", "Trolling or griefing in game", "No-show or forfeit",
-    "Lag or connection manipulation", "Manager or GM conduct", "Commissioner or staff conduct", "Rulebook violation", "Discord behavior", "Something else"];
+    "Lag or connection manipulation", "Manager or GM conduct", "Commissioner or staff conduct", "Rulebook violation", "Discord behavior",
+    /* v5.14 (commissioner, 2026-12-05): a club's management reports a player who refuses to play or abandons the club through
+       the Action Center, with its evidence (Rule 1.5); second-tagging is reported the same way (Rule 1.1). Who it is about and
+       the evidence go in the form's other fields, as for any complaint */
+    "Refusing to play or abandoning a club", "A second account (second-tagging)", "Something else"];
   /* v4.93 (review of v4.89, P10): "Forfeit ruling" left the list: a forfeit is a decision on a game, appealed within 48
      hours with the forfeit appeal or a complaint (Rule 7.6) */
   /* v5.03 (review of v4.93, ban-grounds 7): Rule 7.2's words, "a suspension for the remainder of the season"; an expulsion is

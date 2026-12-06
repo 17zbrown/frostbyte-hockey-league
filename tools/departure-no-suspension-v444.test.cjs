@@ -60,9 +60,10 @@ eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb
 for (const fmt of ["basic", "full"]) {
   const b = JSON.stringify(CG.rulebookForFormat(rb, fmt).chapters);
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("the " + fmt + " book: a withdrawn sign-up carries no suspension", /The day of grace runs from a notice, stating the deadline, that the league office posts on the site when it detects the player's departure\. Leaving the server carries no suspension: a player whose sign-up is withdrawn may rejoin and sign up again\./.test(b)
+  A("the " + fmt + " book: a withdrawn sign-up carries no suspension", /The day of grace runs from a notice, stating the deadline, that the league office posts on the site when it detects the player's departure\. Leaving the server before placement on a club carries no suspension: a player whose sign-up is withdrawn may rejoin and sign up again\./.test(b)
     && !/warns that a suspension follows/.test(b) && !/is also suspended for the remainder of the current season/.test(b) && !/brings a suspension through the following season/.test(b));
-  A("the " + fmt + " book: 7.2 paragraph 7 is the transitional paragraph", /No member is suspended for leaving the league Discord\. Until November 3, 2026,/.test(b) && /a suspension issued that way stands and runs as issued\./.test(b)
+  A("the " + fmt + " book: 7.2 paragraph 7 is the transitional paragraph", /* v5.14 (commissioner, 2026-12-05): club abandonment and second-tagging; Rule 7.2 gains paragraphs 8 and 9, Rule 7.6 a fourth, and leaving the Discord carries no suspension only before placement (Rule 1.5) */
+    /No member is suspended automatically for leaving the league Discord\.[^]*?Until November 3, 2026,/.test(b) && /a suspension issued that way stands and runs as issued\./.test(b)
     && !/A member is suspended automatically, without a ruling by an official/.test(b));
 }
 const p11 = sec("1.1").paragraphs, p72 = sec("7.2").paragraphs;
@@ -70,7 +71,8 @@ const p11 = sec("1.1").paragraphs, p72 = sec("7.2").paragraphs;
 A("1.1.5: the club's notice warns of the removal only, and nothing suspends", /The notice names the player and the deadline and warns that a player who does not rejoin by the deadline is removed\. The club's management/.test(p11[4])
   && /they are removed from the club's roster or training camp, and the spot is free for the club to fill\./.test(p11[4])
   && /is never removed automatically; the league office is notified instead and rules on the matter directly\./.test(p11[4]) && /a commissioner who leaves is referred to the commissioners, and a club seat/.test(p11[4]) && !/suspend/i.test(p11[4]));
-A("7.2: still seven paragraphs, and paragraph 7 says how a running one is lifted", p72.length === 7
+/* v5.14 (commissioner, 2026-12-05): paragraphs 8 and 9 follow it; paragraph 7 keeps its place */
+A("7.2: paragraph 7 keeps its place (nine paragraphs since v5.14), and says how a running one is lifted", p72.length === 9
   && /It is lifted only when the league office grants the member's appeal under Rule 7\.6, and lifting it restores no roster spot or sign-up by itself\./.test(p72[6]));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("0.3 in both formats: the day of grace, no suspension", /withdrawn automatically after one day's grace \(Rule 1\.1\)\./.test(sec("0.3").paragraphs.join(" "))
