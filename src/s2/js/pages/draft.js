@@ -41,7 +41,7 @@
   function drLast() { return drLastLive(); }
   /* the club this reader drafts for: the club whose seat they hold (S2.session), and nobody else */
   function drMine() { return drMeLive().mine; }
-  function drShown() { return drMine() || (DR.watch && M.team(DR.watch) ? DR.watch : DR.order[0] || (M.teams[0] || {}).code); }
+  function drShown() { return drMine() || (DR.watch && M.team(DR.watch) ? DR.watch : DR.order[0] || (M.clubsNow[0] || {}).code); }
   /* the season's rules, read each time (S2.buildModel refills S2.M in place, so a copy taken at load would go stale) */
   function drMin() { return M.RULES.s2.min; }
   function drLimit() { return drRow().roster_max || M.RULES.s2.limit; }
@@ -241,7 +241,7 @@
   var BOARD = { t: 0, pending: null };
   var DR_SEAT = { Owner: "Owner", GM: "General Manager", AGM: "Assistant General Manager" };
   function drSess() { return S2.session || {}; }
-  function drCodeOf(id) { var t = id && M.teams.filter(function (x) { return x.id === id; })[0]; return t ? t.code : null; }
+  function drCodeOf(id) { var t = M.teamById(id); return t ? t.code : null; }   /* v5.11: every club, by id */
   /* who is reading, from the session (display hints only: the database decides every write). mine: the club whose
      seat they hold; runs: who may run the clock, skip and pick for the club on the clock, which is the database's own
      answer (DEPT below) or a commissioner; priv: a front office, staff or a commissioner, the browsers that advance an
@@ -279,7 +279,7 @@
   function drFromLive(prev) {
     prev = prev || {};
     var D = M.draft || {}, st = D.state || null, codeOf = {}, sign = {};
-    M.teams.forEach(function (t) { if (t.id) codeOf[t.id] = t.code; });
+    M.allTeams.forEach(function (t) { if (t.id) codeOf[t.id] = t.code; });
     (M.signups || []).forEach(function (r) { sign[r.pid] = r; });
     var rows = (D.picks || []).filter(function (r) { return r.overall_pick != null; }).slice().sort(function (a, b) { return a.overall_pick - b.overall_pick; });
     var slot = {}, rounds = 0;
@@ -546,7 +546,7 @@
       var rounds = drRow().draft_rounds || M.RULES.s2.draftRounds;
       drAsk(id, { title: DR.picks.length ? "Redraw the order" : "Draw the order", ok: DR.picks.length ? "Draw again" : "Draw it", rpc: "generate_draft_board",
         args: { p_season_number: sn, p_rounds: rounds, p_style: "random", p_manual: null },
-        why: ["The order of all " + M.teams.length + " clubs is drawn at random, " + rounds + " rounds, and every club sees it at once (Rule 2.8)." + (DR.picks.length ? " It replaces the order drawn before; the league refuses once a pick is made or traded." : "")],
+        why: ["The order of all " + M.clubsNow.length + " clubs is drawn at random, " + rounds + " rounds, and every club sees it at once (Rule 2.8)." + (DR.picks.length ? " It replaces the order drawn before; the league refuses once a pick is made or traded." : "")],
         done: "The order is drawn", sections: ["draft", "seasons"] });
     }
   }
@@ -755,8 +755,9 @@
   /* the room's body: the clock band, the pool and the club, the board and how the night works (or, with no board yet,
      the empty state and how the night works) */
   function drRoomInner() {
-    var n = DR.order.length || M.teams.length, R = drRounds(), lim = drLimit(), mn = drMin(), mine = drMine(), code = drShown();
-    var pick = !mine ? '<label class="lg-dr-sel"><span class="sr">Follow</span><select class="input" id="drClubSel">' + M.teams.map(function (t) {
+    /* v5.11: the draft is the current season's, so its clubs are M.clubsNow (never the archive's on ?season=1) */
+    var n = DR.order.length || M.clubsNow.length, R = drRounds(), lim = drLimit(), mn = drMin(), mine = drMine(), code = drShown();
+    var pick = !mine ? '<label class="lg-dr-sel"><span class="sr">Follow</span><select class="input" id="drClubSel">' + M.clubsNow.map(function (t) {
       return '<option value="' + t.code + '"' + (t.code === code ? " selected" : "") + ">" + esc(t.full) + "</option>"; }).join("") + "</select></label>" : "";
     var scale = []; for (var r = 1; r <= R; r++) scale.push('<li><span class="lg-dr-sk">Round ' + r + '</span><span class="num">' + M.money(drPay(r)) + "</span></li>");
     var drafter = !!mine || drMeLive().runs;
@@ -788,7 +789,7 @@
     render: function () {
       if (!M) return fail("Draft room");
       DR = drFromLive(DR);
-      var R = drRounds(), n = DR.order.length || M.teams.length, mine = drMine(), me = drMeLive();
+      var R = drRounds(), n = DR.order.length || M.clubsNow.length, mine = drMine(), me = drMeLive();
       var total = DR.picks.length ? DR.picks.length : R * n, sn = DR.season || 2;
       var who = mine ? "You pick for the " + teamName(mine) + "." + (me.runs ? " You also run the room." : "") : me.runs ? "You run the room, and may pick for the club on the clock (Rule 2.8)." : "You are watching: every club picks for itself.";
       return '<div class="lg-dr-crumbs">' + S2.crumbs([["#/season", "Season " + sn], ["", "Draft room"]]) + "</div>" +

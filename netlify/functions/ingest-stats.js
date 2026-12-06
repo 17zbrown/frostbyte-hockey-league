@@ -1863,6 +1863,13 @@ export const handler = async (event) => {
       }
       const items = [...byId.values()];
       const norms = items.map((it) => it.n).filter(Boolean);
+      /* v5.11: a retired club's EA id leaves teams for the commissioner-only public.team_private (commissioner, 2026-12-05:
+         "Keep the unused Club Ids somewhere safe for me ... but do not display the old team IDs publicly"), so every lookup
+         here and in the importer resolves only clubs that still carry one, and a Season 2 club playing under a retired
+         club's old EA club links and imports normally.
+         shortcut: a Season 1 sitting of a retired club no longer resolves here, so it cannot be re-filed from this search;
+         read public.team_private (the service role may) for clubs outside the season in play if an S1 game ever has to be
+         re-filed. */
       const [ctx, teams] = await Promise.all([batchContext(norms), sbGet("teams?select=id,code,ea_club_id")]);
       /* an EA sitting the archive holds outside this window (or past the 60-row cap) is still the archive's */
       for (const it of items) if (!it.row && ctx.log.has(it.id)) {

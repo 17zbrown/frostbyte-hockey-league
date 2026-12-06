@@ -207,12 +207,15 @@
     var s = S2.session || {}, own = s.teamCode || (s.teamId ? idCode(s.teamId) : null);
     if (!S2.has("commish")) return own;
     var acting = S2.market && S2.market.club ? S2.market.club() : null, kept = S2.store.get(PREVIEW_KEY, null);
-    return [acting, kept].filter(function (c) { return c && M.team(c); })[0] || own || (M.teams[0] && M.teams[0].code) || null;
+    return [acting, kept].filter(function (c) { return c && nowClub(c); })[0] || own || (M.clubsNow[0] && M.clubsNow[0].code) || null;
   }
+  /* v5.11: Team HQ runs the current season, so a commissioner acts only for one of its clubs (M.clubsNow); a preview kept
+     on this device for a club that has left the league (DET, created first, was the default) falls back */
+  function nowClub(code) { return M.clubsNow.some(function (t) { return t.code === code; }); }
   /* a commissioner acts for code: the market takes it (its setClub refuses anyone but a commissioner) and this device
      keeps it. The one writer of the acting club outside the market; S2._hq.setClub shares it */
   function setClub(code) {
-    if (!S2.has("commish") || !M.team(code)) return false;
+    if (!S2.has("commish") || !nowClub(code)) return false;
     if (S2.store.get(PREVIEW_KEY, null) !== code) S2.store.set(PREVIEW_KEY, code);
     if (!S2.market || !S2.market.setClub) { console.error("[hq] S2.market.setClub is missing: the market would act for another club than Team HQ"); return false; }
     if (S2.market.club() !== code) S2.market.setClub(code);
@@ -224,7 +227,7 @@
   function tidOf(code) { return S2.lobby.teamId(code); }
   function idCode(id) {
     if (!id) return null;
-    var t = M.teams.filter(function (x) { return x.id === id; })[0] || teamRows().filter(function (x) { return x.id === id; })[0];
+    var t = M.teamById(id) || teamRows().filter(function (x) { return x.id === id; })[0];   /* v5.11: every club, by id */
     return t ? t.code : null;
   }
   /* a club's three seats are its teams row's pointers (owner_profile_id, gm_profile_id, agm_profile_id: where a seat
@@ -1142,17 +1145,17 @@
   function decided(st) { return !!st && st.w + st.l + st.otl > 0; }
   function startAt() { var c = M.view.empty.finals ? cal(M.view.season, "starts_at") : null; return c ? M.etLong(c.at) : null; }
   function recLine(st) {
-    if (decided(st)) return '<span class="hqx-rec num">' + esc([rec(st), st.pts + " points", ord(st.div_rank) + " in the " + st.division].map(nb).join(" · ")) + "</span>";
+    if (decided(st)) return '<span class="hqx-rec num">' + esc([rec(st), st.pts + " points", ord(st.div_rank) + " in " + M.inTable(st.division)].map(nb).join(" · ")) + "</span>";
     var go = startAt();
     return go ? '<span class="hqx-rec num">' + esc([M.view.name + " starts", go].map(nb).join(" ")) + "</span>" : "";
   }
   function playoffSec(code) {
     var st = standing(code), leftG = clubGames(code).filter(function (g) { return g.state === "upcoming"; }).length; if (!st) return "";
     if (M.view.empty.finals) return '<section class="hqx-block">' + head({ k: "Playoff picture", size: "d-2 sec-h-sm", h: "The race starts at puck drop",
-        p: esc("No club has played yet, so no club holds a place: the standings count from the first final." + (startAt() ? " " + M.view.name + " starts " + startAt() + "." : "") + " The top 3 in each division make the playoffs."), go: ["The race", "#/standings?view=race"] }) + "</section>";
-    return '<section class="hqx-block">' + head({ k: "Playoff picture", size: "d-2 sec-h-sm", h: esc(ord(st.div_rank) + " in the " + st.division),
+        p: esc("No club has played yet, so no club holds a place: the standings count from the first final." + (startAt() ? " " + M.view.name + " starts " + startAt() + "." : "") + " The " + M.cutLine.label.charAt(0).toLowerCase() + M.cutLine.label.slice(1) + "."), go:   /* v5.11: the season's format */ ["The race", "#/standings?view=race"] }) + "</section>";
+    return '<section class="hqx-block">' + head({ k: "Playoff picture", size: "d-2 sec-h-sm", h: esc(ord(st.div_rank) + " in " + M.inTable(st.division)),
         p: esc(st.pts + " points, " + rec(st) + ". " + (st.clinched ? "Playoff spot clinched." : st.eliminated ? "Eliminated from the playoffs." : "Magic number " + st.magic + ": points " + team(code).city + " gains plus points the closest chaser drops.") +
-          " " + plural(leftG, "game") + " left; the top 3 in each division make the playoffs."), go: ["The race", "#/standings?view=race"] }) +
+          " " + plural(leftG, "game") + " left; " + M.cutLine.label.charAt(0).toLowerCase() + M.cutLine.label.slice(1) + "."),   /* v5.11: the season's format, from its row */ go: ["The race", "#/standings?view=race"] }) +
       form(st.last5) + "</section>";
   }
   /* form reads oldest first in small squares, as on Standings (league.js form()) and the club page; st.last5 comes
@@ -1361,7 +1364,7 @@
     /* another club's figures are its spots and Season 2 cap room BEFORE the bids it leads: net of leads, the gap named the
        leader of a running lot (review 2026-11-02), and the bidding clubs stay hidden until a lot is over (Rule S2.6). The
        claim itself still counts the leads, and its refusal says so */
-    var others = M.teams.filter(function (t) { return t.code !== w.from; }).map(function (t) { var s = K.clubState(t.code); return { t: t, s: s, ok: s.spots > 0 && s.room >= w.salary }; });
+    var others = M.clubsNow.filter(function (t) { return t.code !== w.from; }).map(function (t) { var s = K.clubState(t.code); return { t: t, s: s, ok: s.spots > 0 && s.room >= w.salary }; });
     var sh = sheet({ title: "Claim " + w.tag, back: ['[data-act="claim"][data-pid="' + pid + '"]'], html: '<div class="hqx-offer hqx-cl">' +
       '<p class="t-body">' + esc(w.tag) + " is on waivers from the " + esc(team(w.from).full) + " until " + esc(stamp(w.until)) + ". The first club to claim them takes them at once, at their " + esc(money(w.salary)) + " salary, onto its active roster (Rule S2.5).</p>" +
       (own ? '<p class="t-body hqx-ink">The ' + esc(team(code).full) + " placed " + esc(w.tag) + " on waivers, so it cannot claim them back; it may bid on them once they clear waivers and become available in Saturday bidding (Rules S2.5 and S2.6).</p>" +
@@ -1988,7 +1991,7 @@
     if (name === "file-night") return fileNight(code);
     /* a commissioner's preview club (commissioner-club-preview v2.86), kept on this device; the workspace is drawn for it */
     if (name === "view-as") {
-      var vs_ = sheet({ title: "View Team HQ as", back: ['[data-act="view-as"]'], html: '<p class="t-sub">Pick a club. You see it as its Owner and keep full control.</p><div class="list">' + M.teams.map(function (t) {
+      var vs_ = sheet({ title: "View Team HQ as", back: ['[data-act="view-as"]'], html: '<p class="t-sub">Pick a club. You see it as its Owner and keep full control.</p><div class="list">' + M.clubsNow.map(function (t) {
         return '<button class="row inset" data-x="' + t.code + '">' + M.crest(t.code) + '<span class="grow title">' + esc(t.full) + "</span>" + (t.code === code ? '<span class="hqx-tick">' + S2.ic("check") + "</span>" : "") + "</button>"; }).join("") + "</div>" });
       vs_.el.addEventListener("click", function (e) { var x = e.target.closest("[data-x]"); if (!x) return; setClub(x.dataset.x); ST.night = null; vs_.close(); S2.route(true); });
     }

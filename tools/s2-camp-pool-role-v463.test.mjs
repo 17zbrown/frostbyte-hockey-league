@@ -62,6 +62,8 @@ const botFetch = async (url, opts = {}) => {
   if (u.includes("/rest/v1/seasons")) return J([W.season]);
   if (u.includes("/rest/v1/season_registrations")) return J(W.reg);
   if (u.includes("/rest/v1/teams")) return J([{ id: "T1", discord_role_id: "R_CLUB" }]);
+  /* v5.11: the season's clubs (public.season_club_ids), which the bot reads beside teams */
+  if (u.includes("/rest/v1/rpc/season_club_ids")) return J(["T1"]);
   return J([]);
 };
 globalThis.fetch = botFetch;

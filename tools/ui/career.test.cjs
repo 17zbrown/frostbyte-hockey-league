@@ -190,7 +190,8 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
      missing: s2_league carries no race). Season 1 made a season in progress (active, its filed titles taken off), and a
      board that puts the points leader 2nd in the Scoring Title race: the player page's season sentence and Honors, and the
      club page's History, show the place once the read lands, in place; one read serves both pages */
-  const S1B = JSON.parse(require("fs").readFileSync(require("path").join(require("os").homedir(), "Developer/cghl-private/fixtures/s2_league-anon-2026-11-24b-season1.json"), "utf8"));
+  /* v5.11: the recordings predate public.team_seasons; mock.v511 gives them the structure migration's backfill */
+  const S1B = mock.v511(JSON.parse(require("fs").readFileSync(require("path").join(require("os").homedir(), "Developer/cghl-private/fixtures/s2_league-anon-2026-11-24b-season1.json"), "utf8")));
   const racing = () => { const x = JSON.parse(JSON.stringify(S1B)); x.seasons.forEach((s) => { if (+s.number === 1) s.status = "active"; }); x.honors = x.honors.filter((h) => !/_title$/.test(h.category)); return x; };
   const board = [{ category: "points_title", place: 1, profile_id: cases.goalie, gamertag: null, gp: 30, total: 75, per_game: 2.5 },
     { category: "points_title", place: 2, profile_id: cases.leader, gamertag: null, gp: 30, total: 60, per_game: 2 }];

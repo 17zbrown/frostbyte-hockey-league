@@ -14,7 +14,8 @@ const fs = require("fs"), path = require("path"), os = require("os");
 module.exports = function marketWorld(mock) {
   const PDIR = path.join(os.homedir(), "Developer/cghl-private/fixtures/personas");
   const BOOK = JSON.parse(fs.readFileSync(path.join(PDIR, "personas.json"), "utf8"));
-  const body = (n) => JSON.parse(fs.readFileSync(path.resolve(PDIR, BOOK.shared.s2_league[String(n)]), "utf8"));
+  /* v5.11: the recordings predate public.team_seasons; mock.v511 gives them the structure migration's backfill */
+  const body = (n) => mock.v511(JSON.parse(fs.readFileSync(path.resolve(PDIR, BOOK.shared.s2_league[String(n)]), "utf8")));
   const S1B = body(1), S2B = body(2);
   const S = S2B.seasons.find((s) => s.number === 2).id, ID = (code) => S2B.teams.find((t) => t.code === code).id;
   const CODE = (id) => (S2B.teams.find((t) => t.id === id) || {}).code;

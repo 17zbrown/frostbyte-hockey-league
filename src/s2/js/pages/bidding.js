@@ -236,7 +236,7 @@
   function pickHtml(code) {
     if (!S2.has("commish")) return "";
     return '<label class="bd-pickclub"><span class="kicker">Acting for</span><select class="input" data-bd-club data-key="club">' +
-      '<option value=""' + (code ? "" : " selected") + ">Watching</option>" + M.teams.map(function (t) {
+      '<option value=""' + (code ? "" : " selected") + ">Watching</option>" + M.clubsNow.map(function (t) {   /* v5.11: the current season's clubs */
       return '<option value="' + t.code + '"' + (t.code === code ? " selected" : "") + ">" + esc(t.full) + "</option>"; }).join("") + "</select></label>";
   }
   function watchHtml() {

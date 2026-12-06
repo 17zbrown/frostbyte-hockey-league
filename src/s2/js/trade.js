@@ -610,7 +610,7 @@
   /* trade_status (proposed, accepted, declined, cancelled, reversed) in the pages' words; a withdrawal is "cancelled" */
   T.STATUS = { proposed: "pending", accepted: "accepted", declined: "declined", cancelled: "withdrawn", reversed: "reversed" };
   T.isId = function (id) { return S2.isUuid(id); };   /* core's one uuid test (health crawl 9) */
-  function codeOfId(id) { var t = M().teams.filter(function (x) { return x.id === id; })[0]; return t ? t.code : null; }
+  function codeOfId(id) { var t = M().teamById(id); return t ? t.code : null; }   /* v5.11: every club, by id */
   /* a club's teams.id, which every door names. A missing id is an error, never a guess */
   function teamId(code) {
     var t = M().team(code);

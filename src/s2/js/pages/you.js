@@ -732,7 +732,7 @@
     ];
     var dates = ["owner_app_deadline", "registration_deadline", "draft_at", "starts_at"].map(function (k) { return cal(2, k); }).filter(Boolean);
     var office = [["Rulebook", "Every rule, searchable", "#/rulebook"], ["Season 2", "Calendar, settings and sign-ups", "#/season"], ["Own a club", "Owner applications close " + md(cal(2, "owner_app_deadline")), "#/season"],
-      ["Join the staff", "One staff group, with six committees from officiating to draft and bidding", "#/season"], ["Standings", "Season 1, division by division", "#/standings"]];
+      ["Join the staff", "One staff group, with six committees from officiating to draft and bidding", "#/season"], ["Standings", M.view.name + (M.divided ? ", division by division" : ", one table"), "#/standings"]];   /* v5.11: the season on screen, from data */
     return '<div class="hqx-guest" data-ws="you-guest">' +
       /* QA round 2 (2026-11-25): "Sign-ups open" only while Season 2 takes them (S2.forms.regSeason: its seasons row has
          registration_open), as the strip reads it; the kicker said it in every week of the year */
@@ -742,7 +742,8 @@
         '<div class="hqx-jcta"><button class="btn site discord" data-act="join">Join with Discord</button><a class="btn site outline" href="#/season">See Season 2</a></div>' +
         /* auto-join is retired (sign-in asks Discord for identify only): the invite, not the sign-in, puts a member in the server */
         '<p class="hqx-fine">One Discord sign-in makes your account; the league invite takes you into the server, where your club talks.</p></section>' +
-      '<nav class="hqx-clubbar' + rv + '" aria-label="The Season 1 clubs">' + M.teams.map(function (t) { return '<a href="' + esc(t.href) + '">' + M.crest(t.code, "lg") + "</a>"; }).join("") + "</nav>" +
+      /* v5.11: the clubs a guest would join, the current season's (M.clubsNow), named from data */
+      '<nav class="hqx-clubbar' + rv + '" aria-label="' + esc("The " + S2.seasonName(M.currentSeason) + " clubs") + '">' + M.clubsNow.map(function (t) { return '<a href="' + esc(t.href) + '">' + M.crest(t.code, "lg") + "</a>"; }).join("") + "</nav>" +
       '<section class="hqx-jsec' + rv + '">' + head({ lv: 2, size: "d-1", k: "How a season works", h: "Sign up. Get drafted. Play.", p: "Three steps from the Discord to the ice, on the league office's own dates." }) +
         '<div class="lineup hqx-steps3">' + steps.map(function (x) {
           return '<a class="hqx-lu" href="' + x[4][1] + '"><span class="kicker">' + esc(x[0]) + '</span><span class="d-2 hqx-lu-t">' + esc(x[1]) + '</span><span class="t-sub">' + esc(x[2]) + "</span>" +

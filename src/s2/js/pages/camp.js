@@ -83,7 +83,7 @@
     if (!S2.has("commish")) return "";
     var c = club();
     return '<label class="cp-actfor"><span class="kicker">Acting for</span><select class="input" data-cp-club data-k="actfor"><option value=""' + (c ? "" : " selected") + ">Watching</option>" +
-      M.teams.map(function (t) { return '<option value="' + esc(t.code) + '"' + (t.code === c ? " selected" : "") + ">" + esc(t.full) + "</option>"; }).join("") + "</select></label>";
+      M.clubsNow.map(function (t) { return '<option value="' + esc(t.code) + '"' + (t.code === c ? " selected" : "") + ">" + esc(t.full) + "</option>"; }).join("") + "</select></label>";   /* v5.11: the current season's clubs */
   }
   /* the pressed button waits while a door is open, so a second press cannot send it twice. A disabled button drops focus
      to the page, so the door that waits is remembered (CP.door, its data-k) and the repaint after the database's answer

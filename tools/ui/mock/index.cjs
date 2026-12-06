@@ -99,9 +99,28 @@ function recorded(rel) {
   if (!files[rel]) {
     const f = path.join(PERSONAS, rel);
     if (!fs.existsSync(f)) throw new Error("mock: the recorded body " + f + " is missing");
-    files[rel] = JSON.parse(fs.readFileSync(f, "utf8"));
+    files[rel] = v511(JSON.parse(fs.readFileSync(f, "utf8")));
   }
   return files[rel];
+}
+/* v5.11 (the Season 2 clubs, public.team_seasons): s2_league carries each club's seasons ([{n, division}]) and each season
+   row's playoff_field. The recordings (2026-11-24) predate both, so a recorded s2_league body is given what the v5.11
+   structure migration's backfill gives production before the data switch: every recorded club in every recorded season,
+   in its own division, and no one-table playoff (playoff_field null). A recording that already carries them is left as
+   recorded. Exported for the suites that read a recording straight from disk (live-model.test.cjs) */
+function v511(body) {
+  if (!body || !Array.isArray(body.teams) || !Array.isArray(body.seasons) || !Array.isArray(body.sections)) return body;
+  const ns = body.seasons.map((s) => s.number).sort((a, b) => a - b);
+  body.teams.forEach((t) => { if (!Array.isArray(t.seasons)) t.seasons = ns.filter((n) => t.founded_season == null || t.founded_season <= n).map((n) => ({ n, division: t.division || null })); });
+  body.seasons.forEach((s) => { if (!("playoff_field" in s)) s.playoff_field = null; });
+  return body;
+}
+/* public.season_club_ids(p_season) as production answers it: the ids of the clubs in that season (by id; null, the
+   current one), from the recorded body's club seasons */
+function seasonClubIds(args) {
+  const b = currentBody(), sid = args && args.p_season, row = sid ? b.seasons.filter((s) => s.id === sid)[0] : b.seasons.filter((s) => s.number === b.season)[0];
+  if (!row) return fail("P0002", "season_club_ids: no season " + sid);
+  return ok(b.teams.filter((t) => t.seasons.some((x) => x.n === row.number)).map((t) => t.id));
 }
 
 /* S2.session per the contract; a signed-in persona carries an unsigned token shaped like the user's JWT */
@@ -209,7 +228,7 @@ function liveDefaults(s) {
       game_lineups: [], game_vetoes: [], suspension_requests: notYet("table", "suspension_requests"),
       /* the Awards tab's ballot for a signed-in voter: no vote on file (awards.test.cjs answers its own) */
       award_ballots: [] },
-    rpcs: { is_staff: ok(!!s.isStaff), is_commissioner: ok(!!s.isCommissioner), current_season_id: ok(cur.id),
+    rpcs: { is_staff: ok(!!s.isStaff), is_commissioner: ok(!!s.isCommissioner), current_season_id: ok(cur.id), season_club_ids: seasonClubIds,
       market_calendar: ok({}), market_pool: ok([]), market_club_state: ok(null),
       season_rules: ok({ format: cur.format, roster_max: cur.roster_max, salary_cap: cur.salary_cap, mk: clone(MARKET_RULES) }),
       /* the survey's once-per-member read at sign-in: answered as done, so its pop-up never lands over a page under test
@@ -565,5 +584,6 @@ module.exports = {
   push: (ctx, table, type, row, old) => push(state(ctx), table, type, row, old),
   /* a bare name answers S2.write; "table:<name>" a table GET; "rpc:<name>" a read RPC over the network */
   respond: (ctx, key, spec) => { const st = state(ctx), m = /^(table|rpc):(.+)$/.exec(key); (m ? st[m[1] === "table" ? "tables" : "rpcs"] : st.writes)[m ? m[2] : key] = spec; },
-  league: (args) => { const r = s2League(args || {}); if (r.status !== 200) throw new Error(r.json.message); return clone(r.json); }
+  league: (args) => { const r = s2League(args || {}); if (r.status !== 200) throw new Error(r.json.message); return clone(r.json); },
+  v511
 };

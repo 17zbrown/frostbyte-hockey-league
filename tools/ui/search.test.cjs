@@ -15,8 +15,9 @@ const PERSONA = { guest: "anon", player: "member", commish: "commissioner", offi
 /* the league as production answered anonymously on 2026-11-24 (18:12 UTC, after the Season 2 row took its $30M cap; the
    harness's shared Season 2 recording is older and still reads $50M), Season 1 beside it (private fixtures, never in git) */
 const FIX = require("path").join(require("os").homedir(), "Developer/cghl-private/fixtures");
-const LEAGUE = { 2: JSON.parse(require("fs").readFileSync(require("path").join(FIX, "s2_league-anon-2026-11-24b-current.json"), "utf8")),
-  1: JSON.parse(require("fs").readFileSync(require("path").join(FIX, "s2_league-anon-2026-11-24b-season1.json"), "utf8")) };
+/* v5.11: the recordings predate public.team_seasons; mock.v511 gives them the structure migration's backfill */
+const LEAGUE = { 2: mock.v511(JSON.parse(require("fs").readFileSync(require("path").join(FIX, "s2_league-anon-2026-11-24b-current.json"), "utf8"))),
+  1: mock.v511(JSON.parse(require("fs").readFileSync(require("path").join(FIX, "s2_league-anon-2026-11-24b-season1.json"), "utf8"))) };
 function s2League(a) {
   const n = a.p_season == null ? 2 : +a.p_season, b = LEAGUE[n];
   if (!b) return mock.fail("P0002", "no season " + n);

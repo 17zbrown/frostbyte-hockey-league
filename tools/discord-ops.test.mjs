@@ -30,6 +30,8 @@ globalThis.fetch = async (url, opts = {}) => {
     if (rpc[1] === "job_lease") return J(host !== args.p_host ? "standby" : leaseBusy ? "busy" : "11111111-2222-4333-8444-555555555555");
     if (rpc[1] === "job_release") return J(true);
     if (rpc[1] === "request_discord_sync") return J(true);
+    /* v5.11: the season's clubs (public.season_club_ids), which ?reconcile=teams reads before it touches anything */
+    if (rpc[1] === "season_club_ids") return J(["team-1"]);
   }
   if (u.includes("/auth/v1/user")) {
     const bearer = String((opts.headers || {}).Authorization || "").replace(/^Bearer /, "");

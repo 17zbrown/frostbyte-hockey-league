@@ -32,7 +32,8 @@ const { chromium } = require(mock.PW);
 const BASE = S2_BASE;
 const fs = require("fs"), os = require("os"), path = require("path");
 const FIX = path.join(os.homedir(), "Developer/cghl-private/fixtures");
-const need = (f) => { const p = path.join(FIX, f); if (!fs.existsSync(p)) { console.log("FAIL missing private input " + p); process.exit(1); } return JSON.parse(fs.readFileSync(p, "utf8")); };
+/* v5.11: the recordings predate public.team_seasons; mock.v511 gives them the structure migration's backfill */
+const need = (f) => { const p = path.join(FIX, f); if (!fs.existsSync(p)) { console.log("FAIL missing private input " + p); process.exit(1); } return mock.v511(JSON.parse(fs.readFileSync(p, "utf8"))); };
 const CUR = need("s2_league-anon-2026-11-24b-current.json"), S1 = need("s2_league-anon-2026-11-24b-season1.json");
 const clone = (x) => JSON.parse(JSON.stringify(x));
 /* the current-season body moved to a Season 2 phase. Seats put their holders on the club's roster (ensure_manager_rostered),

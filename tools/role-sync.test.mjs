@@ -155,6 +155,8 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("season_registrations")) return J(DB.reg);
   if (u.includes("roster_spots")) return J(DB.spot);
   if (u.includes("/rest/v1/teams")) return J(DB.teams);
+  /* v5.11: the season's clubs (public.season_club_ids), which the bot reads beside teams */
+  if (u.includes("/rest/v1/rpc/season_club_ids")) return J(DB.teams.map((t) => t.id));
   if (u.includes("role_sync_queue")) {
     if (m === "DELETE") { purged++; return new Response(null, { status: 204 }); }
     return J(DB.queue || []);

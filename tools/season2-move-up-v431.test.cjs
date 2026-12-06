@@ -91,7 +91,10 @@ Object.keys(books).forEach((f) => {
   /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): Season 1 is over, so the paragraph no longer
      counts from its final or promises to republish; the dates and the general rule stay */
   A(f + ": S2.1 gives the Season 2 dates, no longer counted from the Season 1 final", !/Season 1's final scheduled/.test(s21) && /For Season 2: owner applications close Saturday, November 28, 2026 at 11:59 PM; Owners are decided and assigned by Saturday, December 5; registration for the draft closes Friday, December 11 at 11:59 PM; the draft is Saturday, December 12, 2026 at 9:00 PM; and the first game is Wednesday, December 16, 2026\./.test(s21), s21.slice(0, 200));
-  A(f + ": ...Week 1 before Christmas, two holiday weeks skipped, the deadline and the playoffs", /The first game-week is played December 16 to 18\. The weeks of December 21 and December 28 are holiday weeks and are skipped \(Rule 3\.1\), so the remaining five \(5\) game-weeks are played from January 6 to February 5, 2027; the movement deadline is midnight Eastern Time at the end of Friday, January 22, 2027, the close of the fourth \(4th\) game-week \(Rule 2\.4\); and the playoffs are played February 10 to 12, February 17 to 19 and February 24 to 26, 2027 \(Chapter 8\)\./.test(s21));
+  A(f + ": ...Week 1 before Christmas, two holiday weeks skipped, the deadline and the playoffs", /The first game-week is played December 16 to 18\. The weeks of December 21 and December 28 are holiday weeks and are skipped \(Rule 3\.1\), so the remaining five \(5\) game-weeks are played from January 6 to February 5, 2027; the movement deadline is midnight Eastern Time at the end of Friday, January 22, 2027, the close of the fourth \(4th\) game-week \(Rule 2\.4\); and the playoffs are played February 10 to 12 and February 17 to 19, 2027 \(Rule S2\.9\)\./.test(s21)
+    /* v5.11 re-pin (commissioner, 2026-12-05: "The top 4 teams in points make the playoffs and the bracket will be 1 v4 and
+       2 v 3", the winners then meet in the final): two rounds, so two playoff game-weeks, and the third week is gone */
+    && !/February 24 to 26/.test(s21));
   A(f + ": ...the general rule stays and the out-of-date republish clause is gone", /After a season's final playoff round ends, owner applications for the next season close at 11:59 PM Eastern Time on the Saturday of the following week\./.test(s21) && !/If Season 1's final moves/.test(s21));
   /* v4.70 re-pin (commissioner, 2026-11-30: a commissioner decides every owner application): the date stays, the sentence
      names who decides */
@@ -102,7 +105,8 @@ Object.keys(books).forEach((f) => {
 });
 const s2raw = JSON.stringify(rb.chapters.find((c) => c.num === "S2"));
 /* v4.59 re-pin: Rule S2.8 (the staff committees, commissioner decision D2) is the eighth section */
-A("Chapter S2 has eight sections, no full texts, no em dash and no gendered pronoun", rb.chapters.find((c) => c.num === "S2").sections.length === 8 && !/"full"/.test(s2raw) && !/[\u2013\u2014]/.test(s2raw) && !/\b(he|his|him|she|her)\b/i.test(s2raw));
+/* v5.11 re-pin (commissioner, 2026-12-05: the eight Season 2 clubs, no conferences, the top four): Rule S2.9 is the ninth */
+A("Chapter S2 has nine sections, no full texts, no em dash and no gendered pronoun", rb.chapters.find((c) => c.num === "S2").sections.length === 9 && rb.chapters.find((c) => c.num === "S2").sections[8].id === "S2.9" &&!/"full"/.test(s2raw) && !/[\u2013\u2014]/.test(s2raw) && !/\b(he|his|him|she|her)\b/i.test(s2raw));
 A("the holiday rule itself is unchanged (Rules 0.7 and 3.1 skip a week holding an observed holiday)", /A game-week containing a league-observed holiday is skipped in full/.test(bound(books.basic, "0.7")) && /Game-weeks holding a league-observed holiday are skipped in full/.test(bound(books.basic, "3.1")));
 
 console.log("\n4. The changelog");

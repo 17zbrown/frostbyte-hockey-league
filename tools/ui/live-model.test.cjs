@@ -14,11 +14,15 @@ const REPO = path.resolve(__dirname, "../.."), JS = path.join(REPO, "src/s2/js")
 let n = 0, fail = 0;
 const A = (name, cond, info) => { n++; if (cond) console.log("PASS " + name); else { fail++; console.log("FAIL " + name + (info !== undefined ? " :: " + JSON.stringify(info).slice(0, 400) : "")); } };
 const need = (f) => { const p = path.join(FIX, f); if (!fs.existsSync(p)) { console.log("FAIL missing private input " + p); process.exit(1); } return p; };
-const S1 = JSON.parse(fs.readFileSync(need("s2_league-anon-2026-11-24b-season1.json"), "utf8"));
-const CUR = JSON.parse(fs.readFileSync(need("s2_league-anon-2026-11-24b-current.json"), "utf8"));
+/* v5.11: the recordings predate public.team_seasons, so they get the structure migration's backfill (tools/ui/mock v511) */
+const { v511 } = require("./mock/index.cjs");
+const S1 = v511(JSON.parse(fs.readFileSync(need("s2_league-anon-2026-11-24b-season1.json"), "utf8")));
+const CUR = v511(JSON.parse(fs.readFileSync(need("s2_league-anon-2026-11-24b-current.json"), "utf8")));
 const FIXTURE = fs.readFileSync(need("snapshot-2026-10-19.js"), "utf8");
 const ENGINE = fs.readFileSync(path.join(JS, "cg-engine.js"), "utf8"), MODEL = fs.readFileSync(path.join(JS, "model.js"), "utf8");
 const clone = (x) => JSON.parse(JSON.stringify(x));
+/* v5.11: the Oct 19 fixture predates the clubs' seasons too: every club in every season, in its own division (the backfill) */
+const fixtureIn = (c) => { vm.runInContext(FIXTURE, c); const D = c.S2DATA; D.teams.forEach((t) => { if (!t.seasons) t.seasons = D.seasons.map((x) => ({ n: x.number, division: t.division || null })); }); };
 
 function page(pre) {
   const ctx = { console: { log() {}, warn() {}, error: (...a) => ctx.errors.push(a.join(" ")) }, errors: [], Intl, Date, Math, Object, Array, String, Number, JSON, Set, Map };
@@ -198,7 +202,7 @@ const TITLES = (async () => {
   A("a throw while putting the rows settles like a failed read (the Error, said, kept), and Try again still reads after it",
     thrown === oops && heldErr === oops && retried === null && MF2.titlesErr() === null && MF2.titles("points_title").length === 2, { thrown: String(thrown), retried: String(retried) });
   /* the fixture carries its own race */
-  const F2 = page((c) => { vm.runInContext(FIXTURE, c); }); let fx2 = 0; F2.S2.rd = () => { fx2++; return Promise.resolve([]); };
+  const F2 = page(fixtureIn); let fx2 = 0; F2.S2.rd = () => { fx2++; return Promise.resolve([]); };
   A("the fixture's own race is never read (not live)", F2.S2.M.titlesNeeded() === false && (await F2.S2.M.readTitles()) === null && fx2 === 0);
 })().catch((e) => { A("the title race checks ran", false, String(e && e.stack || e)); });
 
@@ -286,7 +290,8 @@ let msg = ""; try { const b = clone(S1); b.sections = b.sections.filter((s) => s
 A("a body without a section is refused, naming it", /tenures/.test(msg), msg);
 
 console.log("## the fixture still builds the same way");
-const F = page((c) => { vm.runInContext(FIXTURE, c); }), MF = F.S2.M;
+/* v5.11: the Oct 19 fixture predates the clubs' seasons too: every club in every season, in its own division (the backfill) */
+const F = page(fixtureIn), MF = F.S2.M;
 A("the Oct 19 fixture builds with no error logged", F.errors.length === 0, F.errors);
 A("fixture mode reads the fixture's rows: $30M, ten rounds, the floor of 14", MF.RULES.s2.cap === 30000000 && MF.RULES.s2.draftRounds === 10 && MF.RULES.s1.floor === 14);
 A("fixture mode's close is the fixture's data", JSON.stringify(MF.seasonClose(1).cup) === JSON.stringify(fx.close[1].cup));

@@ -306,14 +306,27 @@ async function loadWorld() {
      newest — a Season 2 row created ahead of time would otherwise have swallowed the pre-season slate */
   const season = active[0] || (await sbGet("seasons?select=id,number&status=neq.complete&order=number.asc&limit=1"))[0];
   if (!season) return null;
-  const teams = await sbGet("teams?select=id,name,code,division,discord_channel_id,discord_role_id");
+  const teams = await sbGet("teams?select=id,name,code,discord_channel_id,discord_role_id");
   const teamById = Object.fromEntries(teams.map((t) => [t.id, t]));
+  /* v5.11 (commissioner, 2026-12-05: the eight Season 2 clubs; "remove conferences for season 2. The top 4 teams in points
+     make the playoffs"): teams keeps every club that ever played, so the clubs of THIS season, and their division in it,
+     come from public.team_seasons (division null: the season has none, Season 2). The standings post and its featured
+     captions read only clubById; teamById (every club) still names and tags any club a game carries. teams.division is a
+     legacy column and is no longer read. A failed read is an error on every tick, but only the two posts that need the
+     clubs wait for it: the game-night, lineup, server and availability posts go out from the games as before. */
+  const clubById = {};
+  let clubsError = null;
+  try {
+    for (const m of await sbGet(`team_seasons?season_id=eq.${season.id}&select=team_id,division`)) {
+      if (teamById[m.team_id]) clubById[m.team_id] = { ...teamById[m.team_id], division: m.division || null };
+    }
+  } catch (e) { clubsError = `season clubs (team_seasons): ${String(e.message || e)}`; }
   const cfg = Object.fromEntries((await sbGet("app_config?select=key,value")).map((c) => [c.key, c.value]));
   /* v2.98: no game_code here. The private lobby codes come from public.night_board, which hands
      them over only once the night has locked. Pulling them into every 5-minute tick with the
      service key, where nothing reads them, was a masked column fetched for no reason. */
   const games = await sbGet(`games?season_id=eq.${season.id}&select=id,week,stage,home_team_id,away_team_id,scheduled_at,home_score,away_score,went_ot,status,forfeit_team_id,voided&order=scheduled_at`);
-  return { season, teams, teamById, cfg, games };
+  return { season, teams, teamById, clubById, clubsError, cfg, games };
 }
 
 export default async (req) => {
@@ -335,13 +348,14 @@ export default async (req) => {
 
     const world = await loadWorld();
     if (!world) return json({ skipped: "no season" });
-    const { season, teamById, cfg, games } = world;
+    const { season, teamById, clubById, clubsError, cfg, games } = world;
+    if (clubsError) sum.errors.push(clubsError);
 
     // (A) weekly schedule — Tuesday from 5:00pm ET. v4.06: the window is half an hour, not two ticks, so one tick lost to
     //     a failed run cannot cost the week's post; the claim in weeklySchedule still lets only one through.
-    if (et.wd === 2 && et.hr === 17 && et.mi < 30) sum.schedule = await weeklySchedule(games, teamById, cfg, sum.errors, sum.unconfigured);
+    if (et.wd === 2 && et.hr === 17 && et.mi < 30) sum.schedule = await weeklySchedule(season, games, teamById, clubById, cfg, sum.errors, sum.unconfigured);
     // (B) standings — Friday 11pm ET through Saturday 2am ET, once the week's games are all final
-    if ((et.wd === 5 && et.hr >= 23) || (et.wd === 6 && et.hr < 2)) sum.standings = await weeklyStandings(games, teamById, cfg, sum.errors, sum.unconfigured);
+    if ((et.wd === 5 && et.hr >= 23) || (et.wd === 6 && et.hr < 2)) sum.standings = await weeklyStandings(season, games, clubById, cfg, sum.errors, sum.unconfigured);
     // (C) team reminders — ~30 min before a club's first game of the night
     sum.reminders = await gameReminders(games, teamById, now, sum.errors);
     // (D) casework nudge — daily 12pm ET: @ reviewers who still owe an application vote, and staff
@@ -397,10 +411,15 @@ const teamTag = (teamById, id) => { const t = teamById[id] || {}; return t.disco
 // falls into the same one or two early-season buckets), and the list lets the assignment below give
 // each game something nobody else took. If a game genuinely has nothing left to say it gets NO
 // caption — better a bare matchup line than a repeated one or an invented distinction.
-function pickFeatured(weekGames, allGames, teamById) {
+function pickFeatured(weekGames, allGames, teamById, order) {
   const st = computeStandings(allGames, teamById);
   const finals = allGames.filter((g) => g.status === "final");
-  const ranked = Object.values(st).sort((a, b) => b.pts - a.pts || b.w - a.w || (b.gf - b.ga) - (a.gf - a.ga));
+  /* v5.11: the ranks are the database's one table, public.standings_order (Rule 8.2), as the Friday post and the bracket
+     read it, when that read answered for every club; otherwise the old points, wins and differential sort (weeklySchedule
+     has already recorded why) */
+  const byOrder = (order || []).slice().sort((a, b) => a.pos - b.pos).map((o) => st[o.team_id]).filter(Boolean);
+  const ranked = byOrder.length && byOrder.length === Object.keys(st).length ? byOrder
+    : Object.values(st).sort((a, b) => b.pts - a.pts || b.w - a.w || (b.gf - b.ga) - (a.gf - a.ga));
   const rank = {}; ranked.forEach((tm, i) => (rank[tm.id] = i + 1));
   const met = (x, y) => finals.some((g) => (g.home_team_id === x && g.away_team_id === y) || (g.home_team_id === y && g.away_team_id === x));
   const scored = weekGames.map((g) => {
@@ -416,7 +435,8 @@ function pickFeatured(weekGames, allGames, teamById) {
         if (!met(g.home_team_id, g.away_team_id)) whys.push(`first ${h.division} Division meeting of the season`);
         whys.push(`${h.division} Division points on the line`);
       } else {
-        if (debut) whys.push("cross-division opener");
+        /* v5.11: a season with no divisions (Season 2) has no cross-division game */
+        if (debut) whys.push(h.division && a.division ? "cross-division opener" : "season opener");
         whys.push("early-season measuring stick");
         if (!met(g.home_team_id, g.away_team_id)) whys.push("first meeting of the season");
       }
@@ -441,13 +461,18 @@ function pickFeatured(weekGames, allGames, teamById) {
   return top;
 }
 
-async function weeklySchedule(games, teamById, cfg, errors, unconfigured) {
+async function weeklySchedule(season, games, teamById, clubById, cfg, errors, unconfigured) {
   const nowMs = Date.now();
   const wk = games.filter((g) => g.status !== "final" && new Date(g.scheduled_at).getTime() < nowMs + 6 * 864e5 && new Date(g.scheduled_at).getTime() > nowMs - 3600e3);
   if (!wk.length) return "no upcoming games this week";
   const url = cfg.discord_schedule_webhook || cfg.discord_default_webhook;
   if (!url) { unconfigured.push("weekly schedule (discord_schedule_webhook)"); return "no schedule webhook configured"; } // checked before claim() so the slot isn't burned
   const ref = "sched-" + etParts(new Date(wk[0].scheduled_at)).ymd;
+  /* v5.11: the featured matchups rank clubs by public.standings_order, like the Friday post; read before the claim. A
+     failed read is an error, and the week still posts with the local sort (a caption is not worth a missing schedule) */
+  let order = null;
+  try { order = await sbGet(`rpc/standings_order?p_season=${season.id}`); }
+  catch (e) { errors.push(`weekly schedule: the standings order could not be read (${String(e.message || e)}), so the featured matchups rank by points`); }
   if (!(await claim("weekly_schedule", ref))) return "already posted";
   const tag = (id) => teamTag(teamById, id);
   const byDay = {};
@@ -459,7 +484,10 @@ async function weeklySchedule(games, teamById, cfg, errors, unconfigured) {
       lines.push(`• ${tag(g.away_team_id)} @ ${tag(g.home_team_id)} — ${fmtTime(g.scheduled_at)}`);
     lines.push("");
   }
-  const feat = pickFeatured(wk, games, teamById);
+  /* v5.11: featured from the season's own clubs and divisions (loadWorld); with none on record the week still posts, and
+     the missing membership is an error rather than a quiet post with no featured games */
+  if (!Object.keys(clubById).length) errors.push("weekly schedule: the season has no clubs in public.team_seasons, so no featured matchups");
+  const feat = pickFeatured(wk, games, clubById, order);
   if (feat.length) {
     lines.push("⭐ **Featured Matchups**");
     for (const f of feat) lines.push(`• ${tag(f.g.away_team_id)} @ ${tag(f.g.home_team_id)}${f.why ? ` — **${f.why}**` : ""}`);
@@ -473,7 +501,7 @@ async function weeklySchedule(games, teamById, cfg, errors, unconfigured) {
   return `posted ${wk.length} games`;
 }
 
-async function weeklyStandings(games, teamById, cfg, errors, unconfigured) {
+async function weeklyStandings(season, games, teamById, cfg, errors, unconfigured) {
   const nowMs = Date.now();
   const wk = games.filter((g) => { const t = new Date(g.scheduled_at).getTime(); return t > nowMs - 5 * 864e5 && t <= nowMs; });
   if (!wk.length) return "no games this week";
@@ -482,8 +510,21 @@ async function weeklyStandings(games, teamById, cfg, errors, unconfigured) {
   if (!url) { unconfigured.push("weekly standings (discord_standings_webhook)"); return "no standings webhook configured"; } // checked before claim() so the slot isn't burned
   const anchor = wk.reduce((m, g) => (g.scheduled_at > m ? g.scheduled_at : m), wk[0].scheduled_at);
   const ref = "standings-" + etParts(new Date(anchor)).ymd; // stable across the Fri-night / Sat-early window
+  /* v5.11: teamById here is the season's clubs (loadWorld clubById), and the ORDER is the database's one table,
+     public.standings_order(season, null): the Rule 8.2 tiebreakers the site's standings and the playoff seeding read (Season 2
+     has no divisions, and its top four by this order make the playoffs, 1 v 4 and 2 v 3). It used to sort here by points,
+     wins and differential, which could put a different fourth club on the Friday post than the bracket draws. Read before
+     the claim, and every club must be in it, so a failed read or a short table posts nothing and says why. */
+  const st = computeStandings(games, teamById);
+  let order;
+  try { order = await sbGet(`rpc/standings_order?p_season=${season.id}`); }
+  catch (e) { errors.push(`weekly standings: ${String(e.message || e)}`); return "standings order unavailable"; }
+  const rows = (order || []).slice().sort((a, b) => a.pos - b.pos).map((o) => st[o.team_id]).filter(Boolean);
+  if (!rows.length || rows.length !== Object.keys(st).length) {
+    errors.push(`weekly standings: Season ${season.number} has ${Object.keys(st).length} club(s) in public.team_seasons and the standings order placed ${rows.length}; nothing posted`);
+    return "standings incomplete";
+  }
   if (!(await claim("weekly_standings", ref))) return "already posted";
-  const rows = Object.values(computeStandings(games, teamById)).sort((a, b) => b.pts - a.pts || b.w - a.w || (b.gf - b.ga) - (a.gf - a.ga));
   // Ranked list rather than a code block so the club role mentions render as pills (they don't ping).
   const lines = [`🏒 **CGHL Standings** — through ${fmtDay(anchor)}`, ""];
   rows.forEach((t, i) => {

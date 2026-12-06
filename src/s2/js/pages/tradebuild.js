@@ -512,7 +512,7 @@
     return c.spots > 0 ? plural(c.spots, "open spot") : "Active roster full";
   }
   function railHtml() {
-    var clubs = M.teams.filter(function (t) { return t.code !== ST.club; });
+    var clubs = M.clubsNow.filter(function (t) { return t.code !== ST.club; });   /* v5.11: trade partners are the current season's clubs */
     return head("Trade partner", esc(ST.partner ? "Trading with the " + team(ST.partner).full : "Pick a club to trade with"),
         "Each club's record, cap room and roster room, so you can see who has space for what you send.") +
       '<div class="tp-rail" role="group" aria-label="Trade partner">' + clubs.map(function (t) {
@@ -520,7 +520,7 @@
         return '<button type="button" class="tp-club" data-act="partner" data-v="' + t.code + '" aria-pressed="' + (t.code === ST.partner) + '">' +
           M.crest(t.code, "lg") + '<span class="tp-club-n">' + esc(t.city) + "</span>" +
           /* no rank over a table of zeros (QA function 16: "0-0-0 · 1st East" before any final) */
-          '<span class="tp-club-r num">' + esc(!st ? "–" : M.view.empty.finals ? "No games yet" : rec(st) + " · " + S2.ord(st.div_rank) + " " + st.division) + "</span>" +
+          '<span class="tp-club-r num">' + esc(!st ? "–" : M.view.empty.finals ? "No games yet" : rec(st) + " · " + S2.ord(st.div_rank) + " " + (st.division || "in the league")) + "</span>" +
           '<span class="tp-club-f"><b class="num">' + esc(c ? money(c.room) : "–") + "</b> cap room</span>" +
           '<span class="tp-club-x">' + esc(roomText(t.code) + (blk ? " · " + blk + " on the block" : "")) + "</span></button>";
       }).join("") + "</div>";
@@ -767,7 +767,7 @@
     var rows = [
       ["Record", rec(sa), rec(sb), sa.pts_pct, sb.pts_pct],
       ["Points", sa.pts + " in " + sa.gp + " games", sb.pts + " in " + sb.gp + " games", sa.pts_pct, sb.pts_pct],
-      raced ? ["Standing", S2.ord(sa.div_rank) + " in the " + sa.division, S2.ord(sb.div_rank) + " in the " + sb.division] : ["Standing", none, none],
+      raced ? ["Standing", S2.ord(sa.div_rank) + " in " + M.inTable(sa.division), S2.ord(sb.div_rank) + " in " + M.inTable(sb.division)] : ["Standing", none, none],   /* v5.11: one table names the league */
       ["Goals for a game", perTxt(sa, "gf"), perTxt(sb, "gf"), per(sa, "gf"), per(sb, "gf")],
       ["Goals against a game", perTxt(sa, "ga"), perTxt(sb, "ga"), per(sa, "ga"), per(sb, "ga"), 1],
       ["Goal difference", M.display("pm", sa.diff), M.display("pm", sb.diff), sa.diff, sb.diff],

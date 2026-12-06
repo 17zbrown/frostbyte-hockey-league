@@ -113,12 +113,16 @@
   function leagueApi(payload) { return EA.post("/api/ingest-stats", payload); }
   function searchApi(payload) { return EA.post("/api/pickup-import", payload); }
 
-  /* the league clubs' EA ids and row ids, read for each fixture opened (the league body never carries ea_club_id) */
+  /* the league clubs' EA ids and row ids, read for each fixture opened (the league body never carries ea_club_id).
+     v5.11 (commissioner, 2026-12-05: "do not display the old team IDs publicly on the site or discord"): every club keeps
+     its code and row id, so an earlier season's box lines still resolve, but only the current season's clubs keep an EA
+     id, so a club that has left the league is never matched to a sitting or shown with one */
   var TEAMS = { byCode: {}, byEa: {}, byId: {}, at: 0, err: null };
   function loadTeams() {
     return rd(function (c) { return c.from("teams").select("id,code,ea_club_id"); }).then(function (rows) {
-      var o = { byCode: {}, byEa: {}, byId: {}, at: Date.now(), err: null };
-      (rows || []).forEach(function (t) { var x = { id: t.id, code: t.code, ea: t.ea_club_id == null ? null : String(t.ea_club_id) }; o.byCode[t.code] = x; o.byId[t.id] = x; if (x.ea) o.byEa[x.ea] = x; });
+      var o = { byCode: {}, byEa: {}, byId: {}, at: Date.now(), err: null }, now = {};
+      (M.clubsNow || []).forEach(function (t) { now[t.code] = 1; });
+      (rows || []).forEach(function (t) { var x = { id: t.id, code: t.code, ea: t.ea_club_id == null || !now[t.code] ? null : String(t.ea_club_id) }; o.byCode[t.code] = x; o.byId[t.id] = x; if (x.ea) o.byEa[x.ea] = x; });
       TEAMS = o; return o;
     }, function (e) { TEAMS.err = e.message; throw e; });
   }

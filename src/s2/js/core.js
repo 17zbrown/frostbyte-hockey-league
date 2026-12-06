@@ -610,7 +610,7 @@
     var links = function (id, i) { var c = G[id] && G[id].cols && G[id].cols[i]; return c && Array.isArray(c.links) ? c.links.filter(may).map(function (l) { return [l.t, l.href, l.flow]; }) : []; };
     /* the clubs counted from the league read (QA round 2, 2026-11-25: "Eight clubs" was typed in, and would have outlived an
        added franchise); a read with no clubs leaves the count out rather than saying "No clubs" */
-    var nc = S2.M && Array.isArray(S2.M.teams) ? S2.M.teams.length : 0, cw = S2.words(nc);
+    var nc = S2.M && Array.isArray(S2.M.clubsNow) ? S2.M.clubsNow.length : 0, cw = S2.words(nc);   /* v5.11: the current season's clubs */
     return '<footer class="site-foot" data-theme="dark" data-look-scope><div class="foot-in">' +
       '<div class="foot-brand">' + S2.mark(40) + '<p class="d-2">Chel Gaming<br>Hockey League</p><p class="foot-line">Competitive 6v6 EA Sports NHL. ' +
         (nc ? cw.charAt(0).toUpperCase() + cw.slice(1) + (nc === 1 ? " club" : " clubs") + ", one league office" : "One league office") + ", every line counted.</p>" +

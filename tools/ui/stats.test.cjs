@@ -265,7 +265,8 @@ A("no skater line carries a goalie figure", rows.filter((r) => !r.goalie).every(
   console.log("## live mode: an empty Season 2 says so on every league page");
   let r;
   const FIX = path.join(require("os").homedir(), "Developer/cghl-private/fixtures");
-  const BODY = { cur: fs.readFileSync(path.join(FIX, "s2_league-anon-2026-11-24b-current.json"), "utf8"), s1: JSON.parse(fs.readFileSync(path.join(FIX, "s2_league-anon-2026-11-24b-season1.json"), "utf8")) };
+  /* v5.11: the recordings predate public.team_seasons; mock.v511 gives them the structure migration's backfill */
+  const BODY = { cur: JSON.stringify(mock.v511(JSON.parse(fs.readFileSync(path.join(FIX, "s2_league-anon-2026-11-24b-current.json"), "utf8")))), s1: mock.v511(JSON.parse(fs.readFileSync(path.join(FIX, "s2_league-anon-2026-11-24b-season1.json"), "utf8"))) };
   /* Season 2 on screen (the private current body, after v4.58), Season 1 at ?season=1 (and the archive read) */
   const LEAGUE2 = { s2_league: (a) => mock.ok(+a.p_season === 1 ? JSON.parse(JSON.stringify(BODY.s1)) : JSON.parse(BODY.cur)) };
   const livePage = (hash, season) => page((season ? "?season=" + season : "") + hash, null, LEAGUE2);

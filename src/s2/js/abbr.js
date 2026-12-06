@@ -42,7 +42,9 @@
     EFD: "Enforcer Defenseman (an EA build, as some menus tag it)", TWD: "Two-Way Defenseman (an EA build)", PMD: "Puck-Moving Defenseman (an EA build)",
     GRN: "Grinder (an EA build)", PLY: "Playmaker (an EA build)", SNP: "Sniper (an EA build)", PWF: "Power Forward (an EA build)", TWF: "Two-Way Forward (an EA build)", DNG: "Dangler (an EA build)",
     FFL: "Forfeit loss", GIF: "Animated image", API: "Application programming interface", AI: "Artificial intelligence", PC: "Personal computer", DNA: "A player's 0 to 100 style profile",
-    /* NHL franchises the sign-up counts print that are not CGHL clubs yet (M.teams holds the eight that are) */
+    /* NHL franchises the sign-up counts print that M.allTeams may not hold (it holds every CGHL club, Season 1's included).
+       v5.11: COL is a CGHL club from Season 2; this entry names the same franchise its row does, and still reads in a body
+       from before the switch */
     COL: "Colorado Avalanche", VGK: "Vegas Golden Knights", SJS: "San Jose Sharks"
   };
   /* the same letter under a stat heading: G is Goals there and Goaltender in a position cell. M.STATS supplies G, A and W */
@@ -83,7 +85,7 @@
     T = Object.create(null); HEAD = Object.create(null); TAGS = Object.create(null);   /* no prototype: "constructor" in a sentence is not a term */
     Object.keys(M.STATS).forEach(function (k) { var s = M.STATS[k]; if (s.short) (s.short.length === 1 ? HEAD : T)[s.short] = s.label; });
     put(T, M.POS_NAME);
-    M.teams.forEach(function (t) { T[t.code] = t.full; });
+    M.allTeams.forEach(function (t) { T[t.code] = t.full; });   /* v5.11: every club the league has had, so Season 1's codes still read */
     T[M.league.code] = M.league.name;
     put(T, EXTRA); put(HEAD, HEAD_EXTRA);
     M.players.forEach(function (p) { TAGS[p.tag] = 1; });   /* a gamertag is a name even if it spells a term; abbr.test.cjs pins that none do today */

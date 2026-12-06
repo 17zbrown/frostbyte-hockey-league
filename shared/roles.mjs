@@ -54,6 +54,20 @@ export function committeesLive(value) {
    database builds a new role and strands the old one on nobody; adopt by stored id if committees are ever renamed. */
 export const committeeRoleName = (name) => `${String(name || "").trim()} Manager`;
 
+/* v5.11 (commissioner, 2026-12-05: "Our 7 teams for season 2 will be the following: Ottawa Senators, Boston Bruins, Florida
+   Panthers, New York Islanders, Columbus Blue Jackets, Chicago Blackhawks, Colorado Avalanche, Carolina Hurricanes", all
+   eight; "Keep S1 history intact"): public.teams keeps every club that ever played, so it is no longer the list of clubs.
+   The clubs of the season in play are public.season_club_ids() (public.team_seasons), the database's one definition, and
+   every lane that manages club roles, rooms or seats (the sweep, the bot's instant sync, the EA poller's forced run) keeps
+   only those rows. `ids` is that RPC's answer, read by the caller (this module does no I/O). An empty or malformed answer
+   THROWS: read as "no clubs" it would take every club role off every member and leave the new clubs roomless. */
+export function seasonClubs(teams, ids) {
+  /* PostgREST answers a setof uuid as bare values; an object row ({season_club_ids: id}) is read the same way */
+  const keep = new Set((Array.isArray(ids) ? ids : []).map((x) => (x && typeof x === "object" ? x.season_club_ids : x)).filter(Boolean).map(String));
+  if (!keep.size) throw new Error("public.season_club_ids() returned no clubs for the season in play");
+  return (teams || []).filter((t) => t && keep.has(String(t.id)));
+}
+
 /* `committees` (public.committees rows) makes their manager roles managed in every staff model, so a rollback to
    departments takes them off again instead of leaving them on whoever wore them. */
 export function managedRoleIds(roleId, teams, committees) {

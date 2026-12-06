@@ -32,7 +32,7 @@
 //
 // Dependency-free of discord.js so tools/role-sync.test.mjs can drive it with a stubbed fetch.
 
-import { desiredRolesFor, applyManagedRoles, managedRoleIds, roleIdMap, STAFF_MODEL_KEY, committeesLive } from "../shared/roles.mjs";
+import { desiredRolesFor, applyManagedRoles, managedRoleIds, roleIdMap, STAFF_MODEL_KEY, committeesLive, seasonClubs } from "../shared/roles.mjs";
 import { timedFetch, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
 
 export function createRoleSyncer(env, opts = {}) {
@@ -151,7 +151,13 @@ export function createRoleSyncer(env, opts = {}) {
 
       /* teams fetched FRESH on every sync — seats and club-role ids must reflect the very change
          that triggered us */
-      const teams = await sbGet("teams?select=id,discord_role_id,owner_profile_id,gm_profile_id,agm_profile_id");
+      /* v5.11 (commissioner, 2026-12-05: "Keep S1 history intact"; the Season 2 clubs): the clubs of the season in play
+         only, read fresh beside them, through the sweep's own filter (shared/roles.mjs seasonClubs over
+         public.season_club_ids()), so the two lanes agree on which club roles and seats exist: a retired club's role is
+         never granted or managed, and a seat left on its row grants nothing. A failed or empty read throws, so this
+         member is retried and then left to the sweep with nothing written: no club role is stripped on a guess. */
+      const teams = seasonClubs(await sbGet("teams?select=id,discord_role_id,owner_profile_id,gm_profile_id,agm_profile_id"),
+        await sbGet("rpc/season_club_ids"));
       const teamRoleId = Object.fromEntries((teams || []).filter((t) => t.discord_role_id).map((t) => [t.id, t.discord_role_id]));
       /* v463 (FLIP): committee seats, fresh like the club seats (a seat filled by a vote must show at once); their roles
          are managed in every staff model, exactly as the sweep manages them */

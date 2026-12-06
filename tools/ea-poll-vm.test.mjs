@@ -65,6 +65,8 @@ const F = async (url, opts = {}) => {
     return J(world.due);
   }
   if (u.includes("/rest/v1/teams")) { calls.push({ kind: "clubs", url: u }); return J(world.clubs); }
+  /* v5.11: the season's clubs (public.season_club_ids), which the forced diagnostic run keeps to */
+  if (u.includes("/rest/v1/rpc/season_club_ids")) { calls.push({ kind: "members", url: u }); return J(["tA", "tB"]); }
   throw new Error("unexpected fetch " + u);
 };
 const mk = (over, envOver) => createEaPoller(envOver || env, { fetch: F, now, sleep: async () => {}, log: () => {}, ...over });

@@ -91,6 +91,8 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("/rest/v1/discord_links")) return J([{ profile_id: "p1", role: W.profile.role, discord_id: "d1", team_id: null }]);
   if (u.includes("/rest/v1/profiles")) return J([W.profile]);
   if (u.includes("/rest/v1/seasons")) return J([{ id: "S2", number: 2, status: "upcoming", registration_open: false }]);
+  /* v5.11: the season's clubs (public.season_club_ids), which the bot reads beside teams */
+  if (u.includes("/rest/v1/rpc/season_club_ids")) return J(["T1"]);
   return J([]);
 };
 const ENV = { SB_URL: "https://sb.invalid", SB_KEY: "k", BOT: "t", GUILD: "g1" };

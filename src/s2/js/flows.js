@@ -294,7 +294,8 @@
 
   /* the model's one money format ($750K, $1.25M), so the trade picker reads like the Season page and Team HQ */
   function money(n) { return M() ? M().money(n) : "$" + n; }
-  function teams() { return M() ? M().teams.slice().sort(function (a, b) { return a.full.localeCompare(b.full); }) : []; }
+  /* v5.11: the current season's clubs, so a franchise that has left the league reads "New to the league" again */
+  function teams() { return M() ? M().clubsNow.slice().sort(function (a, b) { return a.full.localeCompare(b.full); }) : []; }
   function playerOpt(p) { return [p.id, p.tag + " · " + (p.posName || p.pos || "")]; }
   function gameOpt(g) { return [g.id, (M().etMonthDay ? M().etMonthDay(g.at) + ": " : "") + g.away + " at " + g.home]; }
   /* the last twelve finals (a club's, or the ones it forfeited: g.forfeit is the forfeiting club, and only that club may

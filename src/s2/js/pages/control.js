@@ -49,6 +49,10 @@
   /* the season this tab sets up. shortcut: Season 2 by name (the stepper, the calendar and the rulings are Season 2's);
      when Season 3 setup starts, read the season after the current one instead */
   var SETUP_N = 2;
+  /* v5.11 (commissioner, 2026-12-05: the eight Season 2 clubs, "remove conferences for season 2"): season n's clubs, each
+     with its division in n (t.divs[n], null when n has no divisions), from the league read's public.team_seasons. The
+     setup steps read SETUP_N's; the overview's seats and the club editor read the current season's (M.clubsNow) */
+  function clubsOf(n) { return M().allTeams.filter(function (t) { return t.seasons.indexOf(n) >= 0; }); }
 
   /* ---------- small helpers ---------- */
   function f(n) { return (Math.round(n * 10) / 10).toString(); }
@@ -413,7 +417,7 @@
        named after the draft from the club's own roster (RULING 2026-11-23), so before the draft an empty AGM seat is no
        gap. Twenty-four rows of three seats each buried the real work; the tab's count follows this list */
     var preDraft = !Mm.draftDone();   /* the one definition, js/model.js (QA round 2) */
-    Mm.teams.forEach(function (t) {
+    Mm.clubsNow.forEach(function (t) {   /* v5.11: the current season's clubs, never a club that has left the league */
       var r = Mm.roster(t.code); if (!r) return;
       if (!r.seats.Owner) { mine.push({ icon: "people", label: t.full + ": no Owner", meta: "Owners come from the owner applications on the Staff Desk; the Owner then nominates the GM (Rule 2.6).", href: "#/desk?tab=applications" }); return; }
       var open = (r.seats.GM ? [] : ["GM"]).concat(r.seats.AGM || preDraft ? [] : ["AGM"]);
@@ -461,7 +465,7 @@
       .filter(function (x) { return daysUntil(x[1].at) >= 0; }).sort(function (a, b) { return Date.parse(a[1].at) - Date.parse(b[1].at); }).slice(0, 5);   /* the next five; the rest live in Season setup */
     var dlOff = (deadlineCheck() || {}).off, vs = Mm.view ? Mm.view.season : 1;
     var seasonLine = (cur && nextNight ? "Week " + cur + " of " + weeks.length + " starts " + esc(nextNight.label) + ". " : "") +
-      (po ? "The playoffs " + (daysUntil(po.at) < 0 ? "began " : "begin ") + esc(Mm.etLong(po.at)) + ", " + inDays(daysUntil(po.at)).toLowerCase() + (fmtP ? ": " + fmtP.per_div + " clubs per division, " + fmtP.rounds + " rounds, best of " + fmtP.best_of + "." : ".") : "");
+      (po ? "The playoffs " + (daysUntil(po.at) < 0 ? "began " : "begin ") + esc(Mm.etLong(po.at)) + ", " + inDays(daysUntil(po.at)).toLowerCase() + (fmtP ? ": " + (fmtP.field ? "the top " + S2.words(fmtP.field) + " in points, " : fmtP.per_div + " clubs per division, ") + fmtP.rounds + " rounds, best of " + fmtP.best_of + "." : ".") : "");
     return '<h2 class="sr" id="ccPaneTitle">Overview</h2>' + band("a", attnHtml(), first) +
       band("ink", '<span class="kicker">The league today</span>' + todayHtml() + '<div class="cc-today-go">' +
         arrowLink("#/control?tab=growth", "Growth and retention", "growth") + arrowLink("#/control?tab=system", "System", "system") +
@@ -627,8 +631,8 @@
     /* gaps (2026-11-25): the pool forms at the draft and is requested one game at a time (Rule S2.5), as model.js says it */
     pool: function () { var b = bidNightsHeld()[0]; return "The training camp pool forms at the draft, requested one game at a time; waivers after the draft; Saturday bidding" + (b ? " from " + b.short + ", 9 PM ET" : ""); },
     playoffs: function () {
-      var r = poRounds();
-      return r >= 3 ? "Every round drawn" : (r ? "Round " + r + " of 3 drawn" : "Draws itself from the final table") + (poPaused() ? "; automatic draw paused" : "");
+      var r = poRounds(), all = poFormat().rounds;   /* v5.11: the season's own rounds, never "of 3" */
+      return r >= all ? "Every round drawn" : (r ? "Round " + r + " of " + all + " drawn" : "Draws itself from the final table") + (poPaused() ? "; automatic draw paused" : "");
     },
     schedule: function () { var a = when(cal2("starts_at")); return a && "Generate once the clubs are seated; puck drop " + a; }
   };
@@ -649,7 +653,7 @@
         s.state = sg.length ? "done" : holidaysSet(SETUP_N) ? "todo" : "blocked";
         s.detail = sg.length ? sg.length + " games, from " + M().etFull(first.at).replace(/, \d{4}$/, "") : holidaysSet(SETUP_N) ? s.detail : "Blocked until the holidays are set";
       }
-      if (s.key === "playoffs" && poRounds() >= 3) s.state = "done";
+      if (s.key === "playoffs" && poRounds() >= poFormat().rounds) s.state = "done";   /* v5.11: the season's own round count (Season 2 has two) */
       if (s.key === "pool" && s.state === "blocked") s.state = "todo";   /* the market's backend is live (v4.59); the model's step predates it */
       return s;
     });
@@ -834,6 +838,9 @@
   function genRun(season, teams, games) {
     var CG = S2.CG, keep = {}, out = { rows: [], patch: null, ask: null, said: [], refused: null, plan: null, shape: null };
     if (!CG || typeof CG.generateSchedule !== "function") throw new Error("js/cg-engine.js has no CG.generateSchedule (node tools/s2-engine-build.cjs)");
+    /* v5.11: a season with no divisions (Season 2) is one group sorted by code. The generator itself never weighs divisions
+       (its circle rotation meets every pair the same number of times, give or take one), so the schedule is as even as Season
+       1's; seasons.div_games and nondiv_games are not read by it, and both are null on every season row */
     var reg = teams.map(function (t) { return { id: t.id, code: t.code, div: t.division || t.div || "East" }; })
       .sort(function (a, b) { return (a.div === b.div ? 0 : (a.div < b.div ? -1 : 1)) || (a.code < b.code ? -1 : 1); });   /* CG.TEAMS's own order (buildLiveLeague, part_live.js) */
     var lg = { schedule: games.map(function (g) { return { stage: g.stage }; }), _codeToId: {} };
@@ -876,16 +883,26 @@
   function genInputs(n) {
     var row = seasonRow(n);
     if (!row) return Promise.reject(new Error("There is no Season " + n + " row to build a schedule for."));
-    if (!client()) return Promise.resolve({ season: row, teams: M().teams.map(function (t) { return { id: t.id || null, code: t.code, division: t.division }; }),
+    /* v5.11: only season n's clubs are scheduled (public.season_club_ids, the one definition), each with its division in n;
+       a club that has left the league is never given a game */
+    var divIn = function (t) { var x = M().teamById(t.id) || M().team(t.code); return x ? x.divs[n] || null : null; };
+    if (!client()) return Promise.resolve({ season: row, teams: clubsOf(n).map(function (t) { return { id: t.id || null, code: t.code, division: t.divs[n] || null }; }),
       games: M().view && M().view.season === n ? M().games : [] });
     return Promise.all([
       rd(function (c) { return c.from("seasons").select("*").eq("id", row.id).maybeSingle(); }),
-      rd(function (c) { return c.from("teams").select("id,code,division"); }),
-      rd(function (c) { return c.from("games").select("id,stage").eq("season_id", row.id).eq("stage", "regular").limit(1); })
+      rd(function (c) { return c.from("teams").select("id,code"); }),
+      rd(function (c) { return c.from("games").select("id,stage").eq("season_id", row.id).eq("stage", "regular").limit(1); }),
+      rd(function (c) { return c.rpc("season_club_ids", { p_season: row.id }); })
     ]).then(function (r) {
       if (!r[0]) throw new Error("Season " + n + " was not found in the league. Reload the page.");
-      if (!r[1] || !r[1].length) throw new Error("The league returned no clubs, so there is nothing to schedule.");
-      return { season: r[0], teams: r[1], games: r[2] || [] };
+      if (!Array.isArray(r[3])) throw new Error("The league did not say which clubs play Season " + n + ", so nothing was generated.");
+      /* v5.11: bare uuids or {season_club_ids} rows, read as shared/roles.mjs seasonClubs reads them; an empty answer
+         schedules nothing */
+      var ids = r[3].map(function (x) { return x && typeof x === "object" ? x.season_club_ids : x; }).filter(Boolean).map(String);
+      if (!ids.length) throw new Error("The league lists no clubs for Season " + n + ", so there is nothing to schedule.");
+      var mine = (r[1] || []).filter(function (t) { return ids.indexOf(String(t.id)) >= 0; });
+      if (mine.length !== ids.length) throw new Error("Season " + n + " lists " + ids.length + " clubs but the league returned " + mine.length + " of them, so nothing was generated. Reload the page.");
+      return { season: r[0], teams: mine.map(function (t) { return { id: t.id, code: t.code, division: divIn(t) }; }), games: r[2] || [] };
     });
   }
   /* the season row as the model has it, with any change the league has confirmed since the model was built (a write's
@@ -1057,10 +1074,19 @@
      every club sits in one (QA round 2 review: nine clubs, one just approved and not yet placed, are not "two divisions of
      four") */
   function clubsSay(n) { var w = S2.words(n); return w.charAt(0).toUpperCase() + w.slice(1) + (n === 1 ? " club" : " clubs"); }
+  /* v5.11: the season set up here (SETUP_N), its clubs and its divisions; a season with no divisions is "one table" */
   function leagueShape(Mm) {
-    var divs = Mm.league.divisions, n = Mm.teams.length, per = divs.map(function (d) { return Mm.teams.filter(function (t) { return t.division === d; }).length; });
+    var list = clubsOf(SETUP_N), divs = Mm.divisionsIn(SETUP_N), n = list.length, per = divs.map(function (d) { return list.filter(function (t) { return t.divs[SETUP_N] === d; }).length; });
+    if (!divs.length) return clubsSay(n) + " in one table, with no divisions";
     var even = per.length && per.every(function (k) { return k === per[0]; }) && per[0] > 0 && per[0] * per.length === n;
     return clubsSay(n) + " in " + S2.words(divs.length) + (divs.length === 1 ? " division" : " divisions") + (even ? " of " + S2.words(per[0]) : "");
+  }
+  /* the crests of season n's clubs, a column per division, or one row when the season has none */
+  function crestCols(n, cls, big) {
+    var list = clubsOf(n), divs = M().divisionsIn(n), cr = function (t) { return big ? '<a class="cc-cr" href="' + esc(t.href) + '">' + M().crest(t.code, "lg") + '<span class="t-foot">' + esc(t.code) + "</span></a>"
+      : '<span class="cc-cr">' + M().crest(t.code) + '<span class="t-foot">' + esc(t.code) + "</span></span>"; };
+    var cols = divs.length ? divs.map(function (d) { return [d, list.filter(function (t) { return t.divs[n] === d; })]; }) : [["One table", list]];
+    return '<div class="cc-divs' + (cls ? " " + cls : "") + '">' + cols.map(function (c) { return '<div><span class="' + (big ? "cc-col-h" : "t-cap") + '">' + esc(c[0]) + '</span><div class="cc-crests">' + c[1].map(cr).join("") + "</div></div>"; }).join("") + "</div>";
   }
   /* step details come from the model; a changelog number such as "(v4.19)" is engineering, never copy the commissioner reads */
   function detailOf(s) { return String(s.detail || "").replace(/(\d+)-man\b/g, "$1-player").replace(/\s*\((?:ruling )?v\d+\.\d+\)/g, ""); }
@@ -1090,7 +1116,7 @@
         '<div class="cc-sh-acts"><a class="btn" href="#/desk?tab=applications">Open applications</a></div>';
     }
     else if (s.key === "clubs") {
-      h += '<div class="cc-divs">' + Mm.league.divisions.map(function (d) { return '<div><span class="t-cap">' + esc(d) + '</span><div class="cc-crests">' + Mm.teams.filter(function (t) { return t.division === d; }).map(function (t) { return '<span class="cc-cr">' + Mm.crest(t.code) + '<span class="t-foot">' + esc(t.code) + "</span></span>"; }).join("") + "</div></div>"; }).join("") + "</div>" +
+      h += crestCols(SETUP_N) +
         '<p class="t-sub">' + leagueShape(Mm) + ', one league, no tiers. A franchise added from the owner applications appears here once you approve it.</p><div class="cc-sh-acts"><button class="btn" data-cc-go-close="clubs">Open the club editor</button></div>';
     }
     else if (s.key === "signups") {
@@ -1128,9 +1154,9 @@
         (sg.length ? '<div class="cc-sh-acts"><button class="btn" data-cc-sgo>See the schedule</button><button class="btn secondary" data-cc-sclear>Clear the schedule</button></div>'
           : '<div class="cc-sh-acts"><button class="btn" data-cc-sgen>Generate schedule</button></div>' + (s.state === "blocked" ? '<p class="t-foot">The holidays are not set yet (step 2), so the generator will refuse: no schedule is ever generated before them.</p>' : ""));
     }
-    else if (s.key === "playoffs") { var pf = s1 && s1.playoff;
-      h += kv([["Qualify", (pf ? pf.per_div : 3) + " per division"], ["Rounds", pf ? pf.rounds : 3], ["Series", "Best of " + (pf ? pf.best_of : 7)], ["Games-played floor", s2.settings.playoff_min_gp + " games"], ["Playoffs begin", when(cal.playoffs_start_at)]]) +
-        '<p class="t-sub">The first seed in each division has a bye; second meets third and the winner meets the first seed. The two division champions meet in the final.</p>' +
+    else if (s.key === "playoffs") { var pf = s2.playoff;   /* v5.11: the season set up here, read from its row (it read Season 1's) */
+      h += kv([["Qualify", pf && pf.field ? "Top " + pf.field + " in points" : (pf ? pf.per_div : 3) + " per division"], ["Rounds", pf ? pf.rounds : 3], ["Series", "Best of " + (pf ? pf.best_of : 7)], ["Games-played floor", s2.settings.playoff_min_gp + " games"], ["Playoffs begin", when(cal.playoffs_start_at)]]) +
+        '<p class="t-sub">' + esc(S2.playoffWords(pf)) + "</p>" +
         '<h4 class="t-cap cc-sub-h">The bracket draws itself</h4>' + poCard();
     }
     else if (s.key === "rollover") { var flip = C.jobs.cron.filter(function (c) { return c.job === "season-status-flip"; })[0];
@@ -1217,7 +1243,18 @@
      CG.clearPlayoffRound): the pause switch (site_config playoff_auto_<n> {"paused": true}), Draw now (draw_playoff_round
      with p_dry for the confirm, then the same draw the autopilot runs) and Clear (clear_playoff_round, one call under the
      draw's lock). The rounds on show are the league's own playoff games; nothing here projects a bracket. */
-  var PO_NAMES = ["Division semi-finals", "Division finals", "The final"];
+  /* v5.11: the rounds and their names are the season's own (ctl().season(SETUP_N).playoff: the model's rounds and
+     round_names from seasons.playoff_field, the row the step's Qualify and Rounds read). Season 1 keeps three rounds with
+     the division names; Season 2 has two, the semi-finals then the final. They were typed in here as three division
+     rounds (PO_NAMES), so Season 2 would read "Round 2 of 3 drawn" and offer a round 3 that _draw_playoff_round refuses
+     (review 2026-12-05). The model always builds both, so a season without them is an error, never a guess */
+  function poFormat() {
+    var s = ctl().season(SETUP_N), p = s && s.playoff;
+    if (!p || !(p.rounds > 0) || !p.round_names || p.round_names.length !== p.rounds) throw new Error("control: Season " + SETUP_N + " carries no playoff rounds and round names, so the playoff card is not drawn");
+    return p;
+  }
+  /* a round's name for the card and the draw sheet: "division semi-finals", "semi-finals", "final" */
+  function poName(r) { var p = poFormat(), x = p.round_names[r - 1] || "round " + r; return r === p.rounds || /^round /.test(x) ? x : x + "s"; }
   function poKey() { return "playoff_auto_" + SETUP_N; }
   function poPaused() {
     var c = st.cfg[poKey()], site = (M().config && M().config.site) || {};
@@ -1246,14 +1283,14 @@
   }
   function poWhy() {
     var r = poRounds(), ends = cal2("ends_at");
-    if (r >= 3) return "Every round of Season " + SETUP_N + " is drawn.";
+    if (r >= poFormat().rounds) return "Every round of Season " + SETUP_N + " is drawn.";
     return (r === 0 ? "Round 1 is drawn from the final table as soon as the regular season ends" + (ends ? ", " + when(ends) : "") + "."
       : "Round " + (r + 1) + " is drawn as soon as every series of round " + r + " is decided.") +
       (poPaused() ? " The automatic draw is paused, so it waits for you." : " The league checks every five minutes.");
   }
   function poRoundHtml(r) {
     var t = function (c) { return (M().team(c) || { name: c }).name; };
-    return '<li class="cc-po-r"><p class="cc-po-rh"><span class="t-cap">Round ' + r + ", " + esc((PO_NAMES[r - 1] || "round " + r).toLowerCase()) + "</span></p>" +
+    return '<li class="cc-po-r"><p class="cc-po-rh"><span class="t-cap">Round ' + r + ", " + "the " + esc(poName(r)) + "</span></p>" +
       '<div class="list cc-flat">' + poSeries(r).map(function (x) {
         return '<div class="row cc-po-m"><span class="cc-po-cr" aria-hidden="true">' + M().crest(x.hi) + M().crest(x.lo) + '</span><span class="grow"><span class="title">' + esc(t(x.hi) + " v " + t(x.lo)) + '</span><span class="sub">' +
           x.n + (x.n === 1 ? " game" : " games") + ", from " + esc(M().etFull(x.first).replace(/, \d{4}$/, "")) + "</span></span></div>";
@@ -1269,7 +1306,7 @@
       '<p class="t-sub" id="ccPoWhy">' + esc(poWhy()) + "</p>" +
       (rows ? '<ol class="cc-po-rounds">' + rows + "</ol>" : "") +
       '<p class="fl-err" role="alert" data-cc-poerr hidden></p>' +
-      '<div class="cc-sh-acts">' + (n < 3 ? '<button class="btn" data-cc-po="draw">Draw round ' + (n + 1) + " now</button>" : "") +
+      '<div class="cc-sh-acts">' + (n < poFormat().rounds ? '<button class="btn" data-cc-po="draw">Draw round ' + (n + 1) + " now</button>" : "") +
         (n ? '<button class="btn secondary" data-cc-po="clear">Clear round ' + n + "</button>" : "") + "</div></div>";
   }
   function repaintSteps(root) {
@@ -1315,7 +1352,7 @@
     }, stale).then(function () { repaintSteps(root); setTimeout(function () { openStep(root, n); }, 0); });
   }
   function poDraw(root, n) {
-    var row = seasonRow(SETUP_N), r = poRounds() + 1, back = function () { return S2.$('[data-cc-step="' + n + '"]', root); }, name = (PO_NAMES[r - 1] || "Round " + r).toLowerCase();
+    var row = seasonRow(SETUP_N), r = poRounds() + 1, back = function () { return S2.$('[data-cc-step="' + n + '"]', root); }, name = poName(r);
     if (st.busy.po) return; st.busy.po = true;
     S2.write("draw_playoff_round", { p_season: row.id, p_round: r, p_dry: true }, {}).then(function (res) {
       var v = res.data || {};
@@ -1468,8 +1505,10 @@
     if (!client() || st.busy.tx) return Promise.resolve(null);
     st.busy.tx = true;
     return rd(function (c) { return c.from("teams").select("id,code,ea_club_id,ea_club_name,discord_role_id,discord_channel_id,owner_profile_id,gm_profile_id,agm_profile_id"); }).then(function (rows) {
-      var by = {};
-      (rows || []).forEach(function (t) { by[t.code] = { id: t.id, ea: t.ea_club_id != null, eaName: t.ea_club_name || null, role: !!t.discord_role_id, room: !!t.discord_channel_id, Owner: t.owner_profile_id || null, GM: t.gm_profile_id || null, AGM: t.agm_profile_id || null }; });
+      /* v5.11 (commissioner, 2026-12-05: "do not display the old team IDs publicly on the site or discord"): only the current
+         season's clubs are kept, so a club that has left the league never reaches this tab, its EA link included */
+      var by = {}, now = {}; M().clubsNow.forEach(function (t) { now[t.code] = 1; });
+      (rows || []).filter(function (t) { return now[t.code]; }).forEach(function (t) { by[t.code] = { id: t.id, ea: t.ea_club_id != null, eaName: t.ea_club_name || null, role: !!t.discord_role_id, room: !!t.discord_channel_id, Owner: t.owner_profile_id || null, GM: t.gm_profile_id || null, AGM: t.agm_profile_id || null }; });
       st.tx = { gen: M().generated, byCode: by, err: null };
     }, function (e) {
       /* qa (function 22): the page says the links could not be read, with Try again; the league's own words go to the console */
@@ -1484,7 +1523,7 @@
   function clubData() {
     var Mm = M(), rows = {}, tx = teamRows(), pre = !Mm.draftDone();
     Mm.standings("league").forEach(function (r) { rows[r.code] = r; });
-    return Mm.teams.map(function (t) {
+    return Mm.clubsNow.map(function (t) {   /* v5.11: the current season's clubs */
       var r = Mm.roster(t.code), s = rows[t.code] || {}, x = tx && tx[t.code], seats = {};
       ["Owner", "GM", "AGM"].forEach(function (k) { var pid = x ? x[k] : r && r.seats[k] ? r.seats[k].id : null; seats[k] = pid; });
       /* the AGM is named after the draft, from the club's own roster (RULING 2026-11-23): before it, only the Owner and GM
@@ -1506,29 +1545,29 @@
     var cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
     var gapSay = gaps.length > 2 ? "Front office seats are open at " + (gapClubs === 1 ? "one club" : gapClubs + " clubs") + "; each row shows which." + (pre ? " The AGM is named after the draft." : "")
       : gaps.length ? cap(gaps.join("; ")) + "." + (gaps.length === 1 ? " Every other front office seat is filled." : "") : "Every front office seat is filled.";
-    var divs = Mm.league.divisions || ["East", "West"];
+    var CN = Mm.currentSeason, divs = Mm.divisionsIn(CN);   /* v5.11: the current season's divisions, none in Season 2 */
     return '<h2 class="sr" id="ccPaneTitle">Clubs</h2>' +
       band("a", secHead("Club editor", list.length + " clubs" + (pending || failed ? "" : ", " + (linked === list.length ? "all linked to EA" : linked + " linked to EA")),
           (pending ? "Reading each club's EA and Discord links. " : "") +   /* a failed read is said once, in the box below */
-          esc(gapSay) + " Open a club to edit its name, colors, logo, division, EA club and seats.",
+          esc(gapSay) + " Open a club to edit its name, colors, logo, EA club and seats.",
           arrowLink("#/clubs", "Public club pages")) +
         (failed ? '<div class="list cc-list cc-tx-err">' + S2.empty("err", "The clubs’ EA and Discord links could not be read", "Each club’s EA and Discord cells say Not read until they load; that is not the same as unlinked.", '<button type="button" class="btn sm secondary" data-cc-txretry>Try again</button>') + "</div>" : "") +
         '<div class="cc-club-head" aria-hidden="true"><span>Club</span><span>Colors</span><span>EA club</span><span>Discord</span><span>Seats</span><span>Last box score</span></div>' +
         '<div class="list cc-list cc-clubs">' + list.map(function (c) {
           var t = c.t, s = c.s, rd0 = pending ? '<span class="t-foot">Reading</span>' : failed ? '<span class="t-foot">Not read</span>' : null;
-          return '<button class="row cc-club" data-cc-club="' + esc(t.code) + '"><span class="cc-club-n"><span class="cc-ring" style="--c:' + esc(t.color || "transparent") + '">' + Mm.crest(t.code) + '</span><span class="grow"><span class="title">' + esc(t.full) + '</span><span class="sub">' + esc(t.division) + ", " + (s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + s.pts + " points" : "no games yet") + "</span></span></span>" +
+          return '<button class="row cc-club" data-cc-club="' + esc(t.code) + '"><span class="cc-club-n"><span class="cc-ring" style="--c:' + esc(t.color || "transparent") + '">' + Mm.crest(t.code) + '</span><span class="grow"><span class="title">' + esc(t.full) + '</span><span class="sub">' + (t.divs[CN] ? esc(t.divs[CN]) + ", " : "") + (s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + s.pts + " points" : "no games yet") + "</span></span></span>" +
             '<span class="cc-club-meta"><span class="cc-club-c"><span class="sr">Colors </span>' + swatch(t.color, "Primary") + swatch(t.color2, "Secondary") + '<span class="mono t-foot" aria-hidden="true">' + esc((t.color || "").toUpperCase()) + "</span></span>" +
             '<span class="cc-club-c' + (c.link.ea ? " is-ok" : "") + '">' + (rd0 || dot(c.link.ea ? "ok" : "warn") + '<span class="cc-ml">EA club </span>' + (c.link.ea ? "Linked" : '<span class="cc-warn">Not linked</span>')) + "</span>" +
             '<span class="cc-club-c' + (c.link.role && c.link.room ? " is-ok" : "") + '">' + (rd0 || dot(c.link.role && c.link.room ? "ok" : "warn") + '<span class="cc-ml">Discord </span>' + (c.link.role && c.link.room ? "Role and room" : '<span class="cc-warn">Missing</span>')) + "</span>" +
             '<span class="cc-club-c' + (c.vacant.length ? "" : " is-ok") + '">' + dot(c.vacant.length ? "warn" : "ok") + '<span class="cc-ml">Seats </span>' + (c.vacant.length ? '<span class="cc-warn">' + esc(c.vacant.join(", ")) + " empty</span>" : c.pre && !c.seats.AGM ? "Owner and GM" : "3 of 3") + "</span>" +
             '<span class="cc-club-c t-foot">' + (c.lastBox ? '<span class="cc-ml">Last box score </span>' + esc(c.lastBox) : "No box score yet") + "</span></span>" + S2.chev() + "</button>";
         }).join("") + "</div>", first) +
-      band("w", '<div class="cc-cols"><div>' + lead("One league, " + S2.words(divs.length) + (divs.length === 1 ? " division" : " divisions"), clubsSay(list.length) + " in the " + esc(divs.join(" and ")) + (divs.length === 1 ? " division" : " divisions") + " of the " + esc(Mm.league.name) + ". Tiers are not in use.") +
-          '<div class="cc-divs cc-divs-lg">' + divs.map(function (d) { return '<div><span class="cc-col-h">' + esc(d) + '</span><div class="cc-crests">' + Mm.teams.filter(function (t) { return t.division === d; }).map(function (t) {
-            return '<a class="cc-cr" href="' + esc(t.href) + '">' + Mm.crest(t.code, "lg") + '<span class="t-foot">' + esc(t.code) + "</span></a>"; }).join("") + "</div></div>"; }).join("") + "</div></div>" +
+      band("w", '<div class="cc-cols"><div>' + (divs.length ? lead("One league, " + S2.words(divs.length) + (divs.length === 1 ? " division" : " divisions"), clubsSay(list.length) + " in the " + esc(divs.join(" and ")) + (divs.length === 1 ? " division" : " divisions") + " of the " + esc(Mm.league.name) + ". Tiers are not in use.")
+          : lead("One league, one table", clubsSay(list.length) + " in one table of the " + esc(Mm.league.name) + ", with no divisions this season. Tiers are not in use.")) +
+          crestCols(CN, "cc-divs-lg", true) + "</div>" +
         "<div>" + lead("New clubs", "A franchise chosen in an approved owner application is added by your go-ahead on that application, which also seats its Owner (Staff Desk, Applications).") + "</div></div>", first) +
         tail([["Colors", "Club colors mark crests and small swatches only, never chart fills. Every club carries two colors: a save with the same primary and secondary is refused, as on the current site."],
-          ["Sources", "teams for names, colors, divisions, logos, the EA link, the Discord role and room (as yes or no; the ids stay private) and the seats; the schedule for the last box score."]]);
+          ["Sources", "teams for names, colors, logos, the EA link, the Discord role and room (as yes or no; the ids stay private) and the seats; team_seasons for each season's clubs and divisions; the schedule for the last box score."]]);
   }
   /* the club sheet's EA row, from the club's row (the league's own reading) */
   function eaRow(c) {
@@ -1588,11 +1627,13 @@
     if (!c) return;
     var t = c.t, s = c.s, field = function (id, label, val, ph) { return '<div class="field"><label for="' + id + '">' + label + '</label><input class="input" id="' + id + '" value="' + esc(val || "") + '" placeholder="' + esc(ph || "") + '"></div>'; };
     var color = function (id, label, val) { return '<div class="field"><label for="' + id + '">' + label + '</label><label class="cc-color" for="' + id + '"><input type="color" id="' + id + '" value="' + esc(val || "#000000") + '" aria-label="' + label + '"><span class="mono" data-hex="' + id + '">' + esc((val || "").toUpperCase()) + "</span></label></div>"; };
-    var pool = seatPool(code), divs = M().league.divisions || ["East", "West"];
+    var pool = seatPool(code), CN = M().currentSeason, dv = t.divs[CN] || null;
     var sh = sheet({ title: "Edit club", label: "Edit " + t.full, html:
-      '<div class="cc-ed-top"><span class="cc-ring lg" id="ccEdRing" style="--c:' + esc(t.color) + '">' + M().crest(t.code, "lg") + '</span><div><b class="t-head">' + esc(t.full) + '</b><p class="t-foot">' + esc(t.division) + " Division, " + esc(t.code) + (t.founded ? ", since Season " + t.founded : "") + "</p></div></div>" +
+      '<div class="cc-ed-top"><span class="cc-ring lg" id="ccEdRing" style="--c:' + esc(t.color) + '">' + M().crest(t.code, "lg") + '</span><div><b class="t-head">' + esc(t.full) + '</b><p class="t-foot">' + (dv ? esc(dv) + " Division, " : "") + esc(t.code) + (t.founded ? ", since Season " + t.founded : "") + "</p></div></div>" +
       '<div class="cc-form">' + field("ccEdCity", "City", t.city) + field("ccEdName", "Name", t.name) + field("ccEdArena", "Arena", t.arena, "Not set") +
-        '<div class="field"><span class="cc-flabel" id="ccEdDivL">Division</span><div class="seg" id="ccEdDiv" role="group" aria-labelledby="ccEdDivL">' + divs.map(function (d) { return '<button data-v="' + esc(d) + '" aria-pressed="' + (t.division === d) + '">' + esc(d) + "</button>"; }).join("") + "</div></div>" +
+        /* v5.11: a club's division belongs to a season (public.team_seasons), set by the commissioner with the season's clubs,
+           so the editor says it and never writes teams.division */
+        '<div class="field"><span class="cc-flabel">Division</span><p class="t-sub" id="ccEdDiv">' + (dv ? esc(dv) + " Division in " + esc(S2.seasonName(CN)) : "No divisions this season") + "</p></div>" +
         color("ccEdC1", "Primary color", t.color) + color("ccEdC2", "Secondary color", t.color2) +
         '<div class="field"><label for="ccEdLogo">Logo</label><input class="input" type="file" id="ccEdLogo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"><span class="t-foot">PNG, JPEG, WebP, GIF or SVG; shrunk to 384 pixels and uploaded when you save. The Discord role icon follows within a few minutes.</span></div></div>' +
       '<h4 class="t-cap cc-sub-h">Links</h4><div class="list cc-flat">' +
@@ -1615,7 +1656,6 @@
       '<h4 class="t-cap cc-sub-h">This season</h4>' + kv([["Record", s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + s.pts + " points" : "No games"], ["Last box score", c.lastBox || "None yet"],
         ["Roster", c.counts ? c.counts.active.total + " active" : "None yet"]]) +
       '<p class="fl-err cc-ed-err" role="alert" hidden></p><div class="cc-sh-acts"><button class="btn" data-cc-save>Save changes</button><button class="btn secondary" data-cc-cancel>Cancel</button></div>' }, function () { return S2.$('[data-cc-club="' + code + '"]', root || document); });
-    var seg = S2.$("#ccEdDiv", sh.el); if (seg) S2.segmented(seg);
     eaBind(sh, c, root);
     ["ccEdC1", "ccEdC2"].forEach(function (id) {   /* live preview inside the sheet only; the list behind it stays as saved */
       var inp = S2.$("#" + id, sh.el);
@@ -1626,7 +1666,7 @@
     save.addEventListener("click", function () {
       if (save.disabled) return;
       var v = function (id) { return S2.$("#" + id, sh.el).value.trim(); }, city = v("ccEdCity"), name = v("ccEdName");
-      var div = (S2.$('#ccEdDiv [aria-pressed="true"]', sh.el) || {}).dataset, c1 = v("ccEdC1"), c2 = v("ccEdC2"), file = (S2.$("#ccEdLogo", sh.el).files || [])[0] || null;
+      var c1 = v("ccEdC1"), c2 = v("ccEdC2"), file = (S2.$("#ccEdLogo", sh.el).files || [])[0] || null;
       err.hidden = true;
       /* fail loud: the classic form's required fields and its two-color rule (memory team-colors, NEW-TEAM RULE) */
       if (!city || !name) return say("Give the club a " + (!city ? "city" : "name") + " before saving.", S2.$(!city ? "#ccEdCity" : "#ccEdName", sh.el));
@@ -1637,7 +1677,6 @@
       if (city !== (t.city || "")) set.city = city;
       if (name !== (t.name || "")) set.name = name;
       if (v("ccEdArena") !== (t.arena || "")) set.arena = v("ccEdArena") || null;
-      if (div && div.v && div.v !== t.division) set.division = div.v;
       if (c1.toLowerCase() !== String(t.color || "").toLowerCase()) set.color = c1;
       if (c2.toLowerCase() !== String(t.color2 || "").toLowerCase()) set.color2 = c2;
       var seats = S2.$$("[data-cc-seat]", sh.el).filter(function (sel) { return sel.value !== sel.dataset.was; }).map(function (sel) { return { role: sel.dataset.ccSeat.toLowerCase(), profile: sel.value || null }; });
@@ -2513,5 +2552,5 @@
      stays modal over the next page; the kit has already routed by the time this runs */
   window.addEventListener("hashchange", function () { if (curSheet) curSheet.close(); });
   /* for tools/schedule-port-g3.test.cjs, which runs the ported generator beside the classic one */
-  S2._control = { genRun: genRun, holidayGate: holidayGate, schedOf: schedOf };
+  S2._control = { genRun: genRun, holidayGate: holidayGate, schedOf: schedOf, genInputs: genInputs, poFormat: poFormat, poName: poName };   /* v5.11: genInputs and the playoff card's rounds for tools/season-clubs-site-v511.test.cjs */
 })();

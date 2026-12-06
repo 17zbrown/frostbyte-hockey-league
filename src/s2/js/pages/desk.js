@@ -242,7 +242,7 @@
   function txOver() {
     if (!S2.market) return null;
     var pre = !draftDone();
-    var rows = M.teams.map(function (t) { var cs = S2.market.clubState(t.code), r = M.roster(t.code); return cs && r ? { cs: cs, seats: r.seats, out: txOut(cs, pre) } : null; }).filter(Boolean);
+    var rows = M.clubsNow.map(function (t) { var cs = S2.market.clubState(t.code), r = M.roster(t.code); return cs && r ? { cs: cs, seats: r.seats, out: txOut(cs, pre) } : null; }).filter(Boolean);
     return { rows: rows, cs: rows[0] ? rows[0].cs : null, pre: pre, over: rows.filter(function (x) { return Object.keys(x.out).length; }) };
   }
   /* the sentence the desk says about the minimums before the draft: the day rosters are built */
@@ -640,7 +640,7 @@
   }
   /* the sentence under the name: what they asked for, when, and who may see it */
   function appLede(a) {
-    var x = appX(a), A = x.ans, filed = "Filed " + dayOf(x.filedH), r0 = a.row, t0 = r0.team_id && M.teams.filter(function (t) { return t.id === r0.team_id; })[0];
+    var x = appX(a), A = x.ans, filed = "Filed " + dayOf(x.filedH), r0 = a.row, t0 = M.teamById(r0.team_id);
     return a.kind === "mgmt" ? "Nominated as " + (r0.role === "agm" ? "assistant general manager" : "general manager") + (t0 ? " of the " + esc(t0.full) : "") + " by " + esc(nameOf(r0.owner, "the Owner")) + ". " + filed + "."
       : a.kind === "cm" ? "Applying for the " + esc(comName(a.seat)) + " committee manager seat. " + filed + "."
       : a.kind === "staff" ? "Applying to join the staff. " + filed + "."
@@ -669,7 +669,7 @@
 
   /* ---- what they filed: the form's own steps and labels (js/flows.js), so the page can never drift from the form ---- */
   function franchiseAns(name) {
-    var t = M.teams.filter(function (x) { return x.full === name; })[0];
+    var t = M.clubsNow.filter(function (x) { return x.full === name; })[0];   /* v5.11: "In the CGHL" means a club of the current season */
     return '<span class="dk-ans-fr">' + (t ? M.crest(t.code) : '<span class="dk-ans-new" aria-hidden="true">' + S2.ic("plus") + "</span>") + '<span><span class="dk-ans-fn">' + esc(name) + '</span><span class="t-foot">' +
       (t ? "In the CGHL" : "New to the league: a club only with a commissioner's go-ahead") + "</span></span></span>";
   }
@@ -685,7 +685,7 @@
   }
   function ansCard(a) {
     if (a.kind === "mgmt") {
-      var r0 = a.row, t0 = r0.team_id && M.teams.filter(function (t) { return t.id === r0.team_id; })[0];
+      var r0 = a.row, t0 = M.teamById(r0.team_id);
       return '<section class="dk-gsec dk-a-ans ' + R + '" id="dkAAns" aria-labelledby="dkAAnsH">' + secHead({ lvl: 2, id: "dkAAnsH", k: "Filed " + dayOf(appX(a).filedH), h: "The nomination", p: "As the club's Owner filed it (Rule 2.6)." }) +
         '<dl class="dk-ans">' + [["Club", t0 ? t0.full : "A club"], ["Seat", r0.role === "agm" ? "Assistant general manager" : "General manager"], ["Nominated by", nameOf(r0.owner, "The Owner")], ["Why them", r0.pitch]].map(function (x) {
           return '<div class="dk-ans-r"><dt>' + esc(x[0]) + "</dt><dd>" + (x[1] ? esc(x[1]) : '<span class="muted">Left blank</span>') + "</dd></div>"; }).join("") + "</dl></section>";
@@ -1038,7 +1038,7 @@
   }
   function repaintTrades() { var h = $("#dkTrades"); if (h) { var keep = R; R = ""; h.outerHTML = tradesHtml(); R = keep; } }
   function ensureTrades() { if (LV.G && (LV.G.commish || LV.G.tx) && !(LV.trades && (LV.trades.busy || LV.trades.at))) loadTrades().then(repaintTrades); }
-  function codeOfTeam(id) { var t = M.teams.filter(function (x) { return x.id === id; })[0]; return t ? t.code : null; }
+  function codeOfTeam(id) { var t = M.teamById(id); return t ? t.code : null; }   /* v5.11: every club, by id */
   function tradeWho(ids, picks) { var n = (ids || []).map(function (id) { var pl = M.player(id); return pl ? pl.tag : "a player"; }); if (picks && picks.length) n.push(picks.length === 1 ? "a draft pick" : picks.length + " draft picks"); return n.length ? n.join(", ") : "nothing"; }
   function tradeRow(t) {
     var f = codeOfTeam(t.from_team_id), to = codeOfTeam(t.to_team_id), ts = trStatus(t);

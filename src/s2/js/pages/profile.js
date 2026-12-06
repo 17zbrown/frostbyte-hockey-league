@@ -737,7 +737,7 @@
     var key = x.key || x.category, what = (M.TROPHY[key] || {}).how || M.TITLE_HOW[key] || "";
     var series = function (where) { return tcity(x.club) + (x.l === 0 ? " swept " : " beat ") + tcity(x.over) + " " + x.w + "-" + x.l + " in the " + where; };
     var fin = key === "presidents_trophy" ? finOf(x.club, x.season) : null, team = M.team(x.club);
-    var stats = key === "stanley_cup" ? series("final") : key === "wales_trophy" || key === "campbell_bowl" ? series((team ? team.division : "") + " Division final")
+    var stats = key === "stanley_cup" ? series("final") : key === "wales_trophy" || key === "campbell_bowl" ? series((team ? team.divs[x.season] || "" : "") + " Division final")   /* v5.11: the trophy's season's division */
       : key === "presidents_trophy" ? (fin ? fin.pts + " points, " + fin.w + "-" + fin.l + "-" + fin.otl : "")
       : key === "jennings" ? tcity(x.club) + " allowed " + x.total + "; " + plural(x.gp, "game") + " in goal"
       : M.TROPHY[key] ? x.total + " in " + plural(x.gp, "game")
@@ -1108,8 +1108,9 @@
     return o;
   }
   var MARK = { z: "Clinched the division", x: "Clinched a playoff spot", e: "Eliminated" };
-  /* how a closed season ended for a club (M.seasonClose), one wording for the hero and the By season row */
-  function seasonOut(fin, t) { return { cup: "won the Stanley Cup", final: "lost the final", division: "lost the " + t.division + " Division championship", first: "lost in the opening round", none: "missed the playoffs" }[fin.out]; }
+  /* how a closed season ended for a club (M.seasonClose), one wording for the hero and the By season row. v5.11: the
+     division is the closed season's (fin.division), never the season on screen's */
+  function seasonOut(fin) { return { cup: "won the Stanley Cup", final: "lost the final", division: "lost the " + fin.division + " Division championship", first: "lost in the opening round", none: "missed the playoffs" }[fin.out]; }
   /* a club's finish in a closed season, the season the page tells by default (toldN); null while that season is open */
   function finOf(code, n) { return ((M.seasonClose(n == null ? toldN() : n) || {}).table || []).filter(function (r) { return r.club === code; })[0] || null; }
 
@@ -1117,31 +1118,36 @@
     /* Team HQ opens the club the viewer acts for (acting(): the seat's own club), so a front office sees the link only on
        that club's page (v2 review: on Vancouver it opened Detroit). A commissioner may run any club's Team HQ, so theirs
        shows on every club and switches the acting club first (data-hq, S2.market.setClub) */
-    var hq = S2.has("office") && (acting() === t.code || S2.has("commish"));
+    var hq = S2.has("office") && (acting() === t.code || S2.has("commish")) && M.clubsNow.indexOf(t) >= 0;   /* v5.11: Team HQ runs the current season's clubs only */
     var lede = "", fin = finOf(t.code);
     /* a closed season is told as it finished (review 2026-11-23: "Stanley Cup champions" sat over "18 games left") */
     /* before the season on screen's first final every club is level at zero, so the race is not told yet: no "holds a
        playoff spot, with 0 points" and no division rank drawn from tiebreakers, as Today hides its race until then
        (raceSection; review 2026-11-24). The hero says when the club's first game is, if one is scheduled */
     var level = !fin && row && !M.view.finals;
-    if (fin) lede = t.city + " finished " + S2.seasonName(toldN()) + " " + fin.w + "-" + fin.l + "-" + fin.otl + " with " + plural(fin.pts, "point") + ", " + ord(fin.divRank) + " in the " + t.division + ", and " + seasonOut(fin, t) + ".";
+    if (fin) lede = t.city + " finished " + S2.seasonName(toldN()) + " " + fin.w + "-" + fin.l + "-" + fin.otl + " with " + plural(fin.pts, "point") + ", " + ord(fin.divRank) + " in " + M.inTable(fin.division) + ", and " + seasonOut(fin) + ".";
     else if (level) {
       var ahead = M.games.filter(function (g) { return g.home === t.code || g.away === t.code; }).sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }), g1 = ahead[0];
       if (g1) lede = t.city + " opens " + M.view.name + " " + M.etLong(g1.at) + (g1.home === t.code ? " at home to " + tcity(g1.away) : " at " + tcity(g1.home)) + (ahead.length > 1 ? ", the first of " + plural(ahead.length, "game") + " on its schedule." : ".");
     } else if (row) {
       var ends = seasonDay(M.view.season, "ends_at");
-      var status = row.mark === "z" ? t.city + " has clinched the " + t.division + "," : row.mark === "x" ? t.city + " has clinched a playoff spot," : row.mark === "e" ? t.city + " has been eliminated," :
+      var status = row.mark === "z" ? t.city + (t.division ? " has clinched the " + t.division + "," : " has clinched first place,") : row.mark === "x" ? t.city + " has clinched a playoff spot," : row.mark === "e" ? t.city + " has been eliminated," :
         (row.inPlayoffs ? t.city + " holds a playoff spot" : t.city + " is outside the playoff spots") + (row.magic ? ", magic number " + row.magic + "," : ",");
       lede = status + " with " + plural(row.pts, "point") + (row.games_left ? " and " + plural(row.games_left, "game") + " left" + (ends ? " before the season ends " + ends : "") : "") + ".";
     }
     var won = M.trophies(toldN()).filter(function (x) { return x.team && x.club === t.code; })[0];   /* team trophies come in honor order */
     var flag = (won ? '<span class="pfx-flag honor">' + S2.ic("trophy") + "<span>" + esc(won.key === "stanley_cup" ? "Stanley Cup champions" : won.short) + "</span></span>" : "") +
       (!fin && row && row.mark ? '<span class="pfx-flag">' + esc(row.mark === "e" ? "Eliminated" : "Clinched") + "</span>" : "");
-    var nums = fin ? [["Record", fin.w + "-" + fin.l + "-" + fin.otl, null], [t.division, ord(fin.divRank), null], ["Points", S2.fmt(fin.pts), fin.pts], ["Goal difference", signed(fin.gf - fin.ga), null]]
-      : row && !level ? [["Record", row.w + "-" + row.l + "-" + row.otl, null], [t.division, ord(row.rank), null], ["Points", S2.fmt(row.pts), row.pts], ["Goal difference", signed(row.diff), null]] : [];
+    var nums = fin ? [["Record", fin.w + "-" + fin.l + "-" + fin.otl, null], [fin.division || "League", ord(fin.divRank), null], ["Points", S2.fmt(fin.pts), fin.pts], ["Goal difference", signed(fin.gf - fin.ga), null]]
+      : row && !level ? [["Record", row.w + "-" + row.l + "-" + row.otl, null], [t.division || "League", ord(row.rank), null], ["Points", S2.fmt(row.pts), row.pts], ["Goal difference", signed(row.diff), null]] : [];
+    /* v5.11: the kicker names the club's division in the season on screen; a season with no divisions says when the club
+       joined, and a club that has left the league (Season 1's departed six, "Keep S1 history intact") the seasons it played */
+    var playing = t.seasons.indexOf(M.view.season) >= 0;
+    var kick = t.division ? t.division + " Division" + (t.founded ? ", since Season " + t.founded : "") : playing ? (t.founded ? "Since Season " + t.founded : M.view.name)
+      : "Played " + t.seasons.map(function (n) { return S2.seasonName(n); }).join(", ");
     return '<header class="band club hero pfx-hero pfc-hero reveal" id="pfcHero" style="' + S2.clubBand(t) + '">' + crumb([["#/clubs", "Clubs"]], t.full) +
       '<div class="pfc-hero-g">' + plate(t.code, "lg") +
-        '<div class="pfc-hero-id"><span class="kicker">' + esc(t.division) + " Division" + (t.founded ? ", since Season " + esc(t.founded) : "") + "</span>" + (flag ? '<div class="pfx-flags">' + flag + "</div>" : "") +
+        '<div class="pfc-hero-id"><span class="kicker">' + esc(kick) + "</span>" + (flag ? '<div class="pfx-flags">' + flag + "</div>" : "") +
           '<h1 class="d-hero pfc-name"><span>' + esc(t.city) + "</span> <span>" + esc(t.name) + "</span></h1>" + (lede ? '<p class="pfx-lede">' + esc(lede) + "</p>" : "") +
           (hq ? '<a class="btn site pfx-btn pf-press" href="#/hq" data-hq="' + esc(t.code) + '">' + S2.ic("wrench") + "Open Team HQ</a>" : "") + "</div></div>" +
       (nums.length ? '<dl class="pfc-nums">' + nums.map(function (n) { return "<div><dt>" + esc(n[0]) + '</dt><dd class="d-num"' + (n[2] != null ? ' data-count="' + n[2] + '"' : "") + ">" + esc(n[1]) + "</dd></div>"; }).join("") + "</dl>" : "") + "</header>";
@@ -1421,8 +1427,8 @@
     var byRow = function (n, title, text) { return '<li><span class="pfc-game"><span class="pfc-rec-n d-num">S' + esc(n) + '</span><span class="grow"><b>' + esc(title) + "</b><span>" + esc(text) + "</span></span></span></li>"; };
     var byRows = M.control.seasons.map(function (sz) {
       var n = sz.number, f = finOf(t.code, n);
-      if (f) return byRow(n, sz.name, f.w + "-" + f.l + "-" + f.otl + ", " + f.pts + " points, " + ord(f.divRank) + " in the " + t.division + ". " + cap(seasonOut(f, t)) + ".");
-      if (n === M.view.season && row && !M.view.empty.games) return byRow(n, sz.name + ", in progress", row.w + "-" + row.l + "-" + row.otl + ", " + row.pts + " points, " + ord(row.rank) + " in the " + t.division + (row.mark ? ", " + MARK[row.mark].toLowerCase() : ""));
+      if (f) return byRow(n, sz.name, f.w + "-" + f.l + "-" + f.otl + ", " + f.pts + " points, " + ord(f.divRank) + " in " + M.inTable(f.division) + ". " + cap(seasonOut(f)) + ".");
+      if (n === M.view.season && row && !M.view.empty.games) return byRow(n, sz.name + ", in progress", row.w + "-" + row.l + "-" + row.otl + ", " + row.pts + " points, " + ord(row.rank) + " in " + M.inTable(t.division) + (row.mark ? ", " + (row.mark === "z" && !t.division ? "clinched first place" : MARK[row.mark].toLowerCase()) : ""));
       if (sz.status === "upcoming") return byRow(n, sz.name + ", upcoming", (seasonDay(n, "owners_decided_by") ? "Owners decided " + seasonDay(n, "owners_decided_by") + ", draft " : "Draft ") + (seasonDay(n, "draft_at") || "to be set") + ", puck drop " + (seasonDay(n, "starts_at") || "to be set") + ".");
       return "";
     }).join("");

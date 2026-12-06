@@ -284,6 +284,9 @@
   .lg-bracket > .lg-br-div:last-child .lg-br-col + .lg-br-col::before { left: auto; right: -18px; }
   .lg-bracket > .lg-br-div:last-child > .d-3 { text-align: right; }
 }
+/* v5.11: a one-table season's bracket (Season 2: the top four, 1 v 4 and 2 v 3): its rounds side by side, then the final */
+.lg-bracket.one .lg-br-rounds { grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); }
+@media (min-width: 1100px) { .lg-bracket.one { grid-template-columns: minmax(0, 1fr) 260px; } }
 /* spec lists (Lift's two-column spec grid, with a rule over every item so it reads as a list of facts) */
 .lg-spec { border-top: 0; padding-top: 0; gap: 0 28px; }
 .lg-spec > div { border-top: 1px solid var(--separator); padding: 14px 0 16px; min-width: 0; }

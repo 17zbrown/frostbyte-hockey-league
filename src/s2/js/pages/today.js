@@ -35,7 +35,7 @@
   var ord = S2.ord;   /* one ordinal for every page (core) */
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function rec(code) { var r = ST[code]; return r ? r.w + "-" + r.l + "-" + r.otl : "0-0-0"; }
-  function divPlace(code) { var r = ST[code]; return r ? S2.ord(r.rank) + " in the " + r.division : ""; }
+  function divPlace(code) { var r = ST[code]; return r ? S2.ord(r.rank) + " in " + M.inTable(r.division) : ""; }
   function teamName(code) { var t = M.team(code); return t ? t.name : code; }
   function full(code) { var t = M.team(code); return t ? t.full : code; }
   function city(code) { var t = M.team(code); return t ? t.city : code; }
@@ -139,15 +139,25 @@
     [[41.7,-83.45],[42.05,-83.15],[42.55,-81.6],[42.65,-80.5],[42.85,-79.6],[42.88,-78.9],[42.5,-79.3],[42.15,-80.1],[41.75,-81],[41.5,-81.7],[41.45,-82.6]],
     [[43.25,-79.75],[43.65,-79.4],[43.9,-78.6],[44,-77.6],[44.2,-76.5],[43.85,-76.2],[43.3,-77.6],[43.35,-78.6]]];
   /* home cities (arena locations); a club the map does not know is still listed under the map, never dropped */
+  /* v5.11 (commissioner, 2026-12-05, the Season 2 clubs): every club the league has had keeps its city, so the Season 1
+     archive's map keeps its eight pins; Ottawa (Kanata), Sunrise, Columbus, Chicago, Denver and Raleigh are Season 2's */
   var CITY = { BOS: [42.366, -71.062], DET: [42.341, -83.055], NYI: [40.717, -73.726], PIT: [40.439, -79.989], VAN: [49.278, -123.109], SEA: [47.622, -122.354],
-    UTA: [40.768, -111.901], DAL: [32.790, -96.810] };
+    UTA: [40.768, -111.901], DAL: [32.790, -96.810],
+    OTT: [45.297, -75.927], FLA: [26.158, -80.326], CBJ: [39.969, -83.006], CHI: [41.881, -87.674], COL: [39.749, -105.008], CAR: [35.803, -78.722] };
   /* where each crest sits relative to its city, in map units (the map is 1000 wide); close neighbors fan apart */
   /* tuned so no two crests, code labels or 44 px targets touch from a 320 px phone to 1440 (measured), and the East
-     cluster fans around its four cities. UTA hangs BELOW its city: above it, its label ran into VAN's crest on phones. */
-  var NUDGE = { VAN: [110, -10], SEA: [-60, 95], UTA: [45, 95], DAL: [0, -100], DET: [-70, -85], PIT: [-60, 95], BOS: [0, -105], NYI: [40, 100] };
-  var MAPC = null;
-  function mapData() {
-    if (MAPC) return MAPC;
+     cluster fans around its four cities. UTA hangs BELOW its city: above it, its label ran into VAN's crest on phones.
+     v5.11: Season 2 puts seven clubs east of the Mississippi, so they sit in three columns around BOS and NYI (whose places
+     Season 1's map keeps): OTT and CHI above, CAR and CBJ in the middle, FLA low and right, its label inside the frame.
+     tools/season-clubs-site-v511.test.cjs measures both seasons' pins from a 336 px map to 880 (.td-mapwrap's widest) */
+  var NUDGE = { VAN: [110, -10], SEA: [-60, 95], UTA: [45, 95], DAL: [0, -100], DET: [-70, -85], PIT: [-60, 95], BOS: [0, -105], NYI: [40, 100],
+    OTT: [-65, -63], CHI: [-32, -75], CBJ: [-113, 106], CAR: [-51, -13], FLA: [60, -40], COL: [0, -90] };
+  /* v5.11: the heat dots glow around the clubs ON the map (the season on screen's), never every city the league has had,
+     so a cache per set of clubs */
+  var MAPC = {};
+  function mapData(codes) {
+    var key = codes.slice().sort().join(",");
+    if (MAPC[key]) return MAPC[key];
     var R = Math.PI / 180, p1 = 29.5 * R, p2 = 45.5 * R, p0 = 37.5 * R, l0 = -96 * R;
     var n = (Math.sin(p1) + Math.sin(p2)) / 2, C = Math.cos(p1) * Math.cos(p1) + 2 * n * Math.sin(p1), r0 = Math.sqrt(C - 2 * n * Math.sin(p0)) / n;
     var proj = function (ll) { var t = n * (ll[1] * R - l0), r = Math.sqrt(C - 2 * n * Math.sin(ll[0] * R)) / n; return [r * Math.sin(t), -(r0 - r * Math.cos(t))]; };
@@ -167,24 +177,25 @@
       return c;
     };
     var cities = {}; Object.keys(CITY).forEach(function (c) { cities[c] = toXY(CITY[c]); });
-    var codes = Object.keys(cities), step = 13, tiers = ["", "", "", ""], count = 0;
+    var glow = codes.filter(function (c) { return cities[c]; }), step = 13, tiers = ["", "", "", ""], count = 0;
     for (var row = 0, y = step / 2; y < H; y += step * 0.866, row++) {
       for (var x = (row % 2 ? step / 2 : 0) + 4; x < W; x += step) {
         var pt = [x, y];
         if (!inside(pt, land) || lakes.some(function (l) { return inside(pt, l); })) continue;
-        var d = Math.min.apply(null, codes.map(function (c) { var q = cities[c]; return Math.sqrt((q[0] - x) * (q[0] - x) + (q[1] - y) * (q[1] - y)); }));
+        var d = glow.length ? Math.min.apply(null, glow.map(function (c) { var q = cities[c]; return Math.sqrt((q[0] - x) * (q[0] - x) + (q[1] - y) * (q[1] - y)); })) : Infinity;
         var t = d < 24 ? 3 : d < 48 ? 2 : d < 84 ? 1 : 0;
         tiers[t] += "M" + x.toFixed(1) + " " + y.toFixed(1) + "h0";
         count++;
       }
     }
-    MAPC = { W: W, H: H, tiers: tiers, cities: cities, dots: count };
-    return MAPC;
+    MAPC[key] = { W: W, H: H, tiers: tiers, cities: cities, dots: count };
+    return MAPC[key];
   }
   function leagueMap(opts) {
     opts = opts || {};
-    var md = mapData(), W = md.W, H = md.H;
+    /* the season on screen's clubs (M.teams, v5.11) */
     var order = M.teams.filter(function (t) { return !opts.only || opts.only.indexOf(t.code) >= 0; }).sort(function (a, b) { return (CITY[a.code] ? CITY[a.code][1] : 0) - (CITY[b.code] ? CITY[b.code][1] : 0); });   /* west to east: the entrance order */
+    var md = mapData(order.map(function (t) { return t.code; })), W = md.W, H = md.H;
     var stems = "", pins = "", unknown = [];
     order.forEach(function (t, i) {
       var c = md.cities[t.code];
@@ -198,9 +209,9 @@
          tip on PIT, at 74%, ran 1.4 px off the page and gave a desktop window a sideways scroll) */
       var side = (px / W < 0.2 ? " left" : px / W > 0.7 ? " right" : "") + (nd[1] < 0 && Math.abs(nd[1]) > Math.abs(nd[0]) ? " up" : "");
       pins += '<a class="td-pin' + side + '" href="' + esc(t.href) + '" style="left:' + (px / W * 100).toFixed(2) + "%;top:" + (py / H * 100).toFixed(2) + "%;--d:" + (i * 30) + 'ms" ' +
-        'aria-label="' + esc(t.full + (r ? ", " + ord(r.rank) + " in the " + r.division + ", " + r.pts + " points" : "")) + '">' +
+        'aria-label="' + esc(t.full + (r ? ", " + ord(r.rank) + " in " + M.inTable(r.division) + ", " + r.pts + " points" : "")) + '">' +
         '<span class="td-pin-disc">' + M.crest(t.code) + '</span><span class="td-pin-code" aria-hidden="true">' + esc(t.code) + "</span>" +
-        (r ? '<span class="td-pin-tip" aria-hidden="true"><b>' + esc(t.full) + "</b><span>" + esc(rec(t.code)) + " · " + r.pts + " pts · " + esc(ord(r.rank)) + " " + esc(r.division) + "</span></span>" : "") + "</a>";
+        (r ? '<span class="td-pin-tip" aria-hidden="true"><b>' + esc(t.full) + "</b><span>" + esc(rec(t.code)) + " · " + r.pts + " pts · " + esc(ord(r.rank)) + " " + esc(r.division || "overall") + "</span></span>" : "") + "</a>";
     });
     return '<div class="td-map" style="aspect-ratio:' + W + "/" + H + '">' +
       '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of North America with the league\'s ' + order.length + ' clubs at their home cities">' +
@@ -304,7 +315,7 @@
         '<a class="btn site outline" href="#/standings">Standings</a>';
     } else {
       h = po && Date.parse(po.at) > M.now.getTime() ? "The playoffs begin " + M.etMonthDay(po.at) : "The regular season is complete";
-      lede = "Every regular season game is final. The top " + words(M.playoffFormat.perDiv) + " clubs in each division play for the title, best of " + words(M.playoffFormat.bestOf) + ".";
+      lede = "Every regular season game is final. The top " + words(M.playoffFormat.cut) + " clubs " + (M.playoffFormat.field ? "in points" : "in each division") + " play for the title, best of " + words(M.playoffFormat.bestOf) + ".";
       btns = '<a class="btn site" href="#/standings?view=playoffs">Projected bracket</a><a class="btn site outline" href="#/standings">Standings</a>';
     }
     return heroShell(esc((nn ? M.stageText(nn.games[0]) + " · " : "") + M.etLong(M.generated)), h, lede, btns, { bare: !M.view.finals });   /* QA nits 8: no record on a pin before the first final */
@@ -429,7 +440,7 @@
     var side = function (code) {
       return '<span class="td-nx-side">' + M.crest(code, "xl") + '<span class="c">' + esc(city(code)) + '</span><span class="d-3">' + esc(teamName(code)) + "</span></span>";
     };
-    var why = A && H ? city(g.away) + " is " + S2.ord(A.rank) + " in the " + A.division + " with " + A.pts + " points; " + city(g.home) + " is " + S2.ord(H.rank) + " in the " + H.division + " with " + H.pts + "." : "";
+    var why = A && H ? city(g.away) + " is " + S2.ord(A.rank) + " in " + M.inTable(A.division) + " with " + A.pts + " points; " + city(g.home) + " is " + S2.ord(H.rank) + " in " + M.inTable(H.division) + " with " + H.pts + "." : "";
     /* one label, one voice (audit 2026-11-09): the kicker says both what it is and why this game */
     return '<section class="td-next" aria-labelledby="tdNextH"><div class="td-next-h"><h3 class="kicker" id="tdNextH">Next match · Game of the night</h3></div>' +
       '<div class="td-next-grid">' + dateBlock(g.at) +
@@ -494,22 +505,25 @@
   /* ---------- the race: both divisions, the dashed playoff line, the model's marks ---------- */
   /* the model's standings marks (M.standings Row.mark); the legend is built from the marks on the table, never fixed */
   var MARKS = { z: "clinched the division", x: "clinched a playoff spot", e: "eliminated" };
+  /* v5.11: in a season with no divisions the z mark is first place in the one table */
+  function marksNow() { return M.divided ? MARKS : { z: "clinched first place", x: MARKS.x, e: MARKS.e }; }
   function raceNews() {
     var cut = M.cutLine.after, out = [];
     M.standings("division").forEach(function (d) {
       var rows = d.rows, top = rows[0], inn = rows.filter(function (r) { return r.rank <= cut; }), clin = inn.filter(function (r) { return r.clinched; });
       if (!top) return;
       var spread = top.pts - inn[inn.length - 1].pts, x = { w: 0 };
-      if (top.clinched === "division") { x.h = city(top.code) + " has won the " + d.division; x.w = 3; }
+      var top4 = (d.division ? d.division + "'s " : "") + "top " + words(inn.length);   /* v5.11: one table names no division */
+      if (top.clinched === "division") { x.h = city(top.code) + (d.division ? " has won the " + d.division : " has clinched first place"); x.w = 3; }
       else if (clin.length) { x.h = list(clin.map(function (r) { return city(r.code); })) + (clin.length === 1 ? " is in" : " are in"); x.w = 2; }
-      else if (spread <= 3) { x.h = spread === 0 ? "The " + d.division + "'s top " + words(inn.length) + " are level" : cap(words(spread)) + (spread === 1 ? " point splits" : " points split") + " the " + d.division + "'s top " + words(inn.length); x.w = 1; }
-      else x.h = city(top.code) + " leads the " + d.division;
+      else if (spread <= 3) { x.h = spread === 0 ? "The " + top4 + " are level" : cap(words(spread)) + (spread === 1 ? " point splits" : " points split") + " the " + top4; x.w = 1; }
+      else x.h = city(top.code) + " leads " + M.inTable(d.division);
       if (clin.length) {
         var hunt = inn.filter(function (r) { return !r.clinched && r.magic > 0 && r.magic <= 6; })[0];
         x.s = city(clin[0].code) + " has clinched a playoff spot with " + clin[0].pts + " points" + (hunt ? ", and " + city(hunt.code) + "'s magic number is " + hunt.magic : "") + ".";
       } else {
         var behind = inn.slice(1).map(function (r) { var gap = top.pts - r.pts; return gap ? words(gap) + " ahead of " + city(r.code) : "level with " + city(r.code); });
-        x.s = city(top.code) + " leads the " + d.division + " on " + top.pts + " points" + (behind.length ? ", " + list(behind) : "") + ".";
+        x.s = city(top.code) + " leads " + M.inTable(d.division) + " on " + top.pts + " points" + (behind.length ? ", " + list(behind) : "") + ".";
       }
       out.push(x);
     });
@@ -521,11 +535,11 @@
      header weight and rule, and the clinch letter in Standings' ink box (.lg-mk) */
   function raceTable(d) {
     var cut = M.cutLine.after;
-    return '<div class="td-div"><h3 class="d-3 td-div-h">' + esc(d.division) + '</h3><div class="td-stw"><table class="td-st"><caption class="sr">' + esc(d.division + " Division standings") + "</caption>" +
+    return '<div class="td-div">' + (d.division ? '<h3 class="d-3 td-div-h">' + esc(d.division) + "</h3>" : "") + '<div class="td-stw"><table class="td-st"><caption class="sr">' + esc(d.division ? d.division + " Division standings" : "League standings") + "</caption>" +
       '<thead><tr><th scope="col" class="rk"><span class="sr">Place</span></th><th scope="col" class="cl">Club</th><th scope="col" class="pts"><abbr title="Points">PTS</abbr></th><th scope="col" class="gp"><abbr title="Games played">GP</abbr></th><th scope="col">W</th><th scope="col">L</th><th scope="col"><abbr title="Overtime losses">OTL</abbr></th><th scope="col" class="l5">Last 5</th></tr></thead><tbody>' +
       d.rows.map(function (r) {
         /* the letter is for the eye; a screen reader hears the words */
-        var mk = MARKS[r.mark] ? '<abbr class="lg-mk td-mk" title="' + esc(cap(MARKS[r.mark])) + '" aria-hidden="true">' + esc(r.mark) + '</abbr><span class="sr">, ' + MARKS[r.mark] + "</span>" : "";
+        var MK = marksNow(), mk = MK[r.mark] ? '<abbr class="lg-mk td-mk" title="' + esc(cap(MK[r.mark])) + '" aria-hidden="true">' + esc(r.mark) + '</abbr><span class="sr">, ' + MK[r.mark] + "</span>" : "";
         return '<tr class="' + (r.rank === cut ? "cut" : "") + '"><td class="rk num">' + r.rank + "</td>" +
           '<td class="cl"><a href="' + esc(r.href) + '">' + M.crest(r.code) + '<span class="nm">' + esc(full(r.code)) + '</span><span class="cd">' + esc(r.code) + "</span>" + mk + "</a></td>" +
           '<td class="num pts"><b class="lg-pts">' + r.pts + '</b></td><td class="num gp">' + r.gp + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td><td class="num">' + r.otl + '</td><td class="l5">' + lastFive(r) + "</td></tr>";
@@ -539,7 +553,7 @@
       S2.secHead({ kicker: "The race", id: "tdRaceH", h: news.h, p: esc(news.p), href: "#/standings", link: "All standings" }) +
       '<div class="td-race-divs">' + divs.map(raceTable).join("") + "</div>" +
       '<p class="td-legend"><span><i class="td-lg-cut" aria-hidden="true"></i>' + esc(M.cutLine.label) + "</span>" +
-        Object.keys(MARKS).filter(function (k) { return seen[k]; }).map(function (k) { return '<span><abbr class="lg-mk" aria-hidden="true">' + k + "</abbr>" + esc(cap(MARKS[k])) + "</span>"; }).join("") +
+        Object.keys(MARKS).filter(function (k) { return seen[k]; }).map(function (k) { return '<span><abbr class="lg-mk" aria-hidden="true">' + k + "</abbr>" + esc(cap(marksNow()[k])) + "</span>"; }).join("") +
         '<span><span class="lg-form" aria-hidden="true"><i class="lg-f-w"></i><i class="lg-f-o"></i><i class="lg-f-l"></i></span>Last five, oldest first: win, overtime loss, loss</span>' +
         "<span>Through " + esc(M.etDate(lastFinal().at)) + "</span></p></section>";
   }
@@ -634,20 +648,21 @@
   /* the tile's color and ink are core's one S2.clubBand (QA round 2, 2026-11-25: the copy of league.js inkOn kept here as a
      shortcut is gone with it) */
   function clubsSection(withMap) {
-    var po = viewDate("playoffs_start_at"), per = M.playoffFormat.perDiv, nd = M.league.divisions.length;
+    var po = viewDate("playoffs_start_at"), per = M.playoffFormat.cut, nd = M.league.divisions.length, one = !M.divided;
     var rows = M.standings("division").reduce(function (a, d) { return a.concat(d.rows); }, []);
     /* QA nits 8 (2026-11-25): before a season's first final a table is all zeros, so the tiles and the map carry no rank or
        record ("1st East, 0-0-0, 0 pts" ranked clubs on nothing) and the tiles go in city order in each division, as the
        Clubs page draws them before its first final (league.js clubTile) */
     var bare = !M.view.finals;
-    if (bare) rows = rows.slice().sort(function (a, b) { return M.league.divisions.indexOf(a.division) - M.league.divisions.indexOf(b.division) || city(a.code).localeCompare(city(b.code)); });
+    if (bare) rows = rows.slice().sort(function (a, b) { return (one ? 0 : M.league.divisions.indexOf(a.division) - M.league.divisions.indexOf(b.division)) || city(a.code).localeCompare(city(b.code)); });
     return '<section class="td-sec td-clubs reveal" aria-labelledby="tdClH">' +
-      S2.secHead({ kicker: "The clubs", id: "tdClH", h: cap(words(M.teams.length)) + " clubs, " + words(per * nd) + " playoff spots",
-        p: esc(cap(words(M.teams.length / nd)) + " clubs in each division. The top " + words(per) + " in each make the playoffs" + (po ? ", which begin " + M.etLong(po.at) : "") + "."), href: "#/clubs", link: "All clubs" }) +
+      /* v5.11: Season 2 is one table, the top four in points (seasons.playoff_field); Season 1 two divisions of four, three each */
+      S2.secHead({ kicker: "The clubs", id: "tdClH", h: cap(words(M.teams.length)) + " clubs, " + words(one ? per : per * nd) + " playoff spots",
+        p: esc((one ? "One table, no divisions. The top " + words(per) + " in points make the playoffs" : cap(words(M.teams.length / nd)) + " clubs in each division. The top " + words(per) + " in each make the playoffs") + (po ? ", which begin " + M.etLong(po.at) : "") + "."), href: "#/clubs", link: "All clubs" }) +
       (withMap ? '<div class="td-mapwrap">' + leagueMap({ bare: bare }) + "</div>" : "") +
       '<div class="lg-tiles">' + rows.map(function (r) {
         return '<a class="lg-ct" href="' + esc(r.href) + '" style="' + esc(S2.clubBand(M.team(r.code))) + '">' +
-          (bare ? "" : '<span class="lg-ct-rk">' + esc(ord(r.rank) + " " + r.division) + "</span>") +
+          (bare ? "" : '<span class="lg-ct-rk">' + esc(ord(r.rank) + " " + (r.division || "in the league")) + "</span>") +
           '<span class="lg-ct-medal" aria-hidden="true">' + M.crest(r.code, "xl") + "</span>" +
           '<span class="lg-ct-name"><span class="lg-ct-city">' + esc(city(r.code)) + '</span><span class="d-2">' + esc(teamName(r.code)) + "</span></span>" +
           (bare ? "" : '<span class="lg-ct-rec"><span class="d-num">' + esc(rec(r.code)) + '</span><span class="lg-ct-pts">' + r.pts + " pts</span></span>") + "</a>";
@@ -1002,8 +1017,8 @@
             (f.club === code ? '<span class="td-tick">' + S2.ic("check") + "</span>" : "") + "</button>";
         };
         var html = '<div class="list">' + opt("", "All clubs", M.games.length + " games", '<span class="td-ofi">' + S2.ic("clubs") + "</span>") + "</div>" +
-          M.league.divisions.map(function (d) {
-            return '<h3 class="t-cap td-sheet-h">' + esc(d) + '</h3><div class="list">' + M.teams.filter(function (t) { return t.division === d; }).sort(function (a, b) { return ((ST[a.code] || {}).rank || 9) - ((ST[b.code] || {}).rank || 9); }).map(function (t) {
+          (M.divided ? M.league.divisions : [null]).map(function (d) {   /* v5.11: one list, unheaded, in a season with no divisions */
+            return (d ? '<h3 class="t-cap td-sheet-h">' + esc(d) + "</h3>" : "") + '<div class="list">' + M.teams.filter(function (t) { return !d || t.division === d; }).sort(function (a, b) { return ((ST[a.code] || {}).rank || 9) - ((ST[b.code] || {}).rank || 9); }).map(function (t) {
               return opt(t.code, t.full, rec(t.code) + " · " + divPlace(t.code), M.crest(t.code));
             }).join("") + "</div>";
           }).join("");

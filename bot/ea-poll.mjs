@@ -33,6 +33,7 @@ import { pathToFileURL } from "node:url";
 import { realpathSync } from "node:fs";
 import { openFixtureFilter, fixtureForMatch, describeWindow, GAME_WINDOW_BEFORE_MS, GAME_WINDOW_AFTER_MS, POLL_GRACE_MS } from "../shared/game-window.cjs";
 import { cleanArg } from "../shared/ea-relay.cjs";
+import { seasonClubs } from "../shared/roles.mjs";
 
 /* KEEP IN SYNC with EA_HEADERS in netlify/functions/ea-poll.js (and eaFetch in ingest-stats.js /
    pickup-import.js). EA blocks by CLIENT FINGERPRINT, not by address: this exact browser-shaped
@@ -207,7 +208,10 @@ export function createEaPoller(env, opts = {}) {
       const teamQ = teamIds.length
         ? `teams?id=in.(${teamIds.map(encodeURIComponent).join(",")})&ea_club_id=not.is.null&select=id,ea_club_id`
         : "teams?ea_club_id=not.is.null&select=id,ea_club_id";
-      const rows = await sbGet(teamQ);
+      let rows = await sbGet(teamQ);
+      /* v5.11: the forced diagnostic asks the clubs of the season in play only (shared/roles.mjs seasonClubs), never a
+         retired club's EA club; a fixture's two clubs are that season's by construction */
+      if (!teamIds.length) rows = seasonClubs(rows, await sbGet("rpc/season_club_ids"));
       const teamByClub = {};
       for (const t of rows || []) if (t && t.ea_club_id != null && t.ea_club_id !== "") teamByClub[String(t.ea_club_id)] = t.id;
       const clubs = Object.keys(teamByClub);

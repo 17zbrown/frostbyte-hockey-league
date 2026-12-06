@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
    member's roles should be — they can only disagree about when. */
 import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   desiredRolesFor, applyManagedRoles, managedRoleIds, STAFF_MODEL_KEY, committeesLive, committeeRoleName,
-  NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays } from "../shared/roles.mjs";
+  NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays, seasonClubs } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
@@ -2754,7 +2754,15 @@ export const ops = {
     const out = { deletedVoice: [], deletedRooms: [], deletedRoles: [], createdRoles: [], createdRooms: [], errors: [] };
     const chans = await dApi("GET", `/guilds/${GUILD}/channels`);
     const roles = await dApi("GET", `/guilds/${GUILD}/roles`);
-    const teams = await sbGet("teams?select=id,code,name,color,color2,discord_role_id,discord_channel_id");
+    const allTeams = await sbGet("teams?select=id,code,name,color,color2,discord_role_id,discord_channel_id");
+    /* v5.11: "a club that no longer exists" is one outside the season in play (shared/roles.mjs seasonClubs, which throws
+       on a failed or empty read, so this action stops before deleting anything). Provisioning covers those clubs only.
+       A room or role still stored on ANY club row is never deleted here, whatever its name: a retired club keeps its room
+       and its history (commissioner, 2026-12-05: "Keep S1 history intact"), and only the explicit discord_reap ids remove
+       a club's furniture. */
+    const teams = seasonClubs(allTeams, await sbGet("rpc/season_club_ids"));
+    const keptRooms = new Set(allTeams.map((t) => t.discord_channel_id).filter(Boolean));
+    const keptRoles = new Set(allTeams.map((t) => t.discord_role_id).filter(Boolean));
     const teamRoomsCat = layoutCat(chans, "clubs");   /* v4.78: Clubs, which was Team Rooms */
     const currentSlugs = new Set(teams.map((t) => slug(t.name)));
     const roleIdByName = {}; for (const r of roles) roleIdByName[(r.name || "").toLowerCase()] = r.id;
@@ -2769,7 +2777,7 @@ export const ops = {
       }
       // text rooms for clubs that no longer exist
       for (const c of inCat.filter((c) => c.type === 0)) {
-        if (currentSlugs.has(slug(c.name))) continue;
+        if (currentSlugs.has(slug(c.name)) || keptRooms.has(c.id)) continue;
         orphanSlugs.add(slug(c.name));
         try { await dApi("DELETE", `/channels/${c.id}`); out.deletedRooms.push(c.name); }
         catch (e) { out.errors.push({ room: c.name, error: String(e.message || e) }); }
@@ -2778,7 +2786,7 @@ export const ops = {
 
     // orphaned team roles: a role whose slug matches a room we just removed. Never a managed/booster role.
     for (const r of roles) {
-      if (r.managed || (r.name || "").toLowerCase() === "@everyone") continue;
+      if (r.managed || (r.name || "").toLowerCase() === "@everyone" || keptRoles.has(r.id)) continue;
       if (orphanSlugs.has(slug(r.name))) {
         try { await dApi("DELETE", `/guilds/${GUILD}/roles/${r.id}`); out.deletedRoles.push(r.name); }
         catch (e) { out.errors.push({ role: r.name, error: String(e.message || e) }); }
@@ -3115,7 +3123,19 @@ export async function runSweep(opts = {}) {
     if (p.gamertag) tagOwner.set(String(p.gamertag).trim().toLowerCase(), p.id);
   }
   const markGuild = async (pid, v) => { if (inGuildById[pid] !== v) { await sbPatch(`profiles?id=eq.${pid}`, { in_guild: v }); inGuildById[pid] = v; } };
-  const teams = await sbGet("teams?select=id,code,name,color,color2,logo_url,owner_profile_id,gm_profile_id,agm_profile_id,discord_role_id,discord_channel_id");
+  const allTeams = await sbGet("teams?select=id,code,name,color,color2,logo_url,owner_profile_id,gm_profile_id,agm_profile_id,discord_role_id,discord_channel_id");
+  /* v5.11 (commissioner, 2026-12-05: "If the teams existed in season 1, keep their same roles. For the new teams, change the
+     now unused teams' roles to the new teams or delete them and add the new teams roles"; "Keep S1 history intact"):
+     `teams` is the clubs of the season in play (shared/roles.mjs seasonClubs over public.season_club_ids()), and every club
+     pass below works on it alone: the seats, the club roles members wear, posting and role bits, the club room locks, names,
+     topics, colors, crests and order, and ensureClubRooms. A retired club's role and room are never rebuilt, renamed,
+     recolored or re-crested; a new club with no role or room gets both. `allTeams` (every row) serves only lookups by id
+     that name history (the departure log). A failed or empty membership read is no club work this run and the managed
+     roles left exactly as they are (inputsOk), never "no clubs": that would strip every club role in the server.
+     (`sum` is not declared yet, so the failure goes through inputsErr: tools/tdz-guard.test.cjs.) */
+  let teams = [], clubsOk = false;
+  try { teams = seasonClubs(allTeams, await sbGet("rpc/season_club_ids")); clubsOk = true; }
+  catch (e) { inputsOk = false; inputsErr.push("season clubs: " + String(e.message || e)); }
   const teamRoleId = Object.fromEntries(teams.filter((t) => t.discord_role_id).map((t) => [t.id, t.discord_role_id]));
   // team management role now lives on the team's slots (owner/gm/agm), not profiles.role
   const mgmtRoleByProfile = {};
@@ -3249,7 +3269,9 @@ export async function runSweep(opts = {}) {
   /* Signed-up members may post links; the not-signed-up may not. Runs after `roleId`,
      `guildChannels` and `sum` (all declared above), for the temporal-dead-zone reason noted on the
      mention policy. */
-  try { await enforceAutomodExemptions(roleId, guildChannels, sum, teams); }
+  /* v5.11: the club rooms' exemption is an exact set, so with no club list this run it would be emptied: skipped instead,
+     the membership failure already in sum through inputsErr */
+  if (clubsOk) try { await enforceAutomodExemptions(roleId, guildChannels, sum, teams); }
   catch (e) { sum.errors.push({ automodExempt: String(e.message || e) }); }
   /* #scouting-links: the league reads, club management posts. */
   try { await enforcePostOnlyBoards(guildChannels, roleId, sum); }
@@ -3294,7 +3316,8 @@ export async function runSweep(opts = {}) {
 
   /* Diff this census against the last one to see who left. Runs before the per-member passes below
      so a departure is logged on the same tick it is noticed, not the next one. */
-  try { await trackDepartures(memberById, memberListOk, links, teams, sum); }
+  /* v5.11: every club row, because the departure log names the club a leaver's link points at (a lookup by id) */
+  try { await trackDepartures(memberById, memberListOk, links, allTeams, sum); }
   catch (e) { sum.errors.push({ departures: String(e.message || e) }); }
 
   /* Sign-ups whose owner has been out of the server past the grace window are withdrawn.
@@ -3786,6 +3809,10 @@ export async function runSweep(opts = {}) {
         mentionStripped: sum.mentionStripped || 0,
         pendingAtGate: sum.pendingAtGate, bots: sum.bots,
         staffChecked: sum.staffChecked, staffLocked: sum.staffLocked, staffMissing: sum.staffMissing,
+        /* v5.11: the number of clubs read for the season in play (null when that read failed). It is also the release-order
+           proof: sql/2026-12-05-season-clubs-switch-v511c.sql refuses unless a result carrying it is under 15 minutes old,
+           so the switch never runs while the sweep that walks every teams row is still deployed (review 2026-12-05) */
+        seasonClubs: clubsOk ? teams.length : null,
         errCount: sum.errors.length, lastError: sum.errors[0] ? JSON.stringify(sum.errors[0]).slice(0, 200) : null
       }), updated_at: new Date().toISOString() }) }));
   } catch {}

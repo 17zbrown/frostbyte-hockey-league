@@ -78,7 +78,7 @@
     if (S2.has("commish") && S2._hq && S2._hq.club) return S2._hq.club();
     var s = sess(), b = S2.data && S2.data.body; if (s.teamCode) return s.teamCode;
     if (!s.teamId) return null;
-    var t = M.teams.filter(function (x) { return x.id === s.teamId; })[0] || (b && (b.teams || []).filter(function (x) { return x.id === s.teamId; })[0]);
+    var t = M.teamById(s.teamId) || (b && (b.teams || []).filter(function (x) { return x.id === s.teamId; })[0]);   /* v5.11: every club, by id */
     return t ? t.code : null;
   }
   function nightIds(g) { return M.games.filter(function (x) { return x.night === g.night && !x.voided; }).map(function (x) { return x.id; }); }

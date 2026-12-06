@@ -89,7 +89,8 @@ const DESK = {
   const TEAMS = F.teams.map((t, i) => ({ id: "team-" + t.code, code: t.code, division: t.division }));
   const SID = F.row.id;
   const seasonRead = (over) => () => ({ data: Object.assign({}, F.row, over || {}) });
-  const baseRead = (over) => Object.assign({ "from:seasons": seasonRead(), "from:teams": () => ({ data: TEAMS }), "from:games": () => ({ data: [] }) }, over || {});
+  /* v5.11: Generate reads the season's clubs through public.season_club_ids, answered here with this suite's club ids */
+  const baseRead = (over) => Object.assign({ "from:seasons": seasonRead(), "from:teams": () => ({ data: TEAMS }), "from:games": () => ({ data: [] }), "rpc:season_club_ids": () => ({ data: TEAMS.map((t) => t.id) }) }, over || {});
   const genOk = { "games.insert": (args) => mock.ok((args.row || []).map((r, i) => ({ id: "g" + i }))), "seasons.update": (args) => mock.ok([Object.assign({ id: SID }, args.set)]) };
 
   console.log("## the schedule generator: the classic rows, previewed, then written once");
@@ -98,7 +99,8 @@ const DESK = {
   await step(p, 8);
   await p.click(".sheet [data-cc-sgen]");
   A("Generate reads the season, the clubs and the season's regular games fresh", await until(p, () => !!document.querySelector(".sheet [data-cc-genprev]")) &&
-    ["from:seasons", "from:teams", "from:games"].every((k) => H.reads.some((r) => r.kind + ":" + r.name === k)), H.reads.map((r) => r.kind + ":" + r.name));
+    ["from:seasons", "from:teams", "from:games", "rpc:season_club_ids"].every((k) => H.reads.some((r) => r.kind + ":" + r.name === k)) &&
+    H.reads.some((r) => r.name === "season_club_ids" && r.args.p_season === SID), H.reads.map((r) => r.kind + ":" + r.name));
   const g = H.reads.filter((r) => r.name === "games")[0];
   A("the games read asks only whether a regular schedule exists for this season", g && g.args.f.season_id === SID && g.args.f.stage === "regular" && g.args.lim === 1, g && g.args);
   let r = await txt(p, ".sheet");
@@ -643,7 +645,8 @@ const DESK = {
   /* a ninth club approved but not yet placed in a division: the divisions still hold four each, but the league is not
      "two divisions of four" (QA round 2 review: the even test counted the listed divisions only) */
   p = await page("#/control?tab=setup", { persona: "commissioner" });
-  await p.evaluate(() => { const t = S2.M.teams[0]; S2.M.teams.push(Object.assign({}, t, { code: "ZZZ", full: "Placeholder Club", division: null })); });
+  /* v5.11: a club is in a season by its seasons (public.team_seasons), so the ninth joins Season 2 with no division */
+  await p.evaluate(() => { const t = S2.M.allTeams[0]; S2.M.allTeams.push(Object.assign({}, t, { code: "ZZZ", full: "Placeholder Club", division: null, divs: { 2: null }, seasons: [2] })); });
   await step(p, clubsStep);
   r = await txt(p, ".sheet");
   const nine = W[F.teams.length + 1].replace(/^./, (c) => c.toUpperCase()) + " clubs in " + W[divN.length] + " divisions, one league, no tiers.";

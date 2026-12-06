@@ -400,10 +400,11 @@ const PERSONA = { guest: "anon", player: "member", office: "gm", staff: "staff",
   A("an empty part drops out: no section reads '<page> · CGHL', no name at all 'CGHL' (never 'CGHL · CGHL')", ttl.one === "News · CGHL" && ttl.none === "CGHL", ttl);
   const coreSrc = require("fs").readFileSync(require("path").join(S2_ROOT, "js/core.js"), "utf8");
   A("js/core.js writes document.title in one place, S2.setTitle", (coreSrc.match(/document\.title\s*=/g) || []).length === 1 && /S2\.setTitle = function[\s\S]{0,200}document\.title =/.test(coreSrc));
-  /* A2: the footer counts the clubs from the league read, in words (S2.words) */
+  /* A2: the footer counts the clubs from the league read, in words (S2.words). v5.11: the current season's clubs
+     (M.clubsNow), so "a read with no clubs" empties that list */
   const ftr = await p.evaluate(() => {
-    const n = S2.M.teams.length, line = S2.$(".site-foot .foot-line").textContent, keep = S2.M.teams;
-    S2.M.teams = []; const none = S2.footer(); S2.M.teams = keep;
+    const n = S2.M.clubsNow.length, line = S2.$(".site-foot .foot-line").textContent, keep = S2.M.clubsNow;
+    S2.M.clubsNow = []; const none = S2.footer(); S2.M.clubsNow = keep;
     return { n, line, none: (/<p class="foot-line">([^<]*)</.exec(none) || [])[1], words: [S2.words(0), S2.words(0, "none"), S2.words(1), S2.words(8), S2.words(12), S2.words(13)] };
   });
   const spelled = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"][ftr.n] || String(ftr.n);

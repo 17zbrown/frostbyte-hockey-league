@@ -10,6 +10,34 @@
    rosters, the demo's result writer and the placeholder staff are gone). Definitions are ports of the live site, cited
    inline, so the model never invents a second rule. */
 window.S2 = window.S2 || {};
+/* v5.11: a club's seasons as s2_league returns them, [{n, division}] ordered by n (public.team_seasons: the seasons the club
+   played and its division in each, null when that season has no divisions). The one reader of the field, for S2.fillModel
+   and S2.buildModel alike. A club without it is an error, never "every season": s2_league carries it from v5.11 on */
+window.S2.clubSeasons = function (t) {
+  if (!t || !Array.isArray(t.seasons)) throw new Error("s2_league: the club " + (t && t.code) + " carries no seasons (public.team_seasons, v5.11)");
+  return t.seasons;
+};
+/* v5.11: the playoff format in words, from a season row's playoff (S2.buildModel's rows: field is seasons.playoff_field,
+   a one-table playoff of the top N in points; else per_div, the two-division format). The one sentence the Control Center,
+   the standings and Today print, so the copy follows the row (commissioner, 2026-12-05: "The top 4 teams in points make
+   the playoffs and the bracket will be 1 v4 and 2 v 3", the two winners meeting in the final) */
+window.S2.playoffWords = function (p) {
+  "use strict";
+  const W = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  const O = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+  const w = (n) => W[n] || String(n), o = (n) => O[n] || n + "th", cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const f = p && p.field;
+  if (f) {
+    if (f === 2) return "The top two clubs in points qualify and meet in the final.";
+    const pairs = []; for (let i = 1; i <= Math.floor(f / 2); i++) pairs.push(o(i) + " plays " + o(f + 1 - i));
+    const said = pairs.length > 1 ? pairs.slice(0, -1).join(", ") + " and " + pairs[pairs.length - 1] : pairs[0];
+    return "The top " + w(f) + " clubs in points qualify. " + cap(said) + (f % 2 ? ", and " + o(Math.ceil(f / 2)) + " has a bye" : "") +
+      (pairs.length === 2 && f === 4 ? "; the two winners meet in the final." : "; the winners play on, a round at a time, to the final.");
+  }
+  const per = (p && p.per_div) || 3;
+  return per === 3 ? "The first seed in each division has a bye; second meets third and the winner meets the first seed. The two division champions meet in the final."
+    : "The top " + w(per) + " in each division qualify. The two division champions meet in the final.";
+};
 /* S2.fillModel(D): fills S2.M from an S2DATA-shaped body (the fixture's shape; S2.buildModel turns an s2_league body into it) */
 window.S2.fillModel = function (D) {
   "use strict";
@@ -151,11 +179,47 @@ window.S2.fillModel = function (D) {
   /* the season on screen and what its body holds, for the pages' empty states: a Season 2 with no games, no rosters and no
      seats before the Dec 12 draft is the real state, said as such, never a blank table (M.view.empty names what is empty) */
   M.partial = Object.assign({}, obj(D.partial));
-  /* id: the club's teams.id, which every door names (S2.trade, S2.lobby.teamId); the fixture carries none (i3a, 2026-11-25) */
-  M.teams = arr(D.teams).map((t) => ({ id: t.id || null, code: t.code, city: t.city, name: t.name, full: (t.city ? t.city + " " : "") + t.name, division: t.division,
-    color: t.color, color2: t.color2, logo: t.logoUrl || (t.logo ? "assets/logos/" + String(t.logo).split("/").pop() : null), arena: t.arena || null, founded: t.founded_season == null ? null : t.founded_season, href: "#/club/" + t.code }));
-  const TEAM = {}; M.teams.forEach((t) => { TEAM[t.code] = t; });
+  /* v5.11 (commissioner, 2026-12-05: "Our 7 teams for season 2 will be the following: Ottawa Senators, Boston Bruins,
+     Florida Panthers, New York Islanders, Columbus Blue Jackets, Chicago Blackhawks, Colorado Avalanche, Carolina
+     Hurricanes", all eight, and "Keep S1 history intact"): a club belongs to a SEASON (public.team_seasons, read as each
+     club's "seasons" in s2_league), so the teams table keeps every club the league has had and its division lives on the
+     season, null when that season has no divisions ("remove conferences for season 2").
+       M.allTeams      every club the league has had: history, crests and every code or id lookup (M.team, M.teamById)
+       M.teams         the clubs of the season ON SCREEN (?season=n), each with that season's division
+       M.clubsNow      the clubs of the CURRENT season (M.currentSeason), for the tools that act on it (setup, Team HQ,
+                       trades, the draft, the markets), which must never follow ?season=1 to the archive's clubs
+     A club object is shared by the three lists. t.division is its division in the season on screen (null when that season
+     has no divisions or the club did not play it); t.divs[n] is its division in season n; t.seasons the numbers it played.
+     id: the club's teams.id, which every door names (S2.trade, S2.lobby.teamId) */
+  /* v5.11: the current season as public.current_season_id() picks it (the active season, else the lowest-numbered one not
+     complete), else the newest, as public.season_club_ids() falls back when every season is complete */
+  const CUR = SEASONS.filter((s) => s.status === "active")[0] || SEASONS.filter((s) => s.status !== "complete")[0] || SEASONS[SEASONS.length - 1];
+  M.currentSeason = CUR.number;
+  M.allTeams = arr(D.teams).map((t) => {
+    const divs = {}; S2.clubSeasons(t).forEach((s) => { divs[s.n] = s.division || null; });
+    return { id: t.id || null, code: t.code, city: t.city, name: t.name, full: (t.city ? t.city + " " : "") + t.name, division: divs[VIEW_N] || null, divs: divs,
+      seasons: Object.keys(divs).map(Number).sort((a, b) => a - b),
+      color: t.color, color2: t.color2, logo: t.logoUrl || (t.logo ? "assets/logos/" + String(t.logo).split("/").pop() : null), arena: t.arena || null, founded: t.founded_season == null ? null : t.founded_season, href: "#/club/" + t.code };
+  });
+  const playedIn = (n) => (t) => t.seasons.indexOf(n) >= 0;
+  M.teams = M.allTeams.filter(playedIn(VIEW_N));
+  M.clubsNow = M.allTeams.filter(playedIn(M.currentSeason));
+  const TEAM = {}, TEAM_ID = {}; M.allTeams.forEach((t) => { TEAM[t.code] = t; if (t.id) TEAM_ID[t.id] = t; });
   M.team = (code) => TEAM[String(code || "").toUpperCase()] || null;
+  M.teamById = (id) => (id && TEAM_ID[id]) || null;
+  /* v5.11: a season's divisions, in the league's own order, from its clubs; [] for a season with no divisions. The season
+     on screen's are M.league.divisions, so every table, crest row and count that groups by division reads that season's */
+  M.league.allDivisions = arr(M.league.divisions).slice();   /* public.divisions, every season's names */
+  M.divisionsIn = (n) => {
+    const used = {}; M.allTeams.forEach((t) => { if (t.divs[n]) used[t.divs[n]] = 1; });
+    const named = M.league.allDivisions.filter((d) => used[d]);
+    return named.concat(Object.keys(used).filter((d) => named.indexOf(d) < 0).sort());
+  };
+  M.league.divisions = M.divisionsIn(VIEW_N);
+  M.divided = M.league.divisions.length > 0;
+  /* "3rd in the East", or in a season with no divisions "3rd in the league": the one phrase every page uses for a club's
+     place in its table (d: a division name, or null) */
+  M.inTable = (d) => (d ? "the " + d : "the league");
   const tile = (code, label, cls) => {
     const big = /\bxl\b/.test(cls) ? 26 : /\blg\b/.test(cls) ? 17 : 10;
     return '<span class="crest crest-tile' + (cls ? " " + esc(cls) : "") + '" role="img" aria-label="' + esc(label) + '" style="display:inline-grid;place-items:center;border-radius:28%;' +
@@ -357,9 +421,16 @@ window.S2.fillModel = function (D) {
 
   /* ---------- standings (02) with CG.standings order, race math and power rankings ---------- */
   const PO = obj(VIEW.playoff || (rowOf(1) || {}).playoff);
-  M.playoffFormat = { perDiv: PO.per_div || 3, rounds: PO.rounds || 3, bestOf: PO.best_of || 7, minGp: PO.min_gp || 16,
+  /* v5.11 (commissioner, 2026-12-05: "remove conferences for season 2. The top 4 teams in points make the playoffs and the
+     bracket will be 1 v4 and 2 v 3"): field is seasons.playoff_field, the size of a one-table playoff (null: the two-division
+     format, perDiv a division); cut is where the table's playoff line falls either way */
+  M.playoffFormat = { field: PO.field || null, perDiv: PO.field ? null : PO.per_div || 3, rounds: PO.rounds || 3, bestOf: PO.best_of || 7, minGp: PO.min_gp || 16,
     roundNames: arr(PO.round_names).length ? PO.round_names : ["division semi-final", "division final", "final"] };
-  M.cutLine = { after: M.playoffFormat.perDiv, label: "Top " + M.playoffFormat.perDiv + " in each division make the playoffs" };
+  M.playoffFormat.cut = M.playoffFormat.field || M.playoffFormat.perDiv;
+  /* fail loud: a season with no divisions has only the one-table format, so it must say how many qualify */
+  if (!M.divided && M.teams.length && !M.playoffFormat.field) console.error("S2.fillModel: " + (VIEW.name || "Season " + VIEW_N) + " has no divisions and no seasons.playoff_field, so its playoff format is not defined");
+  M.playoffFormat.say = S2.playoffWords(PO);
+  M.cutLine = { after: M.playoffFormat.cut, label: M.playoffFormat.field ? "Top " + M.playoffFormat.field + " in points make the playoffs" : "Top " + M.playoffFormat.perDiv + " in each division make the playoffs" };
   const regFinals = M.games.filter((g) => g.isFinal && g.stage === "regular" && g.hs != null);
   /* Rule 8.2's mini-table among the tied clubs only, the live engine's own (CG.h2hPoints: W 2, OT loss 1, a forfeit never
      gives the OT point), on the finals as they stand now; a forfeit by both clubs is two losses, so it adds nothing */
@@ -374,7 +445,7 @@ window.S2.fillModel = function (D) {
   /* one division ranked: the order, the cut line and the race marks. Run at load */
   const rankDiv = (list) => {
     list.forEach((r) => { r.h2h = null; });   /* a tie broken earlier must not linger once the tie is gone */
-    const rows = order(list), per = M.playoffFormat.perDiv;
+    const rows = order(list), per = M.playoffFormat.cut;
     rows.forEach((r, i) => {
       r.rank = i + 1; r.inPlayoffs = r.rank <= per;
       const others = rows.filter((o) => o !== r), maxes = others.map((o) => o.maxPts).sort((a, b) => b - a);
@@ -386,7 +457,8 @@ window.S2.fillModel = function (D) {
     });
     return rows;
   };
-  M.divisions = M.league.divisions.map((d) => ({ division: d, rows: rankDiv(BASE.filter((r) => r.division === d)) }));
+  /* v5.11: a season with no divisions is ONE table (division null), its clinch mark "z" first place in the league */
+  M.divisions = M.divided ? M.league.divisions.map((d) => ({ division: d, rows: rankDiv(BASE.filter((r) => r.division === d)) })) : [{ division: null, rows: rankDiv(BASE.slice()) }];
   /* power rankings: port of CG team OVR (part2_engine.js:710-760): record 38, goal diff 22, goaltending 14, depth 14, form 12 */
   const power = () => {
     const gs = {}; let lsv = 0, lsa = 0;
@@ -418,9 +490,20 @@ window.S2.fillModel = function (D) {
     const v = view || "division";
     if (v === "league") return order(M.divisions.reduce((a, d) => a.concat(d.rows), []).map((r) => Object.assign({}, r, { h2h: null }))).map((r, i) => Object.assign(r, { leagueRank: i + 1 }));
     if (v === "race") return M.divisions.map((d) => ({ division: d.division, rows: d.rows, leader: d.rows[0] || null,
-      note: d.rows.map((r) => r.mark === "z" ? r.code + " clinched the division" : r.mark === "x" ? r.code + " clinched a playoff spot" : r.mark === "e" ? r.code + " eliminated" : null).filter(Boolean) }));
+      note: d.rows.map((r) => r.mark === "z" ? r.code + (d.division ? " clinched the division" : " clinched first place") : r.mark === "x" ? r.code + " clinched a playoff spot" : r.mark === "e" ? r.code + " eliminated" : null).filter(Boolean) }));
     if (v === "playoffs") {
       const f = M.playoffFormat;
+      /* v5.11: one table seeds 1 v N, 2 v N-1 and so on (Season 2: 1 v 4 and 2 v 3), the winners meeting in the final.
+         shortcut: a field that is not a power of two halves its later rounds without placing a bye, revisit when a season rules such a field */
+      if (f.field) {
+        const s = M.divisions[0].rows.slice(0, f.field), pairs = [];
+        for (let i = 0; i < Math.floor(s.length / 2); i++) pairs.push({ high: s[i] || null, low: s[s.length - 1 - i] || null });
+        const later = [];
+        for (let k = 1, left = pairs.length + (s.length % 2); k < f.rounds; k++) { left = Math.ceil(left / 2); later.push({ name: f.roundNames[k], series: Array.from({ length: left }, () => ({ high: null, low: null })) }); }
+        return { projected: true, format: f, note: "Projected from today's table. " + f.say,
+          divisions: [{ division: null, seeds: s, rounds: [{ name: f.roundNames[0], series: pairs, bye: s.length % 2 ? s[Math.floor(s.length / 2)] : null }].concat(later.slice(0, -1)) }],
+          final: { name: f.roundNames[f.rounds - 1] || "final", series: [{ high: null, low: null }] } };
+      }
       return { projected: true, format: f, note: "Projected from today's table. The first seed in each division has a bye through the opening round; the second seed meets the third; the winner meets the first seed; the two division champions meet in the final.",
         divisions: M.divisions.map((d) => { const s = d.rows.slice(0, f.perDiv);
           return { division: d.division, seeds: s, rounds: [{ name: f.roundNames[0], series: [{ high: s[1] || null, low: s[2] || null }], bye: s[0] || null },
@@ -788,7 +871,10 @@ window.S2.fillModel = function (D) {
   M.seasonClose = (n) => {
     const s = CLOSE[n]; if (!s) return null;
     const rows = s.table.map((r) => Object.assign({ team: M.team(r.club) }, r));
-    rows.forEach((r) => { r.divRank = 1 + rows.filter((o) => o.team && r.team && o.team.division === r.team.division && o.pts > r.pts).length; });
+    /* v5.11: the club's division in THAT season (t.divs[n]), never the season on screen's: Season 1's close keeps East and
+       West while Season 2, with no divisions, is on screen; a season with no divisions ranks the one table */
+    rows.forEach((r) => { r.division = r.team ? r.team.divs[n] || null : null;
+      r.divRank = 1 + rows.filter((o) => o.team && r.team && o.division === r.division && o.pts > r.pts).length; });
     return { season: n, table: rows, cup: s.cup.slice() };
   };
   /* a season's trophies, team ones first, each with its holder resolved; a holder the snapshot does not know is an error */
@@ -1057,7 +1143,7 @@ window.S2.fillModel = function (D) {
       { step: 1, key: "settings", label: "Season settings", state: s2 ? "done" : "next", detail: s2 ? "Season 2 row set: 6 weeks, 3 nights, a " + (s2.settings || {}).roster_max + "-player roster all season, cap " + M.money((s2.settings || {}).salary_cap) : "No Season 2 row yet" },
       { step: 2, key: "holidays", label: "Holidays", state: s2 && arr(s2.settings.skip_holidays).length ? "done" : "next", detail: s2 ? plural(arr(s2.settings.skip_holidays).length, "holiday") + " skipped" : "" },
       { step: 3, key: "owners", label: "Owners", state: "next", detail: "Applications close " + M.etDate(M.s2cal.ownersClose) + ", 11:59 PM ET; owners decided by " + M.etMonthDay(M.s2cal.ownersDecided) + ". Pending applications show as shapes." },
-      { step: 4, key: "clubs", label: "Clubs and divisions", state: "todo", detail: "After owners are decided; a new franchise waits for the commissioner's go-ahead (v4.19)" },
+      { step: 4, key: "clubs", label: M.divisionsIn(2).length ? "Clubs and divisions" : "Clubs", state: "todo",   /* v5.11: Season 2 has no divisions */ detail: "After owners are decided; a new franchise waits for the commissioner's go-ahead (v4.19)" },
       /* QA functional 2026-11-25: Season 2 has no placement (ruling: no depth or automatic placement), and its rollover is
          its own, read from its row (the Season 1 row is complete) */
       { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far; sign-ups close " : "Sign-ups close ") + ((s2 && s2.calendar.filter((c) => c.key === "registration_deadline")[0]) || {}).date + ", 11:59 PM ET, and later sign-ups join the training camp pool" },
@@ -1073,7 +1159,10 @@ window.S2.fillModel = function (D) {
             "and after the movement deadline, " + M.deadlineWords(M.s2cal.deadline) + ", that is the only way to add a player. Saturday bidding from " + held[0] + ". Bid nights " + held.join(", ") +
             (off.length ? " (" + off.join(" and ") + " skipped, holiday weeks)" : "") + "; none after the movement deadline."; })() },
       { step: 8, key: "schedule", label: "Schedule", state: s2 && arr(s2.settings.skip_holidays).length ? "todo" : "blocked", gate: "holidays", detail: "Generate after holidays are set (they are); puck drop " + M.etDate(M.s2cal.puckDrop) },
-      { step: 9, key: "playoffs", label: "Playoffs", state: "todo", detail: "Three per division, three rounds, best of seven; games-played floor " + M.RULES.s2.floor + ", prorated for a late placement (Rule 8.3)" },
+      /* v5.11: the format from the Season 2 row (playoff_field 4: one table, two rounds), never typed in */
+      { step: 9, key: "playoffs", label: "Playoffs", state: "todo", detail: (() => { const p = obj(s2 && s2.playoff), W = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], w = (n) => W[n] || String(n);
+        return (p.field ? "The top " + w(p.field) + " in points" : (p.per_div ? w(p.per_div).charAt(0).toUpperCase() + w(p.per_div).slice(1) : "Three") + " per division") + ", " + w(p.rounds || 3) + " rounds, best of " + w(p.best_of || 7) +
+          "; games-played floor " + M.RULES.s2.floor + ", prorated for a late placement (Rule 8.3)"; })() },
       { step: 10, key: "rollover", label: "Rollover", state: s2 && (s2.settings || {}).status === "complete" ? "done" : "todo", detail: "Runs by itself minutes after the Season 2 final" }
     ].map((s) => Object.assign(s, { derived: true }))
   };
@@ -1130,7 +1219,10 @@ window.S2.fillModel = function (D) {
     if (has("commish")) [["Control Center", "#/control", "gear", "commissioner overview"], ["Tonight", "#/control?tab=tonight", "pulse", "live ops"], ["Season setup", "#/control?tab=setup", "calendar", "stepper holidays schedule draft"],
       ["Growth and retention", "#/control?tab=growth", "chart", "members funnel cohorts"], ["Clubs (Control Center)", "#/control?tab=clubs", "clubs", "owners divisions"], ["System", "#/control?tab=system", "bolt", "automations cron jobs health"]]
       .forEach((p) => out.push({ label: p[0], hint: "Control Center", href: p[1], icon: p[2], kw: p[3] }));
-    M.teams.forEach((t) => out.push({ label: t.full, hint: t.division + " Division · " + t.code, href: t.href, icon: "clubs", kw: t.code + " " + t.city + " " + t.name }));
+    /* v5.11: the season on screen's clubs, then every other club the league has had, found by name with the seasons it played */
+    M.teams.forEach((t) => out.push({ label: t.full, hint: (t.division ? t.division + " Division · " : "") + t.code, href: t.href, icon: "clubs", kw: t.code + " " + t.city + " " + t.name }));
+    M.allTeams.filter((t) => M.teams.indexOf(t) < 0).forEach((t) => out.push({ label: t.full, hint: (t.seasons.length ? "Season " + t.seasons.join(", ") + " club · " : "") + t.code,
+      href: t.href, icon: "clubs", kw: t.code + " " + t.city + " " + t.name }));
     M.players.forEach((p) => out.push({ label: p.tag, hint: [p.pos, p.club, p.former ? "former" : null].filter(Boolean).join(" · "), href: p.href, icon: "you", kw: (p.team ? p.team.full : "") + " " + (p.posName || "") }));
     M.games.slice().sort(by("at")).forEach((g) => out.push({ label: g.away + " at " + g.home + (g.isFinal && g.hs != null ? ", " + g.as + " to " + g.hs : ""), hint: g.label + " · " + g.date + " · Week " + g.week,
       href: g.href, icon: "scores", kw: (M.team(g.home) || {}).full + " " + (M.team(g.away) || {}).full }));
@@ -1229,12 +1321,17 @@ window.S2.fillModel = function (D) {
      CG.countedFinal, each box score through CG.gameBox, every stage kept apart by CG.aggregateStages, the EA extras by
      CG.addEaMetrics. Rostered players from the season's spots; everyone else with a line is a former player at the club
      and position of their latest line (v4.08: every line counts, on a roster now or not) */
-  function count(teams, b, posHint) {
-    const CG = S2.CG;
-    CG.TEAMS = teams.map((t) => ({ id: t.id, code: t.code, name: t.name, div: t.division, color: t.color }));
+  /* v5.11: allTeams names every club for the id and code lookups (a box line or a game of any club resolves); clubs is the
+     season's own (clubsOf, below), which alone becomes CG.TEAMS, so the table holds that season's clubs and divisions */
+  function setTeams(CG, clubs) {
+    CG.TEAMS = clubs.map((t) => ({ id: t.id, code: t.code, name: t.name, div: t.division, color: t.color }));
     CG.TEAM = {}; CG.TEAMS.forEach((t) => { CG.TEAM[t.code] = t; });
+  }
+  function count(allTeams, clubs, b, posHint) {
+    const CG = S2.CG;
+    setTeams(CG, clubs);
     CG.SEASON = { completedWeeks: 0 };
-    const id2code = {}, code2id = {}; teams.forEach((t) => { id2code[t.id] = t.code; code2id[t.code] = t.id; });
+    const id2code = {}, code2id = {}; allTeams.forEach((t) => { id2code[t.id] = t.code; code2id[t.code] = t.id; });
     const cols = arr(obj(b.box).cols), byGame = obj(obj(b.box).byGame), rows = [], rowsOf = {};
     Object.keys(byGame).forEach((gid) => { rowsOf[gid] = arr(byGame[gid]).map((a) => {
       const r = { game_id: gid }; cols.forEach((c, i) => { r[c] = a[i]; }); r.team_id = code2id[r.team]; rows.push(r); return r; }); });
@@ -1334,8 +1431,10 @@ window.S2.fillModel = function (D) {
     const fin = list.filter((s) => s.round === rounds && s.clubs.indexOf(champ) >= 0)[0];
     if (!fin || fin.winner !== champ) throw new Error("closeOf: the filed champion " + champ + " did not win the last round's series");
     const lastRound = {}; list.forEach((s) => { s.clubs.forEach((c) => { lastRound[c] = Math.max(lastRound[c] || 0, s.round); }); });
+    /* v5.11: a season with no divisions has no division final; its rounds before the final are the opening rounds */
+    const divided = CG.TEAMS.some((t) => t.div);
     const table = CG.standings(lg).map((r) => ({ club: r.code, w: r.w, l: r.l, otl: r.otl, pts: r.pts, gf: r.gf, ga: r.ga,
-      out: r.code === champ ? "cup" : !lastRound[r.code] ? "none" : lastRound[r.code] === rounds ? "final" : lastRound[r.code] === rounds - 1 ? "division" : "first" }));
+      out: r.code === champ ? "cup" : !lastRound[r.code] ? "none" : lastRound[r.code] === rounds ? "final" : divided && lastRound[r.code] === rounds - 1 ? "division" : "first" }));
     const trophies = [{ key: "stanley_cup", club: champ, over: fin.loser, w: fin.w, l: fin.l }, { key: "presidents_trophy", club: table[0].club }];
     /* the division final of each division (Rule 8.1: the two division champions meet in the final) */
     [["East", "wales_trophy"], ["West", "campbell_bowl"]].forEach((d) => {
@@ -1372,13 +1471,20 @@ window.S2.fillModel = function (D) {
     const site = obj(obj(body.config).site), minGp = num(obj(body.pct).min_gp);
     /* each row with the playoff format of its own format (CG.FORMAT_RULES: basic, three a division), its rounds as
        CG.playoffRounds counts them, the series length from site_config.playoff_format, the floor from the row */
-    const rows = seasons.map((s) => { const f = CG.FORMAT_RULES[s.format === "full" ? "full" : "basic"], per = f.playoff_per_div;
-      return Object.assign({}, s, { playoff: { per_div: per, rounds: 1 + Math.ceil(Math.log(per) / Math.LN2 - 1e-9), best_of: num(obj(site.playoff_format).bestOf) || f.playoff_best_of,
-        min_gp: s.playoff_min_gp != null ? s.playoff_min_gp : f.playoff_min_gp, round_names: ["division semi-final", "division final", "final"] } }); });
+    /* v5.11: a season with seasons.playoff_field is ONE table: the top N in points, seeded 1 v N, 2 v N-1, one round a halving
+       to the final (Season 2: four, a semi-final and the final). Null keeps the two-division format (Season 1) */
+    const ROUND1 = ["final", "semi-final", "quarter-final"];
+    const rows = seasons.map((s) => { const f = CG.FORMAT_RULES[s.format === "full" ? "full" : "basic"], per = f.playoff_per_div, field = num(s.playoff_field) || null;
+      const rounds = field ? Math.max(1, Math.ceil(Math.log(field) / Math.LN2 - 1e-9)) : 1 + Math.ceil(Math.log(per) / Math.LN2 - 1e-9);
+      return Object.assign({}, s, { playoff: { field: field, per_div: field ? null : per, rounds: rounds, best_of: num(obj(site.playoff_format).bestOf) || f.playoff_best_of,
+        min_gp: s.playoff_min_gp != null ? s.playoff_min_gp : f.playoff_min_gp,
+        round_names: field ? Array.from({ length: rounds }, (_, i) => ROUND1[rounds - 1 - i] || "round " + (i + 1)) : ["division semi-final", "division final", "final"] } }); });
     const n = num(body.season), row = rows.filter((s) => s.number === n)[0];
     if (!row) throw new Error("s2_league: Season " + n + " is not among the seasons it returned");
+    /* v5.11: season k's clubs, each with its division in k (S2.clubSeasons, the one reader of public.team_seasons) */
+    const clubsOf = (k) => teams.map((t) => ({ t: t, s: S2.clubSeasons(t).filter((x) => x.n === k)[0] })).filter((x) => x.s).map((x) => Object.assign({}, x.t, { division: x.s.division || null }));
     const spots = arr(obj(body.rosters).spots), contracts = arr(obj(body.rosters).contracts), tenures = arr(body.tenures);
-    const lg = count(teams, body, posHints(tenures, body.signups));
+    const lg = count(teams, clubsOf(n), body, posHints(tenures, body.signups));
     const spotOf = {}; spots.forEach((sp) => { spotOf[sp.profile_id] = sp; });
     const squadOf = (pid) => (spotOf[pid] ? spotOf[pid].squad : null);
     const games = arr(body.games), byGame = obj(obj(body.box).byGame), cols = arr(obj(body.box).cols);
@@ -1401,7 +1507,9 @@ window.S2.fillModel = function (D) {
     if (complete(n)) closeFor(n, lg, tenures);
     if (archive) {
       const an = num(archive.season);
-      if (complete(an) && an < n) closeFor(an, count(teams, archive, posHints(archive.tenures, null)), arr(archive.tenures));
+      /* v5.11: the archive is counted with ITS season's clubs, then CG.TEAMS goes back to the season on screen's (the
+         archive count ran last and left its own list behind, harmless only while every season had the same clubs) */
+      if (complete(an) && an < n) { closeFor(an, count(teams, clubsOf(an), archive, posHints(archive.tenures, null)), arr(archive.tenures)); setTeams(CG, clubsOf(n)); }
       else { console.error("S2.buildModel: the archive read is Season " + an + ", not an earlier complete season with a champion"); partial.archive = "Season " + an + " has no champion filed, so its close is not counted"; }
     }
     rows.filter((s) => complete(s.number) && !close[s.number] && !partial.archive).forEach((s) => { partial.archive = "Season " + s.number + "'s close (the trophy room and the Cup roster) needs that season's games: open it with ?season=" + s.number; });
@@ -1409,8 +1517,9 @@ window.S2.fillModel = function (D) {
       generated: body.generated, source: "live", season: n, pulse: body.pulse || null, partial: partial,
       league: { code: (arr(obj(body.league).leagues)[0] || {}).code || "CGHL", name: (arr(obj(body.league).leagues)[0] || {}).name || "Chel Gaming Hockey League",
         divisions: arr(obj(body.league).divisions).slice().sort((a, b) => num(a.sort_order) - num(b.sort_order)).map((d) => d.name) },
-      teams: teams.map((t) => ({ code: t.code, city: t.city, name: t.name, arena: t.arena, division: t.division, color: t.color, color2: t.color2, logoUrl: t.logo_url || null,
-        founded_season: t.founded_season, id: t.id })),
+      /* every club the league has had, with its seasons (v5.11); the fixture shape's division is the legacy column, unread */
+      teams: teams.map((t) => ({ code: t.code, city: t.city, name: t.name, arena: t.arena, color: t.color, color2: t.color2, logoUrl: t.logo_url || null,
+        founded_season: t.founded_season, id: t.id, seasons: S2.clubSeasons(t) })),
       seasons: rows, config: obj(body.config), pct: { min_gp: minGp },
       games: games.map((g) => ({ id: g.id, week: g.week, stage: g.stage || "regular", at: g.scheduled_at, status: g.status, home: g.home, away: g.away, hs: g.home_score,
         as: g.away_score, ot: !!g.went_ot, forfeit: g.forfeit || null, voided: !!g.voided, rescheduled_from: g.rescheduled_from || null,

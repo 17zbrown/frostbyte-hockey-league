@@ -114,7 +114,9 @@ for (const f of Object.keys(books)) {
 
 console.log("\n# the shape and the register");
 const S2 = rb.chapters.find((c) => c.num === "S2");
-A("Chapter S2 has eight sections, S2.8 last, titled Staff committees", S2.sections.length === 8 && S2.sections[7].id === "S2.8" && S2.sections[7].title === "Staff committees");
+/* v5.11 re-pin (commissioner, 2026-12-05: the eight Season 2 clubs, "remove conferences for season 2. The top 4 teams in
+   points make the playoffs and the bracket will be 1 v4 and 2 v 3"): Rule S2.9 joins after S2.8, which stays eighth */
+A("Chapter S2 has nine sections, S2.8 eighth, titled Staff committees, and S2.9 last, The clubs and the playoffs", S2.sections.length === 9 && S2.sections[7].id === "S2.8" && S2.sections[7].title === "Staff committees" && S2.sections[8].id === "S2.9" && S2.sections[8].title === "The clubs and the playoffs");
 A("no section of Chapter S2 has a full text", S2.sections.every((s) => !s.full));
 A("S2.6 keeps two paragraphs (the v4.33 pin)", raw("S2.6").paragraphs.length === 2);
 A("S2.5 has three paragraphs: requests, waivers, then the game rules", raw("S2.5").paragraphs.length === 3 && /^A waived player|^A player on a club's roster joins the training camp pool only by being placed on waivers/.test(raw("S2.5").paragraphs[1]) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
