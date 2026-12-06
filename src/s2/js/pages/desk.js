@@ -1706,6 +1706,11 @@
     if (kind === "seasons") { var s = parseInt(val(el, "dkLvSeason"), 10); if (!(s >= 1)) { err("Enter the final season."); return null; } o.p_until_season = s; }
     return o;
   }
+  /* v5.13 (commissioner, 2026-12-05: "Add suspension announcements to be sent to the #league-moves channel"): the click is
+     public and cannot be taken back, so the confirm says so. Only a new suspension from play and a ban post (the
+     database's announce_suspension_move and announce_expulsion_move); a warning, an extension or a request does not */
+  var LM_SUSP = "A suspension is announced in #league-moves (Rule 7.2); a formal warning is not.";
+  var LM_NEW = "It is announced in #league-moves (Rule 7.2).";
   /* one discipline form for every kind: o = { pid, kind: warn|games|date|seasons|request|extend|extend-request, caseId, susp } */
   function lvDiscSheet(o) {
     var p = o.pid ? M.player(o.pid) : null, who = p ? p.tag : null, kind = o.kind, fromCase = !!o.caseId, s0 = o.susp;
@@ -1745,7 +1750,8 @@
     return writeSheet({ title: title + (who ? ": " + who : ""), ok: kind === "request" || kind === "extend-request" ? "File the request" : kind === "warn" ? "Issue the warning" : title, danger: kind !== "warn" && kind !== "request" && kind !== "extend-request",
       why: kind === "request" ? (may("suspend") ? "Anything past 14 days or 18 games, or through a season, is applied for: it goes to the vote of league staff and the commissioners with your grounds, and a commissioner enters the result (Rule 7.2)." : "Only a committee manager or a commissioner suspends a member. Your request goes to them with your grounds (Rule 7.2).")
         : kind === "extend-request" ? "They are serving a suspension, so this asks to extend it, in its own terms. " + (may("suspend") ? "Past your limits the vote of league staff and the commissioners decides it (Rule 7.2)." : "A committee manager or a commissioner decides it within the limits of Rule 7.2; past them, the vote decides it.")
-        : pick ? "This resolves the case, tells the member disciplined (with appeal instructions, Chapter 7) and posts to the staff channel." : "The member is told at once, with their right to appeal (Rule 7.6).",
+        : pick ? "This resolves the case, tells the member disciplined (with appeal instructions, Chapter 7) and posts to the staff channel. " + LM_SUSP
+        : "The member is told at once, with their right to appeal (Rule 7.6)." + (kind === "warn" || kind === "extend" ? "" : " " + LM_SUSP),
       html: '<div class="dk-lv-form">' + fields + "</div>", busy: "Saving…",
       mounted: function (el) { showFor(el); wireVenue(el, null); el.addEventListener("change", function (e) { if (e.target.id === "dkLvKind" || e.target.id === "dkLvMode") showFor(el); }); },
       read: function (el, err) {
@@ -1836,7 +1842,7 @@
     }
     if (t === "ban") {
       var p = M.player(pid);
-      writeSheet({ title: "Ban " + (p ? p.tag : "this member") + "?", ok: "Ban", danger: true, why: "Enter a ban only once the vote of league staff and the commissioners has passed (Rule 7.2). They leave every roster, seat and sign-up for a season not yet completed, and lose access to the league.",
+      writeSheet({ title: "Ban " + (p ? p.tag : "this member") + "?", ok: "Ban", danger: true, why: "Enter a ban only once the vote of league staff and the commissioners has passed (Rule 7.2). They leave every roster, seat and sign-up for a season not yet completed, and lose access to the league. " + LM_NEW,
         html: reasonField(true), read: function (el, err) { var w = val(el, "dkLvWhy").trim(); if (!w) { err("Write the grounds for the ban."); return null; } return { why: w }; },
         run: function (x) { return S2.write("ban_player", { p_profile: pid, p_reason: x.why }, { sections: DSECTIONS }); }, done: function () { lvAfterDisc(pid, "Ban issued"); } });
       return;
@@ -1870,7 +1876,7 @@
     }
     var ok = act === "approve";
     writeSheet({ title: ok ? "Approve this request?" : "Deny this request?", ok: ok ? "Approve" : "Deny", danger: !ok,
-      why: ok ? reqWhat(q) + ". " + (reqInCeiling(q) ? "" : "This is past a committee manager's limits, so approve it only once the vote of league staff and the commissioners has passed (Rule 7.2). ") + "It takes effect at once, exactly as requested, and the member is told with their right to appeal." : reqWhat(q) + ". The staff member who filed it is told why.",
+      why: ok ? reqWhat(q) + ". " + (reqInCeiling(q) ? "" : "This is past a committee manager's limits, so approve it only once the vote of league staff and the commissioners has passed (Rule 7.2). ") + "It takes effect at once, exactly as requested, and the member is told with their right to appeal." + (q.extends_id ? "" : " " + LM_NEW) : reqWhat(q) + ". The staff member who filed it is told why.",
       html: '<label class="dk-a-lbl" for="dkLvNote">' + (ok ? "Note (optional)" : "Why it is denied") + '</label><textarea class="input" id="dkLvNote" rows="3"></textarea>',
       read: function (el, err) { var n = val(el, "dkLvNote").trim(); if (!ok && !n) { err("Say why it is denied: the staff member who filed it is told."); return null; } return { note: n || null }; },
       run: function (x) { return S2.write("decide_suspension_request", { p_id: id, p_approve: ok, p_note: x.note }, { sections: ok ? DSECTIONS : [] }); },

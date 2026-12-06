@@ -112,6 +112,8 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: a member serving a suspension is extended, never suspended twice (one at a time, Rule 7.2)", acts.indexOf("games") < 0 && acts.indexOf("date") < 0 && /serving a suspension now/.test(await T(p, ".sheet [data-lv-rec]")));
     A("live: a staffer meets Warn and no Ban (bans are a commissioner's)", acts.indexOf("warn") >= 0 && acts.indexOf("ban") < 0);
     await p.click('.sheet [data-lv-tool="warn"]'); await p.waitForSelector(".sheet #dkLvWhy");
+    /* v5.13 (commissioner, 2026-12-05): a formal warning is never announced, so its confirm does not say it is */
+    A("v5.13: the warning sheet does not say it is announced in #league-moves", !/#league-moves/.test(await T(p, ".sheet .cf")));
     await p.fill(".sheet #dkLvWhy", "Placeholder grounds for a warning."); await where(p, "ice");
     L.refuse("suspend_player", "P0001", "Only a commissioner, the officiating department or the community department can discipline members.");
     await ok(p);
@@ -144,6 +146,8 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     sid = await record(L);
     A("live: the tool is Suspend until a date (the live split: games for a rostered member, a date otherwise)", !!(await p.$('.sheet [data-lv-tool="date"]')) && !(await p.$('.sheet [data-lv-tool="games"]')));
     await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
+    /* v5.13 (commissioner, 2026-12-05: "Add suspension announcements to be sent to the #league-moves channel") */
+    A("v5.13: the suspension sheet says it is announced in #league-moves (Rule 7.2)", /A suspension is announced in #league-moves \(Rule 7\.2\); a formal warning is not\./.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
     await ok(p);
     A("v4.75: no choice of where is said first, nothing sent", /Choose where the conduct took place/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
     await where(p, "discord"); await ok(p);
@@ -315,6 +319,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("v4.75: correct_suspension_venue with the row, the place, the headings and the reason", c && c.args.p_id === "sr-run" && c.args.p_venue === "discord" && JSON.stringify(c.args.p_codes) === '["slurs"]' && c.args.p_reason === "Placeholder: the conduct was in the Discord.", c);
     sid = await record(L);
     await p.click('.sheet [data-lv-tool="ban"]'); await p.waitForSelector(".sheet #dkLvWhy");
+    A("v5.13: the ban sheet says the expulsion is announced in #league-moves (Rule 7.2)", /lose access to the league\. It is announced in #league-moves \(Rule 7\.2\)\./.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
     await ok(p);
     A("live: a ban needs its grounds", /grounds for the ban/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "ban_player")));
     await p.fill(".sheet #dkLvWhy", "Placeholder ban grounds."); await ok(p); await closed(p);
