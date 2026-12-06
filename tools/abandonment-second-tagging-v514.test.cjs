@@ -26,14 +26,17 @@ for (const fmt of ["basic", "full"]) {
   const r15 = book(fmt).find((s) => s.id === "1.5");
   A(fmt + ": Rule 1.5 Club abandonment: the definition, its timing, missed games excluded, management and the Owner's agreement, the report",
     !!r15 && r15.title === "Club abandonment" && text(fmt, "1.5").includes("Club abandonment is prohibited. “Club abandonment” means that a player placed on a club quits the club")
-    && text(fmt, "1.5").includes("This rule applies from the player's placement on the club, by the draft, a signing or a trade, until the end of that season.")
+    /* v5.15 (commissioner, 2026-12-05): a seat held before the draft counts from the appointment */
+    && text(fmt, "1.5").includes("This rule applies from the player's placement on the club, by the draft, a signing or a trade, or from the member's appointment to the club's management, until the end of that season.")
     && text(fmt, "1.5").includes("A missed game, a late arrival or a failure to submit availability is not club abandonment")
     && text(fmt, "1.5").includes("An Owner who steps away from the club with the agreement of the other members of the club's management and of the league office has not abandoned the club.")
     && text(fmt, "1.5").includes("through the Action Center on the league's website, with the evidence it holds")
     && text(fmt, "1.5").includes("A club is urged to report such a player rather than to waive or release the player."));
   A(fmt + ": Rule 7.2 carries both sanctions, the Owner's two (2) full seasons, decided by the vote",
-    text(fmt, "7.2").includes("carries a suspension of at least the remainder of the season in which it occurs, including the playoffs, and the whole of the following season.")
-    && text(fmt, "7.2").includes("Club abandonment by an Owner carries a suspension of at least the remainder of the season in which it occurs and the two (2) full seasons that follow")
+    /* v5.15 (commissioner, 2026-12-05): the remainder of the season counts only after that season's draft; the wording is
+       tools/abandonment-before-draft-v515.test.cjs's to pin */
+    text(fmt, "7.2").includes("after the draft of the season in which it occurs carries a suspension of at least the remainder of that season, including the playoffs, and the whole of the following season")
+    && text(fmt, "7.2").includes("and of at least the remainder of that season and the two (2) full seasons that follow for an Owner")
     && text(fmt, "7.2").includes("The sanction applies to the member and to every account involved, and the second account is closed."));
   A(fmt + ": Rule 7.6: an appeal of either brings evidence", text(fmt, "7.6").includes("shall be supported by evidence that the member did not commit the violation."));
   A(fmt + ": Rule 1.1's departure sentences reconciled: no suspension only before placement; removal is not the abandonment ruling",
