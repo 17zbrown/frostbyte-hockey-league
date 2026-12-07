@@ -35,7 +35,8 @@ const T = {
   p81: "Season 2 has no divisions or conferences: its clubs are ranked in a single table, and Rule S2.9 governs their qualification and seeding in place of paragraphs 1 and 4 of this rule.",
   p83: "For Season 2, no club receives a bye, and in every series, the final included, the higher seed is the club seeded higher under Rule S2.9.",
   s21: "and the playoffs are played February 10 to 12 and February 17 to 19, 2027 (Rule S2.9).",
-  s29a: "Season 2 is played by eight (8) clubs: the Boston Bruins, the Carolina Hurricanes, the Chicago Blackhawks, the Colorado Avalanche, the Columbus Blue Jackets, the Florida Panthers, the New York Islanders and the Ottawa Senators. A club that played in Season 1 and is not among them does not play in Season 2, and its Season 1 record stands unchanged (Rule 6.1). Season 2 has no divisions or conferences: the eight (8) clubs are ranked in a single table by total points earned (Rule 8.1).",
+  /* v5.17 (commissioner, 2026-12-07): Carolina and Columbus withdrawn; S2.9 lists the six clubs ("List the six clubs now but keep it quiet") */
+  s29a: "Season 2 is played by six (6) clubs: the Boston Bruins, the Chicago Blackhawks, the Colorado Avalanche, the Florida Panthers, the New York Islanders and the Ottawa Senators. A club that played in Season 1 and is not among them does not play in Season 2, and its Season 1 record stands unchanged (Rule 6.1). Season 2 has no divisions or conferences: the six (6) clubs are ranked in a single table by total points earned (Rule 8.1).",
   s29b: "At the conclusion of the regular season, the top four (4) clubs in the table qualify for the playoffs, with ties broken under Rule 8.2, and are seeded one through four in the order of the table. No club receives a bye. The playoffs are played over two (2) rounds in two (2) game-weeks: in the semi-finals the first seed meets the fourth and the second seed meets the third, and the two winners meet in the final. Each round is a best-of-seven series played within a single game-week in the 2-2-3 format of Rule 8.3, and in every series, the final included, the higher seed is the Home club for games 1, 2, 5 and 7 and the lower seed for games 3, 4 and 6. Seeding is fixed as Rule 8.1 provides and does not change between rounds, and every other provision of Chapter 8 applies unchanged."
 };
 
@@ -45,8 +46,8 @@ const s29 = S2.sections[S2.sections.length - 1];
 A("Chapter S2 ends with S2.9, The clubs and the playoffs, after S2.8 (no section renumbered)", S2.sections.length === 9 && S2.sections[7].id === "S2.8" && s29.id === "S2.9" && s29.title === "The clubs and the playoffs");
 A("S2.9 holds the two paragraphs, word for word, with no full text", s29.paragraphs.length === 2 && s29.paragraphs[0] === T.s29a && s29.paragraphs[1] === T.s29b && !s29.full, s29.paragraphs);
 A("S2.9 binds in both formats (Chapter S2 has no shelved copy)", ["basic", "full"].every((f) => bound(f, "S2.9").paragraphs.join(" ") === T.s29a + " " + T.s29b));
-const EIGHT = ["Boston Bruins", "Carolina Hurricanes", "Chicago Blackhawks", "Colorado Avalanche", "Columbus Blue Jackets", "Florida Panthers", "New York Islanders", "Ottawa Senators"];
-A("the eight clubs of the ruling, each named once", EIGHT.every((c) => T.s29a.split(c).length === 2));
+const SIX = ["Boston Bruins", "Chicago Blackhawks", "Colorado Avalanche", "Florida Panthers", "New York Islanders", "Ottawa Senators"];
+A("the six clubs of the rulings, each named once, and neither withdrawn club (v5.17)", SIX.every((c) => T.s29a.split(c).length === 2) && !/Carolina|Columbus/.test(T.s29a));
 A("no departing club is named, and no EASHL club id or other long number is printed", !/Stars|Red Wings|Penguins|Kraken|Utah|Mammoth|Canucks/.test(JSON.stringify(S2)) && !/\d{5,}/.test(T.s29a + T.s29b));
 
 console.log("\n# the general rule keeps Season 1's format and points to S2.9");
@@ -76,7 +77,7 @@ console.log("\n# the house register in the new text");
 const NEW = Object.values(T).join(" ");
 A("no em or en dashes and no spaced hyphens", !/[–—]/.test(NEW) && !/ - /.test(NEW));
 A("no second person and no gendered pronouns", !/\b(you|your)\b/i.test(NEW) && !/\b(he|him|his|she|her|hers)\b/i.test(NEW));
-A("numbers in the house form", /four \(4\)/.test(T.s29b) && /two \(2\) rounds in two \(2\) game-weeks/.test(T.s29b) && /eight \(8\) clubs/.test(T.s29a) && !/\b(top 4|1 v 4|2 v 3)\b/.test(NEW));
+A("numbers in the house form", /four \(4\)/.test(T.s29b) && /two \(2\) rounds in two \(2\) game-weeks/.test(T.s29b) && /six \(6\) clubs/.test(T.s29a) && !/\b(top 4|1 v 4|2 v 3)\b/.test(NEW));
 A("American spelling",!/\b(colour|centre|defence|cancelled)\b/i.test(NEW));
 
 console.log("\n# the Season 2 site shows the same book");
