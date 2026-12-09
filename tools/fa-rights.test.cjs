@@ -105,7 +105,11 @@ console.log("\n— the Discord side grants from the same rule");
 {
   A("Rookie and Restricted Free Agent are managed roles, so losing the status removes the role",
     /"Restricted Free Agent", "Rookie"/.test(roles));
-  A("the sweep creates them", /\["Restricted Free Agent", true\], \["Rookie", true\]/.test(sync));
+  /* v5.19 (commissioner, 2026-12-09: remove "the Restricted Free Agent role"): Rookie is created every season; Restricted
+     Free Agent only while a full-format season is in play, the only format that holds rights */
+  A("the sweep creates Rookie always, and Restricted Free Agent only in a full-format season",
+    /\["Not Signed Up", true\], \["Rookie", true\]/.test(sync) && /if \(rightsFormat === true\) ENSURE_ROLES\.push\(\["Restricted Free Agent", true\]\);/.test(sync)
+    && /rightsFormat = rightsOn;/.test(sync));
   A("...and reconciles their properties", /\["Restricted Free Agent", true, false\], \["Rookie", true, false\]/.test(roles) ||
     /\["Restricted Free Agent", true, false\], \["Rookie", true, false\]/.test(sync));
   A("a restricted player gets RFA instead of Free Agent, never both",

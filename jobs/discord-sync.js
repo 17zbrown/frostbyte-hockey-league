@@ -2964,7 +2964,8 @@ export const ops = {
     return {
       roles: roles.filter((r) => r.name !== "@everyone")
         .sort((a, b) => b.position - a.position)
-        .map((r) => ({ name: r.name, color: r.color, hoisted: r.hoist, mentionable: r.mentionable, managed: r.managed,
+        /* v5.19: the role id too, which a removal through discord_reap needs (ids are not secret) */
+        .map((r) => ({ id: r.id, name: r.name, color: r.color, hoisted: r.hoist, mentionable: r.mentionable, managed: r.managed,
           admin: (BigInt(r.permissions || "0") & 8n) === 8n })),
       /* v4.78: ids too (a removal through discord_reap needs them, and they are not secret), and where Discord's
          Community settings point */
@@ -3201,6 +3202,10 @@ export async function runSweep(opts = {}) {
      Rookie is a separate question (how new are you), not a rights class, so it is computed here
      too but applied independently: no prior-season roster spot and no pick in an EARLIER draft. */
   const rfa = new Set(), rookies = new Set();
+  /* v5.19 (commissioner, 2026-12-09: "remove all the unused or old roles on the discord like the old staff roles and the
+     Restricted Free Agent role"): the format read below also decides whether the role-ensure pass keeps a Restricted Free
+     Agent role. null when the read fails, so nothing is created on a guess. */
+  let rightsFormat = null;
   try {
     /* v2.36: "current" = the season in play (active, else the lowest-numbered open season). The
        newest row is not it once a next season exists ahead of time — with Season 2 created in
@@ -3212,6 +3217,7 @@ export async function runSweep(opts = {}) {
     /* v2.48: rights classes exist only in the FULL season format (Rule 2.2). A basic season holds
        nobody's rights, so the Restricted Free Agent role is never granted while one is in play. */
     const rightsOn = !!curSeason && curSeason.format === "full";
+    rightsFormat = rightsOn;
     const cfgRows = await sbGet("app_config?key=eq.rfa_offseasons&select=value");
     const RFA_YEARS = Math.max(1, parseInt((cfgRows[0] && cfgRows[0].value) || "4", 10) || 4);
 
@@ -3622,11 +3628,15 @@ export async function runSweep(opts = {}) {
   // ensure the roles the automations depend on exist (created once, then reused; the flag is mentionable):
   //  Staff (members ping the officials), the front-office roles (gate the Team Management rooms),
   //  and "Not Signed Up" (the daily sign-up reminder pings this one role).
-  const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Restricted Free Agent", true], ["Rookie", true],
+  const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Rookie", true],
     /* v4.73: the unlinked member's role; not mentionable (only the league office, which may mention any role, can ping it) */
     ["Not Signed In", false],
     /* v5.05: the one role that may create invites, given to members who completed onboarding (syncOnboarded) */
     ["Verified", false]];
+  /* v5.19: Restricted Free Agent exists only while a full-format season is in play (Rule 2.2): a basic season holds nobody's
+     rights, so the role was deleted on the commissioner's word (2026-12-09) and comes back only when a full-format season
+     starts. ROLE_PROPS below skips it while it is absent. */
+  if (rightsFormat === true) ENSURE_ROLES.push(["Restricted Free Agent", true]);
   /* v463 (FLIP; commissioner 2026-11-23: "only committee managers also wear their committee manager role"): under the
      committee model, one role per public.committees row, mentionable like the department roles so staff can reach a
      committee's manager. Created when missing, never deleted (a retired committee's role is the office's to reap by id). */

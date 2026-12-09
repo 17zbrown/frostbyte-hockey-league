@@ -91,8 +91,9 @@ console.log("\n— the ops door: with the key, every old entry point answers");
   let body = await r.json();
   A("?diag=guild (query key) -> 200 with the structure dump", r.status === 200 && Array.isArray(body.roles) && Array.isArray(body.channels), JSON.stringify(body).slice(0, 120));
   /* v4.78: channels and categories carry their ids now (a removal through discord_reap names exact ids, and the layout
-     refresh needed them read from the server, not guessed); roles still carry names only */
-  A("...roles by name only; channels and categories with their ids", !JSON.stringify(body.roles).includes('"id"') &&
+     refresh needed them read from the server, not guessed). v5.19: roles carry their ids too, for the same reason (the old
+     staff roles and Restricted Free Agent were reaped by id on 2026-12-09) */
+  A("...roles, channels and categories with their ids", body.roles.every((r) => typeof r.id === "string" && typeof r.name === "string") &&
     body.channels.every((c) => typeof c.id === "string") && body.categories.every((c) => typeof c.id === "string" && typeof c.name === "string"));
   reset();
   r = await ops(req("?diag=guild", { headers: { "x-diag-key": "the-key" } }));
