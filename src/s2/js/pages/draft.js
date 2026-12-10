@@ -185,6 +185,9 @@
   function drBind(root) {
     var room = S2.$("#drRoom", root); if (!room) return;
     room.addEventListener("click", function (e) {
+      /* v5.24: a name in the pool or on the board opens its card over the room; a new tab or window still follows the link */
+      var pk = e.target.closest("[data-peek]");
+      if (pk) { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); drPeek(pk.dataset.peek); return; }
       var b = e.target.closest("[data-dr], [data-draft], [data-star], [data-mv], [data-cell], [data-round], [data-sec]"); if (!b) return;
       if (b.dataset.dr) drActLive(b.dataset.dr);
       else if (b.dataset.mv) drMoveLive(b.dataset.pid, b.dataset.mv);
@@ -466,7 +469,7 @@
     return '<ol class="lg-dr-bl">' + ids.map(function (pid, i) {
       var p = M.player(pid) || { tag: "A player", href: "#/player/" + pid }, by = taken[pid], gone = by || p.rostered;
       var mv = function (d, off) { return '<button type="button" class="icon-btn lg-dr-' + (d === "up" ? "up" : "dn") + '" data-mv="' + d + '" data-pid="' + pid + '" data-key="' + d + "-" + pid + '"' + (off ? " disabled" : "") + ' aria-label="Move ' + esc(p.tag) + (d === "up" ? " up" : " down") + '">' + S2.ic("chev") + "</button>"; };
-      return '<li class="' + (gone ? "gone" : "") + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (by ? ", drafted by " + esc(by) : "") + "</span></span>" +
+      return '<li class="' + (gone ? "gone" : "") + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '" data-peek="' + esc(pid) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (by ? ", drafted by " + esc(by) : "") + "</span></span>" +
         (gone || !open ? "" : '<button type="button" class="btn sm" data-draft="' + pid + '" data-key="b-' + pid + '"' + (DR.busy.pick ? " disabled" : "") + ">" + (DR.busy.pick === pid ? "Drafting" : "Draft") + "</button>") +
         (open && ids.length > 1 ? '<span class="lg-dr-mv">' + mv("up", i === 0) + mv("down", i === ids.length - 1) + "</span>" : "") +
         '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button></li>";
@@ -497,12 +500,83 @@
       var gp = (M.careerGames || {})[p.id] || 0, on = board.indexOf(p.id) >= 0, why = fitFor && !done ? drFitsLive(fitFor, p.id) : null, busy = DR.busy.pick;
       var text = drPosName(p.id) + ", " + (gp ? plural(gp, "league game", "league games") + " before this season" : "new to the league") + (why ? ", would leave the club short of the minimums" : "");
       return '<li class="lg-dr-pr"><span class="lg-ovr num' + (p.ovr ? (p.ovr.provisional ? " prov" : "") : " none") + '"' + (p.ovr ? ' title="Rating ' + p.ovr.ovr + (p.ovr.provisional ? ", provisional" : "") + '"' : ' title="No rating yet"') + ">" + (p.ovr ? p.ovr.ovr : "–") + "</span>" +
-        '<span class="lg-dr-pb"><a class="lg-dr-pt" href="' + esc(p.href) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(text) + "</span></span>" +
+        '<span class="lg-dr-pb"><a class="lg-dr-pt" href="' + esc(p.href) + '" data-peek="' + esc(p.id) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(text) + "</span></span>" +
         (done ? '<span class="lg-tag">Pool</span>' :
           (me.mine ? '<button type="button" class="icon-btn lg-dr-star" data-star="' + p.id + '" data-key="t-' + p.id + '" aria-pressed="' + on + '" aria-label="' + (on ? "On your board: " : "Add to your board: ") + esc(p.tag) + '">' + DR_STAR + "</button>" : "") +
           (canDraft ? '<button type="button" class="btn sm' + (forClub && !why ? "" : " secondary") + '" data-draft="' + p.id + '" data-key="d-' + p.id + '"' + (why ? ' title="' + esc(why) + '"' : "") + (busy ? " disabled" : "") + ">" + (busy === p.id ? "Drafting" : "Draft") + "</button>" : "")) + "</li>";
     }).join("") + "</ul>" +
       (rows.length > DR.shown ? '<button type="button" class="btn site outline lg-more" data-dr="more" data-key="a-more">Show ' + Math.min(30, rows.length - DR.shown) + " more of " + (rows.length - DR.shown) + "</button>" : "");
+  }
+  /* ---------- the player card (v5.24) ----------
+     Commissioner, 2026-12-10: "when clicking on a players name listed in the pool in the draft room, instead of it taking
+     you to a different page, can you keep the user on the draft room page and create a pop up of the players stats that
+     the user can exit out of quickly? ... Make it look built in, not bolted on." A name in the pool or on the club's board
+     opens the house sheet (core.js S2.sheet: on a phone a bottom sheet that tracks the finger and closes on a flick down,
+     on a desk the centered card; the X, Escape and a tap outside close it), so the room, its clock and its scroll stay
+     where they were. A click that asks for a new tab or window (a modifier key, the middle button) still follows the link.
+     The card says only what the league holds, in the order a front office reads it: the CGHL rating (M.ratings, its
+     headline position first), the season line (this season's when it has games, else the last complete season's regular
+     season, M.priorLines), and the rating categories against the median settled player at that position
+     (M.ratingMedian, the profile's own reference). A veteran whose line the archive read did not carry is pointed to their
+     page with their games counted, never shown as new. The motion is the house's: the sheet's own entrance, then the ring
+     and the bars drawn once by S2.charts.hydrate (Reduce Motion: none) */
+  var DR_PK = {
+    S: [["gp", "Games"], ["g", "Goals"], ["a", "Assists"], ["p", "Points"], ["pm", "Plus/minus"], ["pim", "Penalty minutes"]],
+    G: [["gp", "Games in goal"], ["rec", "Record"], ["sv_pct", "Save percentage"], ["gaa", "Goals against average"], ["so", "Shutouts"]] };
+  var DR_PK_ROLE = { S: "Skating", G: "In goal" };
+  function drPkTiles(L, role) {
+    return '<dl class="lg-pk-line">' + DR_PK[role].map(function (x) {
+      var v = x[0] === "rec" ? [L.w, L.l, L.otl].map(function (n) { return S2.fmt(n || 0); }).join("-") : M.display(x[0], L[x[0]]);
+      return '<div><dt>' + esc(x[1]) + '</dt><dd class="d-num">' + esc(v) + "</dd></div>";
+    }).join("") + "</dl>";
+  }
+  function drPkSeason(p, pid) {
+    var now = p ? p.roles.map(function (r) { return { role: r, line: p.lines[r] }; }) : [];
+    var prior = now.length ? [] : M.priorLines(pid).map(function (l) { return { role: l.role, line: l }; });
+    var rows = now.length ? now : prior, n = now.length ? M.view.season : M.priorSeason;
+    if (!rows.length) {
+      var earlier = M.careerEarlier(pid);
+      return '<p class="lg-pk-none">' + esc(earlier ? plural(earlier, "league game", "league games") + " in earlier seasons. Their season lines are on their player page." :
+        "New to the league: no league games yet, so no season line.") + "</p>";
+    }
+    var name = S2.seasonName(n) + (now.length ? ", regular season so far" : ", regular season");
+    return '<h3 class="lg-pk-h">' + esc(name) + "</h3>" + rows.sort(function (a, b) { return b.line.gp - a.line.gp; }).map(function (x) {
+      return (rows.length > 1 ? '<p class="lg-pk-role">' + DR_PK_ROLE[x.role] + "</p>" : "") + drPkTiles(x.line, x.role);
+    }).join("");
+  }
+  function drPkCats(hr) {
+    var med = M.ratingMedian(hr.pos);
+    var rows = hr.radar.axes.map(function (a, i) {
+      var v = hr.radar.values[i], m = med ? med.values[i] : null, d = v != null && m != null ? Math.round(v - m) : null;
+      var said = d == null ? "" : d === 0 ? ", even with the median" : ", " + Math.abs(d) + (d > 0 ? " above" : " below") + " the median";
+      return '<li><span class="lg-pk-cl">' + esc(a) + '</span><span class="lg-pk-bar" aria-hidden="true"><i class="c-pct" style="--p:' + (hr.radar.a[i] * 100).toFixed(1) + '%"></i></span>' +
+        '<b class="num">' + (v == null ? "–" : v) + '</b><span class="lg-pk-d num ' + (d > 0 ? "up" : d < 0 ? "down" : "") + '" aria-hidden="true">' + (d == null ? "" : d === 0 ? "even" : (d > 0 ? "+" : "") + d) + "</span>" +
+        '<span class="sr">' + esc(said) + "</span></li>";
+    }).join("");
+    var many = M.GROUP_MANY[hr.pos] || "players";
+    return '<h3 class="lg-pk-h">Rating categories</h3><p class="lg-pk-sub">' + esc(med ? "Each score against the median of the " + plural(med.n, "settled " + many.replace(/s$/, ""), "settled " + many) + "." : "No settled " + many + " to measure against yet.") + "</p>" +
+      '<ul class="lg-pk-cats">' + rows + "</ul>";
+  }
+  function drPkHtml(pid) {
+    var p = M.player(pid), rts = M.ratings(pid), hr = rts[0] || null, signed = drPosName(pid);
+    var rate = hr ? '<div class="lg-pk-top"><span class="lg-pk-ring" aria-hidden="true">' +
+        S2.charts.rings({ size: 88, stroke: 7, rings: [{ value: M.ovrUnit(hr.ovr), color: "currentColor", label: hr.posName, text: String(hr.ovr) }] }) +
+        '<span class="lg-pk-n d-num">' + hr.ovr + '</span></span><p class="lg-pk-id"><span class="sr">CGHL rating ' + hr.ovr + ". </span><b aria-hidden=\"true\">CGHL rating</b>" +
+        "<span>" + esc(hr.posName + ", " + plural(hr.gp, "game", "games") + (hr.provisional ? ", provisional until " + M.SETTLE_GP + " games" : "")) + "</span>" +
+        (signed ? "<span>" + esc("Signed up at " + signed) + "</span>" : "") + "</p></div>" +
+        (rts.length > 1 ? '<p class="lg-pk-also">' + esc("Also rated " + list(rts.slice(1).map(function (r) { return r.posName + " " + r.ovr; }))) + ".</p>" : "")
+      : '<div class="lg-pk-top"><p class="lg-pk-id"><b>CGHL rating</b><span>Not rated yet: a rating follows a player’s first league games.</span>' + (signed ? "<span>" + esc("Signed up at " + signed) + "</span>" : "") + "</p></div>";
+    return '<div class="lg-pk">' + rate + '<section class="lg-pk-sec">' + drPkSeason(p, pid) + "</section>" +
+      (hr && hr.radar.axes.length ? '<section class="lg-pk-sec">' + drPkCats(hr) + "</section>" : "") +
+      '<a class="arrow lg-pk-go" href="' + esc(p ? p.href : "#/player/" + pid) + '"><span>Full player page</span>' + S2.ic("chev") + "</a></div>";
+  }
+  function drPeek(pid) {
+    var p = M.player(pid);
+    var sh = S2.sheet({ title: p ? p.tag : "Player", label: (p ? p.tag : "Player") + ": rating and stats", html: drPkHtml(pid) });
+    sh.el.classList.add("lg-pk-sheet");
+    /* the full page is a different page, so the sheet closes on the press (profile.js openCompare does the same) */
+    sh.el.addEventListener("click", function (e) { if (e.target.closest('a[href^="#/"]')) sh.close(); });
+    S2.charts.hydrate(sh.body);
   }
   function drEmptyHtml() {
     var me = drMeLive();

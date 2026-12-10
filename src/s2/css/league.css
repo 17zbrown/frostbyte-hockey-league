@@ -862,6 +862,42 @@
 .lg-dr-star[aria-pressed="true"] svg { fill: currentColor; }
 .lg-dr-star:active svg { scale: .88; }
 @media (hover: hover) and (pointer: fine) { .lg-dr-pt:hover, .lg-dr-rn a:hover, .lg-dr-bn a:hover, .lg-dr-rw a:hover, .lg-dr-last a:hover { color: var(--accent-ink); } }
+/* v5.24: a name in the pool or on the board opens the player card (draft.js drPeek), so it answers the press at once, the way
+   a native list row dims under the finger */
+.lg-dr-pt, .lg-dr-bn a { transition: opacity var(--t-press) ease; -webkit-touch-callout: none; }
+.lg-dr-pt:active, .lg-dr-bn a:active { opacity: .55; }
+
+/* v5.24: the player card, inside the house sheet (core.js S2.sheet). Type, the rating ring and one bar per category, no
+   glass (Apple restraint, memory apple-feel-no-glass); the section rules repeat the room's own 2px ink rule */
+.lg-pk { display: grid; gap: 22px; padding-top: 2px; }
+.lg-pk-top { display: flex; align-items: center; gap: 16px; }
+.lg-pk-ring { position: relative; display: block; width: 88px; height: 88px; flex: none; color: var(--chart-a); }
+.lg-pk-ring svg { width: 100%; height: 100%; }
+.lg-pk-n { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.25rem; color: var(--ink); }
+.lg-pk-id { display: grid; gap: 3px; margin: 0; min-width: 0; font: 500 .9375rem/1.35 var(--font); color: var(--ink-2); }
+.lg-pk-id b { font: 700 .6875rem/1.2 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--ink); }
+.lg-pk-also, .lg-pk-sub { margin: 0; font: 400 .8125rem/1.4 var(--font); color: var(--muted); }
+.lg-pk-sec { display: grid; gap: 10px; border-top: 2px solid var(--ink); padding-top: 12px; }
+.lg-pk-h { margin: 0; font: 800 .9375rem/1.2 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .06em; text-transform: uppercase; }
+.lg-pk-role { margin: 4px 0 0; font: 600 .8125rem/1.3 var(--font); color: var(--muted); }
+/* the season line: the number first and its name under it (dt stays first for a screen reader, "Goals 9") */
+.lg-pk-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin: 0; }
+@media (min-width: 560px) { .lg-pk-line { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; } }
+.lg-pk-line div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 5px; min-width: 0; }
+.lg-pk-line dt { font: 500 .75rem/1.25 var(--font); color: var(--muted); }
+.lg-pk-line dd { margin: 0; font-size: 1.875rem; color: var(--ink); }
+.lg-pk-cats { list-style: none; margin: 0; padding: 0; }
+.lg-pk-cats li { display: grid; grid-template-columns: minmax(80px, 7rem) minmax(0, 1fr) 2.25rem 2.75rem; align-items: center; gap: 12px; min-height: 42px; border-top: 1px solid var(--separator); }
+.lg-pk-cats li:last-child { border-bottom: 1px solid var(--separator); }
+.lg-pk-cl { font: 600 .875rem/1.25 var(--font); overflow-wrap: anywhere; }
+.lg-pk-cats b { font-size: 1rem; text-align: right; }
+.lg-pk-bar { display: block; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.lg-pk-bar i { display: block; height: 100%; width: var(--p); border-radius: 3px; background: var(--chart-a); }
+.lg-pk-d { text-align: right; font: 600 .8125rem/1 var(--font-num); color: var(--muted); }
+.lg-pk-d.up { color: var(--win-ink); }
+.lg-pk-d.down { color: var(--loss-ink); }
+.lg-pk-none { margin: 0; font: 400 .9375rem/1.45 var(--font); color: var(--ink-2); }
+.lg-pk-go { justify-self: start; }
 
 /* the board: nine columns (rounds and the eight clubs) that fit 320px; names show from 700px */
 .lg-dr-gridw { margin-bottom: 28px; }

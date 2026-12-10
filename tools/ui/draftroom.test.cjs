@@ -376,6 +376,71 @@ function setup(o) {
   r = await p.evaluate(() => ({ late: [...document.querySelectorAll("#drPoolList a")].some((a) => a.getAttribute("href") === "#/player/" + window.__late), count: document.getElementById("drPoolCount").textContent }));
   A("a sign-up after the cutoff is not in the pool, and the count says where they go", !r.late && /1 player signed up after the cutoff and joins the training camp pool after the draft/.test(r.count), r.count);
   await done(p);
+
+  /* v5.24 (commissioner, 2026-12-10: "when clicking on a players name listed in the pool in the draft room, instead of it
+     taking you to a different page, can you keep the user on the draft room page and create a pop up of the players stats
+     that the user can exit out of quickly?"): the name opens the house sheet over the room; the room, its address and its
+     node stay; Escape, the X and the full-page link each close it */
+  console.log("## the player card");
+  const SHOTS = process.env.S2_SHOTS || null;
+  const card = (p) => p.evaluate(() => {
+    const sh = document.querySelector(".sheet.lg-pk-sheet"); if (!sh) return null;
+    const a = sh.querySelector(".lg-pk-go"), pid = a ? decodeURIComponent(a.getAttribute("href").replace("#/player/", "")) : null, pl = pid && S2.M.player(pid);
+    const now = pl ? pl.roles.map((r) => pl.lines[r]) : [], prior = pid ? S2.M.priorLines(pid) : [], lines = now.length ? now : prior, hr = pid ? S2.M.ratings(pid)[0] : null;
+    const r = sh.getBoundingClientRect();
+    return { open: sh.classList.contains("open") || getComputedStyle(sh).transform !== "none", title: sh.querySelector(".sheet-h h2").textContent, pid: pid, hash: location.hash,
+      ring: (sh.querySelector(".lg-pk-n") || {}).textContent || null, ovr: hr ? String(hr.ovr) : null,
+      tiles: [...sh.querySelectorAll(".lg-pk-line dt")].map((d) => d.textContent), gp: (sh.querySelector(".lg-pk-line dd") || {}).textContent || null,
+      want: lines.length ? String(lines.slice().sort((x, y) => y.gp - x.gp)[0].gp) : null, none: !!sh.querySelector(".lg-pk-none"),
+      cats: sh.querySelectorAll(".lg-pk-cats li").length, axes: hr ? hr.radar.axes.length : 0, top: !!(S2.layer.top() && S2.layer.top().el === sh), inert: !!document.getElementById("app").inert,
+      grabber: getComputedStyle(sh.querySelector(".grabber")).display !== "none", bottom: Math.round(window.innerHeight - r.bottom), w: Math.round(r.width),
+      cols: sh.querySelector(".lg-pk-line") ? getComputedStyle(sh.querySelector(".lg-pk-line")).gridTemplateColumns.split(" ").length : null,
+      junk: (sh.innerText.match(/\b(undefined|null|NaN)\b/) || [null])[0] };
+  });
+  p = await room({ persona: "anon" });
+  let tag = await p.evaluate(() => document.querySelector("#drPoolList .lg-dr-pt").textContent);
+  await p.click("#drPoolList .lg-dr-pt"); await wait(450);
+  r = await card(p);
+  A("v5.24: a name in the pool opens its card over the room: the address stays #/draft and the room's node is kept", !!r && r.title === tag && r.hash === "#/draft" && r.top && r.inert && await kept(p), r);
+  A("v5.24: the card shows the league's numbers: the rating the ring says, the season line's games, and one row per rating category",
+    !!r && r.ring === r.ovr && (r.want ? r.gp === r.want && r.tiles[0] === "Games" : r.none) && r.cats === r.axes && !r.junk, r);
+  A("v5.24: on a desk it is the centered card", !!r && !r.grabber && r.w <= 620, r);
+  if (SHOTS) await p.screenshot({ path: SHOTS + "/peek-desk.png" });
+  await p.keyboard.press("Escape"); await wait(350);
+  r = await p.evaluate(() => ({ sheet: !!document.querySelector(".lg-pk-sheet"), hash: location.hash, inert: !!document.getElementById("app").inert }));
+  A("v5.24: Escape closes it, and the room is live again where it was", !r.sheet && r.hash === "#/draft" && !r.inert && await kept(p), r);
+  /* a goaltender's card reads like a goaltender's line */
+  await p.click('#drUnit button[data-v="G"]'); await wait(250);
+  await p.click("#drPoolList .lg-dr-pt"); await wait(450);
+  r = await card(p);
+  A("v5.24: a goaltender's card leads with games in goal and the save percentage", !!r && (r.none || (r.tiles.indexOf("Save percentage") >= 0 && r.tiles.indexOf("Goals against average") >= 0) || r.tiles.indexOf("Points") >= 0), r);
+  await p.click(".lg-pk-sheet [data-close]"); await wait(350);
+  A("v5.24: the X closes it", !(await p.evaluate(() => !!document.querySelector(".lg-pk-sheet"))));
+  await p.click('#drUnit button[data-v="all"]'); await wait(250);
+  /* the phone: the bottom sheet, the line three numbers a row */
+  await p.setViewportSize({ width: 390, height: 844 }); await wait(200);
+  tag = await p.evaluate(() => document.querySelector("#drPoolList .lg-dr-pt").textContent);
+  await p.click("#drPoolList .lg-dr-pt"); await wait(650);
+  r = await card(p);
+  A("v5.24: on a phone it is the bottom sheet, grabber and all, with the season line three numbers a row", !!r && r.title === tag && r.grabber && Math.abs(r.bottom) <= 1 && (r.cols === 3 || r.cols === null), r);
+  if (SHOTS) await p.screenshot({ path: SHOTS + "/peek-phone.png" });
+  const pkPid = r && r.pid;
+  /* the phone sheet leaves on its spring, so the check waits for it to come to rest (up to 2 s) */
+  await p.click(".lg-pk-sheet .lg-pk-go");
+  await p.waitForFunction(() => !document.querySelector(".lg-pk-sheet"), null, { timeout: 2000 }).catch(() => {});
+  r = await p.evaluate(() => ({ sheet: !!document.querySelector(".lg-pk-sheet"), hash: location.hash }));
+  A("v5.24: Full player page goes to the player's page and the card closes on the way", !r.sheet && r.hash === "#/player/" + pkPid, [r, pkPid]);
+  /* the profile's radar reads the same median now (M.ratingMedian, moved from profile.js): its dashed shape and its gaps.
+     The page draws the radar beside a season line on screen, so it is read on the player's Season 1 page */
+  await p.goto(S2_BASE + "?season=1#/player/" + pkPid);
+  await p.waitForSelector("#pfRadarB", { timeout: 15000 }).catch(() => {});
+  r = await p.evaluate((pid) => { const rt = S2.M.ratings(pid)[0], med = rt && S2.M.ratingMedian(rt.pos), box = document.getElementById("pfRadarB");
+    return { rated: !!rt, med: !!med, dashed: box ? box.querySelectorAll('polygon[stroke="var(--chart-b)"]').length : -1,
+      gaps: box ? [...box.querySelectorAll(".pf-delta")].map((d) => d.textContent) : [],
+      want: rt && med ? rt.radar.values.map((v, i) => (v == null || med.values[i] == null ? "" : Math.round(v - med.values[i]) === 0 ? "even" : (Math.round(v - med.values[i]) > 0 ? "+" : "") + Math.round(v - med.values[i]))) : [] }; }, pkPid);
+  A("v5.24: the player page's radar still draws the median player (M.ratingMedian) and the same gaps the card shows", !r.rated || (r.med && r.dashed === 1 && JSON.stringify(r.gaps) === JSON.stringify(r.want)), r);
+  await done(p);
+
   A("no page errors", errs.length === 0, errs.slice(0, 4));
   await b.close();
   console.log(fails ? fails + " of " + n + " FAILED" : "all " + n + " passed");

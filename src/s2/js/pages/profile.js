@@ -10,6 +10,8 @@
    here from model output: category medians for the radar, club lines (box scores summed per club, the v4.13 club split) and
    club records (streaks, biggest win).
    shortcut: these three live in the page, not in model.js; move them into the model if a second page ever needs them.
+   v5.24: the category medians moved (M.ratingMedian) when the draft room's player card became the second page; the two
+   club figures stay here.
    Interactions repaint the one widget they change (host.outerHTML = html), never the page, so scroll and focus stay put.
    The real path only (v5.00 swap, i3b, 2026-11-25; it replaced the open concept's demo moves of 2026-10-19): a move
    reaches these pages from the league, through the pulse's re-read and quiet repaint, and the sums cached here are
@@ -27,7 +29,6 @@
   var ord = S2.ord, plural = S2.plural;
   function reduced() { return !!(S2.reduce && S2.reduce.matches); }
   function num(x) { return typeof x === "number" && isFinite(x) ? x : 0; }
-  function median(a) { a = a.filter(function (x) { return x != null; }).sort(function (x, y) { return x - y; }); var n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; }
   function chip(t, cls) { return '<span class="chip' + (cls ? " " + cls : "") + '">' + esc(t) + "</span>"; }
   function signed(n) { return n == null || isNaN(n) ? "–" : (n > 0 ? "+" : "") + S2.fmt(n); }
   var WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
@@ -233,7 +234,7 @@
   function fresh() {
     var b = S2.data && S2.data.body;
     if (SEEN !== null && b === SEEN) return;
-    SEEN = b === undefined ? null : b; CLUB = {}; LEAGUE = null; CAT_MED = null; thru();
+    SEEN = b === undefined ? null : b; CLUB = {}; LEAGUE = null; thru();
   }
 
   var LEAGUE = null;
@@ -245,19 +246,10 @@
   var RES_WORD = { W: "Win", L: "Loss", OTL: "Overtime loss" };
   var SEAT = { Owner: "Owner", GM: "General manager", AGM: "Assistant GM" };
 
-  /* ---------- radar reference: the median category score of each rating group (non-provisional rows) ---------- */
-  var CAT_MED = null;
-  function catMedian(group) {
-    if (!CAT_MED) {
-      CAT_MED = {}; var by = {};
-      M.ratings().forEach(function (r) { if (!r.provisional) (by[r.pos] = by[r.pos] || []).push(r); });
-      Object.keys(by).forEach(function (g) {
-        var rows = by[g];
-        CAT_MED[g] = { n: rows.length, axes: rows[0].radar.axes, values: rows[0].radar.axes.map(function (_, i) { return median(rows.map(function (r) { return r.radar.values[i]; })); }) };
-      });
-    }
-    return CAT_MED[group] || null;
-  }
+  /* ---------- radar reference: the median category score of each rating group (non-provisional rows) ----------
+     v5.24: counted by the model (M.ratingMedian), the one definition the draft room's player card reads too; a model
+     refilled by the pulse is a new M.ratingMedian with its own count, so nothing here is cached */
+  function catMedian(group) { return M.ratingMedian(group); }
   function leagueMax(stat, role) { var l = M.leaders(stat, 1, { minGp: 1, role: role }); return l.length ? num(l[0].value) : 0; }
   /* a league place on a total (points): M.leaders gives equal totals one rank, so two players on 71 points are each
      "tied for 2nd" (2026-10-20: both read "2nd in the league") */

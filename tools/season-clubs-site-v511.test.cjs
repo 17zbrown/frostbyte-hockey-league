@@ -161,7 +161,9 @@ function build(b) {
   const src = {}; ["model.js", "pages/control.js", "pages/gamedesk.js", "pages/hq.js", "pages/tradebuild.js", "pages/camp.js", "pages/bidding.js", "pages/draft.js", "pages/desk.js", "flows.js",
     "pages/today.js", "pages/you.js", "pages/league.js", "pages/profile.js", "core.js", "abbr.js", "trade.js", "lobby.js"].forEach((f) => { src[f] = fs.readFileSync(path.join(JS, f), "utf8"); });
   A("s2_league's teams are read through S2.clubSeasons, the one reader of public.team_seasons", (src["model.js"].match(/S2\.clubSeasons\(t\)/g) || []).length >= 3 && /window\.S2\.clubSeasons = function/.test(src["model.js"]));
-  A("the archive count restores CG.TEAMS to the season on screen's clubs", /closeFor\(an, count\(teams, clubsOf\(an\), archive, posHints\(archive\.tenures, null\)\), arr\(archive\.tenures\)\); setTeams\(CG, clubsOf\(n\)\); \}/.test(src["model.js"]));
+  /* v5.24: the archive count is kept (alg) so its season lines feed M.priorLines; the order is unchanged: count with the
+     archive's clubs, close the season, then CG.TEAMS goes back to the season on screen's, last, in the same branch */
+  A("the archive count restores CG.TEAMS to the season on screen's clubs", /const alg = count\(teams, clubsOf\(an\), archive, posHints\(archive\.tenures, null\)\);\n\s+closeFor\(an, alg, arr\(archive\.tenures\)\);\n\s+try \{ prior = [^\n]+\n\s+catch \(e\) \{[^\n]+\n\s+setTeams\(CG, clubsOf\(n\)\);\n\s+\}/.test(src["model.js"]));
   A("the generator no longer reads every teams row with its legacy division", !/from\("teams"\)\.select\("id,code,division"\)/.test(src["pages/control.js"]) && /c\.rpc\("season_club_ids", \{ p_season: row\.id \}\)/.test(src["pages/control.js"]));
   A("the club editor never writes teams.division (a division belongs to a season)", !/set\.division\s*=/.test(src["pages/control.js"]) && /No divisions this season/.test(src["pages/control.js"]));
   A("the club editor and the overview list the current season's clubs, their EA links kept only for those", /return Mm\.clubsNow\.map\(function \(t\) \{/.test(src["pages/control.js"]) && /Mm\.clubsNow\.forEach\(function \(t\) \{/.test(src["pages/control.js"]) &&

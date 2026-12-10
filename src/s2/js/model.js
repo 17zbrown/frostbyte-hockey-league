@@ -797,6 +797,26 @@ window.S2.fillModel = function (D) {
       radar: { axes: keys.map((k) => CAT_LABEL[k]), a: keys.map((k) => (cats[k] == null ? 0 : M.ovrUnit(cats[k]))), values: keys.map((k) => (cats[k] == null ? null : cats[k])) } }; };
   M.ratings = (playerId) => (playerId == null ? arr(D.ratings).map(shapeRating)
     : (P[playerId] ? P[playerId].ratingRows.map(shapeRating).sort((a, b) => (b.headline - a.headline) || b.ovr - a.ovr) : []));
+  /* the median settled player at a position, category by category (the dashed shape on the profile's radar). v5.24: moved
+     here from js/pages/profile.js (its header: "move them into the model if a second page ever needs them") when the draft
+     room's player card became the second. Counted once per model; null for a position nobody is settled at */
+  let RATING_MED = null;
+  M.ratingMedian = (pos) => {
+    if (!RATING_MED) {
+      RATING_MED = {}; const by = {};
+      M.ratings().forEach((r) => { if (!r.provisional) (by[r.pos] = by[r.pos] || []).push(r); });
+      Object.keys(by).forEach((g) => { const rows = by[g];
+        RATING_MED[g] = { n: rows.length, axes: rows[0].radar.axes, values: rows[0].radar.axes.map((_, i) => middle(rows.map((r) => r.radar.values[i]).filter((v) => v != null))) }; });
+    }
+    return RATING_MED[pos] || null;
+  };
+  /* v5.24: a player's lines in the last complete season (fromLeague's prior: the archive read, which load.js makes only
+     while the season on screen has no final), each with the rates the season lines carry for the card that shows them.
+     [] when the archive was not read or holds no line of theirs; M.priorSeason is that season's number, or null */
+  const PRIOR = obj(D.prior);
+  M.priorSeason = num(PRIOR.season) || null;
+  M.priorLines = (pid) => arr(PRIOR.lines).filter((l) => l.pid === pid).map((l) => Object.assign({}, l, {
+    pts_pg: div(num(l.p), num(l.gp)), shot_pct: div(num(l.g), num(l.sog)), sv_pct: div(num(l.sv), num(l.sa)), gaa: div(num(l.ga), num(l.gp)) }));
 
   /* ---------- honors ---------- */
   M.honors = {
@@ -1505,11 +1525,22 @@ window.S2.fillModel = function (D) {
        league still loads: the trophy room says why it is empty (M.partial.archive) */
     const closeFor = (k, slg, ten) => { try { close[k] = closeOf(CG, slg, ten, champOf(k)); } catch (e) { console.error("S2.buildModel:", e); partial.archive = "Season " + k + "'s close could not be counted: " + e.message; } };
     if (complete(n)) closeFor(n, lg, tenures);
+    /* v5.24 (commissioner, 2026-12-10, the draft room's player card: "create a pop up of the players stats"): the archive
+       count's own season lines (linesOf, the one definition of a season line), kept as the last complete season's
+       regular season, so a veteran's numbers show while the season on screen has none (M.priorLines). A failure is said
+       in the console and in M.partial.prior, and the rest of the league still loads */
+    let prior = null;
     if (archive) {
       const an = num(archive.season);
       /* v5.11: the archive is counted with ITS season's clubs, then CG.TEAMS goes back to the season on screen's (the
          archive count ran last and left its own list behind, harmless only while every season had the same clubs) */
-      if (complete(an) && an < n) { closeFor(an, count(teams, clubsOf(an), archive, posHints(archive.tenures, null)), arr(archive.tenures)); setTeams(CG, clubsOf(n)); }
+      if (complete(an) && an < n) {
+        const alg = count(teams, clubsOf(an), archive, posHints(archive.tenures, null));
+        closeFor(an, alg, arr(archive.tenures));
+        try { prior = { season: an, lines: linesOf(CG, alg, alg.pstats, tagOf, () => null) }; }
+        catch (e) { console.error("S2.buildModel:", e); partial.prior = "Season " + an + "'s season lines could not be counted: " + e.message; }
+        setTeams(CG, clubsOf(n));
+      }
       else { console.error("S2.buildModel: the archive read is Season " + an + ", not an earlier complete season with a champion"); partial.archive = "Season " + an + " has no champion filed, so its close is not counted"; }
     }
     rows.filter((s) => complete(s.number) && !close[s.number] && !partial.archive).forEach((s) => { partial.archive = "Season " + s.number + "'s close (the trophy room and the Cup roster) needs that season's games: open it with ?season=" + s.number; });
@@ -1542,7 +1573,7 @@ window.S2.fillModel = function (D) {
       tenures: (() => { const o = {}; tenures.slice().sort((a, b) => Date.parse(a.joined_at) - Date.parse(b.joined_at)).forEach((t) => {
         (o[t.profile_id] = o[t.profile_id] || []).push({ club: t.team, pos: t.position, squad: t.squad, from: t.joined_at, to: t.left_at, how_in: HOW_IN[t.how_in] || "other", how_out: t.how_out == null ? null : HOW_OUT[t.how_out] || "moved" }); }); return o; })(),
       honors: { titles: [], potw: awards.filter((a) => a.season === n && /^potw_/.test(a.category)).map((a) => ({ week: a.week, category: a.category, tag: tagOf(a.pid), pid: a.pid, club: a.club, line: a.line })) },
-      awards: awards, close: close,
+      awards: awards, close: close, prior: prior,
       signups: arr(body.signups).map((r) => ({ pid: r.profile_id, tag: r.gamertag || tagOf(r.profile_id), pos: r.position, status: r.status, at: r.created_at, waived_at: r.waived_at || null })),
       draft: obj(body.draft), suspensions: arr(body.suspensions), career: obj(body.career),
       /* the league's members as the read lists them (M.members) */
