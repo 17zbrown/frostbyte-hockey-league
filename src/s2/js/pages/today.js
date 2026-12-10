@@ -143,7 +143,9 @@
      archive's map keeps its eight pins; Ottawa (Kanata), Sunrise, Columbus, Chicago, Denver and Raleigh are Season 2's */
   var CITY = { BOS: [42.366, -71.062], DET: [42.341, -83.055], NYI: [40.717, -73.726], PIT: [40.439, -79.989], VAN: [49.278, -123.109], SEA: [47.622, -122.354],
     UTA: [40.768, -111.901], DAL: [32.790, -96.810],
-    OTT: [45.297, -75.927], FLA: [26.158, -80.326], CBJ: [39.969, -83.006], CHI: [41.881, -87.674], COL: [39.749, -105.008], CAR: [35.803, -78.722] };
+    OTT: [45.297, -75.927], FLA: [26.158, -80.326], CBJ: [39.969, -83.006], CHI: [41.881, -87.674], COL: [39.749, -105.008], CAR: [35.803, -78.722],
+    /* v5.21 (commissioner, 2026-12-10: "add the St Louis Blues to the league"): the Blues' arena, downtown St. Louis */
+    STL: [38.627, -90.203] };
   /* where each crest sits relative to its city, in map units (the map is 1000 wide); close neighbors fan apart */
   /* tuned so no two crests, code labels or 44 px targets touch from a 320 px phone to 1440 (measured), and the East
      cluster fans around its four cities. UTA hangs BELOW its city: above it, its label ran into VAN's crest on phones.
@@ -151,7 +153,9 @@
      Season 1's map keeps): OTT and CHI above, CAR and CBJ in the middle, FLA low and right, its label inside the frame.
      tools/season-clubs-site-v511.test.cjs measures both seasons' pins from a 336 px map to 880 (.td-mapwrap's widest) */
   var NUDGE = { VAN: [110, -10], SEA: [-60, 95], UTA: [45, 95], DAL: [0, -100], DET: [-70, -85], PIT: [-60, 95], BOS: [0, -105], NYI: [40, 100],
-    OTT: [-65, -63], CHI: [-32, -75], CBJ: [-113, 106], CAR: [-51, -13], FLA: [60, -40], COL: [0, -90] };
+    OTT: [-65, -63], CHI: [-32, -75], CBJ: [-113, 106], CAR: [-51, -13], FLA: [60, -40], COL: [0, -90],
+    /* v5.21: below its city, so it fans away from Chicago's crest above (straight up, the two targets overlap at every width) */
+    STL: [0, 95] };
   /* v5.11: the heat dots glow around the clubs ON the map (the season on screen's), never every city the league has had,
      so a cache per set of clubs */
   var MAPC = {};

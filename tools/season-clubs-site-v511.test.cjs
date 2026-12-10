@@ -208,6 +208,13 @@ function build(b) {
     const c1 = clash(S1C.map((x) => x[0]), Wc), c2 = clash(S2C, Wc);
     A("at " + Wc + " px no two pins, targets or code labels touch: Season 1 " + (c1.length ? c1.join(", ") : "clear") + ", Season 2 " + (c2.length ? c2.join(", ") : "clear"), !c1.length && !c2.length, { c1, c2 });
   });
+  /* v5.21 (commissioner, 2026-12-10: "add the St Louis Blues to the league"): Season 2's clubs as they stand, the Blues among them */
+  const S2NOW = ["BOS", "CHI", "COL", "FLA", "NYI", "OTT", "SEA", "STL"];
+  A("v5.21: St. Louis has a city and a place for its crest, below the city", Array.isArray(CITY.STL) && JSON.stringify(NUDGE.STL) === "[0,95]");
+  [336, 480, 880].forEach((Wc) => {
+    const c3 = clash(S2NOW, Wc);
+    A("v5.21: at " + Wc + " px no two of Season 2's eight pins touch now: " + (c3.length ? c3.join(", ") : "clear"), !c3.length, c3);
+  });
   A("the heat dots glow around the clubs on the map, never every city the league has had", /var glow = codes\.filter/.test(today) && /mapData\(order\.map\(function \(t\) \{ return t\.code; \}\)\)/.test(today));
 
   console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

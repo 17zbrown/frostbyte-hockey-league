@@ -31,10 +31,12 @@ vm.runInContext(RENDER[0], ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const book = ctx.CG.rulebookForFormat(rb, "basic");
 const s29 = (book.chapters.flatMap((c) => c.sections).find((s) => s.id === "S2.9") || { paragraphs: [] }).paragraphs.join(" ");
-A("S2.9 names seven clubs, the Seattle Kraken among them", /seven \(7\) clubs: .* the Ottawa Senators and the Seattle Kraken\./.test(s29), s29);
-A("...and ranks the seven in one table", /the seven \(7\) clubs are ranked in a single table/.test(s29));
-A("the stale count is gone from S2.9", !/six \(6\) clubs/.test(s29));
-A("the Season 2 site's copy says the same", /seven \(7\) clubs: [^"]*the Seattle Kraken\./.test(R("src/s2/js/rulebook.js")) && !/Season 2 is played by six \(6\) clubs/.test(R("src/s2/js/rulebook.js")));
+/* v5.21: the St. Louis Blues joined after the Kraken (2026-12-10), so S2.9 names eight clubs; the count and the words are
+   pinned in tools/season-clubs-rulebook-v511.test.cjs and tools/st-louis-blues-v521.test.cjs, and this file keeps the Kraken */
+A("S2.9 names the Seattle Kraken among Season 2's clubs", /Season 2 is played by [a-z]+ \(\d+\) clubs: [^.]*the Seattle Kraken/.test(s29), s29);
+A("...and ranks the clubs in one table", /the [a-z]+ \(\d+\) clubs are ranked in a single table/.test(s29));
+A("the stale counts are gone from S2.9", !/six \(6\) clubs/.test(s29) && !/seven \(7\) clubs/.test(s29));
+A("the Season 2 site's copy says the same", /clubs: [^"]*the Seattle Kraken/.test(R("src/s2/js/rulebook.js")) && !/Season 2 is played by (six \(6\)|seven \(7\)) clubs/.test(R("src/s2/js/rulebook.js")));
 
 console.log("\n# the changelog");
 const e = rb.changelog.find((x) => x.version === "5.18");
