@@ -36,8 +36,9 @@ console.log("\n— the published rule, which the code now matches instead of con
 {
   A("Rule 1.1 ties registration to the movement deadline",
     /Registration for a season ends when the following season's registration opens, which occurs automatically when the current season's movement deadline passes/.test(sec("1.1")));
+  /* v5.25 (commissioner, 2026-12-10): owner applications for the next season open with registration, at the movement deadline */
   A("Chapter 0 says the same at the rollover",
-    /Registration for the following season opens automatically when the current season's movement deadline passes/.test(sec("0.9")));
+    /Registration and owner applications for the following season open automatically when the current season's movement deadline passes/.test(sec("0.9")));
 }
 
 console.log("\n— the record");
