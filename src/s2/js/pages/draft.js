@@ -293,7 +293,11 @@
     /* the board snakes when round two opens with the club that closed round one (generate_draft_board, format_rules
        draft_snake); read from the picks, so the room never disagrees with the board it shows */
     var r1 = picks.filter(function (k) { return k.round === 1; }), r2 = picks.filter(function (k) { return k.round === 2; });
-    var snake = r1.length > 1 && r2.length > 0 && r2[0].orig === r1[r1.length - 1].orig;
+    /* v5.22 (commissioner, 2026-12-10: "make sure the draft is Snake format"): with no board built yet there is nothing to
+       read, so the room states the season's format rule (S2.CG.FORMAT_RULES, the mirror of public.format_rules, whose
+       draft_snake generate_draft_board builds from); it said "the same every round" until the board was generated */
+    var srow = ((M.control && M.control.season(st ? st.season_number : drSeasonNo())) || {}).settings || {};
+    var snake = r2.length ? r1.length > 1 && r2[0].orig === r1[r1.length - 1].orig : !!S2.CG.FORMAT_RULES[srow.format === "full" ? "full" : "basic"].draft_snake;
     var status = !st || st.status === "setup" ? "idle" : st.status === "complete" ? "done" : st.status;
     var cur = 0;
     if (status === "live" || status === "paused") { cur = -1; picks.forEach(function (k, i) { if (k.n === st.current_overall) cur = i; }); }

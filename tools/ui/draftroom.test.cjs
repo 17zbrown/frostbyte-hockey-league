@@ -358,6 +358,10 @@ function setup(o) {
   p = await room({ persona: "commish", empty: true });
   r = await p.evaluate(() => ({ empty: (document.querySelector("#drRoom .lg-empty .d-3") || {}).textContent, draw: !!document.querySelector('#drRoom [data-dr="redraw"]'), now: !!document.getElementById("drNow") }));
   A("the room says there is no board yet and offers the commissioner Draw the order", r.empty === "No draft board yet" && r.draw && !r.now, r);
+  /* v5.22 (commissioner, 2026-12-10: "make sure the draft is Snake format"): with no picks to read, the order is the season's
+     format rule (a basic season snakes), never "the same every round" */
+  r = await p.evaluate(() => (document.querySelector("#drRoom .lg-spec") || {}).textContent || "");
+  A("v5.22: before the board, How draft night works says the order reverses every other round", /Drawn at random before the night, reversed every other round/.test(r) && !/the same every round/.test(r), r);
   await p.evaluate(() => { S2.M.teams.forEach((t, i) => window.__push("draft_picks", "INSERT", { id: "n-" + i, season_number: 2, round: 1, overall_pick: i + 1, original_team_id: t.id, current_team_id: t.id, player_id: null, used: false, skipped: false })); });
   await wait(150);
   r = await p.evaluate(() => ({ now: !!document.getElementById("drNow"), cells: document.querySelectorAll("[data-cell]").length }));
