@@ -3844,6 +3844,9 @@ export async function runSweep(opts = {}) {
         automodMissing: sum.automodMissing || null, boardsLocked: sum.boardsLocked || 0, infoLocked: sum.infoLocked || 0,
         clubNoticesPosted: sum.clubNoticesPosted || 0,
         reapedRoles: sum.reapedRoles || 0, reapedChannels: sum.reapedChannels || 0,
+        /* v5.20: the buy-out pass (holders, redeemed, and a purchase waiting on a sanction it does not cover), so a waiting
+           member shows on the panel instead of only in this run's response */
+        buyouts: sum.buyouts || null,
         postingStripped: sum.postingStripped || 0, postingGranted: sum.postingGranted || 0,
         verificationRaised: sum.verificationRaised || null,
         mentionStripped: sum.mentionStripped || 0,

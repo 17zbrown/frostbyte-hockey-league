@@ -63,6 +63,7 @@ const fn = sync.slice(sync.indexOf("async function syncBuyouts("), sync.indexOf(
 A("syncBuyouts reads only a census that loaded whole", /if \(!memberListOk\) \{ sum\.buyouts = "waiting: the member list did not load on this tick"; return; \}/.test(fn));
 A("...reads the role map with a throwing read (sbCfgMany would swallow a failure)", /await sbGet\("app_config\?key=eq\.discord_buyout_roles&select=value"\)/.test(fn) && !/sbCfgMany/.test(fn) && /throw new Error\("app_config discord_buyout_roles is not set/.test(fn));
 A("...sends every holder to the database door and reports its errors", /sbPost\("rpc\/sync_suspension_buyouts", \{ p_holders: holders \}, "return=representation"\)/.test(fn) && /for \(const err of r\.errors \|\| \[\]\) sum\.errors\.push\(\{ buyout:/.test(fn));
+A("...and the saved run report carries the buy-out pass (a waiting purchase is visible)", /\n\s+buyouts: sum\.buyouts \|\| null,\n/.test(sync));
 const iCall = sync.indexOf("await syncBuyouts(memberById, memberListOk, sum)"), iCensus = sync.indexOf("memberListOk = true;"), iBoard = sync.indexOf('sbGet("rpc/discord_timeout_board")');
 A("...runs after the census and before the timeout board is read (a bought-out timeout ends the same tick)", iCensus > 0 && iCall > iCensus && iBoard > iCall);
 

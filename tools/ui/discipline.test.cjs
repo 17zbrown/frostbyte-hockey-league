@@ -58,7 +58,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
      vote of league staff and the commissioners (open 24 hours, at least three votes, a majority of those cast, anyone involved
      left out), a commissioner enters the result, a voted sanction is appealed to a new vote, and Rule 7.7 gains spamming as
      its last paragraph; the checks below follow the rulings */
-  A("Chapter 7 is in the edition with 7.2 and 7.7", r.ch && r.r72.p.length === 9 && r.r77.p.length === 5, [r.r72.p.length, r.r77.p.length]);
+  A("Chapter 7 is in the edition with 7.2 and 7.7", r.ch && r.r72.p.length === 11 /* v5.20: paragraphs 10 (ban from club management) and 11 (buy-outs) */ && r.r77.p.length === 5, [r.r72.p.length, r.r77.p.length]);
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("7.2: warnings by any staffer, suspensions by a manager or a commissioner, 18 games or 14 days, longer and bans by vote, requests, staff sanctions a commissioner's",
     /Any member of league staff may issue a formal warning\. Only a committee manager \(Rule S2\.8\) or a commissioner may issue a suspension\. A committee manager suspends a rostered member for a number of games in steps of three \(3\), from three \(3\) to eighteen \(18\) games, and a member who holds no roster spot to a date no more than fourteen \(14\) days from the start of the suspension\./.test(r.r72.p[0]) &&
@@ -329,6 +329,34 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: the record now says banned and offers Lift the ban", /Banned/.test(await T(p, ".sheet [data-lv-rec]")) && !!(await p.$('.sheet [data-lv-tool="unban"]')));
     await p.click('.sheet [data-lv-tool="unban"]'); await p.waitForSelector('.sheet [data-cf="ok"]'); await ok(p); await closed(p);
     A("live: unban_player for that member", ((await lastCall(L, "unban_player")) || { args: {} }).args.p_profile === sid);
+    /* v5.20 (commissioner, 2026-12-09: "all suspensions/bans to be edited on the player tab in the staff desk"): the length
+       of a suspension in force, in its own terms, and the ban from club management with its lift */
+    sid = await record(L);
+    A("v5.20: a commissioner meets Change length on a suspension in force", !!(await p.$('.sheet [data-lv-tool="edit"][data-id="sr-run"]')));
+    await p.click('.sheet [data-lv-tool="edit"][data-id="sr-run"]'); await p.waitForSelector(".sheet #dkLvGames");
+    A("v5.20: the length is asked in its own terms, from the record, and the sheet says it is not announced", (await p.inputValue(".sheet #dkLvGames")) === "6" && /it is not announced/.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
+    await p.fill(".sheet #dkLvGames", "3"); await ok(p);
+    A("v5.20: a length change needs its reason", /Say why the length is changing/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "edit_suspension")));
+    await p.fill(".sheet #dkLvWhy", "Placeholder: reduced on appeal."); await ok(p); await closed(p);
+    c = await lastCall(L, "edit_suspension");
+    A("v5.20: edit_suspension with the row, the new total and the reason", c && c.args.p_id === "sr-run" && c.args.p_games === 3 && c.args.p_ends_at === null && c.args.p_until_season === null && c.args.p_reason === "Placeholder: reduced on appeal.", c);
+    sid = await record(L);
+    A("v5.20: the record shows the new length", /3-game suspension/.test(await T(p, ".sheet [data-lv-rec]")), await T(p, ".sheet [data-lv-rec]"));
+    await p.click('.sheet [data-lv-tool="mgmt-ban"]'); await p.waitForSelector(".sheet #dkLvWhy");
+    A("v5.20: the management ban sheet says what it costs and that it is announced", /They may still play and sign up\. It is announced in #league-moves \(Rule 7\.2\)\./.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
+    await ok(p);
+    A("v5.20: a management ban needs its grounds", /grounds for the ban from club management/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "ban_from_management")));
+    await p.fill(".sheet #dkLvWhy", "Placeholder management ban grounds."); await ok(p); await closed(p);
+    c = await lastCall(L, "ban_from_management");
+    A("v5.20: ban_from_management with the member and the grounds", c && c.args.p_profile === sid && c.args.p_reason === "Placeholder management ban grounds.", c);
+    sid = await record(L);
+    A("v5.20: the record shows the ban from club management, offers its lift, and still offers Ban (the expulsion) by name", /Banned from club management since/.test(await T(p, ".sheet [data-lv-rec]")) && !!(await p.$('.sheet [data-lv-tool="mgmt-unban"]')) &&
+      !(await p.$('.sheet [data-lv-tool="mgmt-ban"]')) && (await p.getAttribute('.sheet [data-lv-tool="ban"]', "aria-label")) === "Ban");
+    await p.click('.sheet [data-lv-tool="mgmt-unban"]'); await p.waitForSelector(".sheet #dkLvWhy"); await ok(p);
+    A("v5.20: the lift needs its reason", /Say why the ban is being lifted/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "lift_management_ban")));
+    await p.fill(".sheet #dkLvWhy", "Placeholder lift."); await ok(p); await closed(p);
+    c = await lastCall(L, "lift_management_ban");
+    A("v5.20: lift_management_ban with the ban and the reason", c && c.args.p_id === "mb-1" && c.args.p_reason === "Placeholder lift.", c);
     await p.evaluate(() => { location.hash = "#/desk?tab=cases&case=c-complaint-1"; }); await p.waitForSelector('[data-lv-case="c-complaint-1"]');
     await p.click('[data-act="lv-disc"]'); await p.waitForSelector(".sheet #dkLvKind");
     A("live: from a case the sanction is chosen in the form, a commissioner's season-long one among them", (await p.$$eval(".sheet #dkLvKind option", (l) => l.map((o) => o.value))).join() === "warn,games,date,seasons");

@@ -19,7 +19,9 @@ const MODE = "live";
 const DOORS = ["assign_case", "action_requests.update", "action_messages.insert", "decide_position_change", "decide_forfeit_appeal", "discipline_from_case",
   "suspend_player", "extend_suspension", "correct_suspension_venue", "lift_suspension", "ban_player", "unban_player", "request_suspension", "decide_suspension_request", "withdraw_suspension_request",
   "application_ballots.upsert", "application_ballots.delete", "application_messages.insert", "override_application_decision",
-  "feature_flags.upsert", "apply_committee_seat", "withdraw_committee_application", "appoint_committee_manager", "reverse_trade", "resend_trade"];
+  "feature_flags.upsert", "apply_committee_seat", "withdraw_committee_application", "appoint_committee_manager", "reverse_trade", "resend_trade",
+  /* v5.20: the commissioner's length change and the ban from club management */
+  "edit_suspension", "ban_from_management", "lift_management_ban"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the desk's personas on the harness's: a committee manager is the staff persona with a seat (the session option) */
@@ -171,6 +173,8 @@ function rpcs(db, reads, me) {
     ban_grounds: r("ban_grounds", (a) => (G().is_staff || G().is_commissioner || a.p_profile === me
       ? mock.ok((db.profiles.filter((x) => x.id === a.p_profile && x.banned)[0] || {}).ban_reason || null)
       : mock.fail("42501", "A ban's grounds are shown only to the member and to league staff (Rule 7.2)."))),
+    /* v5.20: the ban from club management in force, in public.management_ban_record's shape (null when none) */
+    management_ban_record: r("management_ban_record", (a) => mock.ok((db.mgmtBans || []).filter((x) => x.profile_id === a.p_profile && !x.lifted).map((x) => ({ id: x.id, since: x.since, reason: x.reason }))[0] || null)),
     s2_league: (a) => mock.ok(league(a)),
     /* js/survey.js asks at sign-in; the survey stays shut over the desk */
     season_survey_done: () => mock.ok(true)
@@ -194,6 +198,12 @@ function apply(db, me, myTag, rpc, a) {
     case "extend_suspension": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; if (a.p_games) r.games_total += a.p_games; return null; }
     /* v4.75: the commissioner's correction of where the conduct took place (correct_suspension_venue) */
     case "correct_suspension_venue": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; r.venue = a.p_venue; r.reason_codes = a.p_codes; return { id: a.p_id, venue: a.p_venue, codes: a.p_codes }; }
+    /* v5.20: edit_suspension (the length in its own terms), ban_from_management and lift_management_ban */
+    case "edit_suspension": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0];
+      if (!a.p_reason) fail("P0001", "Say why the length is changing: the member is told the reason.");
+      if (r.mode === "games") r.games_total = a.p_games; else if (r.mode === "date") r.ends_at = a.p_ends_at; else r.until_season = a.p_until_season; return null; }
+    case "ban_from_management": db.mgmtBans = (db.mgmtBans || []).concat([{ id: "mb-1", profile_id: a.p_profile, since: at(), reason: a.p_reason + ".", lifted: false }]); return "mb-1";
+    case "lift_management_ban": (db.mgmtBans || []).forEach((x) => { if (x.id === a.p_id) x.lifted = true; }); return null;
     case "lift_suspension": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; r.status = "lifted"; r.running = false; return null; }
     case "ban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = true; x.ban_reason = a.p_reason; } }); return null;
     case "unban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = false; x.ban_reason = null; } }); return null;
