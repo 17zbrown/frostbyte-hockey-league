@@ -516,6 +516,29 @@ const PERSONA = { guest: "anon", player: "member", office: "gm", staff: "staff",
     await p.context().close();
   }
 
+  /* v5.23 (commissioner, 2026-12-10: "the draft room is still showing the season 1 draft. After the end of the season, the
+     draft room should show the upcoming draft info."): the draft room is the current season's, typed or from a bare link on
+     the Season 1 archive (the Season menu's Draft room, Today's door) */
+  const draftLanded = async () => {
+    const moved = await p.waitForURL((u) => !u.searchParams.has("season") && u.hash === "#/draft", { timeout: 15000 }).then(() => true, () => false);
+    await p.waitForFunction(() => window.S2 && S2.M && document.getElementById("drRoom"), null, { timeout: 20000 }); await wait(250);
+    return p.evaluate((mv) => ({ moved: mv, search: location.search, view: S2.M.view.season, cur: S2.currentSeason().number,
+      st: S2.M.draft.state ? S2.M.draft.state.season_number : null, head: (S2.$("#page h1") || {}).textContent || "" }), moved);
+  };
+  p = await page({ role: "guest" });
+  await p.goto(BASE + "?season=1#/draft");
+  let dl = await draftLanded();
+  A("v5.23: ?season=1#/draft opens the current season's draft room, never Season 1's finished draft",
+    dl.moved && dl.search === "" && dl.view === dl.cur && dl.view !== 1 && dl.st !== 1, dl);
+  await p.go("#/standings", "?season=1");
+  await p.evaluate(() => { location.hash = "#/draft"; });
+  dl = await draftLanded();
+  A("v5.23: a bare #/draft link on the archive opens the current season's draft room too", dl.moved && dl.view === dl.cur && dl.st !== 1, dl);
+  await p.go("#/standings", "?season=1");
+  const arch = await p.evaluate(() => ({ search: location.search, view: S2.M.view.season }));
+  A("v5.23: the Season 1 archive itself still opens (only the current season's pages move)", arch.search === "?season=1" && arch.view === 1, arch);
+  await p.context().close();
+
   A("no console or page errors", errors.length === 0, errors);
   await browser.close();
   console.log(fails ? "\n" + fails + " of " + n + " FAILED" : "\n" + n + "/" + n + " passed");

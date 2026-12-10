@@ -1843,6 +1843,8 @@
 
   S2.page("season", {
     title: "Season", tab: "season",
+    /* the router opens it on the current season when the address names another (core.js seasonPageMove) */
+    current: "The season page is the current season's.",
     render: function (r) {
       if (!M) return fail("Season");
       sync();

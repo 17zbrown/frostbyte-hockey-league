@@ -790,6 +790,9 @@
 
   S2.page("draft", {
     title: "Draft room", tab: "season", repaintsItself: true,
+    /* v5.23 (commissioner, 2026-12-10: "After the end of the season, the draft room should show the upcoming draft info"):
+       the router opens it on the current season (the active one, else the next), never an archive's finished draft */
+    current: "The draft room shows the current season's draft.",
     render: function () {
       if (!M) return fail("Draft room");
       DR = drFromLive(DR);

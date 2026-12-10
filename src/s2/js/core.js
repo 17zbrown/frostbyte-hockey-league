@@ -1249,11 +1249,16 @@
      members are in so far" (health crawl 1, 2026-11-25; second pass: you.js, bidding.js, today.js and the search palette
      still link it bare, and so might any later page, so the router owns the rule instead of each link). -> the current
      season's address, or null. Only an address that names a season is moved, so the move cannot repeat: the address it
-     goes to names none */
-  function seasonPageMove(r) {
+     goes to names none.
+     v5.23 (commissioner, 2026-12-10: "the draft room is still showing the season 1 draft. After the end of the season, the
+     draft room should show the upcoming draft info."): the draft room is the current season's too, and every link to it
+     is a bare "#/draft", so from the Season 1 archive it drew Season 1's finished draft under Season 2's dates and rules.
+     A page that belongs to the current season says so in its definition (def.current, the sentence shown while it
+     moves), and the rule reads only that, so a later page opts in the same way */
+  function seasonPageMove(r, def) {
     var named = S2.load && S2.load.season != null, cur = currentSeason(), view = S2.M && S2.M.view;
-    if (r.name !== "season" || !named || (cur && view && view.season === cur.number)) return null;
-    return { to: S2.seasonHref(null, location.hash), name: cur ? cur.name || "Season " + cur.number : "the current season" };
+    if (!def || !def.current || !named || (cur && view && view.season === cur.number)) return null;
+    return { to: S2.seasonHref(null, location.hash), name: cur ? cur.name || "Season " + cur.number : "the current season", why: def.current };
   }
   function completing() {
     var page = S2.$("#page"); if (!page) return;
@@ -1282,8 +1287,8 @@
     if (old && old.hit.byRole && S2.roleGuessed) { opening(); return; }
     var to = S2.alias(location.hash); if (to) history.replaceState(history.state, "", to);
     var r = S2.parse(), def = S2.pages[r.name] || S2.pages.today;
-    var sm = seasonPageMove(r);
-    if (sm) { opening("Opening " + sm.name, "The season page is the current season's. This page moves on by itself."); location.replace(sm.to); return; }
+    var sm = seasonPageMove(r, S2.pages[r.name]);
+    if (sm) { opening("Opening " + sm.name, sm.why + " This page moves on by itself."); location.replace(sm.to); return; }
     /* an address no page and no alias holds lands on Today and says so once (QA visual 2026-11-25: a mistyped or stale
        link silently drew Today with the bad address left in the bar) */
     if (!S2.pages[r.name] && r.name !== "today") {
