@@ -967,8 +967,8 @@ window.S2.fillModel = function (D) {
   const S1 = SEASONS.filter((s) => s.number === 1)[0] || {};
   /* v5.25: the Chapter S2 rule set (Season 2 on) with a season's own numbers from its row: the roster limit, the cap, the
      playoff floor and the draft rounds. It was built from the Season 2 row by number, so every later season would have
-     carried Season 2's. A row that carries none yet leaves it null (the season flip copies the limit and the cap, not the
-     rounds or the floor). M.RULES.s2 is the current season's, the season the tools act on; M.rulesFor(n) any season's, so
+     carried Season 2's. A row that carries none yet leaves it null (the season flip copies the limit and the cap, and
+     since v5.26 the rounds and the floor too; a row made another way may still lack them). M.RULES.s2 is the current season's, the season the tools act on; M.rulesFor(n) any season's, so
      an archive keeps its own */
   let S2_SET = null;   /* the rule set's rulings, below */
   const s2Rules = (row) => Object.assign({}, S2_SET, { season: row.number || null, limit: row.roster_max, cap: row.salary_cap || null, floor: row.playoff_min_gp, draftRounds: row.draft_rounds });

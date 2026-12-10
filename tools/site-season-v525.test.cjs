@@ -11,7 +11,8 @@
                           M.regSeason: sign-ups and owner applications
    This file reads the SQL record and the site's source, and builds js/model.js on a made-up league (codes only, no
    member and no id from production): Season 1 complete, Season 2 upcoming and taking sign-ups, then a Season 3 row as the
-   season flip inserts it (no draft, puck drop, sign-up or owner dates; no draft rounds or playoff floor). When a check
+   season flip inserted it before v5.26 (no draft, puck drop, sign-up or owner dates; no draft rounds or playoff floor), the
+   worst case a row can still be in. When a check
    fails, fix the code, never the check. */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -77,7 +78,8 @@ const row = (num, status, extra) => Object.assign({ id: id(num), number: num, na
   trade_deadline_week: 4, roster_max: num === 1 ? 15 : 12, salary_cap: num === 1 ? 25000000 : 30000000, draft_rounds: num === 1 ? 14 : 10, playoff_min_gp: num === 1 ? 14 : 6, skip_holidays: ["christmas-day"], playoff_field: 4,
   starts_at: num === 1 ? "2026-09-24T01:00:00+00:00" : "2026-12-17T02:00:00+00:00", draft_at: num === 1 ? "2026-09-20T01:00:00+00:00" : "2026-12-13T02:00:00+00:00",
   owner_app_deadline: num === 1 ? null : "2026-11-29T04:59:00+00:00", registration_deadline: num === 1 ? null : "2026-12-12T04:59:00+00:00", registration_open: false }, extra || {});
-/* Season 3 as flip_season_status inserts it: the format, limit, cap and weeks copied, every date and the rounds and floor left NULL */
+/* Season 3 as flip_season_status inserted it before v5.26: the format, limit, cap and weeks copied, every date and the rounds and
+   floor left NULL (v5.26 copies the rounds, floor and field too; tools/season-flip-copies-format-v526.test.cjs) */
 const S3FLIP = row(3, "upcoming", { starts_at: null, draft_at: null, owner_app_deadline: null, registration_deadline: null, draft_rounds: null, playoff_min_gp: null, playoff_field: null, registration_open: true });
 const SECTIONS = ["league", "teams", "seasons", "config", "games", "box", "pct", "rosters", "ratings", "people", "career", "honors", "tenures", "signups", "suspensions", "draft"];
 function body(season, site, seasons) {
