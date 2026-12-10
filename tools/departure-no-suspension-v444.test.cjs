@@ -72,7 +72,7 @@ A("1.1.5: the club's notice warns of the removal only, and nothing suspends", /T
   && /they are removed from the club's roster or training camp, and the spot is free for the club to fill\./.test(p11[4])
   && /is never removed automatically; the league office is notified instead and rules on the matter directly\./.test(p11[4]) && /a commissioner who leaves is referred to the commissioners, and a club seat/.test(p11[4]) && !/suspend/i.test(p11[4]));
 /* v5.14 (commissioner, 2026-12-05): paragraphs 8 and 9 follow it; paragraph 7 keeps its place */
-A("7.2: paragraph 7 keeps its place (nine paragraphs since v5.14), and says how a running one is lifted", p72.length === 9
+A("7.2: paragraph 7 keeps its place (eleven paragraphs since v5.20), and says how a running one is lifted", p72.length === 11 /* v5.14: nine; v5.20: ten and eleven added */
   && /It is lifted only when the league office grants the member's appeal under Rule 7\.6, and lifting it restores no roster spot or sign-up by itself\./.test(p72[6]));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("0.3 in both formats: the day of grace, no suspension", /withdrawn automatically after one day's grace \(Rule 1\.1\)\./.test(sec("0.3").paragraphs.join(" "))

@@ -186,7 +186,7 @@ for (const fmt of ["basic", "full"]) {
   const p72 = (book.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === "7.2") || { paragraphs: [] }).paragraphs;
   A(fmt + ": Rule 7.2 paragraph 6 announces suspensions from play and expulsions, keeps the public-record limits",
     /* v5.14 (commissioner, 2026-12-05): club abandonment and second-tagging are paragraphs 8 and 9; paragraph 6 keeps its place */
-    p72.length === 9 && p72[5].includes("a suspension vacated on appeal is removed from the public record. " + SENT + " A formal warning is not announced and is seen only by the member and the league office.")
+    p72.length === 11 /* v5.20: paragraphs 10 and 11 added */ && p72[5].includes("a suspension vacated on appeal is removed from the public record. " + SENT + " A formal warning is not announced and is seen only by the member and the league office.")
     && !p72[5].includes("rostered in that season") && !p72[5].includes("and neither is a formal warning") && p72[5].split("formal warning").length === 2);
 }
 A("the sentence is plain: no dashes, American spelling, no pronoun for the member", !DASHES.test(SENT) && !/ - /.test(SENT) && !/\b(he|his|him|she|her)\b/i.test(SENT));

@@ -2158,6 +2158,31 @@ async function saveTimeoutLedger(ledger) {
    An account not in the server keeps its entry (Discord keeps a timeout across leave and rejoin) and is handled when it
    is back. A refusal is recorded and asked again after TIMEOUT_REFUSAL_RETRY_MS; any other failure is said and retried
    next tick. ctx.timeoutUntil or ctx.timeoutLedger null (a failed read, said where it happened) skips the pass. */
+/* v5.20 (commissioner, 2026-12-09: "read the roles so you can automatically allow him to act as an non-suspended member
+   like signing up for the season and whatnot"): a member buys out a suspension or an expulsion with a buy-out role
+   (Rule 7.2). Every member wearing a role named in app_config.discord_buyout_roles ({"<role id>": 1 | 2 | "any"}) is
+   sent to public.sync_suspension_buyouts, which owns the rest: the purchase ledger, the lift, the member's notice and
+   the announcement. Only a census that loaded whole is read, so a partial list never looks like a role taken away. A
+   missing or empty role map throws (said in sum.errors), and each member the database could not act on comes back as
+   an error too, never a skip. */
+async function syncBuyouts(memberById, memberListOk, sum) {
+  if (!memberListOk) { sum.buyouts = "waiting: the member list did not load on this tick"; return; }
+  const row = (await sbGet("app_config?key=eq.discord_buyout_roles&select=value"))[0];
+  const map = row && row.value ? (typeof row.value === "string" ? JSON.parse(row.value) : row.value) : null;
+  const ids = new Set(Object.keys(map || {}));
+  if (!ids.size) throw new Error("app_config discord_buyout_roles is not set: no buy-out role is known");
+  const holders = [];
+  for (const [did, mm] of memberById) {
+    for (const rid of mm.roles || []) if (ids.has(String(rid))) holders.push({ discord_id: did, role_id: String(rid) });
+  }
+  if (!holders.length) { sum.buyouts = { holders: 0 }; return; }
+  const r = (await sbPost("rpc/sync_suspension_buyouts", { p_holders: holders }, "return=representation")) || {};
+  sum.buyouts = { holders: r.holders, unlinked: r.unlinked,
+    redeemed: (r.redeemed || []).map((x) => `${x.kind}: ${x.member}${x.quiet ? " (quiet)" : ""}`),
+    waiting: (r.waiting || []).map((x) => `${x.member} needs ${x.needs}`) };
+  for (const err of r.errors || []) sum.errors.push({ buyout: String(err).slice(0, 200) });
+}
+
 async function syncTimeouts(ctx, sum) {
   const { links, memberById, memberListOk, timeoutUntil, timeoutLedger: L } = ctx;
   if (!timeoutUntil || !L) return;
@@ -3334,6 +3359,11 @@ export async function runSweep(opts = {}) {
      first. */
   try { await removeDepartedSignups(sum); }
   catch (e) { sum.errors.push({ signupRemoval: String(e.message || e) }); }
+
+  /* v5.20: buy-outs read off the census just taken, and before the timeout pass below reads its board, so a
+     Discord-conduct suspension bought out on this tick loses its timeout on this tick too */
+  try { await syncBuyouts(memberById, memberListOk, sum); }
+  catch (e) { sum.errors.push({ buyouts: String(e.message || e) }); }
 
   /* v3.11 — the same rule for a member the census finds ROSTERED rather than merely signed up.
      He cannot be told himself: Discord refuses a bot DM to anyone who shares no server with it,

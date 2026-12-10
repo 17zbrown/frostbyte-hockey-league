@@ -114,7 +114,7 @@ const rb = ctx.CG.CONTENT.rulebook, SENT = "An expulsion is the exception: the e
 for (const fmt of ["basic", "full"]) {
   const book = ctx.CG.rulebookForFormat(rb, fmt);
   const p72 = (book.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === "7.2") || { paragraphs: [] }).paragraphs;
-  A(fmt + ": Rule 7.2 paragraph 6 says an expulsion is shown at the next sign-in", p72.length === 9 /* v5.14: paragraphs 8 and 9 added */ && p72[5].includes(SENT) && /^A member is notified of a sanction at the moment it is imposed, by a notification on the league's website;/.test(p72[5]));
+  A(fmt + ": Rule 7.2 paragraph 6 says an expulsion is shown at the next sign-in", p72.length === 11 /* v5.14: paragraphs 8 and 9 added; v5.20: 10 (ban from club management) and 11 (buy-outs) */ && p72[5].includes(SENT) && /^A member is notified of a sanction at the moment it is imposed, by a notification on the league's website;/.test(p72[5]));
 }
 A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes(SENT));
 const log = rb.changelog.find((e) => e.version === "4.89");

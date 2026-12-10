@@ -56,7 +56,7 @@ for (const fmt of ["basic", "full"]) {
   const sec = (id) => (book.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === id) || { paragraphs: [] }).paragraphs;
   const p72 = sec("7.2");
   A(fmt + ": Rule 7.2 keeps paragraph 6 in its place (nine paragraphs since v5.14), and it tells the member on the website, no direct message",
-    p72.length === 9 && /^A member is notified of a sanction at the moment it is imposed, by a notification on the league's website;/.test(p72[5]) && !/direct message/.test(p72.join(" ")));
+    p72.length === 11 /* v5.20: paragraphs 10 and 11 added */ && /^A member is notified of a sanction at the moment it is imposed, by a notification on the league's website;/.test(p72[5]) && !/direct message/.test(p72.join(" ")));
   A(fmt + ": Rule 1.3 delivers disciplinary notices on the website", sec("1.3").join(" ").includes("disciplinary notices are delivered by notification on the league's website")
     && !sec("1.3").join(" ").includes("disciplinary notices, and game codes are delivered through Discord"));
   /* v4.89 (review of v4.84, item A3): a reworded promise of discipline by DM passed the line above; paragraph 1 of Rule

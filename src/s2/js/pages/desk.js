@@ -1332,15 +1332,17 @@
       rd(function (c) { return c.from("profiles").select("id,banned").eq("id", pid).maybeSingle(); }),
       /* v5.00 (ruling R4): the member's appeals of their suspensions; a departure suspension is lifted by a non-commissioner
          only once its appeal is granted (lift_suspension) */
-      rd(function (c) { return c.from("action_requests").select("id,suspension_id,status" + ",last_decision").eq("profile_id", pid).eq("type", "appeal").not("suspension_id", "is", null); })]).then(function (r) {
-      var banned = !!(r[1] && r[1].banned), appeals = r[2] || [];
+      rd(function (c) { return c.from("action_requests").select("id,suspension_id,status" + ",last_decision").eq("profile_id", pid).eq("type", "appeal").not("suspension_id", "is", null); }),
+      /* v5.20: a ban from club management in force (Rule 7.2), its grounds for league staff (public.management_ban_record) */
+      rd(function (c) { return c.rpc("management_ban_record", { p_profile: pid }); })]).then(function (r) {
+      var banned = !!(r[1] && r[1].banned), appeals = r[2] || [], mgmtBan = r[3] || null;
       /* v4.91 (review of v4.89, P1): profiles.ban_reason is no longer readable through the API; staff and commissioners
          read a ban's grounds through public.ban_grounds, only for a banned member */
       /* v5.00 (ruling R2): and, for a banned member only, when the ban was entered (Lift the ban names who decides by it) */
       return (banned ? Promise.all([rd(function (c) { return c.rpc("ban_grounds", { p_profile: pid }); }),
         rd(function (c) { return c.from("profiles").select("banned_at").eq("id", pid).maybeSingle(); })]) : Promise.resolve([null, null])).then(function (g) {
         var why = g[0], bannedAt = g[1] && g[1].banned_at || null;
-        LV.rec[pid] = { rows: r[0] || [], banned: banned, bannedAt: bannedAt, why: why || null, appeals: appeals };
+        LV.rec[pid] = { rows: r[0] || [], banned: banned, bannedAt: bannedAt, why: why || null, appeals: appeals, mgmtBan: mgmtBan };
       });
     }).then(null, function (e) { LV.rec[pid] = { err: e.message }; throw e; });
   }
@@ -1610,6 +1612,10 @@
       /* v4.75 (review #7): a commissioner corrects where the conduct took place (correct_suspension_venue, audited); a
          suspension for leaving the Discord (Rule 1.1) is not a ruling on conduct */
       var fix = cm && r.grounds !== "departure" ? '<button type="button" class="btn sm secondary" data-lv-tool="venue" data-id="' + esc(r.id) + '">Correct where</button>' : "";
+      /* v5.20 (commissioner, 2026-12-09: "all suspensions/bans to be edited on the player tab in the staff desk"): a
+         commissioner sets any suspension's length in its own terms, a season's included (edit_suspension, Rule 7.1 keeps
+         their own record out) */
+      if (cm && r.status === "active" && r.mode !== "warning" && p.id !== myId()) fix = '<button type="button" class="btn sm secondary" data-lv-tool="edit" data-id="' + esc(r.id) + '">Change length</button>' + fix;
       return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(recWhat(r)) + '</span><span class="t-foot">' + esc([r.status === "active" ? (r.mode === "warning" ? "On record" : r.running ? "In force" : "Not running") : r.status === "lifted" ? (r.mode === "warning" ? "Withdrawn" : "Lifted") /* v4.89: a withdrawn warning was never a suspension */ : r.status, M.etDate(r.created_at), r.reason].filter(Boolean).join(" · ")) +
         "</span>" + (lift || ext || fix ? '<span class="dk-lv-acts">' + ext + lift + fix + "</span>" : "") + "</li>";
     }).join("") + "</ol>" : '<p class="t-foot">No warning or suspension on file.</p>';
@@ -1630,11 +1636,17 @@
     /* v5.00 (ruling R2): a ban entered from November 30, 2026 was decided by vote, so it is lifted only on a new vote's result;
        an earlier one was a commissioner's own ruling, whose appeal a commissioner decides (Rules 7.2 and 7.6) */
     var votedBan = !!R0.bannedAt && Date.parse(R0.bannedAt) >= Date.parse("2026-11-30T05:00:00Z");
+    /* v5.20 (commissioner, 2026-12-09, chose "Club front office"): the ban from club management, a commissioner's door
+       (ban_from_management, lift_management_ban); the member keeps playing and signing up */
+    if (cm && p.id !== myId()) tools.push(R0.mgmtBan ? ["Lift the management ban", "mgmt-unban", "They may hold and apply for a front-office seat again. A seat they lost is not restored by this.", "Lift"]
+      : ["Ban from club management", "mgmt-ban", "Only as the result of the vote of Rule 7.2 or an appeal under Rule 7.6. No Owner, General Manager or Assistant General Manager seat or application; they may still play.", "Ban"]);
     if (may("ban")) tools.push(R0.banned ? ["Lift the ban", "unban", (votedBan ? "Only as the result of a new vote of league staff and the commissioners on appeal (Rule 7.6)." : "This ban predates the vote (November 30, 2026), so a commissioner decides its appeal (Rule 7.6).") + " They regain access to the league."] : ["Ban", "ban", "Only once the vote of league staff and the commissioners has passed (Rule 7.2). Removes them from every roster, seat and sign-up."]);
     return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + (R0.banned ? '<p class="dk-private">' + ic("lock") + "Banned" + (R0.why ? ": " + esc(R0.why) : "") + "</p>" : "") +
+      (R0.mgmtBan ? '<p class="dk-private">' + ic("lock") + "Banned from club management since " + esc(M.etDate(R0.mgmtBan.since)) + (R0.mgmtBan.reason ? ": " + esc(R0.mgmtBan.reason) : "") + "</p>" : "") +
       '<p class="t-cap">On record</p>' + rec + (run ? '<p class="t-foot dk-mt">' + (run.mode === "seasons" ? "They are suspended for the rest of the season, so there is nothing to extend: further misconduct is a formal warning or goes to the vote (Rule 7.2)." : "They are serving a suspension now, so another one extends it (one suspension at a time, Rule 7.2).") + '</p>' : "") +
       (tools.length ? '<p class="t-cap dk-mt">Tools</p><div class="list dk-tools">' + tools.map(function (t) {
-        return '<div class="row"><span class="grow"><span class="title">' + esc(t[0]) + '</span><span class="sub">' + esc(t[2]) + '</span></span><button type="button" class="btn sm ' + (t[1] === "ban" ? "danger" : "secondary") + '" data-lv-tool="' + t[1] + '" data-pid="' + esc(p.id) + '">' + esc(t[0].split(" ")[0]) + "</button></div>";
+        /* v5.20: t[3] names the button where the first word would repeat another row's (two Ban rows, two Lift rows) */
+        return '<div class="row"><span class="grow"><span class="title">' + esc(t[0]) + '</span><span class="sub">' + esc(t[2]) + '</span></span><button type="button" class="btn sm ' + (t[1] === "ban" || t[1] === "mgmt-ban" ? "danger" : "secondary") + '" data-lv-tool="' + t[1] + '" data-pid="' + esc(p.id) + '" aria-label="' + esc(t[0]) + '">' + esc(t[3] || t[0].split(" ")[0]) + "</button></div>";
       }).join("") + "</div>" : '<p class="t-foot dk-mt">The league gives this account no discipline tools.</p>') + "</div>";
   }
   function lvPaintRecord(pid) {
@@ -1843,6 +1855,44 @@
         },
         run: function (x) { return S2.write("correct_suspension_venue", { p_id: row.id, p_venue: x.venue, p_codes: x.codes, p_reason: x.why }, { sections: DSECTIONS }); },
         done: function () { lvAfterDisc(pid, "Record corrected"); } });
+      return;
+    }
+    /* v5.20: a suspension's length in its own terms; the member is told, nothing is announced (edit_suspension) */
+    if (t === "edit" && row) {
+      var fld = row.mode === "games" ? '<label class="dk-a-lbl" for="dkLvGames">Total games<span class="t-foot">' + esc(S2.plural(row.games_served || 0, "game") + " served so far") + '</span></label><input class="input dk-lv-num" id="dkLvGames" type="number" inputmode="numeric" min="1" value="' + esc(row.games_total || 1) + '">'
+        : row.mode === "date" ? '<label class="dk-a-lbl" for="dkLvDate">Last day<span class="t-foot">Through 11:59 PM ET</span></label><input class="input" id="dkLvDate" type="date" value="' + esc(row.ends_at ? S2.CG.etYMD(row.ends_at) : "") + '">'
+        : '<label class="dk-a-lbl" for="dkLvSeason">Final season<span class="t-foot">It ends when this season is completed</span></label><input class="input dk-lv-num" id="dkLvSeason" type="number" inputmode="numeric" min="1" value="' + esc(row.until_season || curSeasonNo()) + '">';
+      writeSheet({ title: "Change the length", ok: "Save the length", danger: false,
+        why: recWhat(row) + ". Shorter or longer, in its own terms: enter what a vote or an appeal decided, or correct the record (Rules 7.2 and 7.6). The member is told the new length and the reason; it is not announced.",
+        html: '<div class="dk-lv-form">' + fld + '<label class="dk-a-lbl" for="dkLvWhy">Reason<span class="t-foot">Required. The member and league staff see it</span></label><textarea class="input" id="dkLvWhy" rows="3" placeholder="The decision this enters, or what is being corrected"></textarea></div>', busy: "Saving…",
+        read: function (el, err) {
+          var x = { p_id: row.id, p_games: null, p_ends_at: null, p_until_season: null, p_reason: val(el, "dkLvWhy").trim() };
+          if (row.mode === "games") { x.p_games = parseInt(val(el, "dkLvGames"), 10); if (!(x.p_games >= 1)) { err("Enter the total number of games."); return null; } }
+          else if (row.mode === "date") { var d = val(el, "dkLvDate"); if (!d) { err("Pick the last day."); return null; } x.p_ends_at = S2.CG.etISO(d, "23:59"); }
+          else { x.p_until_season = parseInt(val(el, "dkLvSeason"), 10); if (!(x.p_until_season >= 1)) { err("Enter the final season."); return null; } }
+          if (!x.p_reason) { err("Say why the length is changing: the member is told the reason."); return null; }
+          return x;
+        },
+        run: function (x) { return S2.write("edit_suspension", x, { sections: DSECTIONS }); },
+        done: function () { lvAfterDisc(pid, "Length changed. The member is told."); } });
+      return;
+    }
+    if (t === "mgmt-ban") {
+      var mp = M.player(pid);
+      writeSheet({ title: "Ban " + (mp ? mp.tag : "this member") + " from club management?", ok: "Ban from management", danger: true,
+        why: "Enter it only as the result of the vote of Rule 7.2 or an appeal decided under Rule 7.6. They leave any Owner, General Manager or Assistant General Manager seat now, their pending applications for one are withdrawn, and they may not hold or apply for one while it stands. They may still play and sign up. " + LM_NEW,
+        html: reasonField(true), read: function (el, err) { var w = val(el, "dkLvWhy").trim(); if (!w) { err("Write the grounds for the ban from club management."); return null; } return { why: w }; },
+        run: function (x) { return S2.write("ban_from_management", { p_profile: pid, p_reason: x.why }, { sections: DSECTIONS }); },
+        done: function () { lvAfterDisc(pid, "Banned from club management"); } });
+      return;
+    }
+    if (t === "mgmt-unban" && R0 && R0.mgmtBan) {
+      writeSheet({ title: "Lift the management ban?", ok: "Lift the management ban", danger: false,
+        why: "They may hold and apply for a front-office seat again. A seat they lost is not restored by this. The member is told the reason, and the lift is announced in #league-moves when the ban was.",
+        html: '<label class="dk-a-lbl" for="dkLvWhy">Reason<span class="t-foot">Required. The member sees it</span></label><textarea class="input" id="dkLvWhy" rows="3"></textarea>',
+        read: function (el, err) { var w = val(el, "dkLvWhy").trim(); if (!w) { err("Say why the ban is being lifted: the member is told the reason."); return null; } return { why: w }; },
+        run: function (x) { return S2.write("lift_management_ban", { p_id: R0.mgmtBan.id, p_reason: x.why }, { sections: DSECTIONS }); },
+        done: function () { lvAfterDisc(pid, "Management ban lifted"); } });
       return;
     }
     if (t === "lift" && row) {
