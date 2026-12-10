@@ -748,7 +748,7 @@
           '<a class="arrow" href="#/rulebook?rule=S2.6"><span>Rule S2.6</span>' + S2.ic("chev") + "</a></div>" +
           '<dl class="bd-facts" id="bdFacts" data-k="' + esc(String(K.MIN)) + '">' + factsInner() + "</dl></section>" +
         S2.about(["The room is the league's own: the nights, the lots, the prices and the countdowns come from the league's market as it runs, and a bid counts only once the league has taken it.",
-          "Season 2 cap room is the " + esc(money(M.RULES.s2.cap)) + " cap less the active roster, since Season 2 has no club camps. The rules are " + rule("S2.5") + " and " + rule("S2.6") + "."]) +
+          "Cap room is the " + esc(money(M.RULES.s2.cap)) + " cap less the active roster, since there are no club camps from Season 2 on. The rules are " + rule("S2.5") + " and " + rule("S2.6") + "."]) +
         '<p class="sr" aria-live="polite" id="bdLive"></p></div>';
     },
     after: function (root) {

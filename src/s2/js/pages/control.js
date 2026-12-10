@@ -46,12 +46,14 @@
     /* what the league confirmed since the model was built (keyed by season id, each with the model's generated stamp, so
        the next league read replaces it), and the actions in flight */
     confirmed: {}, written: {}, busy: {}, cfg: {}, poGames: {}, flags: {}, ballots: null };
-  /* the season this tab sets up. shortcut: Season 2 by name (the stepper, the calendar and the rulings are Season 2's);
-     when Season 3 setup starts, read the season after the current one instead */
-  var SETUP_N = 2;
+  /* the season this tab sets up. v5.25 (Season 3 readiness): the model's setup season (M.setupSeason: the lowest-numbered
+     upcoming season, which is the next one from the moment the season flip inserts it, else the current one). It was
+     Season 2 by number (a constant, SETUP_N), so Season 3 could never have been set up here */
+  function setupN() { return M().setupSeason; }
+  function setupName() { return S2.seasonName(setupN()); }
   /* v5.11 (commissioner, 2026-12-05: the eight Season 2 clubs, "remove conferences for season 2"): season n's clubs, each
      with its division in n (t.divs[n], null when n has no divisions), from the league read's public.team_seasons. The
-     setup steps read SETUP_N's; the overview's seats and the club editor read the current season's (M.clubsNow) */
+     setup steps read setupN()'s; the overview's seats and the club editor read the current season's (M.clubsNow) */
   function clubsOf(n) { return M().allTeams.filter(function (t) { return t.seasons.indexOf(n) >= 0; }); }
 
   /* ---------- small helpers ---------- */
@@ -173,7 +175,8 @@
     return sh;
   }
   function sayErr(sh, msg) { var err = S2.$("[data-cc-err]", sh.el); if (err) { err.textContent = msg; err.hidden = false; } return false; }
-  function cal2(key) { var s2 = ctl().season(2); return s2 ? s2.calendar.filter(function (c) { return c.key === key; })[0] || null : null; }
+  /* a date of the season being set up (v5.25: it was Season 2's) */
+  function cal2(key) { var s2 = ctl().season(setupN()); return s2 ? s2.calendar.filter(function (c) { return c.key === key; })[0] || null : null; }
   /* ET calendar days as "YYYY-MM-DD" strings: add days, and the weekday (0 Sunday), at noon UTC so no zone can tip them */
   function dayAdd(ymd, n) { return new Date(Date.parse(ymd + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10); }
   function dow(ymd) { return new Date(ymd + "T12:00:00Z").getUTCDay(); }
@@ -188,7 +191,7 @@
     }
     return null;
   }
-  /* Rule S2.1: registration for the draft closes at 11:59 PM ET the day before the draft. The check reads the Season 2
+  /* Rule S2.1: registration for the draft closes at 11:59 PM ET the day before the draft. The check reads the setup season's
      row as it stands (an Edit settings in the demo moves it), so the warning goes when the dates agree. */
   function deadlineCheck() {
     var reg = cal2("registration_deadline"), dr = cal2("draft_at");
@@ -411,7 +414,7 @@
   }
   function attention() {
     var Mm = M(), dl = deadlineCheck(), mine = [];
-    if (dl && dl.off) mine.push({ icon: "warn", tone: "warn", label: "Check the Season 2 sign-up deadline", meta: "Sign-ups close " + when(dl.reg) + "; the rule gives " + dl.wantLabel + ", 11:59\u00a0PM ET", act: "step:5" });
+    if (dl && dl.off) mine.push({ icon: "warn", tone: "warn", label: "Check the " + setupName() + " sign-up deadline", meta: "Sign-ups close " + when(dl.reg) + "; the rule gives " + dl.wantLabel + ", 11:59\u00a0PM ET", act: "step:5" });
     /* qa (visual 18, function 14): one row per club, and only the seats that can be filled now, in the order they are
        filled (Rule 2.6): an Owner comes from an approved owner application, the Owner nominates the GM, and the AGM is
        named after the draft from the club's own roster (RULING 2026-11-23), so before the draft an empty AGM seat is no
@@ -424,7 +427,7 @@
       if (open.length) mine.push({ icon: "people", label: t.full + ": no " + open.join(", no "), act: "club:" + t.code,
         meta: "The Owner nominates " + (open.length > 1 ? "them" : "one") + " in Team HQ's Front office" + (open.indexOf("AGM") >= 0 ? ", the AGM from the club's own roster" : "") + "; you may also seat one in the club editor (Rule 2.6)." });
     });
-    steps().filter(function (s) { return s.state === "blocked"; }).forEach(function (s) { mine.push({ icon: "lock", label: s.label + " is blocked", meta: "Season 2 setup, step " + s.step + ". " + detailOf(s), act: "step:" + s.step }); });
+    steps().filter(function (s) { return s.state === "blocked"; }).forEach(function (s) { mine.push({ icon: "lock", label: s.label + " is blocked", meta: setupName() + " setup, step " + s.step + ". " + detailOf(s), act: "step:" + s.step }); });
     /* Rule 2.3: a trade request is club business, so it is never Staff Desk work and never counts here (the desk's queue
        holds none) */
     var desk = deskNow().map(function (a) {
@@ -453,7 +456,7 @@
     return a.act ? '<button class="row cc-arow" data-cc-act="' + a.act + '">' + inner + "</button>" : '<a class="row cc-arow" href="' + esc(a.href) + '">' + inner + "</a>";
   }
   function overview(first) {
-    var Mm = M(), C = ctl(), s1 = C.season(1), s2 = C.season(2);
+    var Mm = M(), C = ctl();
     var regular = Mm.games.filter(function (g) { return g.stage === "regular"; }), finals = regular.filter(function (g) { return g.isFinal; }).length;
     var nextNight = Mm.nights({ when: "upcoming" }).slice(-1)[0];   /* nights come newest first: the last upcoming one is the soonest */
     var cur = nextNight ? nextNight.week : null, weeks = [];
@@ -461,7 +464,8 @@
     /* qa (function 13): the band is headed by the season on screen, so its playoff line is that season's (it read Season 1's
        and said a past date under "Season 2, regular season") */
     var sv = C.season(Mm.view ? Mm.view.season : 1), po = sv && sv.calendar.filter(function (c) { return c.key === "playoffs_start_at"; })[0], fmtP = sv && sv.playoff;
-    var cal = [].concat(s1 ? s1.calendar.map(function (c) { return [1, c]; }) : [], s2 ? s2.calendar.map(function (c) { return [2, c]; }) : [])
+    /* v5.25: the dates still ahead in every season's row (it read Season 1's and Season 2's by number) */
+    var cal = [].concat.apply([], C.seasons.map(function (s) { return s.calendar.map(function (c) { return [s.number, c]; }); }))
       .filter(function (x) { return daysUntil(x[1].at) >= 0; }).sort(function (a, b) { return Date.parse(a[1].at) - Date.parse(b[1].at); }).slice(0, 5);   /* the next five; the rest live in Season setup */
     var dlOff = (deadlineCheck() || {}).off, vs = Mm.view ? Mm.view.season : 1;
     var seasonLine = (cur && nextNight ? "Week " + cur + " of " + weeks.length + " starts " + esc(nextNight.label) + ". " : "") +
@@ -472,20 +476,20 @@
         /* gaps (2026-11-25): the league office reverses or resends a trade from ONE ledger, the Staff Desk's Transactions pane
            (the classic Transactions desk's Trade history), through js/flows.js S2.reverseTrade and S2.resendTrade */
         arrowLink("#/desk?tab=transactions", "Trades: reverse or resend") + "</div>", first) +
-      band("w", secHead("Season " + esc(vs) + ", regular season", finals + " of " + regular.length + " games decided", seasonLine, arrowLink("#/control?tab=setup", "Every Season 2 date", "setup")) +
+      band("w", secHead("Season " + esc(vs) + ", regular season", finals + " of " + regular.length + " games decided", seasonLine, arrowLink("#/control?tab=setup", "Every " + esc(setupName()) + " date", "setup")) +
         /* qa (visual): before the schedule is written the column said nothing under its heading */
         '<div class="cc-cols cc-clock"><div><h4 class="cc-col-h">Week by week</h4>' + (weeks.length ? "" : empty("No games are scheduled yet. Season setup writes the schedule (step 8).")) + '<ol class="cc-weeks">' + weeks.map(function (w) {
             var all = w.done === w.n;
             return '<li class="cc-wk' + (w.w === cur ? " cur" : "") + '"><span class="cc-wk-n">Week ' + w.w + '</span><span class="cc-wk-t" aria-hidden="true"><i class="cc-grow" style="width:' + pctOf(w.done, w.n) + '%"></i></span>' +
               '<span class="cc-wk-v num">' + (all ? "All " + w.n : w.done ? w.done + " of " + w.n : w.w === cur && nextNight ? "Starts " + esc(nextNight.short.replace(/^\w+, /, "")) : w.n + " to play") + "</span></li>"; }).join("") + "</ol></div>" +
           '<div><h4 class="cc-col-h">Coming up</h4><ol class="cc-when">' + cal.map(function (x) {
-            var c = x[1], md = Mm.etMonthDay(c.at).split(" "), check = x[0] === 2 && c.key === "registration_deadline" && dlOff;
+            var c = x[1], md = Mm.etMonthDay(c.at).split(" "), check = x[0] === setupN() && c.key === "registration_deadline" && dlOff;
             return '<li><span class="cc-date" aria-hidden="true"><span>' + esc(md[0]) + '</span><b class="d-num">' + esc(md[1]) + '</b></span><span class="grow"><span class="cc-when-t">' + esc(c.label) +
               (check ? ' <span class="chip warn">Check</span>' : "") + '</span><span class="t-foot">Season ' + x[0] + ", " + esc(c.date.replace(/, \d{4}$/, "")) + ", " + esc(c.time) + " ET" + (c.source !== "seasons" ? ", your ruling" : "") + "</span></span>" +
               '<span class="cc-in num">' + inDays(daysUntil(c.at)) + "</span></li>"; }).join("") + "</ol></div></div>", first) +
       band("a", '<div class="cc-cols"><div>' + newsHtml() + "</div><div>" + flagsHtml() + "</div></div>", first) + band("w", awardsHtml(), first) +
-      band("a", about([["Needs your attention", "What only you decide is worked out from the Season 2 setup and the club seats; the Staff Desk rows are the desk's own queue (its cases, the applications waiting on your ballot, suspension requests and the games waiting on it), and a group of one is a single mark. Trade requests are left out: they go to the club's front office, not the staff (Rule 2.3)."],
-          ["The league today", "Discord members from s2_control() and job health from ops_job_health(), both commissioners only, read when this page opens; Season 2 sign-ups from the league's own sign-up list. A read that is refused is said, never filled in."],
+      band("a", about([["Needs your attention", "What only you decide is worked out from the season setup and the club seats; the Staff Desk rows are the desk's own queue (its cases, the applications waiting on your ballot, suspension requests and the games waiting on it), and a group of one is a single mark. Trade requests are left out: they go to the club's front office, not the staff (Rule 2.3)."],
+          ["The league today", "Discord members from s2_control() and job health from ops_job_health(), both commissioners only, read when this page opens; the sign-ups of the season taking them from the league's own sign-up list. A read that is refused is said, never filled in."],
           ["Games and dates", finals + " games decided, forfeits included, and " + (regular.length - finals) + " still to play, from the schedule. Dates come from each season's row in seasons, in Eastern time; the owner decision window is your ruling."]]), first);
   }
   /* the league today is one sentence, not a row of tiles (review 2026-10-19: four unrelated big numbers read as a
@@ -500,8 +504,8 @@
     /* the members are s2_control()'s own count, read here and nowhere else (review 2026-11-25: through the model's kpis a
        refused ops_job_health left the model's 0 standing as the league's count); the sign-ups are the league read's */
     return '<p class="cc-today" id="ccToday">' + "<b>" + fmt(st.live.ctl.members.present) + "&nbsp;members</b> on the Discord, " +
-      /* health crawl 1: with another season on screen the league read holds that season's sign-ups, not Season 2's (null) */
-      (k.s2_signups.value == null ? "" : "<b>" + fmt(k.s2_signups.value) + "&nbsp;signed up</b> for Season 2, ") + "and " +   /* a number never wraps away from its noun */
+      /* health crawl 1: with another season on screen the league read holds that season's sign-ups, not the season taking them (null) */
+      (k.s2_signups.value == null ? "" : "<b>" + fmt(k.s2_signups.value) + "&nbsp;signed up</b> for " + esc(S2.seasonName(M().regSeason)) + ", ") + "and " +   /* a number never wraps away from its noun */
       (liveErr("jobs") ? "<b>the job health could not be read</b>: the league refused ops_job_health() (" + esc(liveErr("jobs")) + ")." : H.missing.length ? "<b>job health could not be read</b>." : H.healthy ? "<b>all&nbsp;" + H.all + "&nbsp;scheduled jobs are healthy</b>." : "<b>" + H.ok + "&nbsp;of&nbsp;" + H.all + "&nbsp;scheduled jobs are healthy</b>.") + "</p>";
   }
   /* ===================================================================================================== TONIGHT */
@@ -617,7 +621,7 @@
 
   /* ================================================================================================ SEASON SETUP */
   var STATE = { done: ["Done", ""], next: ["Next", "accent"], open: ["Open now", "accent"], todo: ["To do", ""], blocked: ["Blocked", "warn"] };
-  /* step details read the Season 2 row as it stands, with one date format (when()), instead of the model's hand-written
+  /* step details read the setup season's row as it stands (v5.25; it was Season 2's), with one date format (when()), instead of the model's hand-written
      lines, which mixed "Sat Jan 9, 9 PM ET" with "Thu, Jan 7, 2027, 11:59 PM ET" and carried engineering words ("row
      set", "Build owed") into copy (review 2026-10-20). A step with no builder, or a row missing its date, keeps the
      model's line. */
@@ -626,7 +630,7 @@
     owners: function () { var a = when(cal2("owner_app_deadline")), b = when(cal2("owners_decided_by")); return a && b && "Applications close " + a + "; owners decided by " + b; },
     clubs: function () { return "After owners are decided; a new franchise waits for your go-ahead"; },
     signups: function () { var a = when(cal2("registration_deadline")), n = ctl().seasonReturn.signedUp; return a && (n == null ? "Sign-ups close " : n + " signed up so far; sign-ups close ") + a; },
-    draft: function () { var a = when(cal2("draft_at")); return a && a + ", " + M().RULES.s2.draftRounds + " rounds"; },
+    draft: function () { var a = when(cal2("draft_at")), r = M().rulesFor(setupN()).draftRounds; return a && a + (r ? ", " + r + " rounds" : ", rounds still to be set"); },
     /* the pool, waivers and bid nights are live since v4.59 (#/camp, #/bidding, Team HQ's bid board) */
     /* gaps (2026-11-25): the pool forms at the draft and is requested one game at a time (Rule S2.5), as model.js says it */
     pool: function () { var b = bidNightsHeld()[0]; return "The training camp pool forms at the draft, requested one game at a time; waivers after the draft; Saturday bidding" + (b ? " from " + b.short + ", 9 PM ET" : ""); },
@@ -637,21 +641,21 @@
     schedule: function () { var a = when(cal2("starts_at")); return a && "Generate once the clubs are seated; puck drop " + a; }
   };
   function steps() {
-    var s2 = ctl().season(2);
+    var s2 = ctl().season(setupN());
     return ctl().setup.map(function (s0) {
       var s = copy(s0), d = s2 && DETAIL[s.key] && DETAIL[s.key](s2);
       if (d) s.detail = d;
       /* the standing order, from the row: holidays are set once skip_holidays is not NULL ([] is "skip nothing"), and the
          schedule step blocks until then */
       if (s.key === "holidays") {
-        var hr = seasonRow(SETUP_N), hs = holidaysSet(SETUP_N);
+        var hr = seasonRow(setupN()), hs = holidaysSet(setupN());
         s.state = hs ? "done" : "next";
         s.detail = !hr ? "No season row" : !hs ? "Not set yet; the schedule waits on them" : hr.skip_holidays.length ? hr.skip_holidays.length + (hr.skip_holidays.length === 1 ? " holiday" : " holidays") + " skipped; the step lists them" : "Set: no holiday is skipped";
       }
       if (s.key === "schedule") {
-        var sg = regularOf(SETUP_N), first = sg.slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); })[0];
-        s.state = sg.length ? "done" : holidaysSet(SETUP_N) ? "todo" : "blocked";
-        s.detail = sg.length ? sg.length + " games, from " + M().etFull(first.at).replace(/, \d{4}$/, "") : holidaysSet(SETUP_N) ? s.detail : "Blocked until the holidays are set";
+        var sg = regularOf(setupN()), first = sg.slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); })[0];
+        s.state = sg.length ? "done" : holidaysSet(setupN()) ? "todo" : "blocked";
+        s.detail = sg.length ? sg.length + " games, from " + M().etFull(first.at).replace(/, \d{4}$/, "") : holidaysSet(setupN()) ? s.detail : "Blocked until the holidays are set";
       }
       if (s.key === "playoffs" && poRounds() >= poFormat().rounds) s.state = "done";   /* v5.11: the season's own round count (Season 2 has two) */
       if (s.key === "pool" && s.state === "blocked") s.state = "todo";   /* the market's backend is live (v4.59); the model's step predates it */
@@ -674,24 +678,24 @@
       }).join("") + "</ol></div>";
   }
   function setup(first) {
-    var Mm = M(), s2 = ctl().season(2);
-    if (!s2) return '<h2 class="sr" id="ccPaneTitle">Season setup</h2>' + band("a", secHead("Season 2", "No Season 2 row yet", "Start with New season in step 1."), first);
+    var Mm = M(), s2 = ctl().season(setupN()), nm = setupName();
+    if (!s2) return '<h2 class="sr" id="ccPaneTitle">Season setup</h2>' + band("a", secHead(esc(nm), "No " + esc(nm) + " row yet", "Start with New season in step 1."), first);
     var cal = {}; s2.calendar.forEach(function (c) { cal[c.key] = c; });
     var long = function (c) { return c ? esc(Mm.etLong(c.at)) : ""; };
     var key = [["owner_app_deadline", "Owner applications close"], ["owners_decided_by", "Owners decided by"], ["draft_at", "Draft"], ["starts_at", "Puck drop"]].filter(function (x) { return cal[x[0]]; });
     var line = (cal.owner_app_deadline ? "Owner applications close " + long(cal.owner_app_deadline) + (cal.owners_decided_by ? " and you decide by " + long(cal.owners_decided_by) : "") + ". " : "") +
       (cal.draft_at ? "The draft is " + long(cal.draft_at) + (cal.starts_at ? ", and the puck drops " + long(cal.starts_at) : "") + ". " : "") + (ctl().seasonReturn.signedUp == null ? "" : ctl().seasonReturn.signedUp + " people have signed up so far.");
     return '<h2 class="sr" id="ccPaneTitle">Season setup</h2>' +
-      band("a", secHead("Season 2, " + esc(s2.format === "basic" ? "basic format" : s2.format), setupHead(), line, null, "ccSetupHead") +
+      band("a", secHead(esc(nm) + ", " + esc(s2.format === "basic" ? "basic format" : s2.format), setupHead(), line, null, "ccSetupHead") +
         '<ol class="cc-dates">' + key.map(function (x) {
           var c = cal[x[0]], md = Mm.etMonthDay(c.at);
           return '<li><span class="cc-dates-l">' + esc(x[1]) + '</span><b class="d-num">' + esc(md) + '</b><span class="t-foot">' + esc(c.time) + " ET" + (c.source !== "seasons" ? ", your ruling" : "") + ", " + inDays(daysUntil(c.at)).toLowerCase() + "</span></li>";
         }).join("") + "</ol>", first) +
-      band("w", stepperHtml(), first) + band("a", (svOn() ? svHtml() : "") + schedHtml() + about([["Dates", "From the Season 2 row in seasons, in Eastern time. Edit settings in step 1 changes them. The owner decision window is your ruling."],
+      band("w", stepperHtml(), first) + band("a", (svOn() ? svHtml() : "") + schedHtml() + about([["Dates", "From the " + esc(nm) + " row in seasons, in Eastern time. Edit settings in step 1 changes them. The owner decision window is your ruling."],
         ["Step states", "Worked out from the season and your recorded rulings. Basic format only: no full-format step appears. Step 8 shows the standing order at work: no schedule before the holidays are set."],
         ["The schedule", "Built by the league's own schedule generator, the current site's, copied unchanged: one round per time slot, every club once in it, the circle rotation so no pair meets twice in a night, from the puck-drop week, and a week holding a skipped holiday stepped over. The regular season then ends that week's last night and the playoffs open the next game week. What it builds is shown before anything is written, and the games on show here are the league's own."]].concat(svOn() ? [
         [S2.SURVEY_NAME, "Every finished survey, from season_survey_results(), commissioners only. Anonymous: a response holds its answers and whether it came from the daily pop-up or the sign-up, never who gave it. Counted from the survey's own questions and X-Factor list, so only a choice it offered is counted; percentages are of the members who answered that question. The survey closes when Season 2 sign-ups close."]] : [])),
-        first, svOn() || regularOf(SETUP_N).length ? "" : "cc-tail");
+        first, svOn() || regularOf(setupN()).length ? "" : "cc-tail");
   }
 
   /* ---------- the Season 2 survey: what members said (anonymous) ----------
@@ -965,11 +969,11 @@
   }
   /* the season's schedule under the stepper, from the league's own games (never from what was typed) */
   function schedHtml() {
-    var games = regularOf(SETUP_N); if (!games.length) return "";
-    var S = schedOf(games), w = S.weeks.filter(function (x) { return x.week === st.schedWeek; })[0] || S.weeks[0], last = S.weeks[S.weeks.length - 1], row = seasonRow(SETUP_N);
+    var games = regularOf(setupN()); if (!games.length) return "";
+    var S = schedOf(games), w = S.weeks.filter(function (x) { return x.week === st.schedWeek; })[0] || S.weeks[0], last = S.weeks[S.weeks.length - 1], row = seasonRow(setupN());
     var per = {}; games.forEach(function (g) { per[g.home] = (per[g.home] || 0) + 1; per[g.away] = (per[g.away] || 0) + 1; });
     var counts = Object.keys(per).map(function (k) { return per[k]; }), even = counts.every(function (c) { return c === counts[0]; });
-    return '<div class="cc-sched" id="ccSched">' + secHead(esc(row.name || "Season " + SETUP_N) + " schedule", S.games + " games over " + S.weeks.length + " weeks",
+    return '<div class="cc-sched" id="ccSched">' + secHead(esc(row.name || "Season " + setupN()) + " schedule", S.games + " games over " + S.weeks.length + " weeks",
         (even ? counts[0] + " games a club. " : "Games a club: " + esc(Object.keys(per).sort().map(function (k) { return k + " " + per[k]; }).join(", ")) + ". ") +
         "The regular season ends " + esc(M().etFull(last.nights[last.nights.length - 1].at).replace(/, \d{4}$/, "")) + (row.playoffs_start_at ? " and the playoffs begin " + esc(M().etFull(row.playoffs_start_at).replace(/, \d{4}$/, "")) : "") + ".",
         '<button class="btn secondary sm" data-cc-sclear>Clear the schedule</button>') +
@@ -977,7 +981,7 @@
   }
   function bindSched(root) {
     var host = S2.$("#ccSched", root); if (!host) return;
-    bindWeeks(host, schedOf(regularOf(SETUP_N)));
+    bindWeeks(host, schedOf(regularOf(setupN())));
     var c = S2.$("[data-cc-sclear]", host); if (c) c.addEventListener("click", function () { clearSchedule(root); });
   }
   /* the refusal sheet: the generator's or the league's own words, kept on screen until read */
@@ -988,7 +992,7 @@
   }
   /* Generate: read, refuse or preview, then write exactly the previewed rows */
   function generateSchedule(root) {
-    var n = SETUP_N, back = function () { return S2.$('[data-cc-step="8"]', root); };
+    var n = setupN(), back = function () { return S2.$('[data-cc-step="8"]', root); };
     if (st.busy.gen) return;
     st.busy.gen = true;
     genInputs(n).then(function (inp) {
@@ -1039,7 +1043,7 @@
       partial: function () { delete st.confirmed[inp.season.id]; S2.reread(["games", "seasons"]).then(function () { repaintPane(root); }); } });
   }
   function clearSchedule(root) {
-    var n = SETUP_N, row = seasonRow(n), games = regularOf(n), played = games.filter(function (g) { return g.isFinal; }).length;
+    var n = setupN(), row = seasonRow(n), games = regularOf(n), played = games.filter(function (g) { return g.isFinal; }).length;
     if (!row || !games.length) return;
     writeSheet({ title: "Clear the regular-season schedule?", label: "Clear schedule", danger: true, refocus: function () { return S2.$('[data-cc-step="8"]', root); },
       why: [games.length + " games go, including their codes and server picks" + (played ? ", and " + played + " finals with their box scores" : "") + ". This can't be undone."],
@@ -1066,7 +1070,7 @@
     var span = " between puck drop on " + start.date.replace(/, \d{4}$/, "") + " and the playoffs on " + end.date.replace(/, \d{4}$/, "");
     /* the generator steps over the whole game week a skipped holiday falls in, never just the day (review 2026-11-24) */
     return '<p class="t-sub">' + esc(hits.length ? hits.join("; ") + (hits.length === 1 ? " falls" : " fall") + span + ", so the schedule skips " + (hits.length === 1 ? "that whole week" : "each of those weeks") + "."
-      : (undated.length ? "Of the holidays this page can date, none falls" : "None of these falls") + span + ", so Season 2 loses no game week to them.") +
+      : (undated.length ? "Of the holidays this page can date, none falls" : "None of these falls") + span + ", so " + esc(setupName()) + " loses no game week to them.") +
       (undated.length ? " " + esc(undated.join(", ")) + " could not be dated here." : "") + "</p>";
   }
   /* the league's shape in words, from the league read: "Eight clubs in two divisions of four" (QA round 2, 2026-11-25: it was
@@ -1074,9 +1078,9 @@
      every club sits in one (QA round 2 review: nine clubs, one just approved and not yet placed, are not "two divisions of
      four") */
   function clubsSay(n) { var w = S2.words(n); return w.charAt(0).toUpperCase() + w.slice(1) + (n === 1 ? " club" : " clubs"); }
-  /* v5.11: the season set up here (SETUP_N), its clubs and its divisions; a season with no divisions is "one table" */
+  /* v5.11: the season set up here (setupN()), its clubs and its divisions; a season with no divisions is "one table" */
   function leagueShape(Mm) {
-    var list = clubsOf(SETUP_N), divs = Mm.divisionsIn(SETUP_N), n = list.length, per = divs.map(function (d) { return list.filter(function (t) { return t.divs[SETUP_N] === d; }).length; });
+    var list = clubsOf(setupN()), divs = Mm.divisionsIn(setupN()), n = list.length, per = divs.map(function (d) { return list.filter(function (t) { return t.divs[setupN()] === d; }).length; });
     if (!divs.length) return clubsSay(n) + " in one table, with no divisions";
     var even = per.length && per.every(function (k) { return k === per[0]; }) && per[0] > 0 && per[0] * per.length === n;
     return clubsSay(n) + " in " + S2.words(divs.length) + (divs.length === 1 ? " division" : " divisions") + (even ? " of " + S2.words(per[0]) : "");
@@ -1095,17 +1099,17 @@
     return '<span class="chip ' + lab[1] + '">' + lab[0] + "</span>" + (s.key === "pool" && s.state === "blocked" ? "" : '<span class="t-foot">' + esc(detailOf(s)) + "</span>");
   }
   function stepSheet(n) {
-    var Mm = M(), C = ctl(), s2 = C.season(2), s1 = C.season(1), R = Mm.RULES.s2, s = steps().filter(function (x) { return x.step === n; })[0], dl = deadlineCheck();
+    var Mm = M(), C = ctl(), s2 = C.season(setupN()), s1 = C.season(setupN() - 1), R = Mm.rulesFor(setupN()), s = steps().filter(function (x) { return x.step === n; })[0], dl = deadlineCheck();
     var cal = {}; s2.calendar.forEach(function (c) { cal[c.key] = c; });
     var h = '<div class="cc-sh-state">' + stateLine(s) + "</div>";
-    if (s.key === "settings") { var sr0 = seasonRow(SETUP_N);
+    if (s.key === "settings") { var sr0 = seasonRow(setupN());
       h += kv([["Weeks", sr0.weeks], ["Nights a week", sr0.nights_per_week], ["Puck drops (ET)", String(sr0.night_slots || "").split(",").map(function (t) { var x = etAt("2026-12-16", t); return x ? M().etTime(x) : t; }).join(", ")],
         ["Roster limit", sr0.roster_max], ["Draft rounds", sr0.draft_rounds], ["Salary cap", M().money(sr0.salary_cap)], ["AGM salary", M().money(sr0.agm_salary)],
         ["Trade deadline", sr0.trade_deadline_week ? "Week " + sr0.trade_deadline_week : "None"], ["Holidays skipped", sr0.skip_holidays == null ? "Not set" : String(sr0.skip_holidays.length)], ["Sign-ups", sr0.registration_open ? "Open" : "Closed"],
         ["Minimums from the draft", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"], ["Format", "Basic"]].map(function (x) { return [x[0], x[1] == null ? "None" : String(x[1])]; })) +
       '<h4 class="t-cap cc-sub-h">Calendar</h4>' + kv(SEASON_DATES.filter(function (d) { return sr0[d[0]]; }).map(function (d) { return [d[1], M().etFull(sr0[d[0]]).replace(/, \d{4}$/, "") + ", " + M().etTime(sr0[d[0]]) + " ET"]; })) +
       '<div class="cc-sh-acts"><button class="btn" data-cc-season="edit">Edit settings</button><button class="btn secondary" data-cc-season="new">New season</button></div>'; }
-    else if (s.key === "holidays") h += holListHtml(SETUP_N) + holidayClaim(holKeys(seasonRow(SETUP_N)), cal.starts_at, cal.playoffs_start_at);
+    else if (s.key === "holidays") h += holListHtml(setupN()) + holidayClaim(holKeys(seasonRow(setupN())), cal.starts_at, cal.playoffs_start_at);
     else if (s.key === "owners") {
       /* the owner applications waiting, as the Staff Desk reads them (its own read of owner_applications): shapes, never names */
       var L0 = deskLV(), pendO = L0 ? (L0.apps || []).filter(function (a) { return a.type === "owner" && a.stage === "ballot"; }).length : null;
@@ -1116,7 +1120,7 @@
         '<div class="cc-sh-acts"><a class="btn" href="#/desk?tab=applications">Open applications</a></div>';
     }
     else if (s.key === "clubs") {
-      h += crestCols(SETUP_N) +
+      h += crestCols(setupN()) +
         '<p class="t-sub">' + leagueShape(Mm) + ', one league, no tiers. A franchise added from the owner applications appears here once you approve it.</p><div class="cc-sh-acts"><button class="btn" data-cc-go-close="clubs">Open the club editor</button></div>';
     }
     else if (s.key === "signups") {
@@ -1147,7 +1151,7 @@
         '<div class="cc-sh-acts"><a class="btn" href="#/bidding">Open the bid room</a><a class="btn secondary" href="#/camp">The training camp pool</a></div>' +
         '<p class="t-foot">Source: ' + esc(R.source) + "; the November 2 rulings on waivers and bidding (Rules S2.5 and S2.6).</p>"; }
     else if (s.key === "schedule") {
-      var row = seasonRow(SETUP_N), shp = S2.CG.seasonShape(row), sg = regularOf(SETUP_N);
+      var row = seasonRow(setupN()), shp = S2.CG.seasonShape(row), sg = regularOf(setupN());
       h += kv([["Weeks", shp.weeks], ["Nights a week", shp.nights + " (" + S2.CG.NIGHT_NAMES(shp.nights) + ")"], ["Slots a night", s2.summary.filter(function (x) { return x.label === "Game slots (ET)"; })[0].value],
         ["Games a club", shp.perClub], ["Puck drop", when(cal.starts_at)], ["Regular season ends", when(cal.ends_at) || "Set when the schedule is generated"]]) +
         '<p class="t-sub">Generate shows every game it would write, a week at a time, and writes nothing until you confirm. It never opens on a game night, and clearing a schedule is behind its own guard.</p>' +
@@ -1161,7 +1165,7 @@
     }
     else if (s.key === "rollover") { var flip = C.jobs.cron.filter(function (c) { return c.job === "season-status-flip"; })[0];
       h += '<div class="list cc-flat"><div class="row">' + dot(cronOk(flip) ? "ok" : "warn") + '<span class="grow"><span class="title">season-status-flip</span><span class="sub">' + (flip ? "Every 10 minutes, last ran " + esc(flip.ago) + ", " + (flip.fails_7d ? flip.fails_7d + " failures" : "no failures") + " in 7 days" : "Not found") + "</span></span></div></div>" +
-        '<p class="t-sub">Season ' + SETUP_N + " becomes the current season by itself minutes after the Season " + (SETUP_N - 1) + " final. Run rollover stays here for parity, behind a confirmation; it is safe to run again and only fills gaps.</p>" +
+        '<p class="t-sub">Season ' + setupN() + " becomes the current season by itself minutes after the Season " + (setupN() - 1) + " final. Run rollover stays here for parity, behind a confirmation; it is safe to run again and only fills gaps.</p>" +
         '<div class="cc-sh-acts"><button class="btn secondary" data-cc-roll>Run rollover</button></div>';
     }
     return h;
@@ -1189,20 +1193,20 @@
     var host = S2.$("[data-cc-hols]", sh.el); if (!host) return;
     host.addEventListener("click", function (e) {
       var b = e.target.closest("[data-cc-hol],[data-cc-holset]"); if (!b || b.disabled) return;
-      var keys = holKeys(seasonRow(SETUP_N)), k = b.dataset.ccHol;
+      var keys = holKeys(seasonRow(setupN())), k = b.dataset.ccHol;
       if (k) { var i = keys.indexOf(k); if (i >= 0) keys.splice(i, 1); else keys.push(k); }
       saveHols(sh, root, keys, b);
     });
   }
   function saveHols(sh, root, keys, btn) {
-    var row = seasonRow(SETUP_N), err = S2.$("[data-cc-holerr]", sh.el), key = btn.dataset.ccHol || null;
+    var row = seasonRow(setupN()), err = S2.$("[data-cc-holerr]", sh.el), key = btn.dataset.ccHol || null;
     var all = S2.$$("[data-cc-hol],[data-cc-holset]", sh.el);
     all.forEach(function (b) { b.disabled = true; }); btn.setAttribute("aria-busy", "true"); err.hidden = true;
     S2.write("seasons.update", { set: { skip_holidays: keys }, match: { id: row.id }, select: "id,skip_holidays" }, { sections: ["seasons"] }).then(function (r) {
       confirmRow((r.data || [])[0]);
       var host = S2.$("[data-cc-hols]", sh.el);
       if (host && host.isConnected) {
-        host.outerHTML = holListHtml(SETUP_N); bindHols(sh, root);
+        host.outerHTML = holListHtml(setupN()); bindHols(sh, root);
         var stl = S2.$(".cc-sh-state", sh.el); if (stl) stl.innerHTML = stateLine(steps().filter(function (x) { return x.key === "holidays"; })[0]);
         var f = key ? S2.$('[data-cc-hol="' + key + '"]', sh.el) : S2.$("[data-cc-hol]", sh.el); if (f) f.focus();
       }
@@ -1243,28 +1247,28 @@
      CG.clearPlayoffRound): the pause switch (site_config playoff_auto_<n> {"paused": true}), Draw now (draw_playoff_round
      with p_dry for the confirm, then the same draw the autopilot runs) and Clear (clear_playoff_round, one call under the
      draw's lock). The rounds on show are the league's own playoff games; nothing here projects a bracket. */
-  /* v5.11: the rounds and their names are the season's own (ctl().season(SETUP_N).playoff: the model's rounds and
+  /* v5.11: the rounds and their names are the season's own (ctl().season(setupN()).playoff: the model's rounds and
      round_names from seasons.playoff_field, the row the step's Qualify and Rounds read). Season 1 keeps three rounds with
      the division names; Season 2 has two, the semi-finals then the final. They were typed in here as three division
      rounds (PO_NAMES), so Season 2 would read "Round 2 of 3 drawn" and offer a round 3 that _draw_playoff_round refuses
      (review 2026-12-05). The model always builds both, so a season without them is an error, never a guess */
   function poFormat() {
-    var s = ctl().season(SETUP_N), p = s && s.playoff;
-    if (!p || !(p.rounds > 0) || !p.round_names || p.round_names.length !== p.rounds) throw new Error("control: Season " + SETUP_N + " carries no playoff rounds and round names, so the playoff card is not drawn");
+    var s = ctl().season(setupN()), p = s && s.playoff;
+    if (!p || !(p.rounds > 0) || !p.round_names || p.round_names.length !== p.rounds) throw new Error("control: Season " + setupN() + " carries no playoff rounds and round names, so the playoff card is not drawn");
     return p;
   }
   /* a round's name for the card and the draw sheet: "division semi-finals", "semi-finals", "final" */
   function poName(r) { var p = poFormat(), x = p.round_names[r - 1] || "round " + r; return r === p.rounds || /^round /.test(x) ? x : x + "s"; }
-  function poKey() { return "playoff_auto_" + SETUP_N; }
+  function poKey() { return "playoff_auto_" + setupN(); }
   function poPaused() {
     var c = st.cfg[poKey()], site = (M().config && M().config.site) || {};
     var v = c && c.gen === M().generated ? c.value : site[poKey()];
     return !!(v && v.paused === true);
   }
   function poGames() {
-    var row = seasonRow(SETUP_N), w = row && st.poGames[row.id];
+    var row = seasonRow(setupN()), w = row && st.poGames[row.id];
     if (w && w.gen === M().generated) return w.games;
-    return M().view && M().view.season === SETUP_N ? M().games.filter(function (g) { return g.stage === "playoff"; }) : [];
+    return M().view && M().view.season === setupN() ? M().games.filter(function (g) { return g.stage === "playoff"; }) : [];
   }
   function poRounds() { var r = 0; poGames().forEach(function (g) { if (+g.week > r) r = +g.week; }); return r; }
   /* the series of round r: each pair of clubs once, the club at home in its first game first */
@@ -1283,7 +1287,7 @@
   }
   function poWhy() {
     var r = poRounds(), ends = cal2("ends_at");
-    if (r >= poFormat().rounds) return "Every round of Season " + SETUP_N + " is drawn.";
+    if (r >= poFormat().rounds) return "Every round of Season " + setupN() + " is drawn.";
     return (r === 0 ? "Round 1 is drawn from the final table as soon as the regular season ends" + (ends ? ", " + when(ends) : "") + "."
       : "Round " + (r + 1) + " is drawn as soon as every series of round " + r + " is decided.") +
       (poPaused() ? " The automatic draw is paused, so it waits for you." : " The league checks every five minutes.");
@@ -1301,7 +1305,7 @@
     for (var r = 1; r <= n; r++) rows += poRoundHtml(r);
     return '<div class="cc-po" id="ccPoAuto">' +
       '<div class="list cc-flat"><label class="row cc-hol" for="ccPoSw"><span class="grow"><span class="title">Automatic draw</span><span class="sub">' +
-        (paused ? "Paused for Season " + SETUP_N + ". No round is drawn on its own until you resume it; Draw now still works." : "On for Season " + SETUP_N + ". Each round is drawn within five minutes of being ready.") + "</span></span>" +
+        (paused ? "Paused for Season " + setupN() + ". No round is drawn on its own until you resume it; Draw now still works." : "On for Season " + setupN() + ". Each round is drawn within five minutes of being ready.") + "</span></span>" +
         '<button class="switch" role="switch" id="ccPoSw" aria-checked="' + !paused + '" aria-label="Automatic draw"></button></label></div>' +
       '<p class="t-sub" id="ccPoWhy">' + esc(poWhy()) + "</p>" +
       (rows ? '<ol class="cc-po-rounds">' + rows + "</ol>" : "") +
@@ -1328,7 +1332,7 @@
         var card = S2.$("#ccPoAuto", sh.el);
         if (card && card.isConnected) { card.outerHTML = poCard(); poBind(root, sh, n); S2.$(".cc-sh-state", sh.el).innerHTML = stateLine(steps().filter(function (x) { return x.step === n; })[0]); S2.$("#ccPoSw", sh.el).focus(); }
         repaintSteps(root);
-        S2.toast(pause ? "Automatic draws paused for Season " + SETUP_N : "Automatic draws resumed for Season " + SETUP_N, "ok");
+        S2.toast(pause ? "Automatic draws paused for Season " + setupN() : "Automatic draws resumed for Season " + setupN(), "ok");
       }, function (e) {
         sw.disabled = false; sw.removeAttribute("aria-busy");
         err.textContent = "Not saved: " + e.message; err.hidden = false;
@@ -1352,7 +1356,7 @@
     }, stale).then(function () { repaintSteps(root); setTimeout(function () { openStep(root, n); }, 0); });
   }
   function poDraw(root, n) {
-    var row = seasonRow(SETUP_N), r = poRounds() + 1, back = function () { return S2.$('[data-cc-step="' + n + '"]', root); }, name = poName(r);
+    var row = seasonRow(setupN()), r = poRounds() + 1, back = function () { return S2.$('[data-cc-step="' + n + '"]', root); }, name = poName(r);
     if (st.busy.po) return; st.busy.po = true;
     S2.write("draw_playoff_round", { p_season: row.id, p_round: r, p_dry: true }, {}).then(function (res) {
       var v = res.data || {};
@@ -1367,7 +1371,7 @@
     }, function (e) { refusal("Round " + r + " is not drawn", "The preview was refused: " + e.message, back); }).then(function () { st.busy.po = false; });
   }
   function poClear(root, n) {
-    var row = seasonRow(SETUP_N), r = poRounds(), mine = poGames().filter(function (g) { return +g.week === r; }), played = mine.filter(function (g) { return g.isFinal || g.status === "final"; }).length;
+    var row = seasonRow(setupN()), r = poRounds(), mine = poGames().filter(function (g) { return +g.week === r; }), played = mine.filter(function (g) { return g.isFinal || g.status === "final"; }).length;
     writeSheet({ title: "Clear round " + r + "?", label: "Clear round " + r, danger: true, refocus: function () { return S2.$('[data-cc-step="' + n + '"]', root); },
       why: [mine.length + " games go" + (played ? ", including " + played + " finals with their box scores" : "") + ". This can't be undone." +
         (poPaused() ? " Automatic draws are paused, so the round stays empty until you draw it." : " Unless you pause automatic draws first, the round is drawn again within five minutes from the " + (r === 1 ? "current table." : "current results."))],
@@ -1379,10 +1383,10 @@
   }
   /* ---------- the rollover (the classic Seasons tab's Run rollover: start_next_season) ---------- */
   function runRollover(root) {
-    var row = seasonRow(SETUP_N), s1 = ctl().season(SETUP_N - 1), live = s1 && s1.status !== "complete";
-    writeSheet({ title: "Run the rollover into " + (row.name || "Season " + SETUP_N) + "?", label: "Run rollover", danger: true, refocus: function () { return S2.$('[data-cc-step="10"]', root); },
+    var row = seasonRow(setupN()), s1 = ctl().season(setupN() - 1), live = s1 && s1.status !== "complete";
+    writeSheet({ title: "Run the rollover into " + (row.name || "Season " + setupN()) + "?", label: "Run rollover", danger: true, refocus: function () { return S2.$('[data-cc-step="10"]', root); },
       why: ["Contracts that ended with the previous season expire, and every player must sign up again (Rule 2.5). The basic format carries no player deal or extension between seasons. Safe to re-run; it only fills gaps."]
-        .concat(live ? ["Season " + (SETUP_N - 1) + " is not complete yet, and the rollover runs by itself minutes after its final. Running it now ends that season's contracts mid-season."] : []),
+        .concat(live ? ["Season " + (setupN() - 1) + " is not complete yet, and the rollover runs by itself minutes after its final. Running it now ends that season's contracts mid-season."] : []),
       send: function () { return S2.write("start_next_season", { p_new_season: row.id }, { sections: ["rosters", "seasons", "league"] }); },
       done: function (res) {
         var d = res.data || {};
@@ -1400,7 +1404,7 @@
      by club and the Season 2 sign-ups. The fixture's Season 1 funnel, retention, cohorts and stay lengths are not in
      that read, so they are named as missing in the tab's disclosure instead of drawn */
   function growthLive(first) {
-    var Mm = M(), C = ctl(), gap = C.funnelGap, wa = C.weeklyActive, days = C.members.days, jd = C.joinsDeparts, sr = C.seasonReturn;
+    var Mm = M(), C = ctl(), gap = C.funnelGap, wa = C.weeklyActive, days = C.members.days, jd = C.joinsDeparts, sr = C.seasonReturn, regNm = S2.seasonName(Mm.regSeason || setupN());   /* v5.25: the season taking sign-ups */
     if (!days.length) return '<h2 class="sr" id="ccPaneTitle">Growth and retention</h2>' + band("a", secHead("Growth and retention", "No membership history yet", "The member line starts once the server has a recorded day."), first);
     var last = days[days.length - 1], ago = days[Math.max(0, days.length - 31)], peak = days.reduce(function (a, d) { return d.members > a.members ? d : a; }, days[0]), d30 = last.members - ago.members;
     var seg = '<div class="seg cc-seg" id="ccPeriod" role="group" aria-label="Period">' + [["day", "Day"], ["week", "Week"], ["month", "Month"]].map(function (p) { return '<button data-v="' + p[0] + '" aria-pressed="' + (st.period === p[0]) + '">' + p[1] + "</button>"; }).join("") + "</div>";
@@ -1425,7 +1429,7 @@
           (C.stay ? "Members in the server today have been there " + C.stay.median + " days at the median. " : "") + (churn[0] ? esc(churn[0].team ? churn[0].team.full : churn[0].code) + " lost the most members who left while on a club, " + churn[0].n + "." : "")) +
         '<div class="cc-funnel cc-churn">' + churn.map(function (c) { return hbar(Mm.crest(c.code) + "<span>" + esc(c.team ? c.team.full : c.code) + "</span>", c.n, cmax); }).join("") +
           (former.length ? hbar('<span class="cc-crest-ph" aria-hidden="true"></span><span>Clubs no longer in the league (' + former.map(function (c) { return esc(c.code); }).join(", ") + ")</span>", formerN, cmax, { cls: "is-former" }) : "") + "</div>", first) +
-      band("a", secHead("Season 2", sr.signedUp == null ? "Returning players are counted with Season 2 on screen" : sr.playedS1 + " of " + sr.signedUp + " sign-ups are returning players", fmt(C.regPresent) + " of the members in the server today have signed up.", arrowLink("#/control?tab=setup", "Season 2 setup", "setup")) +
+      band("a", secHead(esc(regNm), sr.signedUp == null ? "Returning players are counted with " + esc(regNm) + " on screen" : sr.playedS1 + " of " + sr.signedUp + " sign-ups are returning players", fmt(C.regPresent) + " of the members in the server today have signed up.", arrowLink("#/control?tab=setup", setupName() + " setup", "setup")) +
         about([["Source", "s2_control(), commissioners only, read " + esc(hm(st.live.at)) + " ET. Members, joins and departures come from guild_members and guild_departures (departures are logged from Aug 3), accounts from profiles, weekly players from game_stats."],
           ["Not in this read", "The Season 1 account-to-regular funnel, week-to-week retention, cohorts and how long leavers stayed: s2_control() does not return them, so they are not drawn."]]), first);
   }
@@ -1433,7 +1437,7 @@
     if (liveRead()) return growthLive(first);
     if (client() && (!st.live || liveErr("control"))) return '<h2 class="sr" id="ccPaneTitle">Growth and retention</h2>' + band("a", secHead("Growth and retention",
       st.live ? "The membership figures could not be read" : "Reading the membership figures", st.live ? "The league refused s2_control(): " + esc(liveErr("control")) + "." : "From s2_control(), commissioners only."), first);
-    var Mm = M(), C = ctl(), gap = C.funnelGap, ten = C.tenure, sr = C.seasonReturn, wa = C.weeklyActive, days = C.members.days, jd = C.joinsDeparts;
+    var Mm = M(), C = ctl(), gap = C.funnelGap, ten = C.tenure, sr = C.seasonReturn, wa = C.weeklyActive, days = C.members.days, jd = C.joinsDeparts, regNm = S2.seasonName(Mm.regSeason || setupN());
     if (!days.length) return '<h2 class="sr" id="ccPaneTitle">Growth and retention</h2>' + band("a", secHead("Growth and retention", "No membership history yet", "The member line starts once the server has a recorded day."), first);
     var last = days[days.length - 1], ago = days[Math.max(0, days.length - 31)], peak = days.reduce(function (a, d) { return d.members > a.members ? d : a; }, days[0]);
     var d30 = last.members - ago.members, top = C.funnel.length ? C.funnel[0].value : 0;
@@ -1478,12 +1482,15 @@
         "<div>" + lead("Departures by club", hadClub + " members left while on a club" + (churn[0] ? "; " + esc(churn[0].team ? churn[0].team.full : churn[0].code) + " lost the most, " + churn[0].n : "") + ".") +
           '<div class="cc-funnel cc-churn">' + churn.map(function (c) { return hbar(Mm.crest(c.code) + "<span>" + esc(c.team ? c.team.full : c.code) + "</span>", c.n, cmax); }).join("") +
           (former.length ? hbar('<span class="cc-crest-ph" aria-hidden="true"></span><span>Clubs no longer in the league (' + former.map(function (c) { return esc(c.code); }).join(", ") + ")</span>", formerN, cmax, { cls: "is-former" }) : "") + "</div></div></div>", first) +
-      band("a", secHead("Season 2", sr.playedS1 + " of " + sr.signedUp + " sign-ups are returning players",
-          sr.playedS1 + " of the " + played + " people who played Season 1 have signed up again so far. The other " + (played - sr.playedS1) + " are the open question.", arrowLink("#/control?tab=setup", "Season 2 setup", "setup")) +
-        '<div class="cc-cols"><div>' + lead("Returning players", Math.round(sr.share * 100) + "% of Season 2 sign-ups played Season 1, and " + pctOf(sr.playedS1, played) + "% of Season 1 players are back so far.") +
-          '<div class="cc-return">' + S2.charts.rings({ size: 148, stroke: 15, rings: [{ value: sr.share, color: "var(--accent)", label: "Season 2 sign-ups who played Season 1", text: sr.playedS1 + " of " + sr.signedUp },
+      /* v5.25: the season taking sign-ups by name, and a returning player is one with a league game before (M.careerGames).
+         shortcut: played is Season 1's funnel (s2_control() returns Season 1's alone), so "people who played Season 1" stays
+         Season 1's; revisit when s2_control() returns a funnel per season */
+      band("a", secHead(esc(regNm), sr.playedS1 + " of " + sr.signedUp + " sign-ups are returning players",
+          sr.playedS1 + " of the " + played + " people who played Season 1 have signed up again so far. The other " + (played - sr.playedS1) + " are the open question.", arrowLink("#/control?tab=setup", setupName() + " setup", "setup")) +
+        '<div class="cc-cols"><div>' + lead("Returning players", Math.round(sr.share * 100) + "% of " + esc(regNm) + " sign-ups played before, and " + pctOf(sr.playedS1, played) + "% of Season 1 players are back so far.") +
+          '<div class="cc-return">' + S2.charts.rings({ size: 148, stroke: 15, rings: [{ value: sr.share, color: "var(--accent)", label: regNm + " sign-ups who played before", text: sr.playedS1 + " of " + sr.signedUp },
             { value: played ? sr.playedS1 / played : 0, color: "var(--cc-strong)", label: "Season 1 players signed up again", text: sr.playedS1 + " of " + played }] }) +
-          '<div class="cc-return-t"><div><span class="cc-key a"></span><b class="num">' + sr.playedS1 + " of " + sr.signedUp + '</b><span class="t-foot">Season 2 sign-ups played in Season 1 (' + Math.round(sr.share * 100) + "%)</span></div>" +
+          '<div class="cc-return-t"><div><span class="cc-key a"></span><b class="num">' + sr.playedS1 + " of " + sr.signedUp + '</b><span class="t-foot">' + esc(regNm) + " sign-ups played before (" + Math.round(sr.share * 100) + "%)</span></div>" +
           '<div><span class="cc-key strong"></span><b class="num">' + sr.playedS1 + " of " + played + '</b><span class="t-foot">Season 1 players have signed up again (' + pctOf(sr.playedS1, played) + "%)</span></div></div></div></div>" +
         "<div>" + lead("Sign-ups by day", (sr.byDay[0] ? sr.byDay[0].n + " signed up on " + esc(sr.byDay[0].label) + ", the day sign-ups opened." : "No sign-ups yet.")) +
           '<div class="cc-funnel">' + sr.byDay.map(function (d) { return hbar(esc(d.label), d.n, sMax); }).join("") + "</div></div></div>" +
@@ -1493,7 +1500,7 @@
           ["Members without an account", "guild_members matched to profiles by Discord account."],
           ["Weekly players and cohorts", "League weeks in Eastern time. Retention is the share of one week's players who played again the next week; each cohort row is the players whose first game came that week, and each cell the share of them with a game in a later week. Source: game_stats."],
           ["Departures", "Time from each member's join to their departure, " + fmt(ten.n) + " departures since Aug 3. By club counts members who left the server while on a club, by the club they were last on" + (former.length ? "; " + former.map(function (c) { return esc(c.code); }).join(", ") + " are clubs no longer in the league" : "") + ". Sources: guild_departures, guild_members and roster_tenures (_club_evidence)."],
-          ["Season 2 return", "Sign-ups opened Oct 17. Sources: season_registrations and game_stats."]]), first);
+          [regNm + " return", "A returning player has a league game in an earlier season. Sources: season_registrations and game_stats."]]), first);
   }
 
   /* ======================================================================================================= CLUBS */
@@ -1772,7 +1779,7 @@
     Object.keys(st.flags).forEach(function (k) { if (st.flags[k].gen === M().generated) f[k] = st.flags[k].on; });
     return f;
   }
-  function viewSeasonId() { var s = ctl().season(M().view ? M().view.season : SETUP_N); return s && s.settings ? s.settings.id : null; }
+  function viewSeasonId() { var s = ctl().season(M().view ? M().view.season : setupN()); return s && s.settings ? s.settings.id : null; }
   /* news: the ONE news writer, S2.news in js/flows.js (gaps, 2026-11-25), shared with the Staff Desk's Write a story:
      news.insert as the classic Newsroom publishes a story (CG.newsForm), its checks, its byline and the Discord post that
      on_news_notify_discord makes for every category a person picks, so the form says so and Publish asks first (review
@@ -1854,7 +1861,7 @@
   }
   function awardsHtml() {
     var sid = viewSeasonId(), A0 = st.ballots && st.ballots.sid === sid ? st.ballots : null, me = S2.session && S2.session.profileId;
-    var pool = M().players.filter(function (p) { return p.rostered || p.club; }), W = awardsWhen(M().view ? M().view.season : SETUP_N);
+    var pool = M().players.filter(function (p) { return p.rostered || p.club; }), W = awardsWhen(M().view ? M().view.season : setupN());
     if (!client()) return '<div class="cc-block" id="ccAwards">' + lead("Season awards", "The ballots are read from the league, which this page cannot reach here.") + "</div>";
     return '<div class="cc-block" id="ccAwards">' + lead("Season awards", A0 ? (A0.err ? "The ballots could not be read: " + esc(A0.err) : esc(W.say)) : "Reading the ballots.") +
       (A0 && !A0.err ? '<div class="list cc-flat">' + AWARDS.map(function (a) {
@@ -2487,11 +2494,11 @@
     return g("year") + "-" + g("month") + "-" + g("day") + "T" + (g("hour") === "24" ? "00" : g("hour")) + ":" + g("minute");
   }
   function seasonSheet(root, isNew) {
-    var base = seasonRow(SETUP_N), FR = S2.CG.FORMAT_RULES.basic, all = ctl().seasons;
+    var base = seasonRow(setupN()), FR = S2.CG.FORMAT_RULES.basic, all = ctl().seasons;
     var maxN = all.reduce(function (m, x) { return Math.max(m, x.number || 0); }, 0);
     var s = isNew ? { name: "Season " + (maxN + 1), number: maxN + 1, weeks: FR.weeks, nights_per_week: 3, night_slots: S2.CG.NIGHT_SLOTS.join(","), salary_cap: FR.salary_cap, roster_max: FR.roster_max,
       trade_deadline_week: FR.trade_deadline_week, owner_salary: 0, gm_salary: 0, agm_salary: 2000000, registration_open: false, moves_lock_override: "auto" } : base;
-    var hasSched = !isNew && regularOf(SETUP_N).length > 0;
+    var hasSched = !isNew && regularOf(setupN()).length > 0;
     var inp = function (k, label, val, type, extra) { return '<div class="field"><label for="ccSs_' + k + '">' + label + '</label><input class="input" id="ccSs_' + k + '" data-k="' + k + '" type="' + (type || "text") + '" value="' + esc(val == null ? "" : val) + '"' + (extra || "") + "></div>"; };
     var sh = sheet({ title: isNew ? "New season" : "Season settings: " + (s.name || ""), html:
       '<p class="t-sub">Basic format, as every season runs until you say otherwise. Times are Eastern.</p>' +

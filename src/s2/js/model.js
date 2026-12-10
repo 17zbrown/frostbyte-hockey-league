@@ -116,46 +116,61 @@ window.S2.fillModel = function (D) {
   /* the season whose games, lines and rosters this body holds (s2_league's season; the fixture is Season 1, then active) */
   const VIEW_N = num(D.season) || ((SEASONS.filter((s) => s.status === "active")[0] || SEASONS[0]).number);
   const VIEW = rowOf(VIEW_N) || {};
-  /* ---------- the Season 2 calendar, from its row ----------
-     ONE definition of the Season 2 dates (live rulebook S2.1 v4.31, S2.6 v4.33): js/market.js builds its clock, game
-     nights and bid nights from M.s2cal. Game nights are the live engine's (CG.gameNights: Wednesday anchor, the season's
-     nights a week, every week holding a skipped holiday stepped over), so they follow the row's starts_at, weeks,
-     nights_per_week and skip_holidays. Every instant is an ISO string from toISOString, so two of them compare as strings. */
-  const S2ROW = rowOf(2);
-  if (!S2ROW || !S2ROW.starts_at || !S2ROW.draft_at) throw new Error("S2.fillModel: the Season 2 row, its draft or its puck drop is missing");
+  /* ---------- a season's calendar, from its row ----------
+     ONE definition of a season's dates (live rulebook S2.1 v4.31, S2.6 v4.33). Game nights are the live engine's
+     (CG.gameNights: Wednesday anchor, the season's nights a week, every week holding a skipped holiday stepped over), so
+     they follow the row's starts_at, weeks, nights_per_week and skip_holidays. Every instant is an ISO string from
+     toISOString, so two of them compare as strings.
+     v5.25 (Season 3 readiness, docs/audits/2026-12-10-season3-readiness-inventory.md): this was M.s2cal, built from the
+     Season 2 row by number, so every later season would have shown Season 2's dates. M.cal(n) is season n's calendar, or
+     null when the league read holds no row for n. A date the row does not carry yet is null, and a page says it is still
+     to be set: the season flip inserts the next season with no draft, puck drop, sign-up or owner dates, and a missing
+     one used to throw here and stop the whole site. Which season a page asks for (commissioner, 2026-12-10: "Sign ups
+     and owner applications are different"):
+       M.cal(M.view.season)    what the page shows
+       M.cal(M.currentSeason)  what writes act on: moves locked, the trade and position doors, the market's pages
+       M.cal(M.regSeason)      sign-ups and owner applications, the season taking them */
   const iso = (x) => (x ? new Date(x).toISOString() : null);
   const addDays = CG.dayAdd;
-  const slot1 = String(S2ROW.night_slots || "21:00").split(",")[0];
-  const s2Plan = CG.gameNights(CG.etYMD(S2ROW.starts_at), num(S2ROW.weeks) || 6, num(S2ROW.nights_per_week) || 3, CG.seasonHolidayKeys(S2ROW));
-  const s2Nights = [];
-  s2Plan.nights.forEach((w) => w.days.forEach((key) => { s2Nights.push({ key: key, week: w.week, at: CG.etISO(key, slot1), ends: CG.etISO(key, "23:30") }); }));
-  /* the movement deadline (Rule 2.4): the database's fixed instant once it has passed (v3.98); else midnight ET after the
-     last regular game of the deadline week (CG.movementDeadlineTs); else, before a schedule exists, the same instant
-     after the Friday of that week in the planned nights (deadlineProjected) */
-  const s2Deadline = (() => {
-    if (S2ROW.movement_deadline_fixed) return { at: iso(S2ROW.movement_deadline_fixed), projected: false };
-    const wk = num(S2ROW.trade_deadline_week), mine = VIEW_N === 2 ? arr(D.games).filter((g) => g.stage === "regular" && g.week === wk) : [];
-    if (mine.length) { const last = mine.map((g) => g.at).sort().pop(); return { at: CG.etISO(addDays(CG.etYMD(last), 1), "00:00"), projected: false }; }
-    const w = s2Plan.nights[wk - 1];
-    return w ? { at: CG.etISO(addDays(w.fri, 1), "00:00"), projected: true } : { at: null, projected: true };
-  })();
-  M.s2cal = {
-    ownersClose: iso(S2ROW.owner_app_deadline),
-    /* shortcut: owners decided by Dec 5 lives in app_config (owner_decision_by_2), which no API role reads; s2_league needs a key for it before it can change by itself */
-    ownersDecided: CG.etISO("2026-12-05", "23:59"),
-    signupsClose: iso(S2ROW.registration_deadline), draft: iso(S2ROW.draft_at), puckDrop: s2Nights.length ? s2Nights[0].at : iso(S2ROW.starts_at),
-    deadline: s2Deadline.at, deadlineProjected: s2Deadline.projected,
-    ends: iso(S2ROW.ends_at), playoffs: iso(S2ROW.playoffs_start_at),
-    nights: s2Nights,   /* the season's game nights; every club plays at each of the row's slots; ends is 11:30 PM */
-    skipped: s2Plan.skipped,
-    bidNights: []
+  const buildCal = (row) => {
+    const n = row.number, slot1 = String(row.night_slots || "21:00").split(",")[0];
+    const plan = row.starts_at ? CG.gameNights(CG.etYMD(row.starts_at), num(row.weeks) || 6, num(row.nights_per_week) || 3, CG.seasonHolidayKeys(row)) : { nights: [], skipped: [] };
+    const nights = [];
+    plan.nights.forEach((w) => w.days.forEach((key) => { nights.push({ key: key, week: w.week, at: CG.etISO(key, slot1), ends: CG.etISO(key, "23:30") }); }));
+    /* the movement deadline (Rule 2.4): the database's fixed instant once it has passed (v3.98); else midnight ET after the
+       last regular game of the deadline week (CG.movementDeadlineTs), read from this body's games when they are this
+       season's; else, before a schedule exists, the same instant after the Friday of that week in the planned nights
+       (deadlineProjected); null with no puck drop to plan from */
+    const dl = (() => {
+      if (row.movement_deadline_fixed) return { at: iso(row.movement_deadline_fixed), projected: false };
+      const wk = num(row.trade_deadline_week), mine = VIEW_N === n ? arr(D.games).filter((g) => g.stage === "regular" && g.week === wk) : [];
+      if (mine.length) { const last = mine.map((g) => g.at).sort().pop(); return { at: CG.etISO(addDays(CG.etYMD(last), 1), "00:00"), projected: false }; }
+      const w = plan.nights[wk - 1];
+      return w ? { at: CG.etISO(addDays(w.fri, 1), "00:00"), projected: true } : { at: null, projected: true };
+    })();
+    const c = {
+      season: n,
+      ownersClose: iso(row.owner_app_deadline),
+      /* shortcut: owners decided by Dec 5 lives in app_config (owner_decision_by_2), which no API role reads; s2_league needs a key for it before it can change by itself.
+         Season 2's date is a ruling (v3.95, moved by v4.31); a later season has none until one is ruled, and says none */
+      ownersDecided: n === 2 ? CG.etISO("2026-12-05", "23:59") : null,
+      signupsClose: iso(row.registration_deadline), draft: iso(row.draft_at), puckDrop: nights.length ? nights[0].at : iso(row.starts_at),
+      deadline: dl.at, deadlineProjected: dl.projected,
+      ends: iso(row.ends_at), playoffs: iso(row.playoffs_start_at),
+      nights: nights,   /* the season's game nights; every club plays at each of the row's slots; ends is 11:30 PM */
+      skipped: plan.skipped,
+      bidNights: []
+    };
+    /* Rule S2.6: every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except the Saturday of a
+       week skipped for a holiday ("no games are played that week"), read from the game nights so the two can never disagree */
+    for (let sat = row.draft_at ? addDays(CG.etYMD(row.draft_at), 7) : null; sat && c.deadline && CG.etISO(sat, "21:00") < c.deadline; sat = addDays(sat, 7)) {
+      const played = nights.some((x) => x.key === addDays(sat, -1));
+      c.bidNights.push({ key: sat, opens: CG.etISO(sat, "21:00"), newUntil: CG.etISO(sat, "22:00"), skipped: !played, why: played ? null : "Holiday week: no games, no bidding (Rule S2.6)" });
+    }
+    return c;
   };
-  /* Rule S2.6: every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except the Saturday of a
-     week skipped for a holiday ("no games are played that week"), read from the game nights so the two can never disagree */
-  for (let sat = addDays(CG.etYMD(S2ROW.draft_at), 7); M.s2cal.deadline && CG.etISO(sat, "21:00") < M.s2cal.deadline; sat = addDays(sat, 7)) {
-    const played = s2Nights.some((n) => n.key === addDays(sat, -1));
-    M.s2cal.bidNights.push({ key: sat, opens: CG.etISO(sat, "21:00"), newUntil: CG.etISO(sat, "22:00"), skipped: !played, why: played ? null : "Holiday week: no games, no bidding (Rule S2.6)" });
-  }
+  const CALS = {};
+  M.cal = (n) => { const row = rowOf(num(n)); return row ? CALS[row.number] || (CALS[row.number] = buildCal(row)) : null; };
   /* v465 (commissioner, 2026-11-25: "set the award announcement date to be the same date as the owner application
      deadline"): season n's vote closes, and its voted awards are decided and announced (Rule 9.2), at the owner application
      deadline of season n + 1, read from that season's row. The authority is the database's public.awards_close_at, which
@@ -195,6 +210,22 @@ window.S2.fillModel = function (D) {
      complete), else the newest, as public.season_club_ids() falls back when every season is complete */
   const CUR = SEASONS.filter((s) => s.status === "active")[0] || SEASONS.filter((s) => s.status !== "complete")[0] || SEASONS[SEASONS.length - 1];
   M.currentSeason = CUR.number;
+  /* v5.25 (commissioner, 2026-12-10: "the pages should follow the season currently running. If it is the off season, the
+     pages should show the previous season until the new owners have been set, then it should move to the upcoming
+     season"): the season a bare address opens on, decided ONCE by the database (public.site_season_number(), which
+     s2_league opens on and sends as site_season): the running season; between seasons the one just finished until every
+     club of the next has an Owner. It differs from M.currentSeason only then, when the pages show the finished season
+     and every write still acts on the current one (M.clubsNow, Team HQ, trades, the draft, the markets) */
+  M.siteSeason = num(D.site_season);
+  if (!M.siteSeason) { console.error("S2.fillModel: the league read carries no site_season (an s2_league older than v5.25), so the pages follow the current season"); M.siteSeason = CUR.number; }
+  /* v5.25 ("After the current season's move deadline, signups and owner applications for the next season should open"):
+     the season taking sign-ups and owner applications, CG.regSeason's rule (the newest row with registration open), or
+     null. The database opens the next season's when the current season's moves lock (flip_season_status) */
+  M.regSeason = (SEASONS.filter((s) => s.registration_open).slice(-1)[0] || {}).number || null;
+  /* v5.25: the season Season setup works on (the Control Center's stepper): the lowest-numbered upcoming season, which is
+     the next season from the moment the flip inserts it, else the current one */
+  M.setupSeason = (SEASONS.filter((s) => s.status === "upcoming")[0] || CUR).number;
+  const seasonNm = (n) => (rowOf(n) || {}).name || "Season " + n;
   M.allTeams = arr(D.teams).map((t) => {
     const divs = {}; S2.clubSeasons(t).forEach((s) => { divs[s.n] = s.division || null; });
     return { id: t.id || null, code: t.code, city: t.city, name: t.name, full: (t.city ? t.city + " " : "") + t.name, division: divs[VIEW_N] || null, divs: divs,
@@ -931,7 +962,14 @@ window.S2.fillModel = function (D) {
   });
 
   /* ---------- rosters ---------- */
-  const S1 = SEASONS.filter((s) => s.number === 1)[0] || {}, S2S = SEASONS.filter((s) => s.number === 2)[0] || {};
+  const S1 = SEASONS.filter((s) => s.number === 1)[0] || {};
+  /* v5.25: the Chapter S2 rule set (Season 2 on) with a season's own numbers from its row: the roster limit, the cap, the
+     playoff floor and the draft rounds. It was built from the Season 2 row by number, so every later season would have
+     carried Season 2's. A row that carries none yet leaves it null (the season flip copies the limit and the cap, not the
+     rounds or the floor). M.RULES.s2 is the current season's, the season the tools act on; M.rulesFor(n) any season's, so
+     an archive keeps its own */
+  let S2_SET = null;   /* the rule set's rulings, below */
+  const s2Rules = (row) => Object.assign({}, S2_SET, { season: row.number || null, limit: row.roster_max, cap: row.salary_cap || null, floor: row.playoff_min_gp, draftRounds: row.draft_rounds });
   M.RULES = {
     /* floor: 14 by the v4.43 ruling (SEASONS above), prorated per player by M.playoffFloor */
     s1: { composition: { F: 7, D: 5, G: 3, total: 15 }, source: "Rule 2.1 (set September 28, 2026)", cap: S1.salary_cap || null, floor: S1.playoff_min_gp || 16 },
@@ -946,10 +984,12 @@ window.S2.fillModel = function (D) {
        maximums (it replaced 5 F / 3 D / 1 G). Every reader goes through M.RULES.s2.min or S2.market.clubState().mins. */
     /* poolNight, ownMin: commissioner, 2026-11-23 (late, PROPOSED): "A team is allowed to play with up to 3 training camp
        players per night. The requirement is that at least half the game lineup should consist of players on the club." */
-    s2: { limit: S2S.roster_max, min: { F: 3, D: 2, G: 1 }, cap: S2S.salary_cap || null, floor: S2S.playoff_min_gp, draftRounds: S2S.draft_rounds, poolNight: 3, ownMin: 3,
+    s2: (S2_SET = { min: { F: 3, D: 2, G: 1 }, poolNight: 3, ownMin: 3,
       source: "Rulebook Chapter S2 (commissioner rulings 2026-10-12 and 13, 2026-11-02, 2026-11-17)",
-      bidding: "Live every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except in holiday weeks: every bid starts a five-minute countdown, and no bidding opens on a new player after 10 PM" }
+      bidding: "Live every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except in holiday weeks: every bid starts a five-minute countdown, and no bidding opens on a new player after 10 PM" })
   };
+  M.RULES.s2 = s2Rules(rowOf(Math.max(2, CUR.number)) || {});
+  M.rulesFor = (n) => (num(n) === 1 ? M.RULES.s1 : num(n) === M.RULES.s2.season ? M.RULES.s2 : s2Rules(rowOf(num(n)) || {}));
   /* Rule 8.3 playoff floor for one player, the one definition (public.player_playoff_floor: v3.94 prorating, v4.00
      rounding, v4.43 floor). The season floor (Season 1: 14), prorated for a player first placed after opening night by the
      share of their club's regular season still to play then, rounded to the nearest game with four tenths or less
@@ -1012,6 +1052,9 @@ window.S2.fillModel = function (D) {
   const bt = arr(CASES.by_type_status);
   const openN = bt.filter((x) => x.status !== "resolved" && x.status !== "denied").reduce((a, x) => a + num(x.n), 0);
   const apps = obj(SD.applications), own = obj(apps.owner), stf = obj(apps.staff), mgmt = obj(apps.management);
+  /* v5.25: owner applications are the season taking sign-ups' (M.regSeason), counted from its "<n>:pending" key; they were
+     Season 2's by number ("2:pending" and Season 2's dates). No season taking them: none pending, no dates */
+  const OWN_N = M.regSeason, OWN_CAL = M.cal(OWN_N) || {}, ownDay = (x) => (x ? M.etMonthDay(x) : "a date to be set");
   const susp = arr(SD.suspensions);
   const lastDay = arr(EA.by_day).length ? arr(EA.by_day)[arr(EA.by_day).length - 1].et : null;
   const flagged7 = arr(EA.by_day).filter((d) => lastDay && (toDate(lastDay) - toDate(d.et)) / 864e5 < 7).reduce((a, d) => a + num(d.other), 0);
@@ -1032,7 +1075,7 @@ window.S2.fillModel = function (D) {
         { kind: "case", icon: "inbox", ageHours: (bt.filter((x) => x.type === "trade_request" && x.status === "open")[0] || {}).avg_hours || null, note: "None assigned yet; average age shown", href: "#/desk?tab=cases" }),
       Object.assign({ kind: "case", icon: "inbox", ageHours: (bt.filter((x) => x.type === "complaint" && x.status === "reviewing")[0] || {}).avg_hours || null, href: "#/desk?tab=cases" },
         small((bt.filter((x) => x.type === "complaint" && x.status === "reviewing")[0] || {}).n || 0, "complaint in review", "complaints in review")),
-      { kind: "application", icon: "doc", label: "Season 2 owner applications", count: null, display: "A handful", shape: true, shapes: num(own["2:pending"]), confidential: true, note: "Close " + M.etMonthDay(M.s2cal.ownersClose) + "; shown as shapes until decided", href: "#/desk?tab=applications" },
+      { kind: "application", icon: "doc", label: (OWN_N ? seasonNm(OWN_N) + " owner applications" : "Owner applications"), count: null, display: "A handful", shape: true, shapes: num(own[OWN_N + ":pending"]), confidential: true, note: (OWN_CAL.ownersClose ? "Close " + ownDay(OWN_CAL.ownersClose) + "; shown" : "Shown") + " as shapes until decided", href: "#/desk?tab=applications" },
       Object.assign({ kind: "application", icon: "doc", href: "#/desk?tab=applications" }, small(num(stf.pending), "staff application waiting", "staff applications waiting")),
       heldGames[0] ? { kind: "import", icon: "pulse", label: "Sitting held for a disconnect: " + GAME[heldGames[0]].away + " at " + GAME[heldGames[0]].home + ", " + GAME[heldGames[0]].date, count: 1, display: null, shape: false, gameId: heldGames[0], href: "#/desk/game/" + heldGames[0] } : null,
       Object.assign(small(susp.filter((s) => s.mode === "seasons" && s.status === "active").reduce((a, s) => a + num(s.n), 0), "season-long suspension in force", "season-long suspensions in force"), { kind: "discipline", icon: "gavel", href: "#/desk?tab=people" })
@@ -1069,7 +1112,7 @@ window.S2.fillModel = function (D) {
     discipline: susp.map((s) => Object.assign({ mode: s.mode, status: s.status, scope: s.scope, venue: s.venue }, (s.mode === "seasons" ? small(s.n, "season-long suspension", "season-long suspensions") : small(s.n, "game suspension", "game suspensions")))),
     apps: {
       owner: { s1: { approved: num(own["1:approved"]) },
-        s2: { pending: num(own["2:pending"]), confidential: true, display: "A handful", note: "Confidential until decided " + M.etMonthDay(M.s2cal.ownersClose) + " to " + M.etMonthDay(M.s2cal.ownersDecided) + ": show as shapes, never names or exact counts" } },
+        s2: { pending: num(own[OWN_N + ":pending"]), confidential: true, display: "A handful", note: "Confidential until decided" + (OWN_CAL.ownersClose ? " " + ownDay(OWN_CAL.ownersClose) + (OWN_CAL.ownersDecided ? " to " + ownDay(OWN_CAL.ownersDecided) : "") : "") + ": show as shapes, never names or exact counts" } },   /* s2: the season taking applications (v5.25) */
       staff: { approved: num(stf.approved), denied: num(stf.denied), pending: small(num(stf.pending), "staff application", "staff applications") },
       management: { gm: num(mgmt["gm:approved"]), agm: num(mgmt["agm:approved"]) }
     },
@@ -1098,7 +1141,8 @@ window.S2.fillModel = function (D) {
      exact while Season 2 has no games, which is while sign-ups are open). With another season on screen the body holds
      THAT season's sign-ups, so Season 2's were not read: null, never a zero (health crawl 1, 2026-11-25: ?season=1#/season
      said "0 members are in so far"). Pages tell the two apart by M.control.seasonReturn.signedUp == null */
-  const s2f = AN.funnel_s2_so_far ? obj(AN.funnel_s2_so_far) : VIEW_N === 2 ? { signed_up: M.signups.length, of_whom_played_s1: M.signups.filter((x) => num(M.careerGames[x.pid]) > 0).length } : null;
+  /* v5.25: the season taking sign-ups (M.regSeason), no longer Season 2 by number */
+  const s2f = AN.funnel_s2_so_far ? obj(AN.funnel_s2_so_far) : VIEW_N === M.regSeason ? { signed_up: M.signups.length, of_whom_played_s1: M.signups.filter((x) => num(M.careerGames[x.pid]) > 0).length } : null;
   const jobsD = obj(D.jobs);
   const cadence = (sched) => { if (!sched) return null; if (/second/.test(sched)) return 1; const p = sched.split(" "); if (p.length !== 5) return null;
     if (/^\*\/(\d+)$/.test(p[0])) return +p[0].slice(2); if (p[0] === "*") return 1; if (p[1] === "*") return 60; if (p[4] !== "*") return 10080; return 1440; };
@@ -1110,20 +1154,23 @@ window.S2.fillModel = function (D) {
       ["placement_closed_at", "Placement closed"], ["fa_moves_closed_at", "Signings and releases closed"], ["movement_deadline_fixed", "Movement deadline"],
       ["ends_at", "Regular season ends"], ["playoffs_start_at", "Playoffs begin"]]
       .filter((c) => s[c[0]]).map((c) => ({ key: c[0], label: c[1], at: s[c[0]], date: M.etFull(s[c[0]]), time: M.etTime(s[c[0]]), source: "seasons" }));
-    if (s.number === 2) cal.push({ key: "owners_decided_by", label: "Owners decided by", at: M.s2cal.ownersDecided, date: M.etFull(M.s2cal.ownersDecided), time: M.etTime(M.s2cal.ownersDecided), source: "ruling v3.95, moved by v4.31 (app_config owner_decision_by_2)" });
+    if (M.cal(s.number).ownersDecided) cal.push({ key: "owners_decided_by", label: "Owners decided by", at: M.cal(s.number).ownersDecided, date: M.etFull(M.cal(s.number).ownersDecided), time: M.etTime(M.cal(s.number).ownersDecided), source: "ruling v3.95, moved by v4.31 (app_config owner_decision_by_2)" });   /* v5.25: a season's own ruled date, Season 2's only so far */
     cal.sort(by("at", "asc"));
     return { number: s.number, name: s.name, status: s.status, format: s.format, settings: s, calendar: cal,
       summary: [["Weeks", s.weeks], ["Nights per week", s.nights_per_week], ["Game slots (ET)", String(s.night_slots || "").split(",").map((t) => { const [h, m] = t.split(":"); return (h % 12 || 12) + ":" + m + " PM"; }).join(", ")],
         ["Roster limit", s.roster_max], ["Draft rounds", s.draft_rounds], ["Playoff games-played floor", s.playoff_min_gp], ["Salary cap", M.money(s.salary_cap)],
         ["AGM salary", M.money(s.agm_salary)], ["Trade deadline", s.trade_deadline_week ? "Week " + s.trade_deadline_week : null], ["Holidays skipped", arr(s.skip_holidays).length],
         ["Sign-ups", s.registration_open ? "Open" : "Closed"]].map((x) => ({ label: x[0], value: x[1] == null ? "–" : String(x[1]) })),
-      rules: s.number === 1 ? M.RULES.s1 : M.RULES.s2, playoff: s.playoff || null };
+      rules: M.rulesFor(s.number), playoff: s.playoff || null };
   };
   const seasons = SEASONS.map(seasonRow);
-  const s2 = seasons.filter((s) => s.number === 2)[0];
+  /* v5.25: the season Season setup works on (M.setupSeason), with its own calendar, rules and name; it was Season 2 by
+     number. A date its row does not carry yet reads "a date to be set" */
+  const su = seasons.filter((s) => s.number === M.setupSeason)[0], SC = M.cal(M.setupSeason) || {}, SR = M.rulesFor(M.setupSeason), SN = seasonNm(M.setupSeason);
+  const sd = (x) => (x ? M.etDate(x) : "a date to be set"), smd = (x) => (x ? M.etMonthDay(x) : "a date to be set");
   M.control = {
     kpis: [
-      { key: "s2_signups", label: "Season 2 sign-ups", value: s2f ? num(s2f.signed_up) : null, display: s2f ? String(num(s2f.signed_up)) : "–", note: s2f ? num(s2f.of_whom_played_s1) + " played in Season 1" : null },
+      { key: "s2_signups", label: (M.regSeason ? seasonNm(M.regSeason) : "Next season") + " sign-ups", value: s2f ? num(s2f.signed_up) : null, display: s2f ? String(num(s2f.signed_up)) : "–", note: s2f ? num(s2f.of_whom_played_s1) + " played before" : null },
       { key: "open_cases", label: "Open cases", value: openN, display: String(openN) },
       { key: "members", label: "Discord members", value: num(MP.present), display: String(num(MP.present)), note: num(GU.linked_present) + " linked to a site account" },
       { key: "automations", label: "Scheduled jobs healthy", value: null,
@@ -1160,30 +1207,32 @@ window.S2.fillModel = function (D) {
     season: (n) => seasons.filter((s) => s.number === n)[0] || null,
     /* Season 2 setup stepper: states derived from the snapshot (derived:true), holidays gate the schedule (standing order) */
     setup: [
-      { step: 1, key: "settings", label: "Season settings", state: s2 ? "done" : "next", detail: s2 ? "Season 2 row set: 6 weeks, 3 nights, a " + (s2.settings || {}).roster_max + "-player roster all season, cap " + M.money((s2.settings || {}).salary_cap) : "No Season 2 row yet" },
-      { step: 2, key: "holidays", label: "Holidays", state: s2 && arr(s2.settings.skip_holidays).length ? "done" : "next", detail: s2 ? plural(arr(s2.settings.skip_holidays).length, "holiday") + " skipped" : "" },
-      { step: 3, key: "owners", label: "Owners", state: "next", detail: "Applications close " + M.etDate(M.s2cal.ownersClose) + ", 11:59 PM ET; owners decided by " + M.etMonthDay(M.s2cal.ownersDecided) + ". Pending applications show as shapes." },
-      { step: 4, key: "clubs", label: M.divisionsIn(2).length ? "Clubs and divisions" : "Clubs", state: "todo",   /* v5.11: Season 2 has no divisions */ detail: "After owners are decided; a new franchise waits for the commissioner's go-ahead (v4.19)" },
+      { step: 1, key: "settings", label: "Season settings", state: su ? "done" : "next", detail: su ? SN + " row set: " + (su.settings || {}).weeks + " weeks, " + (su.settings || {}).nights_per_week + " nights, a " + (su.settings || {}).roster_max + "-player roster all season, cap " + M.money((su.settings || {}).salary_cap) : "No " + SN + " row yet" },
+      { step: 2, key: "holidays", label: "Holidays", state: su && arr(su.settings.skip_holidays).length ? "done" : "next", detail: su ? plural(arr(su.settings.skip_holidays).length, "holiday") + " skipped" : "" },
+      { step: 3, key: "owners", label: "Owners", state: "next", detail: (SC.ownersClose ? "Applications close " + sd(SC.ownersClose) + ", 11:59 PM ET" : "Applications are open; the closing date is still to be set") + (SC.ownersDecided ? "; owners decided by " + smd(SC.ownersDecided) : "") + ". Pending applications show as shapes." },
+      { step: 4, key: "clubs", label: M.divisionsIn(M.setupSeason).length ? "Clubs and divisions" : "Clubs", state: "todo",   /* v5.11: Season 2 has no divisions; v5.25: the season being set up */ detail: "After owners are decided; a new franchise waits for the commissioner's go-ahead (v4.19)" },
       /* QA functional 2026-11-25: Season 2 has no placement (ruling: no depth or automatic placement), and its rollover is
          its own, read from its row (the Season 1 row is complete) */
-      { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far; sign-ups close " : "Sign-ups close ") + ((s2 && s2.calendar.filter((c) => c.key === "registration_deadline")[0]) || {}).date + ", 11:59 PM ET, and later sign-ups join the training camp pool" },
-      { step: 6, key: "draft", label: "Draft", state: "todo", detail: M.etDate(M.s2cal.draft) + ", 9 PM ET, " + M.RULES.s2.draftRounds + " rounds" },
+      { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far; sign-ups close " : "Sign-ups close ") + (SC.signupsClose ? ((su && su.calendar.filter((c) => c.key === "registration_deadline")[0]) || {}).date + ", 11:59 PM ET" : "a date to be set") + ", and later sign-ups join the training camp pool" },
+      { step: 6, key: "draft", label: "Draft", state: "todo", detail: (SC.draft ? sd(SC.draft) + ", 9 PM ET" : "Date to be set") + (SR.draftRounds ? ", " + SR.draftRounds + " rounds" : ", rounds to be set") },
       /* the pool and the bid nights run in the database since v4.59 (market_tick, market_pool_requests) */
       { step: 7, key: "pool", label: "Camp pool and bidding", state: "todo",
-        detail: (() => { const held = M.s2cal.bidNights.filter((b) => !b.skipped).map((b) => M.etMonthDay(b.opens)), off = M.s2cal.bidNights.filter((b) => b.skipped).map((b) => M.etMonthDay(b.opens));
+        detail: (() => { const held = SC.bidNights.filter((b) => !b.skipped).map((b) => M.etMonthDay(b.opens)), off = SC.bidNights.filter((b) => b.skipped).map((b) => M.etMonthDay(b.opens));
           /* gaps (2026-11-25): the pool forms at the draft (Rules S2.3 and S2.5: the players not selected, and every later
              sign-up), never at puck drop; a club asks for a pool player one game at a time (market_pool_request opens with
              the market, once the draft is complete), and after the movement deadline, when waivers, bidding, trades and the
              Rule S2.4 draw stop, that request is the one way a club adds a player for a game */
-          return "The training camp pool forms at the draft, " + M.etDate(M.s2cal.draft) + ", from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5), " +
-            "and after the movement deadline, " + M.deadlineWords(M.s2cal.deadline) + ", that is the only way to add a player. Saturday bidding from " + held[0] + ". Bid nights " + held.join(", ") +
+          /* v5.25: a season with no draft date or no bid night yet says what follows, never "undefined" */
+          if (!SC.draft || !held.length) return "The training camp pool forms at the draft, from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5); the bid nights follow from the draft and the schedule once they are set.";
+          return "The training camp pool forms at the draft, " + sd(SC.draft) + ", from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5), " +
+            "and after the movement deadline, " + M.deadlineWords(SC.deadline) + ", that is the only way to add a player. Saturday bidding from " + held[0] + ". Bid nights " + held.join(", ") +
             (off.length ? " (" + off.join(" and ") + " skipped, holiday weeks)" : "") + "; none after the movement deadline."; })() },
-      { step: 8, key: "schedule", label: "Schedule", state: s2 && arr(s2.settings.skip_holidays).length ? "todo" : "blocked", gate: "holidays", detail: "Generate after holidays are set (they are); puck drop " + M.etDate(M.s2cal.puckDrop) },
-      /* v5.11: the format from the Season 2 row (playoff_field 4: one table, two rounds), never typed in */
-      { step: 9, key: "playoffs", label: "Playoffs", state: "todo", detail: (() => { const p = obj(s2 && s2.playoff), W = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], w = (n) => W[n] || String(n);
+      { step: 8, key: "schedule", label: "Schedule", state: su && arr(su.settings.skip_holidays).length ? "todo" : "blocked", gate: "holidays", detail: "Generate after holidays are set (they are); puck drop " + sd(SC.puckDrop) },
+      /* v5.11: the format from the season row (playoff_field 4: one table, two rounds), never typed in */
+      { step: 9, key: "playoffs", label: "Playoffs", state: "todo", detail: (() => { const p = obj(su && su.playoff), W = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], w = (n) => W[n] || String(n);
         return (p.field ? "The top " + w(p.field) + " in points" : (p.per_div ? w(p.per_div).charAt(0).toUpperCase() + w(p.per_div).slice(1) : "Three") + " per division") + ", " + w(p.rounds || 3) + " rounds, best of " + w(p.best_of || 7) +
-          "; games-played floor " + M.RULES.s2.floor + ", prorated for a late placement (Rule 8.3)"; })() },
-      { step: 10, key: "rollover", label: "Rollover", state: s2 && (s2.settings || {}).status === "complete" ? "done" : "todo", detail: "Runs by itself minutes after the Season 2 final" }
+          "; games-played floor " + (SR.floor != null ? SR.floor : "still to be set") + ", prorated for a late placement (Rule 8.3)"; })() },
+      { step: 10, key: "rollover", label: "Rollover", state: su && (su.settings || {}).status === "complete" ? "done" : "todo", detail: "Runs by itself minutes after the " + SN + " final" }
     ].map((s) => Object.assign(s, { derived: true }))
   };
 
@@ -1545,7 +1594,7 @@ window.S2.fillModel = function (D) {
     }
     rows.filter((s) => complete(s.number) && !close[s.number] && !partial.archive).forEach((s) => { partial.archive = "Season " + s.number + "'s close (the trophy room and the Cup roster) needs that season's games: open it with ?season=" + s.number; });
     return {
-      generated: body.generated, source: "live", season: n, pulse: body.pulse || null, partial: partial,
+      generated: body.generated, source: "live", season: n, site_season: body.site_season, pulse: body.pulse || null, partial: partial,   /* site_season: v5.25 */
       league: { code: (arr(obj(body.league).leagues)[0] || {}).code || "CGHL", name: (arr(obj(body.league).leagues)[0] || {}).name || "Chel Gaming Hockey League",
         divisions: arr(obj(body.league).divisions).slice().sort((a, b) => num(a.sort_order) - num(b.sort_order)).map((d) => d.name) },
       /* every club the league has had, with its seasons (v5.11); the fixture shape's division is the legacy column, unread */

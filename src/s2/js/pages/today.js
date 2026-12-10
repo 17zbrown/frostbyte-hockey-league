@@ -348,7 +348,8 @@
      (2026-11-20).
      ====================================================================================================== */
   function heroOff(od) {
-    var drop = M.s2cal.puckDrop, puck = drop && Date.parse(drop) > M.now.getTime() ? " Season 2 drops the puck " + M.etLong(drop) + "." : "";
+    /* v5.25: the next season to play (the current season, which between seasons is the upcoming one) */
+    var drop = (M.cal(M.currentSeason) || {}).puckDrop, puck = drop && Date.parse(drop) > M.now.getTime() ? " " + S2.seasonName(M.currentSeason) + " drops the puck " + M.etLong(drop) + "." : "";
     /* no closed season in this body: the model said why in the console (M.offseasonDemo, M.partial.archive) */
     if (!od) return heroShell(esc("Off-season"), M.view.status === "complete" ? M.view.name + " is complete" : "Between seasons", cap(puck.trim()), s2Cta(), { bare: true });
     var c = od.champion, r = od.runnerUp;
@@ -363,7 +364,7 @@
   var FILED = false;
   function signedUp() {
     var me = S2.session && S2.session.profileId;
-    return FILED || (!!me && M.view.season === 2 && M.signups.some(function (s) { return s.pid === me; }));
+    return FILED || (!!me && M.view.season === M.regSeason && M.signups.some(function (s) { return s.pid === me; }));   /* v5.25: the season taking sign-ups */
   }
   function s2Cta() {
     if (!S2.has("member")) return '<a class="btn site discord" href="#/you" data-cta>Join with Discord</a>';
@@ -692,29 +693,33 @@
 
   /* a door's date block, "Dec" over a big "12": one definition for the Season 2 band and the calendar (review 2026-11-24) */
   function doorDate(iso) { var p = M.etMonthDay(iso).split(" "); return '<span class="td-door-d"><span>' + esc(p[0]) + '</span><b class="d-num">' + esc(p[1]) + "</b></span>"; }
-  /* ---------- Season 2: the Lift call to action, with the real dates from the seasons row ---------- */
+  /* ---------- the season taking sign-ups: the Lift call to action, with the real dates from its row (v5.25; it was Season 2's) ---------- */
   function s2Band(off) {
-    /* v5.00 swap (e7): the dates are the model's one Season 2 calendar (M.s2cal), and a door shows only while it is open,
+    /* v5.00 swap (e7): the dates are the model's one calendar (M.cal; Season 2's M.s2cal until v5.25), and a door shows only while it is open,
        read against the model's clock (M.now: the moment the league was read, or the fixture's). Once sign-ups close the
        band has nothing left to open but the staff door, so it is not drawn */
-    var c = M.s2cal, now = M.now.getTime(), isOpen = function (iso) { return !!iso && Date.parse(iso) > now; };
-    if (!isOpen(c.signupsClose)) return "";
+    /* v5.25 ("After the current season's move deadline, signups and owner applications for the next season should open"):
+       the season taking sign-ups (M.regSeason), its doors open until their own close, a close not set yet leaving them
+       open as the database's guard does; no season taking sign-ups, no band */
+    var c = M.cal(M.regSeason), now = M.now.getTime(), isOpen = function (iso) { return !!iso && Date.parse(iso) > now; };
+    if (!c || (c.signupsClose && !isOpen(c.signupsClose))) return "";
+    var nm = S2.seasonName(M.regSeason), prev = S2.seasonName(M.regSeason - 1);
     /* QA function 18 (2026-11-25): a staffer or commissioner applies to own no club and is already staff (Rule 2.7), so
        neither door is theirs, as the menu's own links for them carry not: "staff" (core.js) */
-    var staffer = S2.has("staff"), own = !staffer && isOpen(c.ownersClose);
+    var staffer = S2.has("staff"), own = !staffer && (!c.ownersClose || isOpen(c.ownersClose));
     var door = function (iso, title, text, flow) {
       return '<li><a href="' + esc(S2.seasonHref(null, "#/season")) + '"' + (off ? ' data-flow="' + flow + '"' : "") + ">" + (iso ? doorDate(iso) : '<span class="td-door-d ic" aria-hidden="true">' + S2.ic("people") + "</span>") +
         '<span class="td-door-t"><b>' + esc(title) + "</b><span>" + esc(text) + "</span></span>" + S2.ic("chev") + "</a></li>";
     };
-    return '<section class="band td-s2 reveal" aria-labelledby="tdS2H"><div class="td-s2-grid"><div class="td-s2-copy"><span class="kicker">Season 2</span>' +
+    return '<section class="band td-s2 reveal" aria-labelledby="tdS2H"><div class="td-s2-grid"><div class="td-s2-copy"><span class="kicker">' + esc(nm) + "</span>" +
       '<h2 class="d-1" id="tdS2H">' + (staffer ? "Sign up to play." : own ? "Sign up. Own a club. Join the staff." : "Sign up. Join the staff.") + "</h2>" +
-      '<p class="lede-l">' + esc((!off && isOpen(c.puckDrop) ? "Season 2 drops the puck " + M.etLong(c.puckDrop) + ". " : "") + "Everyone signs up again, Season 1 players included.") + "</p></div>" +
+      '<p class="lede-l">' + esc((!off && isOpen(c.puckDrop) ? nm + " drops the puck " + M.etLong(c.puckDrop) + ". " : "") + "Everyone signs up again, " + prev + " players included.") + "</p></div>" +
       '<ol class="td-doors">' +
         /* sign-ups first, as in the announcement strip (commissioner, 2026-10-19) */
         /* the sign-up close comes from the seasons row; since v4.23 it agrees with Rule S2.1 (11:59 PM the day before the draft,
            Friday, December 11 since v4.31), so no hedge */
-        door(c.signupsClose, "Sign up", "Sign-ups close " + M.etLong(c.signupsClose) + " at " + nb(M.etTime(c.signupsClose) + " ET") + (c.draft ? ". The draft is " + M.etLong(c.draft) : "") + ".", "register") +
-        (own ? door(c.ownersClose, "Own a club", "Owner applications close " + M.etLong(c.ownersClose) + " at " + nb(M.etTime(c.ownersClose) + " ET") + (c.ownersDecided ? ". Owners are decided by " + M.etMonthDay(c.ownersDecided) : "") + ".", "owner") : "") +
+        door(c.signupsClose, "Sign up", (c.signupsClose ? "Sign-ups close " + M.etLong(c.signupsClose) + " at " + nb(M.etTime(c.signupsClose) + " ET") : "Sign-ups are open; the closing date is still to be set") + (c.draft ? ". The draft is " + M.etLong(c.draft) : "") + ".", "register") +
+        (own ? door(c.ownersClose, "Own a club", (c.ownersClose ? "Owner applications close " + M.etLong(c.ownersClose) + " at " + nb(M.etTime(c.ownersClose) + " ET") : "Owner applications are open; the closing date is still to be set") + (c.ownersDecided ? ". Owners are decided by " + M.etMonthDay(c.ownersDecided) : "") + ".", "owner") : "") +
         (staffer ? "" : door(null, "Join the staff", "One staff, with six committees by topic: officiating, statistics, applications, community, transactions, and draft and bidding.", "staff")) +
       "</ol></div></section>";
   }
@@ -722,7 +727,7 @@
   /* ======================================================================================================
      SEASON 2 BEFORE ITS SCHEDULE (v5.00 swap, e7, 2026-11-24). Today follows the season on screen (M.view): a Season 2
      with no games is not a finished season, so it never says "The regular season is complete". The phase is read from
-     the season's own data, and every date from the model's one Season 2 calendar (M.s2cal; a date it marks projected is
+     the season's own data, and every date from the model's calendar of the season on screen (M.cal; a date it marks projected is
      shown as projected):
        offseason  no club has a seat yet (M.view.empty.rosters). A seat puts its holder on the club's roster
                   (trg_team_manager_sync, ensure_manager_rostered), so an empty roster table means the owners are not
@@ -731,11 +736,13 @@
        draft      clubs are seated and the draft is not complete (draft_state.status): the draft is the news.
        schedule   the draft is complete and no game is scheduled: puck drop is the news.
        quiet, tonight   the season has a schedule (M.view.games): game nights, as for any season in play.
-     shortcut: the phases read M.s2cal, Season 2's calendar; a Season 3 needs the model to give the season on screen its
-     own calendar before its pre-season can be told here
+     v5.25: the phases read the season on screen's own calendar (M.cal(M.view.season)) and run for any season that is not
+     complete and has no games; they read Season 2's (M.s2cal) and ran for Season 2 alone. Between seasons the pages show
+     the finished season until every club of the next has an Owner (commissioner, 2026-12-10), so the off-season scene
+     shows that finished season and the next season's band (the season taking sign-ups)
      ====================================================================================================== */
   function s2Phase() {
-    if (M.view.season !== 2 || M.view.games) return null;
+    if (M.view.status === "complete" || M.view.games) return null;   /* v5.25: any season on screen before its schedule, no longer Season 2 by number */
     if (M.view.empty.rosters) return "offseason";
     return M.draftDone() ? "schedule" : "draft";   /* QA round 2 (A6): the model's one "the draft is complete" */
   }
@@ -744,37 +751,37 @@
   /* "Saturday" inside a week, "December 12" past it, so a headline never names a weekday a week or more away */
   function dayWord(iso) { var d = daysUntil(iso); return d === 0 ? "tonight" : d === 1 ? "tomorrow" : d < 7 ? weekday(iso) : M.etLong(iso).split(", ")[1]; }
   function heroDraft() {
-    var c = M.s2cal, now = M.now.getTime(), clubs = seated(), signing = Date.parse(c.signupsClose) > now, n = M.view.signups;
-    var h = now >= Date.parse(c.draft) ? "The draft is on" : daysUntil(c.draft) === 0 ? "Draft night" : "The draft is " + dayWord(c.draft);
+    var c = M.cal(M.view.season), now = M.now.getTime(), clubs = seated(), signing = Date.parse(c.signupsClose) > now, n = M.view.signups, rd = M.rulesFor(M.view.season).draftRounds;
+    var h = !c.draft ? "The draft date is still to be set" : now >= Date.parse(c.draft) ? "The draft is on" : daysUntil(c.draft) === 0 ? "Draft night" : "The draft is " + dayWord(c.draft);
     /* the sign-up close is said once, by the calendar and the band below */
-    var lede = cap(words(clubs.length)) + (clubs.length === 1 ? " club picks " : " clubs pick ") + words(M.RULES.s2.draftRounds) + " rounds from " + (n ? "the " + S2.plural(n, "player") + " signed up so far" : "the players who sign up") +
-      ", " + M.etLong(c.draft) + " at " + nb(M.etTime(c.draft) + " ET") + ". The puck drops " + M.etLong(c.puckDrop) + ".";
+    var lede = cap(words(clubs.length)) + (clubs.length === 1 ? " club picks " : " clubs pick ") + (rd ? words(rd) + " rounds " : "") + "from " + (n ? "the " + S2.plural(n, "player") + " signed up so far" : "the players who sign up") +
+      (c.draft ? ", " + M.etLong(c.draft) + " at " + nb(M.etTime(c.draft) + " ET") : "") + "." + (c.puckDrop ? " The puck drops " + M.etLong(c.puckDrop) + "." : "");
     var btns = (signing ? s2Cta() : "") + '<a class="btn site' + (signing ? " outline" : "") + '" href="#/draft">Draft room</a>';
     return heroShell(esc(M.view.name + " · " + M.etLong(M.now)), h, lede, btns, { bare: true, only: clubs.length ? clubs : null });
   }
   function heroSchedule() {
-    var c = M.s2cal, clubs = seated(), picks = M.draft.picks.filter(function (p) { return p.used; }).length;
+    var c = M.cal(M.view.season), clubs = seated(), picks = M.draft.picks.filter(function (p) { return p.used; }).length;
     var wk1 = c.nights.filter(function (n) { return n.week === 1; }), weeks = c.nights.reduce(function (a, n) { return Math.max(a, n.week); }, 0);
-    var h = M.now.getTime() >= Date.parse(c.puckDrop) ? "No games scheduled yet" : "Puck drop " + dayWord(c.puckDrop);
+    var h = !c.puckDrop || M.now.getTime() >= Date.parse(c.puckDrop) ? "No games scheduled yet" : "Puck drop " + dayWord(c.puckDrop);
     var lede = (picks ? "The draft is done: " + S2.plural(picks, "pick") + " to " + words(clubs.length) + (clubs.length === 1 ? " club." : " clubs.") : "The draft is done.") +
       (wk1.length ? " Game nights are " + list(wk1.map(function (n) { return weekday(n.at); })) + " from " + nb(M.etTime(wk1[0].at) + " ET") + ", " + words(weeks) + " weeks, starting " + M.etLong(c.puckDrop) + "." : "") +
       " Who plays whom is posted with the schedule.";
     return heroShell(esc(M.view.name + " · " + M.etLong(M.now)), h, lede, '<a class="btn site" href="#/clubs">The clubs</a><a class="btn site outline" href="#/draft">Draft results</a>', { bare: true, only: clubs.length ? clubs : null });
   }
-  /* what is still ahead on the Season 2 calendar, from M.s2cal (the one definition the market's clock reads as well). The
-     movement deadline is projected until a schedule exists (M.s2cal.deadlineProjected), and says so */
+  /* what is still ahead on the season on screen's calendar, from M.cal (v5.25; it was Season 2's M.s2cal). The
+     movement deadline is projected until a schedule exists (deadlineProjected), and says so */
   function calSection() {
-    var c = M.s2cal, now = M.now.getTime(), bid = c.bidNights.filter(function (b) { return !b.skipped; })[0], at = function (iso) { return nb(M.etTime(iso) + " ET"); };
+    var c = M.cal(M.view.season), now = M.now.getTime(), bid = c.bidNights.filter(function (b) { return !b.skipped; })[0], at = function (iso) { return nb(M.etTime(iso) + " ET"); }, rd = M.rulesFor(M.view.season).draftRounds;
     /* each row reads on from its date: "Saturday, December 12, at 9:00 PM ET, ten rounds." */
     var rows = [[c.ownersClose, "Owner applications close", "at " + at(c.ownersClose) + "."], [c.ownersDecided, "Owners are decided", "by " + at(c.ownersDecided) + "."],
-      [c.signupsClose, "Sign-ups close", "at " + at(c.signupsClose) + "."], [c.draft, "The draft", "at " + at(c.draft) + ", " + words(M.RULES.s2.draftRounds) + " rounds."],
+      [c.signupsClose, "Sign-ups close", "at " + at(c.signupsClose) + "."], [c.draft, "The draft", "at " + at(c.draft) + (rd ? ", " + words(rd) + " rounds." : ".")],
       [c.puckDrop, "Puck drop", "at " + at(c.puckDrop) + ", the first game night."], [bid && bid.opens, "Saturday bidding opens", "9 to 10 PM ET, each game week until the movement deadline (Rule S2.6)."],
       [c.deadline, "Movement deadline", "trades, waivers and bidding close (Rule 2.4)." + (c.deadlineProjected ? " Projected from the season's game weeks until the schedule is set." : ""), c.deadlineProjected],
       [c.ends, "The regular season ends", ""], [c.playoffs, "The playoffs begin", "at " + at(c.playoffs) + "."]]
       .filter(function (r) { return r[0] && Date.parse(r[0]) > now; }).sort(function (a, b) { return Date.parse(a[0]) - Date.parse(b[0]); });
     if (!rows.length) return "";
     return '<section class="td-sec td-cal reveal" aria-labelledby="tdCalH">' +
-      S2.secHead({ kicker: "Season 2 calendar", id: "tdCalH", h: "Next: " + rows[0][1].replace(/^./, function (x) { return x.toLowerCase(); }) + ", " + M.etLong(rows[0][0]).split(", ")[1],
+      S2.secHead({ kicker: M.view.name + " calendar", id: "tdCalH", h: "Next: " + rows[0][1].replace(/^./, function (x) { return x.toLowerCase(); }) + ", " + M.etLong(rows[0][0]).split(", ")[1],
         p: "Every date still ahead, in Eastern time.", href: S2.seasonHref(null, "#/season"), link: "The season" }) +
       '<ol class="td-doors">' + rows.map(function (r) {
         return '<li><a href="' + esc(S2.seasonHref(null, "#/season")) + '">' + doorDate(r[0]) + '<span class="td-door-t"><b>' + esc(r[1]) + (r[3] ? ' <span class="chip">projected</span>' : "") + "</b><span>" + esc(M.etLong(r[0]) + (r[2] ? ", " + r[2] : ".")) + "</span></span>" + S2.ic("chev") + "</a></li>";
@@ -824,7 +831,7 @@
   };
 
   /* ---------- the page ---------- */
-  /* the scene the season on screen is in (v5.00 swap, e7): Season 2 before its schedule is one of its phases (s2Phase); a
+  /* the scene the season on screen is in (v5.00 swap, e7): a season before its schedule is one of its phases (s2Phase); a
      complete season is its off-season (seasons.status, set by trg_conclude_series); otherwise a night with a game live,
      or past its window with no final, is game night, read on tonight's ET night only, so a game held days ago never keeps
      the page on game night; any other day is quiet. The fixture (Season 1 active, Mon Oct 19) is a quiet day, as before */
@@ -973,8 +980,8 @@
     title: "Games", tab: "games",
     render: function (r) {
       var f = gamesFilter(r.q), left = M.games.filter(open).length, nn = nextNight(), po = viewDate("playoffs_start_at"), end = viewDate("ends_at"), none = M.view.empty.games;
-      /* a season with no schedule yet says when its first game night is (Season 2: M.s2cal), never "All 0 games played" */
-      var first = none && M.view.season === 2 ? M.s2cal.puckDrop : null;
+      /* a season with no schedule yet says when its first game night is (its M.cal), never "All 0 games played" */
+      var first = none ? (M.cal(M.view.season) || {}).puckDrop : null;   /* v5.25: the season on screen's, no longer Season 2 by number */
       var lede = (nn ? "The next game night is " + M.etLong(nn.games[0].at) + " at " + nn.games[0].time + " ET. " : "") +
         (first ? "The schedule is set before the first game night, " + M.etLong(first) + ". " : "") +
         /* QA worst 3 (2026-11-25): a date behind the league's clock is said in the past tense (the Season 1 archive read

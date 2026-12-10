@@ -28,7 +28,8 @@ A("a sign-up on file keeps its position (a declined one is none)", flows.include
 A("the pills only for a first sign-up; otherwise the position read-only with the request route", flows.includes('type: "pills", req: true, opts: POS, value: "C", show: function (d) { return !d.regPos; } },')
   && flows.includes("Your sign-up keeps this position. To change it, file a Position change request in the Action Center (Rule 2.9)."));
 A("the upsert sends the position on file", flows.includes("position: d.regPos || d.pos }, onConflict: \"season_id,profile_id\""));
-A("the form names itself an update, and its receipt says the position stays", flows.includes('return signedUp() ? "Update your Season 2 sign-up" : "Register for Season 2";')
+A("the form names itself an update, and its receipt says the position stays", /* v5.25: the season taking sign-ups by name (regName()), where Season 2 was written in */
+  flows.includes('return signedUp() ? "Update your " + n + " sign-up" : "Register for " + n;')
   && flows.includes('submit: function (d) { return d.regPos ? "Save my sign-up" : "Submit registration"; },') && flows.includes("Your details are saved, and your position stays as it was."));
 A("Your season's first row says update your details, not change your sign-up", you.includes('stamp(Date.parse(su.at)) + " · update your details"') && !you.includes("change your sign-up"));
 

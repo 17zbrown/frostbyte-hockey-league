@@ -1615,12 +1615,12 @@
      draft; while the seasons record says another day, every mention carries the same hedge (the hero, the Register card,
      its sheet and the calendar), and only a commissioner is told why. regEve returns the rule's day when they differ */
   function regEve() {
-    var reg = cal(2, "registration_deadline"), dr = cal(2, "draft_at"); if (!reg || !dr) return null;
+    var reg = cal(M.regSeason, "registration_deadline"), dr = cal(M.regSeason, "draft_at"); if (!reg || !dr) return null;   /* v5.25: the season taking sign-ups */
     var eve = new Date(Date.parse(M.etDay(dr.at)) - 864e5).toISOString().slice(0, 10);
     return M.etDay(reg.at) === eve ? null : eve;
   }
   function regWhen(long, time) {
-    var reg = cal(2, "registration_deadline"); if (!reg) return "a date still to be set";
+    var reg = cal(M.regSeason, "registration_deadline"); if (!reg) return "a date still to be set";
     return (long ? M.etLong(reg.at) : md(reg)) + (time ? ", " + reg.time + " ET" : "") + (regEve() ? " (date to be confirmed)" : "");
   }
   /* the calendar as a big date list: the date is the headline of each row */
@@ -1633,7 +1633,7 @@
       if (!past && !todayPut) { todayPut = true; html += today; }
       if (isNext) nextDone = true;
       /* the seasons record and Rule S2.1 disagree on this date: the public sees a neutral note, only a commissioner sees why */
-      var flag = c.key === "registration_deadline" && n === 2 && regEve();
+      var flag = c.key === "registration_deadline" && n === M.regSeason && regEve();
       html += '<li class="lg-date' + (past ? " done" : isNext ? " next" : "") + '"><span class="lg-date-d"><span class="d-num">' + esc(M.etMonthDay(c.at)) + '</span><span class="lg-date-wd">' + esc(c.date.split(",")[0]) + " " + esc((c.date.match(/\d{4}$/) || [""])[0]) + "</span></span>" +
         '<span class="lg-date-b"><span class="lg-date-l">' + esc(c.label) + '</span><span class="lg-date-t">' + esc(c.time) + " ET" + (c.source && c.source !== "seasons" ? ", set by the commissioner" : "") + (flag ? ", date to be confirmed" : "") + "</span>" +
         (flag && S2.has("commish") ? '<span class="lg-date-note">The seasons record says ' + esc(M.etLong(c.at)) + "; " + rule("S2.1") + " says " + esc(M.etLong(flag + "T17:00:00Z")) + ", the day before the draft. One of them needs correcting.</span>" : "") + "</span>" +
@@ -1654,23 +1654,26 @@
       text: tlText(n),
       aside: utabs("snSeg", M.control.seasons.slice().sort(function (a, b) { return b.number - a.number; }).map(function (s) { return [String(s.number), esc(s.name)]; }), String(n), "Season", "sm") });
   }
-  /* the settings in force as a two-column spec list: Season 2's value, with Season 1's under it where it differs */
+  /* the settings in force as a two-column spec list: the season on screen's value, with the season before it under it
+     where it differs (v5.25: it was Season 2's over Season 1's by number). A season's rule set is Season 1's group limits
+     and club camps, or Chapter S2's twelve and the league-wide pool (its rules from M.rulesFor, its numbers from its row) */
   function settingRows() {
-    var a = M.control.season(1), b = M.control.season(2); if (!a || !b) return [];
+    var b = M.control.season(M.view.season), a = b ? M.control.season(b.number - 1) : null; if (!a || !b) return [];
     var sv = function (s, label) { var x = s.summary.filter(function (y) { return y.label === label; })[0]; return x ? x.value : "–"; };
-    var R = M.RULES;
+    var rs = function (s, one, two) { return s.rules.composition ? one(s.rules) : two(s.rules); };
+    var pair = function (one, two) { return [rs(a, one, two), rs(b, one, two)]; };
     return [
       ["Format", "Basic", "Basic"],
       ["Weeks", sv(a, "Weeks"), sv(b, "Weeks")],
       ["Game nights", sv(a, "Nights per week") + " a week, Wednesday to Friday", sv(b, "Nights per week") + " a week, Wednesday to Friday"],
       ["Puck drops (ET)", sv(a, "Game slots (ET)"), sv(b, "Game slots (ET)")],
-      ["Roster limit", String(R.s1.composition.total), R.s2.limit + " all season, the Owner, GM and AGM included"],
-      ["Roster shape", "At most " + R.s1.composition.F + " forwards, " + R.s1.composition.D + " defense, " + R.s1.composition.G + " goaltenders", "At least " + R.s2.min.F + " forwards, " + R.s2.min.D + " defense, " + R.s2.min.G + " goaltender, from the draft"],
+      ["Roster limit"].concat(pair(function (r) { return String(r.composition.total); }, function (r) { return r.limit == null ? "To be set" : r.limit + " all season, the Owner, GM and AGM included"; })),
+      ["Roster shape"].concat(pair(function (r) { return "At most " + r.composition.F + " forwards, " + r.composition.D + " defense, " + r.composition.G + " goaltenders"; }, function (r) { return "At least " + r.min.F + " forwards, " + r.min.D + " defense, " + r.min.G + " goaltender, from the draft"; })),
       ["Draft", sv(a, "Draft rounds") + " rounds", sv(b, "Draft rounds") + " rounds"],
-      ["Training camp", "Each club keeps its own", "One league-wide pool, requested game by game (Rule S2.5)"],   /* QA function 11: per game since 2026-11-24 (Rule S2.5), never "night by night" */
-      ["Adding players", "Free agency", "Saturday bidding, 9 to 10 PM ET, for pool players with six games (Rule S2.6)"],
-      ["Waivers", "A waived player is a free agent (Rule 2.2)", "Twenty-four hours for any other club to claim, then the pool (Rule S2.5)"],
-      ["Weekly game limit", "Yes (Rule 5.2)", "None (Rule S2.7)"],
+      ["Training camp"].concat(pair(function () { return "Each club keeps its own"; }, function () { return "One league-wide pool, requested game by game (Rule S2.5)"; })),   /* QA function 11: per game since 2026-11-24 (Rule S2.5), never "night by night" */
+      ["Adding players"].concat(pair(function () { return "Free agency"; }, function () { return "Saturday bidding, 9 to 10 PM ET, for pool players with six games (Rule S2.6)"; })),
+      ["Waivers"].concat(pair(function () { return "A waived player is a free agent (Rule 2.2)"; }, function () { return "Twenty-four hours for any other club to claim, then the pool (Rule S2.5)"; })),
+      ["Weekly game limit"].concat(pair(function () { return "Yes (Rule 5.2)"; }, function () { return "None (Rule S2.7)"; })),
       ["Salary cap", sv(a, "Salary cap"), sv(b, "Salary cap")],
       ["AGM salary", sv(a, "AGM salary"), sv(b, "AGM salary")],
       ["Trade deadline", sv(a, "Trade deadline"), sv(b, "Trade deadline")],
@@ -1682,7 +1685,7 @@
   function settings(rows) {
     return '<dl class="lg-specs">' + rows.map(function (x) {
       var changed = x[1] !== x[2] && x[0] !== "Sign-ups";
-      return '<div class="lg-spec-r' + (changed ? " ch" : "") + '"><dt>' + esc(x[0]) + "</dt><dd>" + linkRules(esc(x[2])) + (changed ? '<span class="lg-was">Season 1: ' + linkRules(esc(x[1])) + "</span>" : "") + "</dd></div>";
+      return '<div class="lg-spec-r' + (changed ? " ch" : "") + '"><dt>' + esc(x[0]) + "</dt><dd>" + linkRules(esc(x[2])) + (changed ? '<span class="lg-was">' + esc(S2.seasonName(M.view.season - 1)) + ": " + linkRules(esc(x[1])) + "</span>" : "") + "</dd></div>";
     }).join("") + "</dl>";
   }
   var DOORS = null;
@@ -1690,11 +1693,11 @@
      holiday Saturdays skipped. The list is read whole, never "the next one" */
   /* QA function 5 (2026-11-25): the market's calendar loads with the market pages only, so a first visit to this page found
      no nights and the door said "After the draft" for good; until the market has read its calendar, the nights are the
-     model's own from the seasons row (M.s2cal.bidNights, the same rule: each Saturday after the draft before the movement
+     model's own from the seasons row (M.cal(n).bidNights, v5.25; the same rule: each Saturday after the draft before the movement
      deadline, holiday weeks skipped), in the market's shape (opens and newUntil as epoch milliseconds) */
   function bidNights() {
     var L = S2.market && S2.market.bidNights ? S2.market.bidNights() : [];
-    return L.length ? L : (M.s2cal.bidNights || []).map(function (b) {
+    return L.length ? L : ((M.cal(M.view.season) || {}).bidNights || []).map(function (b) {   /* v5.25: the season on screen's */
       return { key: b.key, label: M.etLong(b.opens), short: M.etDate(b.opens), opens: Date.parse(b.opens), newUntil: Date.parse(b.newUntil), skipped: b.skipped, why: b.why };
     });
   }
@@ -1707,7 +1710,7 @@
   /* the reader's own Season 2 sign-up, the signal Your season reads (you.js s2RegInner); the model holds the sign-ups of
      the season on screen only, so on another season's view it is unknown and the page offers Register as before */
   function signedUp() {
-    var id = S2.session && S2.session.profileId, p = id && M.view.season === 2 ? M.player(id) : null;
+    var id = S2.session && S2.session.profileId, p = id && M.view.season === M.regSeason ? M.player(id) : null;   /* v5.25: the season taking sign-ups, when it is on screen */
     return !!(p && p.signup && p.signup.status !== "declined");
   }
   /* Season 2's sign-ups so far (M.control.seasonReturn), or null when this read does not hold them: with another season on
@@ -1718,20 +1721,26 @@
   /* a count of members in words as prose spells it (S2.words): "no members", "one member", "87 members" */
   function members(n) { return S2.words(n) + (n === 1 ? " member" : " members"); }
   function doorList() {
-    var draft = cal(2, "draft_at"), own = cal(2, "owner_app_deadline"), dec = cal(2, "owners_decided_by"), reg = cal(2, "registration_deadline"), sr = signups(), R = M.RULES.s2;
-    var regOpen = ahead(reg), ownOpen = ahead(own);
+    /* v5.25 (commissioner, 2026-12-10: "Sign ups and owner applications are different. After the current season's move
+       deadline, signups and owner applications for the next season should open"): Register and Own a club are the season
+       taking sign-ups' (M.regSeason), open from that moment until their own close (a close not set yet leaves them open,
+       as the database's guard does); with no season taking sign-ups both say when they open. The draft and bidding doors
+       are the season on screen's */
+    var RS = M.regSeason, regNm = RS ? S2.seasonName(RS) : "the next season", prevNm = S2.seasonName((RS || M.view.season + 1) - 1);
+    var draft = cal(M.view.season, "draft_at"), own = cal(RS, "owner_app_deadline"), dec = cal(RS, "owners_decided_by"), reg = cal(RS, "registration_deadline"), sr = signups(), R = M.rulesFor(M.view.season);
+    var regOpen = !!RS && ahead(reg), ownOpen = !!RS && ahead(own), shutSay = "Opens at the movement deadline";
     /* the draft room's state is the draft's own (draft_state) when Season 2 is on screen, else its date */
-    var dst = M.view.season === 2 && M.draft.state ? M.draft.state.status : null, drLive = dst === "live" || dst === "paused";
+    var dst = M.draft.state ? M.draft.state.status : null, drLive = dst === "live" || dst === "paused";   /* the draft section is the season on screen's */
     /* QA round 2 (A6, 2026-11-25): done is the model's one definition (M.draftDone: draft_state, or the market's draft_done) */
-    var drDone = M.view.season === 2 && M.draftDone();
+    var drDone = M.draftDone();
     var drState = drLive ? (dst === "paused" ? "Paused" : "Live now") : drDone ? "Done" : ahead(draft) ? "Opens " + md(draft) : "Held " + md(draft);
     /* Rule 2.7 (the menu's not: "staff", core.js): a staffer or commissioner applies to neither, so those doors are not theirs */
     var staffer = S2.has("staff");
     return [
-      { k: "register", state: regOpen ? "Open now" : "Closed " + md(reg), open: regOpen, t: "Register", line: "Sign up to play in Season 2. Everyone signs up again, including every Season 1 player.",
+      { k: "register", state: regOpen ? "Open now" : RS ? "Closed " + md(reg) : shutSay, open: regOpen, t: "Register", line: "Sign up to play in " + regNm + ". Everyone signs up again, including every " + prevNm + " player.",
         spec: [[regOpen ? "Closes" : "Closed", regWhen(false, true)], ["Signed up", sr ? cap(members(sr.signedUp)) + " " + (regOpen ? "so far" : "in all") : regOpen ? "Open" : "Closed"], ["Draft", md(draft)], ["Format", "Basic"]] },
-      staffer ? null : { k: "owner", state: (ownOpen ? "Closes " : "Closed ") + md(own), open: ownOpen, t: "Own a club", line: "Apply to own any of the thirty-two NHL franchises for Season 2.",
-        spec: [["Decided by", md(dec)], ["Who may apply", "Members signed up for Season 2"], ["Franchises", "Name up to three"], ["Sitting owners", "Apply again"]] },
+      staffer ? null : { k: "owner", state: !RS ? shutSay : ownOpen ? (own ? "Closes " + md(own) : "Open now") : "Closed " + md(own), open: ownOpen, t: "Own a club", line: "Apply to own any of the thirty-two NHL franchises for " + regNm + ".",
+        spec: [["Decided by", md(dec)], ["Who may apply", "Members signed up for " + regNm], ["Franchises", "Name up to three"], ["Sitting owners", "Apply again"]] },
       staffer ? null : { k: "staff", state: "Open now", open: true, t: "Join the staff", line: "Help run the league as one staff group, with committees by topic, each led by a committee manager.",
         spec: [["Decided by", "A vote of all staff and commissioners, more than half"], ["Committees", "Six, from officiating to draft and bidding"], ["Front offices", "Kept separate (Rule 2.7)"], ["Desk", "Every staffer works all of it"]] },
       /* opens: each door still to come names its own first day (review 2026-11-03: one "open once the draft begins" clause
@@ -1758,7 +1767,8 @@
     if (!d.open) return "";
     if (S2.state.role === "guest") return '<a class="btn site discord" href="#/you">Join with Discord</a>';
     if (signedUp()) return '<a class="btn site outline" href="#/you?tab=season">You are signed up</a>';
-    return inHero ? '<button type="button" class="btn site" data-flow="register">Register for Season 2</button>' : '<button type="button" class="btn site" data-door="register" aria-label="Register for Season 2">Register</button>';
+    var nm = M.regSeason ? S2.seasonName(M.regSeason) : "the next season";   /* v5.25: the season taking sign-ups */
+    return inHero ? '<button type="button" class="btn site" data-flow="register">Register for ' + esc(nm) + "</button>" : '<button type="button" class="btn site" data-door="register" aria-label="Register for ' + esc(nm) + '">Register</button>';
   }
   function doors() {
     return '<div class="lineup lg-doors">' + (DOORS = doorList()).map(function (d) {
@@ -1769,13 +1779,14 @@
     }).join("") + "</div>";
   }
   function doorSheet(k) {
-    var guest = S2.state.role === "guest", draft = cal(2, "draft_at"), own = cal(2, "owner_app_deadline");
+    var guest = S2.state.role === "guest", draft = cal(M.view.season, "draft_at"), own = cal(M.regSeason, "owner_app_deadline");
+    var regNm = M.regSeason ? S2.seasonName(M.regSeason) : "the next season", prevNm = S2.seasonName((M.regSeason || M.view.season + 1) - 1), Rv = M.rulesFor(M.view.season);
     var door = (DOORS || doorList()).filter(function (d) { return d.k === k; })[0], shut = !!door && !door.open && (k === "register" || k === "owner");
-    var T = { register: ["Register for Season 2", ["Every player signs up again for Season 2, including everyone who played in Season 1. Signing up changes nothing about a Season 1 club (Rule S2.2).", "Sign-ups " + (shut ? "closed " : "close ") + regWhen(false, true) + ", before the draft on " + md(draft) + "."]],
+    var T = { register: ["Register for " + regNm, ["Every player signs up again for " + regNm + ", including everyone who played in " + prevNm + ". Signing up changes nothing about a " + prevNm + " club (Rule S2.2).", "Sign-ups " + (shut ? "closed " : "close ") + regWhen(false, true) + ", before the draft on " + md(draft) + "."]],
       /* AGM after the draft and the 3 F / 2 D / 1 G minimums: commissioner, 2026-11-23 */
-      draft: ["Draft room", ["The draft is " + word(M.RULES.s2.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(M.RULES.s2.draftRounds) + " picks make a club's " + word(M.RULES.s2.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(DR_MIN.F) + " forwards, " + word(DR_MIN.D) + " defense and " + word(DR_MIN.G) + " goaltender inside its " + word(M.RULES.s2.limit) + " (Rule S2.4).", "Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."]],
+      draft: ["Draft room", ["The draft is " + word(Rv.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(Rv.draftRounds) + " picks make a club's " + word(Rv.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(DR_MIN.F) + " forwards, " + word(DR_MIN.D) + " defense and " + word(DR_MIN.G) + " goaltender inside its " + word(M.RULES.s2.limit) + " (Rule S2.4).", "Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."]],
       bidding: ["Saturday bidding", biddingCopy()],
-      owner: ["Own a club", ["Every club's ownership is decided again for Season 2, and a sitting Owner applies like anyone else (Rule S2.2).", "An applicant may name any three of the thirty-two NHL franchises. No application is decided before applications close on " + md(own) + "." + (shut ? " Applications are now closed." : "")]],
+      owner: ["Own a club", ["Every club's ownership is decided again for " + regNm + ", and a sitting Owner applies like anyone else (Rule S2.2).", "An applicant may name any three of the thirty-two NHL franchises. No application is decided before applications close on " + md(own) + "." + (shut ? " Applications are now closed." : "")]],
       staff: ["Join the staff", ["In Season 2 the staff is one group: every staffer can work the whole Staff Desk, and each of the six committees has a manager who sets its priorities. A staff application is decided by a vote of all staff and commissioners, and it passes when more than half of them approve (Rule S2.8).", "League staff and club front offices are kept separate (Rule 2.7), and an official never rules on a game they play in or manage (Rule 3.2)."]] }[k];
     if (!T) return;
     var sh = S2.sheet({ title: T[0], html: '<div class="lg-sheet">' + T[1].map(function (p) { return '<p class="t-body">' + linkRules(esc(p)) + "</p>"; }).join("") +
@@ -1848,31 +1859,33 @@
     render: function (r) {
       if (!M) return fail("Season");
       sync();
-      SN.n = r.q.season === "1" ? 1 : 2;
-      var s2 = M.control.season(2), now = M.now.toISOString(), next = s2 ? s2.calendar.filter(function (c) { return c.at > now; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); })[0] : null;
-      var drop = cal(2, "starts_at"), reg = cal(2, "registration_deadline"), sr = signups();
+      /* v5.25: the season on screen (the router keeps this page on the site season), its calendar switch on any season */
+      SN.n = r.q.season && M.control.season(+r.q.season) ? +r.q.season : M.view.season;
+      var s2 = M.control.season(M.view.season), now = M.now.toISOString(), next = s2 ? s2.calendar.filter(function (c) { return c.at > now; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); })[0] : null;
+      var drop = cal(M.view.season, "starts_at"), reg = cal(M.regSeason, "registration_deadline"), sr = signups(), other = M.regSeason && M.regSeason !== M.view.season ? " for " + S2.seasonName(M.regSeason) : "";
       var rows = settingRows(), changed = rows.filter(function (x) { return x[1] !== x[2] && x[0] !== "Sign-ups"; }).length, dl = doorList(), open = dl.filter(function (d) { return d.open; }).length;
       var regDoor = dl.filter(function (d) { return d.k === "register"; })[0], soon = dl.filter(function (d) { return !d.open && d.opens; });
-      return hero({ kicker: "Chel Gaming Hockey League", title: "Season 2", cls: "lg-h1-xl",
+      return hero({ kicker: "Chel Gaming Hockey League", title: esc(M.view.name), cls: "lg-h1-xl",
           lede: esc((drop ? "Puck drop " + (ahead(drop) ? "is " : "was ") + M.etLong(drop.at) + ", " + (drop.date.match(/\d{4}$/) || [""])[0] + ". " : "") +
-            (regDoor.open ? "Sign-ups are open" + (reg ? " until " + regWhen(true) : "") + (sr ? ", and " + members(sr.signedUp) + (sr.signedUp === 1 ? " is" : " are") + " in so far." : ".")
-              : "Sign-ups closed " + (reg ? regWhen(true) : "") + (sr ? ", with " + members(sr.signedUp) + " signed up." : "."))),
+            (regDoor.open ? "Sign-ups" + other + " are open" + (reg ? " until " + regWhen(true) : "") + (sr ? ", and " + members(sr.signedUp) + (sr.signedUp === 1 ? " is" : " are") + " in so far." : ".")
+              : !M.regSeason ? "Sign-ups for the next season open at the movement deadline." : "Sign-ups" + other + " closed " + (reg ? regWhen(true) : "") + (sr ? ", with " + members(sr.signedUp) + " signed up." : "."))),
           cta: registerBtn(regDoor, true) + '<button type="button" class="btn site outline" id="snDates">See the dates</button>',
           side: next ? '<div class="lg-cd"><span class="d-num lg-cd-n" data-count="' + daysTo(next.at) + '">' + daysTo(next.at) + '</span><span class="lg-cd-l">' + (daysTo(next.at) === 1 ? "day" : "days") + " until " + esc(next.label.toLowerCase()) + ", " + esc(md(next)) + "</span></div>" : "" }) +
         seasonNow() +
-        '<section class="lg-sec reveal" aria-labelledby="hdoors">' + secHead({ kicker: "Take part", id: "hdoors", title: cap(word(dl.length)) + " ways into Season 2",
+        '<section class="lg-sec reveal" aria-labelledby="hdoors">' + secHead({ kicker: "Take part", id: "hdoors", title: cap(word(dl.length)) + " ways into " + esc(M.view.name),
           text: [open ? cap(word(open)) + (open === 1 ? " is" : " are") + " open today." : "None is open today."].concat(soon.map(function (d) { return d.opens + "."; })).join(" ") }) + doors() + "</section>" +
         '<section class="lg-sec reveal" id="snCal" aria-labelledby="htl"><div id="tlHead">' + tlHead(SN.n) + '</div><div id="tlHost">' + timeline(SN.n) + "</div></section>" +
-        '<section class="lg-sec reveal" aria-labelledby="hset">' + secHead({ kicker: "Settings in force", id: "hset", title: plural(changed, "setting changes", "settings change") + " for Season 2",
-          text: "Both seasons run the basic format. Each value is Season 2&rsquo;s, with Season 1&rsquo;s beneath it where it differs.", aside: arrow("#/rulebook?rule=S2.1", "Chapter S2") }) + settings(rows) + "</section>" +
-        about(paras(["League time is Eastern. Dates come from each season&rsquo;s record; Season 2&rsquo;s owner decision date comes from the commissioner&rsquo;s ruling.",
+        /* v5.25: drawn only when the season on screen has a season before it to compare with (Season 1 has none) */
+        (rows.length ? '<section class="lg-sec reveal" aria-labelledby="hset">' + secHead({ kicker: "Settings in force", id: "hset", title: plural(changed, "setting changes", "settings change") + " for " + esc(M.view.name),
+          text: "Both seasons run the basic format. Each value is " + esc(M.view.name) + "&rsquo;s, with " + esc(S2.seasonName(M.view.season - 1)) + "&rsquo;s beneath it where it differs.", aside: arrow("#/rulebook?rule=S2.1", "Chapter S2") }) + settings(rows) + "</section>" : "") +
+        about(paras(["League time is Eastern. Dates come from each season&rsquo;s record; an owner decision date comes from the commissioner&rsquo;s ruling.",
           /* v5.11: the chapter runs to S2.9 (the clubs and the playoffs) */
-          "Season 2 changes are set out in the rulebook&rsquo;s Season 2 chapter (" + rule("S2.1") + " to " + rule("S2.9") + "). The salary cap counts the whole roster.",
-          sr ? "The sign-up count is everyone signed up for Season 2 now, " + S2.words(sr.playedS1, "none") + " of whom played in Season 1." : ""]));
+          "From Season 2 on, the changes are set out in the rulebook&rsquo;s Season 2 chapter (" + rule("S2.1") + " to " + rule("S2.9") + "). The salary cap counts the whole roster.",
+          sr ? "The sign-up count is everyone signed up for " + esc(S2.seasonName(M.regSeason)) + " now, " + S2.words(sr.playedS1, "none") + " of whom played in an earlier season." : ""]));
     },
     after: function (root) {
       if (!M) return;
-      var paint = function (v) { SN.n = +v; setQ("season", { season: v === "2" ? "" : v }); swap(S2.$("#tlHost", root), timeline(SN.n)); };
+      var paint = function (v) { SN.n = +v; setQ("season", { season: +v === M.view.season ? "" : v }); swap(S2.$("#tlHost", root), timeline(SN.n)); };
       /* the head carries its own switcher, so only its words change: the control the reader just used stays put */
       S2.segmented(S2.$("#snSeg", root), function (v) {
         var h = S2.$("#htl", root), s = M.control.season(+v), c = s ? s.calendar.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }) : [];
@@ -2076,10 +2089,10 @@
   /* the next three Season 2 dates from the season's own calendar */
   S2.nav.draw.dates = function () {
     if (!M) throw new Error("S2.M is missing");
-    var s = M.control && M.control.season(2);   // shortcut: Season 2 is named here, read the registering season when Season 3 opens
-    if (!s) throw new Error("the model has no Season 2 record");
+    var n = M.regSeason || M.currentSeason, s = M.control && M.control.season(n);   /* v5.25: the season taking sign-ups, else the current one */
+    if (!s) throw new Error("the model has no record for Season " + n);
     var now = M.now.getTime(), next = s.calendar.filter(function (c) { return Date.parse(c.at) > now; }).slice(0, 3);
-    if (!next.length) return '<p class="nav-empty">Every Season 2 date has passed.</p>';
+    if (!next.length) return '<p class="nav-empty">Every ' + esc(s.name) + " date has passed.</p>";
     return '<ul class="nav-dates">' + next.map(function (c) { return "<li><span>" + esc(c.label) + '</span><time datetime="' + esc(c.at) + '">' + esc(M.etMonthDay(c.at)) + "</time></li>"; }).join("") + "</ul>";
   };
   /* e0 split (2026-11-24): the draft room moved to js/pages/draft.js, which loads after this file and reads the

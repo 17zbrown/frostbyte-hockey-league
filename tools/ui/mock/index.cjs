@@ -107,9 +107,14 @@ function recorded(rel) {
    row's playoff_field. The recordings (2026-11-24) predate both, so a recorded s2_league body is given what the v5.11
    structure migration's backfill gives production before the data switch: every recorded club in every recorded season,
    in its own division, and no one-table playoff (playoff_field null). A recording that already carries them is left as
-   recorded. Exported for the suites that read a recording straight from disk (live-model.test.cjs) */
+   recorded. Exported for the suites that read a recording straight from disk (live-model.test.cjs)
+   v5.25 (the site season, commissioner 2026-12-10): s2_league also sends site_season, the season a read naming no season
+   opens on (public.site_season_number()). The recordings predate it too; the recorded bare read opened on its own season
+   (shared.s2_league.current), which is what a bare read opens on now, so every recording is given that season here, the
+   one upgrade every suite already runs a recording through. A recording that carries it is left as recorded */
 function v511(body) {
   if (!body || !Array.isArray(body.teams) || !Array.isArray(body.seasons) || !Array.isArray(body.sections)) return body;
+  if (!("site_season" in body)) body.site_season = +personas().shared.s2_league.current;
   const ns = body.seasons.map((s) => s.number).sort((a, b) => a - b);
   body.teams.forEach((t) => { if (!Array.isArray(t.seasons)) t.seasons = ns.filter((n) => t.founded_season == null || t.founded_season <= n).map((n) => ({ n, division: t.division || null })); });
   body.seasons.forEach((s) => { if (!("playoff_field" in s)) s.playoff_field = null; });
@@ -145,7 +150,7 @@ function s2League(args) {
   if (!args.p_sections && !ids) return { status: 200, json: full };
   const want = args.p_sections || full.sections, missing = want.filter((s) => !(s in full));
   if (missing.length) return { status: 501, json: unexpectedBody("s2_league sections " + missing.join(", ") + " (not in the recording)", "anyone") };
-  const out = { generated: full.generated, source: full.source, season: full.season, sections: want, pulse: full.pulse };
+  const out = { generated: full.generated, source: full.source, season: full.season, site_season: full.site_season, sections: want, pulse: full.pulse };   /* site_season: v5.25 */
   want.forEach((s) => { out[s] = full[s]; });
   /* h0: p_game_ids narrows games and box to those games, as v4.57 does (js/live.js S2.reread merges them by id; serving
      every game there would duplicate them) */

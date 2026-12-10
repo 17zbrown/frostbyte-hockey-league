@@ -61,7 +61,8 @@ A("5: a received open offer offers Counter, to the trade page's counter address"
   && R("src/s2/js/pages/tradebuild.js").includes('if (ctx.counter) return "#/trade?counter=" + encodeURIComponent(ctx.counter);'));
 A("5: the comment that said Counter is not offered here is replaced", !hq.includes("until then they are not offered here"));
 A("6: the trade row no longer reads movement_deadline_fixed (set only once the deadline passes)", !hq.includes('calText(2, "movement_deadline_fixed")') && hq.includes('seat ? "Holds the " + seat + " seat: a manager can\'t be traded (Rule 2.6)" : tradeUntil())'));
-A("6: tradeUntil reads M.s2cal.deadline through M.deadlineWords and says a projection", hq.includes("var c = M.s2cal || {}, w = M.deadlineWords(c.deadline);") && hq.includes('", projected until the schedule is set"'));
+/* v5.25 (Season 3 readiness): the model's calendar is per season (M.cal(n)); Team HQ reads the current season's, where M.s2cal was Season 2's */
+A("6: tradeUntil reads the current season's deadline through M.deadlineWords and says a projection", hq.includes("var c = M.cal(M.currentSeason) || {}, w = M.deadlineWords(c.deadline),") && hq.includes('", projected until the schedule is set"'));
 A("6: the Bidding tab's last-night line reads the helper too", hq.includes("before the movement deadline, \" + M.deadlineWords(K.deadline) + \", and waivers") && !hq.includes("M.etLong(iso(K.deadline))"));
 A("13: the nominee note names the Rule 2.7 bars", hq.includes('say += " League staff and commissioners cannot hold a seat, and a former staff member waits one full season before taking one, and a former commissioner two (Rule 2.7).";'));
 A("29: before the draft the GM note says the league office fills an open seat", hq.includes("A General Manager seat still open before the draft is filled by the league office (Rule 2.8).\";"));
@@ -94,7 +95,7 @@ A("midnight ET after Friday reads the end of Friday (Rule 0.3 p4)", W("2027-01-2
 A("milliseconds work (the market's K.deadline)", W(Date.parse("2027-01-23T05:00:00Z")) === "the end of Friday, January 22");
 A("any other instant reads as its date and time", /^Friday, January 22, 11:59\sPM ET$/.test(W("2027-01-23T04:59:00Z")), W("2027-01-23T04:59:00Z"));
 A("no deadline is null, so callers say it is set with the schedule", W(null) === null);
-A("the control step reads it too", model.includes('"and after the movement deadline, " + M.deadlineWords(M.s2cal.deadline) + ", that is'));
+A("the control step reads it too (v5.25: the setup season's calendar, SC = M.cal(M.setupSeason))", model.includes('"and after the movement deadline, " + M.deadlineWords(SC.deadline) + ", that is') && model.includes("SC = M.cal(M.setupSeason) || {}"));
 
 console.log("\n7. The database's page names (item 25, migration v495_mgmt_page_names)");
 const sql = R("sql/2026-12-02-mgmt-page-names-v495.sql");

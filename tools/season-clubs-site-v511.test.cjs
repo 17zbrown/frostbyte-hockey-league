@@ -31,7 +31,8 @@ const row = (num, status, field, extra) => Object.assign({ id: id(num), number: 
 const SEASONS = [row(1, "complete", null), row(2, "upcoming", 4)];
 const SECTIONS = ["league", "teams", "seasons", "config", "games", "box", "pct", "rosters", "ratings", "people", "career", "honors", "tenures", "signups", "suspensions", "draft"];
 function body(season, games) {
-  return { generated: "2026-12-05T20:00:00Z", source: "live", season: season, sections: SECTIONS.slice(), pulse: null,
+  /* v5.25: s2_league sends site_season (public.site_season_number()); every S2 club here has an Owner seat to come, so 2 */
+  return { generated: "2026-12-05T20:00:00Z", source: "live", season: season, site_season: 2, sections: SECTIONS.slice(), pulse: null,
     league: { leagues: [{ code: "CGHL", name: "Chel Gaming Hockey League", sort_order: 1 }], divisions: [{ name: "East", sort_order: 1 }, { name: "West", sort_order: 2 }] },
     teams: clone(teams), seasons: clone(SEASONS), config: {}, games: games || [], box: { cols: [], byGame: {} }, pct: { min_gp: 6 }, rosters: { spots: [], contracts: [] }, ratings: [], people: [],
     career: {}, honors: [], tenures: [], signups: [], suspensions: [], draft: {} };
@@ -112,7 +113,7 @@ function build(b) {
   A("no pair meets twice on one night", Object.values(byNight).every((v) => v === 1));
 
   console.log("## the generator reads Season 2's clubs through public.season_club_ids");
-  const MM = { generated: "g", control: { season: (k) => (k === 2 ? { settings: Object.assign({}, S2row) } : null) }, allTeams: M2.allTeams, teamById: M2.teamById, team: M2.team, view: { season: 2 }, games: [] };
+  const MM = { generated: "g", control: { season: (k) => (k === 2 ? { settings: Object.assign({}, S2row) } : null) }, allTeams: M2.allTeams, teamById: M2.teamById, team: M2.team, view: { season: 2 }, setupSeason: 2, games: [] };   /* v5.25: Season setup reads the model's setup season */
   SX.M = MM;
   const answers = (ids) => {
     const asked = [];

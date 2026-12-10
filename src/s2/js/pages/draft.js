@@ -49,7 +49,7 @@
   function drNeedText(n) {
     return list(["F", "D", "G"].filter(function (g) { return n[g]; }).map(function (g) { return n[g] === 1 ? (g === "G" ? "a goaltender" : "one more " + DR_UNIT[g][0]) : n[g] + " " + DR_UNIT[g][1]; }));
   }
-  function drWhen() { var d = cal(2, "draft_at"); return d ? M.etLong(d.at) + " at " + d.time + " ET" : "on draft night"; }
+  function drWhen() { var d = cal(drSeasonNo(), "draft_at");   /* v5.25: the room's own season */ return d ? M.etLong(d.at) + " at " + d.time + " ET" : "on draft night"; }
 
   /* ---------- the clock: one interval while the room is on screen ---------- */
   function drArm() { if (!DR_IV) DR_IV = setInterval(drTickLive, 100); }

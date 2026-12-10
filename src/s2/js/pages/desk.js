@@ -246,7 +246,7 @@
     return { rows: rows, cs: rows[0] ? rows[0].cs : null, pre: pre, over: rows.filter(function (x) { return Object.keys(x.out).length; }) };
   }
   /* the sentence the desk says about the minimums before the draft: the day rosters are built */
-  function txPreSay() { return "Rosters are built at the draft on " + esc(M.etDate(M.s2cal.draft)) + "; the minimums apply from the draft (Rule S2.4)."; }
+  function txPreSay() { var d = (M.cal(M.currentSeason) || {}).draft; return "Rosters are built at the draft" + (d ? " on " + esc(M.etDate(d)) : "") + "; the minimums apply from the draft (Rule S2.4)."; }   /* v5.25: the current season's draft */
   var TX_NONE = "The Season 2 market (js/market.js) did not load, so no club's Season 2 roster or cap room can be read.";
   var LEDE = {
     today: function () {
@@ -1193,13 +1193,13 @@
      order), so a full season offers Approve and the database rules; read the RPC if a full season is ever designated */
   /* v4.90 (commissioner, 2026-12-01: "Allow position change requests at any point up until the trade deadline."): a basic
      season closes position changes when moves lock (public.moves_locked: the commissioner's override, else the movement
-     deadline once a schedule fixes it). shortcut: reads Season 2's deadline (M.s2cal.deadline), as flows.js does; Season 3
+     deadline once a schedule fixes it). v5.25: the current season's own deadline (M.cal), as flows.js reads it; Season 3
      needs the model to carry each season's own. The database rules either way (decide_position_change). */
   function posClosed() {
     var c = curSeason(), x = c && c.settings; if (!x || x.format !== "basic") return false;
     if (x.moves_lock_override === "locked") return true;
     if (x.moves_lock_override === "open") return false;
-    var d = M.s2cal && !M.s2cal.deadlineProjected ? M.s2cal.deadline : null;
+    var cc = M.cal(M.currentSeason), d = cc && !cc.deadlineProjected ? cc.deadline : null;
     return !!d && Date.now() >= Date.parse(d);
   }
   /* qa (nits 19): a committee manager decides a suspension request only inside their ceiling (decide_suspension_request in

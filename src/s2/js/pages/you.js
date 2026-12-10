@@ -710,35 +710,37 @@
      button (ruling 2026-10-16), the clubs' crests as the imagery, three steps as a Lift lineup, the Season 2 dates on an
      ink band and the league office links. Every number is real; nothing private appears. ---- */
   function daysTo(at) { var a = M.etDay(M.generated), b = M.etDay(at); return a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null; }
-  function s2val(label) { var s = M.control && M.control.season(2); return s ? (s.summary.filter(function (x) { return x.label === label; })[0] || {}).value || "" : ""; }
-  function regOpen() { var rs = S2.forms && S2.forms.regSeason ? S2.forms.regSeason() : null; return !!(rs && rs.number === 2); }
+  /* v5.25: the season a guest would join: the one taking sign-ups, else the current one (it was Season 2 by number) */
+  function joinN() { return M.regSeason || M.currentSeason; }
+  function s2val(label) { var s = M.control && M.control.season(joinN()); return s ? (s.summary.filter(function (x) { return x.label === label; })[0] || {}).value || "" : ""; }
+  function regOpen() { var rs = S2.forms && S2.forms.regSeason ? S2.forms.regSeason() : null; return !!rs; }
   function guestHtml() {
     /* QA visual 1 (2026-11-25): a count the reader never received is never printed. A visitor never reads s2_control()
        (M.partial.control), so M.control's Discord count is a zero for them, and the page told every visitor the Discord was
        empty. The sign-up count is then the model's own count of the Season 2 sign-ups, real only while Season 2 is the
        season on screen */
     var ctl = !!M.control && !M.partial.control, mem = ctl ? M.control.members.present : null, rv = soft("you-guest") ? "" : " reveal";
-    var su = M.control && (ctl || M.view.season === 2) ? M.control.seasonReturn.signedUp : null;
+    var su = M.control && (ctl || M.view.season === M.regSeason) ? M.control.seasonReturn.signedUp : null, jn = S2.seasonName(joinN()), jp = S2.seasonName(joinN() - 1);
     var lines = M.games.reduce(function (a, g) { return a + (g.lines || 0); }, 0), s2 = M.RULES.s2, slots = s2val("Game slots (ET)");
-    var dr = cal(2, "draft_at"), go = cal(2, "starts_at"), reg = cal(2, "registration_deadline"), days = go ? daysTo(go.at) : null;
+    var dr = cal(joinN(), "draft_at"), go = cal(joinN(), "starts_at"), reg = cal(joinN(), "registration_deadline"), days = go ? daysTo(go.at) : null;
     var md = function (c) { return c ? noYear(c.date).replace(/^[A-Za-z]+, /, "") : "–"; };
     /* "9:00 PM, 9:35 PM, 10:10 PM" reads "9:00, 9:35 and 10:10 PM ET" */
     var slotWords = slots ? slots.replace(/ PM/g, "").replace(/, (?=[^,]*$)/, " and ") + " PM ET" : "";
     var steps = [
-      ["Sign up", "One form a season", "Your EA ID, console and position. Everyone signs up again for Season 2, Season 1 players included.", [["Signed up so far", su == null ? "–" : String(su)], ["Sign-ups close", md(reg) + (reg ? tbc(2, reg.key) : "")]], ["Season 2", "#/season"]],
+      ["Sign up", "One form a season", "Your EA ID, console and position. Everyone signs up again for " + jn + ", " + jp + " players included.", [["Signed up so far", su == null ? "–" : String(su)], ["Sign-ups close", md(reg) + (reg ? tbc(joinN(), reg.key) : "")]], [jn, "#/season"]],
       ["Get drafted", "Built on draft night", "Each club's front office builds its roster live at the draft, then runs it all season.", [["Draft", md(dr) + (dr ? ", " + dr.time : "")], ["Rounds", String(s2.draftRounds || "–")]], ["The clubs", "#/clubs"]],
       ["Play", "Every line counts", "Three nights a week" + (slotWords ? ", at " + slotWords : "") + ". Every game you play, at every position, goes on your profile from the EA box score.",
         [["Puck drop", md(go)], ["Box-score lines", S2.fmt(lines)]], ["The stats", "#/stats"]]
     ];
-    var dates = ["owner_app_deadline", "registration_deadline", "draft_at", "starts_at"].map(function (k) { return cal(2, k); }).filter(Boolean);
-    var office = [["Rulebook", "Every rule, searchable", "#/rulebook"], ["Season 2", "Calendar, settings and sign-ups", "#/season"], ["Own a club", "Owner applications close " + md(cal(2, "owner_app_deadline")), "#/season"],
+    var dates = ["owner_app_deadline", "registration_deadline", "draft_at", "starts_at"].map(function (k) { return cal(joinN(), k); }).filter(Boolean);
+    var office = [["Rulebook", "Every rule, searchable", "#/rulebook"], [S2.seasonName(M.siteSeason), "Calendar, settings and sign-ups", "#/season"], ["Own a club", "Owner applications close " + md(cal(joinN(), "owner_app_deadline")), "#/season"],
       ["Join the staff", "One staff group, with six committees from officiating to draft and bidding", "#/season"], ["Standings", M.view.name + (M.divided ? ", division by division" : ", one table"), "#/standings"]];   /* v5.11: the season on screen, from data */
     return '<div class="hqx-guest" data-ws="you-guest">' +
       /* QA round 2 (2026-11-25): "Sign-ups open" only while Season 2 takes them (S2.forms.regSeason: its seasons row has
          registration_open), as the strip reads it; the kicker said it in every week of the year */
-      '<section class="hero hqx-jhero' + rv + '"><span class="kicker">Season 2' + (regOpen() ? " · Sign-ups open" : "") + '</span><h1 class="d-hero">Join the league</h1>' +
-        '<p class="lede-l">Competitive 6v6 EASHL on Wednesday, Thursday and Friday nights.' + (mem != null ? ' <b class="hqx-ink">' + S2.fmt(mem) + "</b> members are already in the league Discord" + (su != null ? ', and <b class="hqx-ink">' + su + "</b> have signed up for Season 2." : ".") :
-          su != null ? ' <b class="hqx-ink">' + S2.fmt(su) + "</b> " + (su === 1 ? "member has" : "members have") + " signed up for Season 2." : "") + "</p>" +
+      '<section class="hero hqx-jhero' + rv + '"><span class="kicker">' + esc(jn) + (regOpen() ? " · Sign-ups open" : "") + '</span><h1 class="d-hero">Join the league</h1>' +
+        '<p class="lede-l">Competitive 6v6 EASHL on Wednesday, Thursday and Friday nights.' + (mem != null ? ' <b class="hqx-ink">' + S2.fmt(mem) + "</b> members are already in the league Discord" + (su != null ? ', and <b class="hqx-ink">' + su + "</b> have signed up for " + esc(jn) + "." : ".") :
+          su != null ? ' <b class="hqx-ink">' + S2.fmt(su) + "</b> " + (su === 1 ? "member has" : "members have") + " signed up for " + esc(jn) + "." : "") + "</p>" +
         '<div class="hqx-jcta"><button class="btn site discord" data-act="join">Join with Discord</button><a class="btn site outline" href="#/season">See Season 2</a></div>' +
         /* auto-join is retired (sign-in asks Discord for identify only): the invite, not the sign-in, puts a member in the server */
         '<p class="hqx-fine">One Discord sign-in makes your account; the league invite takes you into the server, where your club talks.</p></section>' +
@@ -758,7 +760,7 @@
   function joinSheet() {
     var inv = S2.siteConfig("discord_invite");
     var sh = sheet({ title: "Join with Discord", html: '<ol class="hqx-joinsteps"><li><b>Sign in with Discord.</b> The league reads your Discord name to make your account.</li><li><b>Join the CGHL server</b>' + (/^https:\/\//.test(inv || "") ? ' with <a href="' + esc(inv) + '" target="_blank" rel="noopener">the league invite</a>' : " with the league invite") + ", where your club, the schedule and the league office live.</li>" +
-      '<li><b>Sign up for Season 2</b> before ' + esc(calText(2, "registration_deadline")) + ", with your EA ID, console and position.</li></ol>" +
+      '<li><b>Sign up for ' + esc(S2.seasonName(joinN())) + "</b> before " + esc(calText(joinN(), "registration_deadline")) + ", with your EA ID, console and position.</li></ol>" +
       '<button class="btn site discord hqx-join-b" data-x="go" data-autofocus>Continue with Discord</button><p class="hqx-fine">Discord asks you to approve the sign-in, then brings you back here.</p>' });
     sh.el.addEventListener("click", function (e) {
       if (!e.target.closest("[data-x]")) return;

@@ -42,7 +42,10 @@
      (QA functional 2026-11-25: after the close two of them still invited members to apply, and the database refused) */
   function ownerAppsOpen() {
     var s = regSeason(), now = M() && M().now ? M().now.getTime() : Date.now();
-    return !!(s && s.owner_app_deadline && Date.parse(s.owner_app_deadline) > now);
+    /* v5.25 ("After the current season's move deadline, signups and owner applications for the next season should open"):
+       open from the moment a season takes sign-ups until its owner deadline; a deadline not set yet leaves them open, as
+       guard_owner_app_deadline does (it refused nothing and this door said closed) */
+    return !!(s && (!s.owner_app_deadline || Date.parse(s.owner_app_deadline) > now));
   }
   /* the season on screen (CG.SEASON): what a case is filed under */
   function viewSeason() { var c = M() && M().control, v = M() && M().view, s = c && v ? c.season(v.season) : null; return s ? s.settings : null; }
@@ -67,9 +70,9 @@
      trade request cannot be filed once moves lock. The database refuses it (guard_trade_request_deadline, hint
      trade_requests_closed, record on db/s2-deadline) and the door goes once the deadline passes, or once the database
      has said so in this tab.
-     shortcut: reads Season 2's deadline (M.s2cal.deadline); Season 3 needs the model to carry each season's own */
+     v5.25: the current season's own deadline (M.cal), no longer Season 2's */
   var tradeClosedSaid = false;
-  function movesLocked() { var c = M() && M().s2cal; return !!(c && c.deadline && Date.now() >= Date.parse(c.deadline)); }
+  function movesLocked() { var c = M() && M().cal(M().currentSeason); return !!(c && c.deadline && Date.now() >= Date.parse(c.deadline)); }
   function tradeRequestsClosed() { return tradeClosedSaid || movesLocked(); }
   /* members by name, for the "who" and "to" boxes: a typed name resolves to the member's profile. Every member the
      league read lists (M.members), not only the players (QA nits 2026-11-25: a member who never played or signed up, a
@@ -322,8 +325,9 @@
          changes a sign-up's position. With a sign-up on file the form says it is an update, shows the position read-only
          and keeps it; a change is a Position change request (Rule 2.9), and the database refuses one made here
          (guard_registration_columns, hint position_by_request) */
-      title: function () { return signedUp() ? "Update your Season 2 sign-up" : "Register for Season 2"; }, who: "member",
-      lede: "Every player signs up again for Season 2, including everyone who played in Season 1 (Rule S2.2).",
+      /* v5.25: the season taking sign-ups, by name (it was Season 2 written in) */
+      title: function () { var n = regName(); return signedUp() ? "Update your " + n + " sign-up" : "Register for " + n; }, who: "member",
+      lede: function () { var s = regSeason(); return "Every player signs up again for " + regName() + ", including everyone who played in " + (s ? "Season " + (s.number - 1) : "an earlier season") + " (Rule S2.2)."; },
       steps: [
         { t: "Your details", note: function () { return "The league needs your EA ID, console and tag before you can register. What you have on file is filled in: change anything that is wrong."; }, fields: [
           { k: "ea", label: "EA ID", type: "text", req: true, ph: "e.g. YourEAName", help: "Exactly as it shows on your box score.", min: 2, show: function (d) { return !d.eaKept; } },
@@ -431,7 +435,7 @@
       ],
       submit: "Submit application",
       /* a pending application can be withdrawn after the close too (ownWithdrawable, part_live.js:4182) */
-      /* the dates come from the Season 2 calendar (M.s2cal, v4.31), never typed here */
+      /* the dates come from the calendar of the season taking applications (M.cal, v5.25; Season 2's M.s2cal since v4.31), never typed here */
       done: function (d, ctx) { var a = ctx && ctx.prev, edit = a && a.status === "pending"; return { t: edit ? "Application saved" : "Application submitted", lines: [(edit && ownerChanged(d, a) && !a.edited_at ? "That was your one edit. " : "") + "The staff may weigh in, and a commissioner decides it by " + s2Day("ownersDecided") + ". Your first choice: " + d.f1 + ".",
         (edit ? "You may withdraw it at any time until it is decided." : "You may edit it once before applications close on " + s2Day("ownersClose") + ", and withdraw it at any time until it is decided.")], go: ["#/you?tab=applications", "See it in Applications"] }; }
     },
@@ -726,8 +730,9 @@
     var same = function (x, y) { return (trim(x) || null) === (trim(y) || null); };
     return !(same(d.ea, a.ea_id) && same(d.avail, a.availability) && same(d.exp, a.experience) && same(d.f1, a.preferred_club) && same(d.f2, a.franchise_2) && same(d.f3, a.franchise_3) && same(d.why, a.pitch));
   }
-  /* a Season 2 date (M.s2cal) as "November 28" for copy */
-  function s2Day(k) { var c = M() && M().s2cal; return c ? M().etLong(c[k]).replace(/^\w+, /, "") : "the date in the calendar"; }
+  /* a date of the season taking sign-ups (M.cal, v5.25; it was Season 2's) as "November 28" for copy */
+  function s2Day(k) { var c = M() && M().cal(M().regSeason); return c && c[k] ? M().etLong(c[k]).replace(/^\w+, /, "") : "a date still to be set"; }
+  function regName() { var s = regSeason(); return s ? s.name || "Season " + s.number : "the next season"; }
   function val(x, d) { return typeof x === "function" ? x(d) : x; }
 
   /* ---------- rendering ---------- */
@@ -895,7 +900,7 @@
       } else {
         var s = def.steps[step], last = step === def.steps.length - 1, note = val(s.note, d);
         s.fields.forEach(function (f) { if (visible(f, d)) prune(f, d); });
-        html = stepper() + (step === 0 && def.lede ? '<p class="t-sub fl-lede">' + esc(def.lede) + "</p>" : "") + (step === 0 ? notesHtml() : "") + (note ? '<p class="fl-note">' + esc(note) + "</p>" : "") +
+        html = stepper() + (step === 0 && def.lede ? '<p class="t-sub fl-lede">' + esc(val(def.lede)) + "</p>" : "") + (step === 0 ? notesHtml() : "") + (note ? '<p class="fl-note">' + esc(note) + "</p>" : "") +
           '<form class="fl-form" novalidate>' + s.fields.filter(function (f) { return visible(f, d); }).map(function (f) { return fieldHtml(f, d, errs[f.k]); }).join("") +
           (last && def.review === false ? errHtml() : "") +
           '<div class="fl-actions"><button type="submit" class="btn"' + (last && def.review === false ? busy() : "") + ">" + (!last ? "Continue" : def.review === false ? esc(sendLabel(val(def.submit, d))) : "Review") + "</button>" +

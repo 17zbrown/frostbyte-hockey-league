@@ -245,7 +245,7 @@
     } else {
       body = '<ul class="tr-needs">' + chk.problems.map(function (x) { return '<li class="bad">' + esc(x.text) + "</li>"; }).join("") + "</ul>";
     }
-    return '<section class="tr-after"><div class="tr-sec-h"><span class="kicker">After the trade</span><h4 class="d-3">Cap room and roster shape, now and after</h4><p>Season 2 rules (Rule S2.4): up to ' + M().RULES.s2.limit + ' on the active roster all season, at least ' + M().RULES.s2.min.F + ' forwards, ' + M().RULES.s2.min.D + ' defense and ' + M().RULES.s2.min.G + ' goaltender, and the payroll of the active roster under the ' + esc(cash(M().RULES.s2.cap)) + ' cap. Every player who arrives joins the active roster.</p></div>' + body + "</section>";
+    return '<section class="tr-after"><div class="tr-sec-h"><span class="kicker">After the trade</span><h4 class="d-3">Cap room and roster shape, now and after</h4><p>The rules from Season 2 on (Rule S2.4): up to ' + M().RULES.s2.limit + ' on the active roster all season, at least ' + M().RULES.s2.min.F + ' forwards, ' + M().RULES.s2.min.D + ' defense and ' + M().RULES.s2.min.G + ' goaltender, and the payroll of the active roster under the ' + esc(cash(M().RULES.s2.cap)) + ' cap. Every player who arrives joins the active roster.</p></div>' + body + "</section>";
   }
 
   /* ---------- the full detail ---------- */
@@ -623,7 +623,7 @@
   function seasonId() {
     var cur = S2.currentSeason && S2.currentSeason(), v = M().view;
     if (!cur || !cur.id) throw Object.assign(new Error("The league data carries no current season, so this can't be sent from here. Reload the page and try again."), { code: "S2_NO_SEASON_ID" });
-    if (v && v.season !== cur.number) throw Object.assign(new Error("This page shows " + v.name + ". Trades and the trading block are for " + (cur.name || "Season " + cur.number) + ": open it without ?season in the address, then try again."), { code: "S2_ARCHIVE" });
+    if (v && v.season !== cur.number) throw Object.assign(new Error("This page shows " + v.name + ". Trades and the trading block are for " + (cur.name || "Season " + cur.number) + ": open it " + S2.currentSeasonAt() + ", then try again."), { code: "S2_ARCHIVE" });
     return cur.id;
   }
   function stamp() { return new Date().toISOString(); }

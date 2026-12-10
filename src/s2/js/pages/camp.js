@@ -113,7 +113,7 @@
   }
   /* the market before it has answered, when it could not be read, and before the draft: said, never an empty pool */
   function liveHero() {
-    var st = K.status(), draft = M.s2cal && M.s2cal.draft;
+    var st = K.status(), draft = (M.cal(M.currentSeason) || {}).draft;   /* v5.25: the market's season */
     var t = st.error ? "The training camp pool could not be read" : !st.loaded ? "Reading the training camp pool" : !st.draftDone ? "The pool opens after the draft" : null;
     if (!t) return null;
     var lede = st.error ? "The league did not answer just now (" + esc(st.error) + "). Reload the page to try again."
@@ -313,9 +313,9 @@
      2026-11-25: before the schedule the page said the regular season was over). Never M.games: it holds playoff games too */
   function noNightIn() {
     if (K.gameNights().length) return head({ kicker: "Game nights", id: "cpTnH", title: "The regular season is over", text: "No game nights remain, and pool players are not requested in the playoffs (" + rule("S2.7") + ")." });
-    var pd = M.s2cal && M.s2cal.puckDrop, ahead = pd && Date.parse(pd) > K.now();
+    var pd = (M.cal(M.currentSeason) || {}).puckDrop, ahead = pd && Date.parse(pd) > K.now();
     return head({ kicker: "Game nights", id: "cpTnH", title: "No game nights yet",
-      text: "The game nights follow the Season 2 schedule, which is not set yet" + (ahead ? "; puck drop is " + esc(M.etLong(pd)) : "") + ". Clubs then request pool players for their games (" + rule("S2.5") + ")." });
+      text: "The game nights follow the " + esc(S2.seasonName(M.currentSeason)) + " schedule, which is not set yet" + (ahead ? "; puck drop is " + esc(M.etLong(pd)) : "") + ". Clubs then request pool players for their games (" + rule("S2.5") + ")." });
   }
   function tonightIn() {
     var tn = K.tonight(), t = K.now();
@@ -401,7 +401,7 @@
       '<td class="cp-c-six">' + six + '</td><td class="cp-c-club"><span class="cp-clubc">' + from + '</span></td><td class="cp-c-tn">' + tn + "</td>" + act + "</tr>";
   }
   function poolList() {
-    var all = K.pool().length, list = sorted(filtered()), shown = CP.more.pool ? list : list.slice(0, FEW.pool), draft = M.s2cal && M.s2cal.draft;
+    var all = K.pool().length, list = sorted(filtered()), shown = CP.more.pool ? list : list.slice(0, FEW.pool), draft = (M.cal(M.currentSeason) || {}).draft;
     /* an empty pool is said as one, never as a filter that matched nobody (QA 2026-11-25) */
     if (!all) return '<p class="cp-count" aria-live="polite">' + (preDraft() ? "The pool forms when the draft is complete" + (draft ? ", " + esc(M.etLong(draft)) : "") + "."
       : "Nobody is in the pool right now.") + "</p>";

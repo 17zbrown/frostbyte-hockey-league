@@ -411,7 +411,7 @@
     if (!cur || !v || v.season === cur.number) return null;
     /* an earlier season is its archive; a later one (only on an address typed by hand) is named as it is */
     var name = cur.name || "Season " + cur.number, shown = v.season < cur.number ? v.name + "'s archive" : v.name;
-    return Object.assign(new Error("This page shows " + shown + ", so Team HQ is read only here. Its tools act on " + name + ": open Team HQ without ?season in the address, then try again."), { code: "S2_ARCHIVE", season: name, shown: shown });
+    return Object.assign(new Error("This page shows " + shown + ", so Team HQ is read only here. Its tools act on " + name + ": open Team HQ " + S2.currentSeasonAt() + ", then try again."), { code: "S2_ARCHIVE", season: name, shown: shown });
   }
   function ro() { return !!archErr(); }
   /* the doors act() opens (each one writes, or opens the sheet that writes): refused on an archive with archErr's words */
@@ -1249,7 +1249,7 @@
   function gaugeCard(code) {
     var s2 = M.RULES.s2;
     return '<section class="hqx-block hqx-gaugecard">' + head({ k: "Rule S2.4", h: s2.limit + " players all season",
-        p: "At least " + s2.min.F + " forwards, " + s2.min.D + " defense and " + s2.min.G + " goaltender from the draft on, measured against the active roster. Season 2 rosters are built at the draft, " + esc(calText(2, "draft_at")) +
+        p: "At least " + s2.min.F + " forwards, " + s2.min.D + " defense and " + s2.min.G + " goaltender from the draft on, measured against the active roster. Season 2 rosters are built at the draft, " + esc(calText(M.currentSeason, "draft_at")) +
           ": the Owner and GM are seated before it and " + s2.draftRounds + " rounds follow (Rule S2.3); the AGM is then named from the club's own roster (Rule 2.6)." }) +
       '<div data-w="gauge">' + gaugeInner(code) + "</div>" +
       /* the Season 2 moves that fill these limits: the trade page and the club's bid board (Bidding) */
@@ -1304,12 +1304,12 @@
      S2.4 minimums, and a call-up took a pool player off a running lot). The block and Waive are the league's doors, Trade
      opens the trade page; a manager's seat is a hard rule, said in place */
   /* v4.95 (FAQ rewrite audit, item 6): the trade row read movement_deadline_fixed, which the database sets only once the
-     deadline has passed, so it said "date to be set" all season; M.s2cal.deadline is the one reading (fixed, from the
-     schedule, or projected from the game weeks).
-     shortcut: Season 2's deadline, as flows.js reads it; Season 3 needs the model to carry each season's own */
+     deadline has passed, so it said "date to be set" all season; the model's calendar deadline is the one reading (fixed,
+     from the schedule, or projected from the game weeks).
+     v5.25: the current season's own (M.cal(M.currentSeason)), as flows.js reads it; it was Season 2's (M.s2cal) */
   function tradeUntil() {
-    var c = M.s2cal || {}, w = M.deadlineWords(c.deadline);
-    return w ? "Open until the Season 2 movement deadline, " + w + (c.deadlineProjected ? ", projected until the schedule is set" : "") + " (Rule 2.4)" : "Open until the Season 2 movement deadline, set with the schedule (Rule 2.4)";
+    var c = M.cal(M.currentSeason) || {}, w = M.deadlineWords(c.deadline), nm = S2.seasonName(M.currentSeason);   /* v5.25: the season Team HQ acts on */
+    return w ? "Open until the " + nm + " movement deadline, " + w + (c.deadlineProjected ? ", projected until the schedule is set" : "") + " (Rule 2.4)" : "Open until the " + nm + " movement deadline, set with the schedule (Rule 2.4)";
   }
   function playerSheet(pid) {
     var p = M.player(pid); if (!p) return;

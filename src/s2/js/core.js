@@ -716,12 +716,25 @@
   }
   /* the league's seasons (the league read's seasons rows), newest first */
   function seasonRows() { var c = S2.M && S2.M.control; return (c ? c.seasons.map(function (s) { return s.settings; }) : []).filter(Boolean).sort(function (a, b) { return b.number - a.number; }); }
-  /* the season the site opens on (?season= absent): the active one, else the nearest upcoming one */
-  function currentSeason() { var r = seasonRows(); return r.filter(function (s) { return s.status === "active"; })[0] || r.filter(function (s) { return s.status === "upcoming"; }).slice(-1)[0] || r[0] || null; }
-  S2.currentSeason = currentSeason;   /* -> the seasons row (settings) the site opens on, for a door that writes to it */
+  /* v5.25 (commissioner, 2026-12-10: "the pages should follow the season currently running. If it is the off season, the
+     pages should show the previous season until the new owners have been set, then it should move to the upcoming
+     season"): two seasons, each the model's one reading, never a second rule here (this file kept its own "active, else
+     the nearest upcoming" until v5.25).
+       siteSeason     the season a bare address opens on (M.siteSeason, the database's site_season_number())
+       currentSeason  the season every write acts on (M.currentSeason, current_season_id()); a door that writes reads it
+     They differ only between seasons, before the next season's owners are set */
+  function rowFor(n) { return seasonRows().filter(function (s) { return s.number === n; })[0] || null; }
+  function currentSeason() { var m = S2.M; return m ? rowFor(m.currentSeason) : null; }
+  function siteSeason() { var m = S2.M; return m ? rowFor(m.siteSeason) : null; }
+  S2.currentSeason = currentSeason;   /* -> the seasons row (settings) writes act on */
+  S2.siteSeason = siteSeason;   /* -> the seasons row (settings) a bare address opens on */
+  /* where a write's season is on screen, for a refusal that sends the reader there: the bare address, or ?season=n
+     between seasons, when the bare address shows the season just finished */
+  S2.currentSeasonAt = function () { var c = currentSeason(), s = siteSeason(); return !c || (s && s.number === c.number) ? "without ?season in the address" : "with ?season=" + c.number + " in the address"; };
   function seasonLinks() {
-    var cur = currentSeason(), out = [{ t: cur ? cur.name || "Season " + cur.number : "This season", href: S2.seasonHref(null, "#/season") }];
-    seasonRows().filter(function (s) { return s.status === "complete"; }).forEach(function (s) { out.push({ t: (s.name || "Season " + s.number) + " archive", href: S2.seasonHref(s.number, "#/standings") }); });
+    var cur = siteSeason(), out = [{ t: cur ? cur.name || "Season " + cur.number : "This season", href: S2.seasonHref(null, "#/season") }];
+    /* v5.25: the season a bare address shows is not listed again as an archive (between seasons it is a complete one) */
+    seasonRows().filter(function (s) { return s.status === "complete" && !(cur && s.number === cur.number); }).forEach(function (s) { out.push({ t: (s.name || "Season " + s.number) + " archive", href: S2.seasonHref(s.number, "#/standings") }); });
     return out;
   }
   function call(f, what) { try { return f(); } catch (e) { console.error("S2.nav: " + what + " failed", e); return null; } }
@@ -1256,7 +1269,7 @@
      A page that belongs to the current season says so in its definition (def.current, the sentence shown while it
      moves), and the rule reads only that, so a later page opts in the same way */
   function seasonPageMove(r, def) {
-    var named = S2.load && S2.load.season != null, cur = currentSeason(), view = S2.M && S2.M.view;
+    var named = S2.load && S2.load.season != null, cur = siteSeason(), view = S2.M && S2.M.view;   /* v5.25: the site season (the bare address the move goes to) */
     if (!def || !def.current || !named || (cur && view && view.season === cur.number)) return null;
     return { to: S2.seasonHref(null, location.hash), name: cur ? cur.name || "Season " + cur.number : "the current season", why: def.current };
   }

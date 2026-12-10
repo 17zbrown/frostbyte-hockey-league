@@ -14,7 +14,11 @@ const core = R("src/s2/js/core.js");
 A("the rule reads the page's own def.current, never a page name", /function seasonPageMove\(r, def\) \{/.test(core) && /if \(!def \|\| !def\.current \|\| !named \|\| \(cur && view && view\.season === cur\.number\)\) return null;/.test(core) && !/r\.name !== "season"/.test(core));
 A("the router hands it the page the address names, and shows the page's own sentence while it moves", /var sm = seasonPageMove\(r, S2\.pages\[r\.name\]\);/.test(core) && /opening\("Opening " \+ sm\.name, sm\.why \+ " This page moves on by itself\."\); location\.replace\(sm\.to\); return;/.test(core));
 A("the move goes to the same page on the current season (no ?season=), so it cannot repeat", /return \{ to: S2\.seasonHref\(null, location\.hash\),/.test(core));
-A("the current season is the active one, else the next upcoming one", /function currentSeason\(\) \{ var r = seasonRows\(\); return r\.filter\(function \(s\) \{ return s\.status === "active"; \}\)\[0\] \|\| r\.filter\(function \(s\) \{ return s\.status === "upcoming"; \}\)\.slice\(-1\)\[0\]/.test(core));
+/* v5.25 (commissioner, 2026-12-10: "the pages should follow the season currently running. If it is the off season, the
+   pages should show the previous season until the new owners have been set, then it should move to the upcoming season"):
+   the move goes to the site season (the model's M.siteSeason, the database's site_season_number()), no longer core.js's
+   own "active, else the next upcoming"; tools/site-season-v525.test.cjs pins the rule itself */
+A("the page moves to the site season, the model's one reading", /cur = siteSeason\(\), view = S2\.M && S2\.M\.view;/.test(core) && /function siteSeason\(\) \{ var m = S2\.M; return m \? rowFor\(m\.siteSeason\) : null; \}/.test(core));
 
 console.log("\n# the pages that belong to the current season");
 const pageDef = (file, name) => { const s = R(file), i = s.indexOf('S2.page("' + name + '", {'); return i < 0 ? "" : s.slice(i, i + 700); };

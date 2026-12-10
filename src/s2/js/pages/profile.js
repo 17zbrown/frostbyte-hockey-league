@@ -300,7 +300,7 @@
      is one, else "earlier seasons" (or "other seasons" from an archive, when a later one counts too). null when none */
   function elsewhere(p) {
     var n = M.careerEarlier(p.id); if (!n) return null;
-    var cur = S2.currentSeason(), rows = M.control.seasons.filter(function (s) { return s.number !== M.view.season && s.status !== "upcoming"; });
+    var cur = S2.siteSeason(), rows = M.control.seasons.filter(function (s) { return s.number !== M.view.season && s.status !== "upcoming"; });
     if (!rows.length) { console.error("profile: " + n + " career games outside " + M.view.name + ", and no other season in the league read"); return null; }
     var earlier = rows.every(function (s) { return s.number < M.view.season; });
     return { n: n, where: rows.length === 1 ? S2.seasonName(rows[0].number) : earlier ? "earlier seasons" : "other seasons",
