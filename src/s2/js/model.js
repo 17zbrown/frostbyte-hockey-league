@@ -217,7 +217,9 @@ window.S2.fillModel = function (D) {
      club of the next has an Owner. It differs from M.currentSeason only then, when the pages show the finished season
      and every write still acts on the current one (M.clubsNow, Team HQ, trades, the draft, the markets) */
   M.siteSeason = num(D.site_season);
-  if (!M.siteSeason) { console.error("S2.fillModel: the league read carries no site_season (an s2_league older than v5.25), so the pages follow the current season"); M.siteSeason = CUR.number; }
+  /* a live read without it is an s2_league older than v5.25, and says so; the private Oct 19 fixture (no s2_league read,
+     source not "live") predates it and follows the current season */
+  if (!M.siteSeason) { if (D.source === "live") console.error("S2.fillModel: the league read carries no site_season (an s2_league older than v5.25), so the pages follow the current season"); M.siteSeason = CUR.number; }
   /* v5.25 ("After the current season's move deadline, signups and owner applications for the next season should open"):
      the season taking sign-ups and owner applications, CG.regSeason's rule (the newest row with registration open), or
      null. The database opens the next season's when the current season's moves lock (flip_season_status) */

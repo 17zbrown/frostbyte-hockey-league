@@ -44,7 +44,7 @@ const S = {};
 ["model.js", "core.js", "flows.js", "trade.js", "survey.js"].forEach((f) => { S[f] = R("src/s2/js/" + f); });
 fs.readdirSync(path.join(REPO, "src/s2/js/pages")).filter((f) => /\.js$/.test(f)).forEach((f) => { S["pages/" + f] = R("src/s2/js/pages/" + f); });
 const model = S["model.js"], core = S["core.js"], flows = S["flows.js"];
-A("the model takes the site season from the league read, and says so loudly when it is missing", /M\.siteSeason = num\(D\.site_season\);/.test(model) && /if \(!M\.siteSeason\) \{ console\.error\(/.test(model));
+A("the model takes the site season from the league read, and says so loudly when it is missing", /M\.siteSeason = num\(D\.site_season\);/.test(model) && /if \(!M\.siteSeason\) \{ if \(D\.source === "live"\) console\.error\(/.test(model));
 A("...and the live read carries it through to the model", /season: n, site_season: body\.site_season,/.test(model));
 A("the season taking sign-ups is the newest row with registration open", /M\.regSeason = \(SEASONS\.filter\(\(s\) => s\.registration_open\)\.slice\(-1\)\[0\] \|\| \{\}\)\.number \|\| null;/.test(model));
 A("core.js keeps no rule of its own: both seasons are the model's", /function currentSeason\(\) \{ var m = S2\.M; return m \? rowFor\(m\.currentSeason\) : null; \}/.test(core) && /function siteSeason\(\) \{ var m = S2\.M; return m \? rowFor\(m\.siteSeason\) : null; \}/.test(core));

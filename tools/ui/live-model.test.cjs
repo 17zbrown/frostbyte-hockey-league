@@ -97,10 +97,10 @@ const row2 = S1.seasons.filter((s) => s.number === 2)[0];
 A("the Season 2 row says $30M and ten rounds (v4.58), and the model reads both from it", row2.salary_cap === 30000000 && row2.draft_rounds === 10 && M1.RULES.s2.cap === row2.salary_cap && M1.RULES.s2.draftRounds === row2.draft_rounds && M1.RULES.s2.limit === row2.roster_max);
 const moved = clone(S1); moved.seasons.forEach((s) => { if (s.number === 2) { s.salary_cap = 31000000; s.draft_rounds = 11; s.draft_at = "2026-12-14T02:00:00+00:00"; } });
 const L2 = live(moved);
-A("a changed row changes the model: cap, rounds and the draft night follow the row", L2.S2.M.RULES.s2.cap === 31000000 && L2.S2.M.RULES.s2.draftRounds === 11 && L2.S2.M.s2cal.draft === "2026-12-14T02:00:00.000Z");
+A("a changed row changes the model: cap, rounds and the draft night follow the row", L2.S2.M.RULES.s2.cap === 31000000 && L2.S2.M.RULES.s2.draftRounds === 11 && L2.S2.M.cal(2).draft === "2026-12-14T02:00:00.000Z");
 A("the model holds no overlay and no hand-copied result (RULED, S1_FINAL, FILED_TITLES, SEASON_CLOSE, LATE_POTW are gone)", !/\b(RULED|S1_FINAL|FILED_TITLES|SEASON_CLOSE|LATE_POTW)\b/.test(MODEL) && !/30000000|30,000,000/.test(MODEL));
 A("Season 1's floor is the row's 14 (v4.43)", M1.RULES.s1.floor === 14 && M1.playoffFormat.minGp === 14);
-const cal = M1.s2cal;
+const cal = M1.cal(2);   /* v5.25: the model's calendar is per season (M.cal(n)); M.s2cal was Season 2's by number */
 A("Season 2's nights are CG.gameNights on the row: Dec 16, then Jan 6 to Feb 3, three nights a week", cal.nights.length === 18 && cal.nights[0].key === "2026-12-16" && cal.nights[3].key === "2027-01-06" && cal.nights[17].key === "2027-02-05");
 A("bid nights are the Saturdays after the draft before the deadline, holiday weeks skipped", JSON.stringify(cal.bidNights.map((b) => b.key + (b.skipped ? "-" : ""))) === JSON.stringify(["2026-12-19", "2026-12-26-", "2027-01-02-", "2027-01-09", "2027-01-16"]), cal.bidNights.map((b) => b.key));
 A("with no schedule yet, the deadline is projected from the planned week four (Rule 2.4), and says so", cal.deadlineProjected === true && cal.deadline === "2027-01-23T05:00:00.000Z", cal.deadline);

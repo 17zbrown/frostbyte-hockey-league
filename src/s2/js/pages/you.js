@@ -710,8 +710,9 @@
      button (ruling 2026-10-16), the clubs' crests as the imagery, three steps as a Lift lineup, the Season 2 dates on an
      ink band and the league office links. Every number is real; nothing private appears. ---- */
   function daysTo(at) { var a = M.etDay(M.generated), b = M.etDay(at); return a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null; }
-  /* v5.25: the season a guest would join: the one taking sign-ups, else the current one (it was Season 2 by number) */
-  function joinN() { return M.regSeason || M.currentSeason; }
+  /* v5.25: the season a guest would join: the one taking sign-ups, else the next season to be played (M.setupSeason: the
+     lowest upcoming one, else the current one); it was Season 2 by number */
+  function joinN() { return M.regSeason || M.setupSeason; }
   function s2val(label) { var s = M.control && M.control.season(joinN()); return s ? (s.summary.filter(function (x) { return x.label === label; })[0] || {}).value || "" : ""; }
   function regOpen() { var rs = S2.forms && S2.forms.regSeason ? S2.forms.regSeason() : null; return !!rs; }
   function guestHtml() {

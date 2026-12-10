@@ -271,19 +271,21 @@ const TRADES = [{ id: PEND, from: "DET", to: "BOS", note: NOTE }, { id: INC, fro
      nothing; before, the block door wrote the archived season's roster row, which RLS does not stop */
   const before = calls().length;
   r = await x.p.evaluate(async (pid) => {
-    const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = s1.status; s1.status = "complete";
-    try { await S2.trade.door.block(pid, false); return { sent: true }; } catch (e) { return { code: e.code, msg: e.message }; } finally { s1.status = was; }
+    /* v5.25: the current and site seasons are the model's, read once per league read (M.currentSeason, M.siteSeason), so
+       the archive is staged as a read would carry it: Season 1 complete, and Season 2 the current and site season */
+    const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = [s1.status, S2.M.currentSeason, S2.M.siteSeason]; s1.status = "complete"; S2.M.currentSeason = 2; S2.M.siteSeason = 2;
+    try { await S2.trade.door.block(pid, false); return { sent: true }; } catch (e) { return { code: e.code, msg: e.message }; } finally { s1.status = was[0]; S2.M.currentSeason = was[1]; S2.M.siteSeason = was[2]; }
   }, meIds[1]);
   A("on an archive the trade block door refuses with what to do, and nothing is written", r.code === "S2_ARCHIVE" && /open it without \?season/.test(r.msg) && calls().length === before, JSON.stringify(r));
   /* QA round 2 (2026-11-25): on an archive the page drew the whole builder, whose every door then refused; it still reads,
      but draws no door, and its send section leads to the current season's trade page */
   r = await x.p.evaluate(async () => {
-    const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = s1.status; s1.status = "complete";
+    const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = [s1.status, S2.M.currentSeason, S2.M.siteSeason]; s1.status = "complete"; S2.M.currentSeason = 2; S2.M.siteSeason = 2;   /* staged as above (v5.25) */
     try { S2.route(true); await new Promise((res) => setTimeout(res, 300));
       const ticks = [...document.querySelectorAll(".tp-tick")];
       return { send: ((S2.$("#tpSend") || {}).textContent || "").replace(/\s+/g, " "), ticks: ticks.length, live: ticks.filter((t) => t.getAttribute("aria-disabled") !== "true").length,
         acts: document.querySelectorAll('#tpSend [data-act], #tpNote, .tp [data-act="block"], [data-act="jump"]').length, go: (S2.$("#tpSend a.btn") || { getAttribute: () => "" }).getAttribute("href") };
-    } finally { s1.status = was; S2.route(true); }
+    } finally { s1.status = was[0]; S2.M.currentSeason = was[1]; S2.M.siteSeason = was[2]; S2.route(true); }
   });
   /* QA round 2 nit (2026-11-25): rewritten; it pinned "so Team HQ is read only here", Team HQ's sentence cut by a regex */
   A("on an archive the trade page still reads both rosters, but no tick picks, no block or send door is drawn, and the send section leads to the current season's",
