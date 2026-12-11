@@ -847,7 +847,7 @@
       body = '<div class="dk-ps"><h3 class="t-title2 dk-ps-name">' + esc(p.tag) + '</h3><div class="dk-ps-top">' + M.crest(p.club, "lg") + '<div><p class="t-head">' + esc(p.team ? p.team.full : "No club") + '</p><p class="t-foot">' + esc([p.posName, p.num != null ? "#" + p.num : null, squadLabel(p), p.seat].filter(Boolean).join(" · ")) + "</p></div></div>" +
         '<div class="dk-ps-kpis"><div><span class="t-foot">Rating</span><span class="t-stat-sm num">' + (p.ovr ? p.ovr.ovr : "–") + '</span><span class="t-foot">' + esc(p.ovr ? M.GROUP_NAME[p.ovr.pos] + (p.ovr.provisional ? ", provisional" : "") : "No games yet") + "</span></div>" +
         '<div><span class="t-foot">Games</span><span class="t-stat-sm num">' + p.gp + '</span><span class="t-foot">Every role counted</span></div><div><span class="t-foot">Salary</span><span class="t-stat-sm num">' + esc(p.salary ? M.money(p.salary) : "–") + '</span><span class="t-foot">' + esc(p.origin === "assigned" ? "Placed" : p.origin === "free_agency" ? "Free agency" : p.origin === "depth_random" ? "Depth placement" : "–") + "</span></div></div>" +
-        '<p class="t-cap dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + S.gp + " games</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
+        detHtml(p) + '<p class="t-cap dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + S.gp + " games</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
         (G ? '<div class="row"><span class="grow"><span class="title">In goal</span><span class="sub">' + G.gp + " games" + (G.record ? " · " + esc(G.record) : "") + '</span></span><span class="num">' + esc(M.display("sv_pct", G.svpct)) + " SV%</span></div>" : "") + (!S && !G ? '<div class="row"><span class="sub">No games this season</span></div>' : "") + "</div>" +
         '<p class="t-cap dk-mt">Clubs this season</p><ol class="dk-tl">' + (p.tenures.length ? p.tenures.slice().reverse().map(function (t) { return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(t.club + " · " + t.pos) + '</span><span class="t-foot">' + esc(t.fromLabel + " to " + t.toLabel + (t.how_in ? " · " + t.how_in : "")) + "</span></li>"; }).join("") : '<li><span class="t-foot">No club tenures</span></li>') + "</ol>" +
         '<a class="btn sm secondary dk-mt" href="' + esc(p.href) + '">Open public profile</a></div>';
@@ -862,6 +862,122 @@
     $$("#dkPsTabs [data-v]", el).forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.v === ps.tab)); });
     tmp.innerHTML = personHtml(ps.p, ps.tab); if (b) b.innerHTML = $("#dkPsBody", tmp).innerHTML;
   }
+  /* v5.28 (commissioner, 2026-12-11: "allow commissioners to change those details", while "those features" stay locked for
+     players): the member's console details, read on the record and edited in place by a commissioner. One group, read
+     rows that turn into fields (the Settings pattern: same rows, same places, nothing new slides in but the reason), then
+     back. The one write door is office_set_member_details (sql/2026-12-11-member-details-v528.sql): commissioner only,
+     reason required, the EA ID refused when another profile carries it, the season's sign-up follows, audit rows and one
+     site notice to the member. Players keep exactly what they had: the EA ID fixed once signed up (Rule 1.1, ruling R10),
+     the console and console name theirs to correct on You. The site name is not here: it follows the Discord name (v3.22)
+     and discord-sync would put it back. Office staff read the group; Rule 1.1 shows the console name to league staff */
+  var DET_COLS = "id,ea_id,platform,platform_gamertag,preferred_server";
+  var DET_CONSOLE = { XSX: "Xbox", PS5: "PlayStation" };
+  function detLoad(pid) {
+    if (LV.det[pid] && LV.det[pid] !== "err") return Promise.resolve(LV.det[pid]);
+    LV.det[pid] = null;
+    return rd(function (c) { return c.from("profiles").select(DET_COLS).eq("id", pid).maybeSingle(); }).then(function (r) {
+      if (!r) throw new Error("No profile for this member.");
+      LV.det[pid] = r; return r;
+    }, function (e) { console.error("Staff Desk: the console details could not be read", e); LV.det[pid] = "err"; throw e; });
+  }
+  function detVals(r) { return { ea: r.ea_id || "", pf: r.platform || "", tag: r.platform_gamertag || "", srv: r.preferred_server || "" }; }
+  function detHtml(p, flash) {
+    var r = LV.det[p.id], ed = LV.detEdit && LV.detEdit.pid === p.id ? LV.detEdit : null, cm = me().commish;
+    if (r === undefined) detLoad(p.id).then(function () { detRepaint(p.id); }, function () { detRepaint(p.id); });
+    var head = '<div class="dk-det-h"><p class="t-cap" id="dkDetH">Console details</p>' + (cm && r && r !== "err"
+      ? '<span class="dk-det-acts"><button type="button" class="dk-det-btn" data-det="edit" aria-label="Edit console details">Edit</button>' +
+        '<button type="button" class="dk-det-btn" data-det="cancel">Cancel</button><button type="button" class="dk-det-btn strong" data-det="save" disabled>Save</button></span>' : "") + "</div>";
+    if (r === "err") return '<section class="dk-det dk-mt" aria-labelledby="dkDetH">' + head + stateBox("err", "The details did not load", "Reload the page to try again.") + "</section>";
+    var v = r ? detVals(r) : null, d = ed ? ed.v : v, f = flash || {};
+    var row = function (k, label, id, value, field, none) {
+      return '<div class="row dk-det-row' + (f[k] ? " dk-det-flash" : "") + '"><label class="title" for="' + id + '">' + esc(label) + '</label><span class="dk-det-cell">' +
+        '<span class="dk-det-v' + (value ? "" : " none") + '"' + (ed ? ' aria-hidden="true"' : "") + ">" + (r ? esc(value || none || "Not given") : '<i class="dk-det-wait" aria-label="Loading"></i>') + "</span>" + (cm && r ? field : "") + "</span></div>";
+    };
+    var dis = ed ? "" : " disabled";
+    var opts = function (list, cur, none) { return (none ? '<option value="">' + esc(none) + "</option>" : "") + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); };
+    var pfName = function (k) { return DET_CONSOLE[k] || ""; };
+    var tagLabel = d && d.pf === "PS5" ? "PSN name" : d && d.pf === "XSX" ? "Xbox gamertag" : "Console name";
+    return '<section class="dk-det dk-mt" data-det-pid="' + esc(p.id) + '"' + (ed ? " data-editing" : "") + ' aria-labelledby="dkDetH">' + head +
+      '<div class="list dk-det-list">' +
+      row("ea", "EA ID", "dkDetEa", v && v.ea, '<input class="dk-det-in" id="dkDetEa" data-k="ea" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" value="' + esc(d ? d.ea : "") + '"' + dis + ">") +
+      row("pf", "Console", "dkDetPf", v && pfName(v.pf), '<select class="dk-det-in" id="dkDetPf" data-k="pf"' + dis + ">" + opts([["XSX", "Xbox"], ["PS5", "PlayStation"]], d ? d.pf : "", "Not given") + "</select>") +
+      row("tag", tagLabel, "dkDetTag", v && v.tag, '<input class="dk-det-in" id="dkDetTag" data-k="tag" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" value="' + esc(d ? d.tag : "") + '"' + dis + ">") +
+      row("srv", "Suggested server", "dkDetSrv", v && v.srv, '<select class="dk-det-in" id="dkDetSrv" data-k="srv"' + dis + ">" + opts(S2.lobby.SERVERS.map(function (x) { return [x, x]; }), d ? d.srv : "", "No preference") + "</select>", "No preference") +
+      "</div>" + (cm && r ? '<div class="dk-det-why"' + (ed ? "" : " inert") + '><div><label class="dk-a-lbl" for="dkDetWhy">Reason<span class="t-foot">The member reads it with the notice</span></label>' +
+        '<textarea class="input" id="dkDetWhy" rows="2" maxlength="500" placeholder="For example: their EA ID was misspelled at sign-up"' + dis + ">" + esc(ed ? ed.why : "") + "</textarea>" +
+        '<p class="t-foot dk-det-say" id="dkDetSay" role="status"></p></div></div>' : "") +
+      '<p class="t-foot dk-det-foot">' + (cm ? "Members cannot change their EA ID once signed up; you can. The member is told on the site, and every change is recorded (Rule 1.1)."
+        : "A commissioner corrects these. A member changes their EA ID only by request (Rule 1.1).") + "</p></section>";
+  }
+  function detSection(pid) { var ps = st.psheet; return ps && ps.p.id === pid && ps.sh.el.isConnected ? $('[data-det-pid="' + pid + '"]', ps.sh.el) || $(".dk-det", ps.sh.el) : null; }
+  /* repaint the group alone (never the record, never an input mid-typing: the draft lives in LV.detEdit) */
+  function detRepaint(pid, flash) {
+    var el = detSection(pid); if (!el) return;
+    var tmp = document.createElement("div"); tmp.innerHTML = detHtml(st.psheet.p, flash);
+    el.replaceWith(tmp.firstChild); detSync(pid);
+  }
+  function detDirty(ed) { var o = ed.from; return ["ea", "pf", "tag", "srv"].some(function (k) { return String(ed.v[k] || "").trim() !== String(o[k] || "").trim(); }); }
+  /* Save is ready only with a change and a reason; the line under the reason says which is missing */
+  function detSync(pid) {
+    var el = detSection(pid), ed = LV.detEdit; if (!el || !ed || ed.pid !== pid) return;
+    var save = $('[data-det="save"]', el), say = $("#dkDetSay", el), dirty = detDirty(ed), why = ed.why.trim().length >= 5;
+    if (save) save.disabled = ed.busy || !dirty || !why;
+    if (say && !ed.err) say.textContent = !dirty ? "Change a detail to save." : !why ? "Add a reason of at least five characters." : "";
+    var lab = $('label[for="dkDetTag"]', el); if (lab) lab.textContent = ed.v.pf === "PS5" ? "PSN name" : ed.v.pf === "XSX" ? "Xbox gamertag" : "Console name";
+  }
+  function detEdit(pid) {
+    var r = LV.det[pid]; if (!r || r === "err" || !me().commish) return;
+    LV.detEdit = { pid: pid, from: detVals(r), v: detVals(r), why: "", busy: false, err: null };
+    var el = detSection(pid); if (!el) return;
+    el.setAttribute("data-editing", "");
+    $$(".dk-det-in, #dkDetWhy", el).forEach(function (x) { x.disabled = false; });
+    $$(".dk-det-v", el).forEach(function (x) { x.setAttribute("aria-hidden", "true"); });
+    var why = $(".dk-det-why", el); if (why) why.removeAttribute("inert");
+    detSync(pid);
+    var first = $("#dkDetEa", el); if (first) first.focus({ preventScroll: true });
+  }
+  function detClose(pid, flash) {
+    LV.detEdit = null;
+    var el = detSection(pid); if (!el) return;
+    el.removeAttribute("data-editing");
+    /* the fields go back to read rows in place, then the group is drawn fresh from what the database holds */
+    setTimeout(function () { detRepaint(pid, flash); var b = detSection(pid); b = b && $('[data-det="edit"]', b); if (b) b.focus({ preventScroll: true }); }, moving() ? 200 : 0);
+  }
+  function detSave(pid) {
+    var ed = LV.detEdit; if (!ed || ed.pid !== pid || ed.busy || !detDirty(ed) || ed.why.trim().length < 5) return;
+    var el = detSection(pid), say = el && $("#dkDetSay", el), save = el && $('[data-det="save"]', el);
+    ed.busy = true; ed.err = null; if (save) { save.disabled = true; save.textContent = "Saving"; }
+    if (say) say.textContent = "";
+    S2.write("office_set_member_details", { p_profile: pid, p_ea_id: ed.v.ea.trim() || null, p_platform: ed.v.pf || null, p_platform_gamertag: ed.v.tag.trim() || null,
+      p_preferred_server: ed.v.srv || null, p_reason: ed.why.trim() }, { sections: ["signups", "people"] }).then(function (res) {
+      var d = res && res.data; if (!d || !d.changed) throw new Error("The league did not confirm the change. Reload to see what is on the profile.");
+      LV.det[pid] = { id: pid, ea_id: d.ea_id, platform: d.platform, platform_gamertag: d.platform_gamertag, preferred_server: d.preferred_server };
+      var flash = {}; Object.keys(d.changed).forEach(function (k) { flash[{ ea_id: "ea", platform: "pf", platform_gamertag: "tag", preferred_server: "srv" }[k]] = true; });
+      S2.toast("Details saved. The member is told on the site.", "ok");
+      detClose(pid, flash);
+    }, function (e) {
+      ed.busy = false; ed.err = e.message || "The details were not saved.";
+      var el2 = detSection(pid);
+      if (el2) { var sv = $('[data-det="save"]', el2), sy = $("#dkDetSay", el2); if (sv) sv.textContent = "Save"; if (sy) { sy.textContent = ed.err; sy.classList.add("bad"); } }
+      detSync(pid);
+    });
+  }
+  function detWire(ps) {
+    var el = ps.sh.el;
+    el.addEventListener("input", function (e) {
+      var ed = LV.detEdit, t = e.target; if (!ed || ed.pid !== ps.p.id || !t.closest(".dk-det")) return;
+      if (t.id === "dkDetWhy") ed.why = t.value; else if (t.dataset.k) ed.v[t.dataset.k] = t.value;
+      if (ed.err) { ed.err = null; var sy = $("#dkDetSay", el); if (sy) sy.classList.remove("bad"); }
+      detSync(ps.p.id);
+    });
+    el.addEventListener("keydown", function (e) {
+      var ed = LV.detEdit; if (!ed || ed.pid !== ps.p.id || !e.target.closest(".dk-det")) return;
+      /* Escape leaves the edit, not the record (the shell's one Escape handler listens on the document, after this) */
+      if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); detClose(ps.p.id); return; }
+      if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); detSave(ps.p.id); }
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.id === "dkDetWhy") { e.preventDefault(); detSave(ps.p.id); }
+    });
+  }
   function personLock(ps) {
     S2.locked({ title: "Staff and committee roles", who: "A commissioner",
       why: ["Staff membership changes only from a commissioner's record.", "A member joins the staff through an approved staff application. A committee manager seat is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to an open seat (Rule S2.8)."] });
@@ -870,6 +986,7 @@
     var p = M.players.filter(function (x) { return x.id === id; })[0];
     if (!p) { S2.toast("No member with that link", "err"); setHash("#/desk?tab=people"); return; }
     var ps = st.psheet;
+    if (LV.det[id] === "err") delete LV.det[id];   /* v5.28: a failed details read is tried again when the record opens */
     if (ps && ps.p.id === id && ps.sh.el.isConnected) { if (tab) ps.tab = tab; paintPerson(ps); return; }
     if (ps) { ps.quiet = true; ps.sh.close(); }
     setHash("#/desk/person/" + id);
@@ -877,10 +994,14 @@
     if (ps.tab === "discipline" && LV.rec[p.id] === undefined) lvRecord(p.id);
     ps.sh = S2.sheet({ title: "Member record", label: "Member record", html: personHtml(p, ps.tab), onClose: function () {
       if (st.psheet === ps) st.psheet = null;
+      if (LV.detEdit && LV.detEdit.pid === ps.p.id) LV.detEdit = null;
       if (!ps.quiet && /^#\/desk\/person\//.test(location.hash)) setHash("#/desk?tab=people");
     } });
+    detWire(ps);
     ps.sh.el.addEventListener("click", function (e) {
-      if (e.target.closest('a[href^="#/"]')) { ps.sh.close(); return; }   /* a link leaves the record: no sheet left over a new page */
+      if (e.target.closest('a[href^="#/"]')) { ps.sh.close(); return; }
+      var db = e.target.closest("[data-det]");
+      if (db && !db.disabled) { var dv = db.dataset.det; if (dv === "edit") detEdit(ps.p.id); else if (dv === "cancel") detClose(ps.p.id); else if (dv === "save") detSave(ps.p.id); return; }   /* a link leaves the record: no sheet left over a new page */
       var lk = e.target.closest("[data-lock]"); if (lk) { personLock(ps); return; }
       var t = e.target.closest("#dkPsTabs [data-v]"); if (!t || t.getAttribute("aria-pressed") === "true") return;
       ps.tab = t.dataset.v; paintPerson(ps);
@@ -1146,7 +1267,7 @@
      shortcut: the conflict rule is read from the row, not asked of the database; add a can_rule_on_request(id) read if
      that rule ever changes. */
   var LV = { state: "idle", err: null, at: 0, G: null, flip: null, cases: null, msgs: {}, apps: null, ballots: null, amsgs: {},
-    desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null };
+    desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null, det: {}, detEdit: null };
   function myId() { return (S2.session && S2.session.profileId) || null; }
   /* every desk read goes through S2.rd (js/live.js), the one read door (QA round 2, A10): no read client is an error in the
      desk's own words, never an empty answer, and a refusal carries the database's message, code and hint */

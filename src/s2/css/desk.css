@@ -671,6 +671,63 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
 .dk-ps .empty-state { padding-block: 4px 8px; }
 .dk-ps .btn.dk-mt { justify-self: start; }
 
+/* v5.28: Console details on the member record. The Settings pattern: one grouped list whose read rows become fields in
+   place when a commissioner taps Edit (the value and its field share one grid cell, so nothing reflows); only the reason
+   opens below, by grid rows. Motion is a state change seen a few times a week: 200ms ease-out, opacity and a short
+   translate, and with reduced motion opacity alone */
+.dk-det-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; min-height: 32px; }
+.dk-det-h .t-cap { margin: 0; }
+.dk-det-acts { display: grid; grid-auto-flow: column; justify-items: end; }
+.dk-det-btn { grid-row: 1; appearance: none; border: 0; background: none; padding: 6px 8px; margin: -6px -8px -6px 0; border-radius: var(--r-xs);
+  font: 500 .9375rem/1 var(--font); color: var(--accent-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out), scale var(--t-press) var(--ease-out); }
+.dk-det-btn.strong { font-weight: 650; }
+.dk-det-btn:active { scale: .97; }
+.dk-det-btn:disabled { color: var(--muted); cursor: default; }
+.dk-det-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Edit sits alone; Cancel and Save take its place, Save at the trailing edge where Edit was */
+.dk-det-btn[data-det="edit"] { grid-column: 3; }
+.dk-det-btn[data-det="cancel"] { grid-column: 1; margin-right: 12px; }
+.dk-det-btn[data-det="save"] { grid-column: 3; }
+.dk-det:not([data-editing]) [data-det="cancel"], .dk-det:not([data-editing]) [data-det="save"],
+.dk-det[data-editing] [data-det="edit"] { opacity: 0; transform: translateY(-3px); pointer-events: none; visibility: hidden;
+  transition: opacity var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out), visibility 0s linear var(--t-quick); }
+.dk-det-list .dk-det-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: center; gap: 12px; min-height: 48px; }
+.dk-det-row > .title { font: 500 .9375rem/1.25 var(--font); color: var(--ink); }
+.dk-det-cell { display: grid; min-width: 0; justify-items: end; align-items: center; }
+.dk-det-cell > * { grid-area: 1 / 1; min-width: 0; max-width: 100%; }
+.dk-det-v { font: 400 .9375rem/1.25 var(--font); color: var(--ink-2); text-align: right; overflow-wrap: anywhere;
+  transition: opacity var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out); }
+.dk-det-v.none { color: var(--muted); }
+/* the field: borderless, a quiet fill, right-aligned like the value it replaces; 16px so iOS does not zoom on focus */
+.dk-det-in { width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--r-xs); background: var(--fill-2);
+  font: 400 1rem/1.25 var(--font); color: var(--ink); text-align: right; text-align-last: right; appearance: none; -webkit-appearance: none;
+  opacity: 0; transform: translateX(6px); pointer-events: none;
+  transition: opacity var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out), box-shadow 160ms ease, background-color 160ms ease; }
+.dk-det-in:focus { outline: none; background: var(--surface); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
+select.dk-det-in { cursor: pointer; }
+.dk-det[data-editing] .dk-det-v { opacity: 0; transform: translateX(-6px); }
+.dk-det[data-editing] .dk-det-in { opacity: 1; transform: none; pointer-events: auto; }
+/* the reason opens under the group by grid rows (0fr to 1fr), the one thing that is new while editing */
+.dk-det-why { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-ui) var(--ease-out); }
+.dk-det-why > div { overflow: hidden; min-height: 0; opacity: 0; transition: opacity var(--t-quick) var(--ease-out); }
+.dk-det[data-editing] .dk-det-why { grid-template-rows: 1fr; }
+.dk-det[data-editing] .dk-det-why > div { opacity: 1; padding-top: 12px; transition-delay: 60ms; }
+.dk-det-why textarea { min-height: 64px; resize: vertical; font-size: 1rem; }
+.dk-det-say { margin: 6px 0 0; min-height: 1.2em; }
+.dk-det-say.bad { color: var(--loss-ink); }
+.dk-det-foot { margin: 10px 0 0; }
+/* a saved row glows once in the accent, then settles: the change is seen without a word */
+.dk-det-flash { animation: dkDetFlash 1100ms var(--ease-out); }
+@keyframes dkDetFlash { 0%, 25% { background-color: var(--accent-soft); } 100% { background-color: transparent; } }
+.dk-det-wait { display: inline-block; width: 72px; height: .8em; border-radius: 4px; background: var(--fill); animation: dkDetWait 1.2s ease-in-out infinite alternate; }
+@keyframes dkDetWait { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dk-det-in, .dk-det-v, .dk-det[data-editing] .dk-det-v, .dk-det-btn { transform: none !important; }
+  .dk-det-why { transition: none; }
+  .dk-det-wait { animation: none; }
+}
+
 /* ---- Transactions, Newsroom ---- */
 .dk-tx th[scope="row"] { text-align: left; background: var(--surface); position: sticky; left: 0; z-index: 1; padding-left: 16px; text-transform: none; letter-spacing: 0; color: var(--ink);
   font: 600 .875rem/1 var(--font); border-bottom: 1px solid var(--separator); }

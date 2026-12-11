@@ -21,7 +21,9 @@ const DOORS = ["assign_case", "action_requests.update", "action_messages.insert"
   "application_ballots.upsert", "application_ballots.delete", "application_messages.insert", "override_application_decision",
   "feature_flags.upsert", "apply_committee_seat", "withdraw_committee_application", "appoint_committee_manager", "reverse_trade", "resend_trade",
   /* v5.20: the commissioner's length change and the ban from club management */
-  "edit_suspension", "ban_from_management", "lift_management_ban"];
+  "edit_suspension", "ban_from_management", "lift_management_ban",
+  /* v5.28: the commissioner's correction of a member's console details from the member record */
+  "office_set_member_details"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the desk's personas on the harness's: a committee manager is the staff persona with a seat (the session option) */
@@ -46,7 +48,7 @@ const COLS = {
   application_messages: "id,app_type,application_id,sender_id,body,created_at,deleted_at,edited_at,sender",
   suspension_requests: "id,profile_id,mode,games,ends_at,until_season,days,extends_id,reason,filed_by,case_id,status,created_at,member,filer",
   suspension_record: "id,profile_id,mode,games_total,games_served,ends_at,until_season,status,running,lifted_at,created_at,season_id,scope,venue,reason_codes,reason,created_by,grounds,extended_at",   /* v5.03 */
-  profiles: "id,gamertag,display_name,avatar_url,role,banned,banned_at,discord_id,discord_username,in_guild",   /* v5.03: no ban_reason, which no read may name (the mock refuses it, as production does) */   /* v5.00: banned_at (the Lift the ban caption) */
+  profiles: "id,gamertag,display_name,avatar_url,role,banned,banned_at,discord_id,discord_username,in_guild,ea_id,platform,platform_gamertag,preferred_server",   /* v5.28: the Console details group */   /* v5.03: no ban_reason, which no read may name (the mock refuses it, as production does) */   /* v5.00: banned_at (the Lift the ban caption) */
   committees: "key,name,sort,manager_profile_id,manager",
   trades: "id,season_id,from_team_id,to_team_id,from_profile_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at"
 };
@@ -128,7 +130,8 @@ function withSubject(db, sid, me, myTag) {
   db.subject = sid;
   db.suspension_record = [{ id: "sr-run", profile_id: sid, mode: "games", games_total: 6, games_served: 2, status: "active", running: true, created_at: db.iso(100), season_id: "s2", scope: "play", venue: "ice", reason: "Placeholder grounds.", created_by: "u-off2" },
     { id: "sr-warn", profile_id: sid, mode: "warning", status: "active", running: false, created_at: db.iso(300), scope: "play", reason: "Placeholder warning.", created_by: me }];
-  db.profiles.push({ id: sid, gamertag: "Member S", display_name: "Member S", avatar_url: null, role: "member", banned: false, ban_reason: null, discord_id: null, discord_username: null, in_guild: true });
+  db.profiles.push({ id: sid, gamertag: "Member S", display_name: "Member S", avatar_url: null, role: "member", banned: false, ban_reason: null, discord_id: null, discord_username: null, in_guild: true,
+    ea_id: "PlaceholderEA", platform: "XSX", platform_gamertag: "Placeholder Tag", preferred_server: null });   /* v5.28: Console details */
   db.suspension_requests.push({ id: "rq-2", profile_id: sid, mode: "games", games: 3, extends_id: "sr-run", filed_by: me, status: "pending", created_at: db.iso(3), reason: "Placeholder extension.", member: db.P("Member S"), filer: db.P(myTag, "staff") });
 }
 
@@ -205,6 +208,18 @@ function apply(db, me, myTag, rpc, a) {
     case "ban_from_management": db.mgmtBans = (db.mgmtBans || []).concat([{ id: "mb-1", profile_id: a.p_profile, since: at(), reason: a.p_reason + ".", lifted: false }]); return "mb-1";
     case "lift_management_ban": (db.mgmtBans || []).forEach((x) => { if (x.id === a.p_id) x.lifted = true; }); return null;
     case "lift_suspension": { const r = db.suspension_record.filter((x) => x.id === a.p_id)[0]; r.status = "lifted"; r.running = false; return null; }
+    /* v5.28: office_set_member_details, commissioner only, a reason required, the changed columns answered back */
+    case "office_set_member_details": {
+      if (!(GATES[db.persona] || {}).is_commissioner) fail("42501", "Only a commissioner edits a member's details (Rule 1.1).");
+      if (!/\S/.test(a.p_reason || "") || a.p_reason.trim().length < 5) fail("22023", "Write why the details change. The member reads it with the notice (Rule 1.4).");
+      let r = db.profiles.filter((x) => x.id === a.p_profile)[0];
+      if (!r) { r = { id: a.p_profile, gamertag: "Member", role: "member", banned: false }; db.profiles.push(r); }
+      const map = { ea_id: a.p_ea_id, platform: a.p_platform, platform_gamertag: a.p_platform_gamertag, preferred_server: a.p_preferred_server }, changed = {};
+      Object.keys(map).forEach((k) => { const to = map[k] || null; if ((r[k] || null) !== to) { changed[k] = { from: r[k] || null, to: to }; r[k] = to; } });
+      if (!Object.keys(changed).length) fail("22023", "Nothing changed: these are already the member's details.");
+      db.detailsCalls = (db.detailsCalls || []).concat([JSON.parse(JSON.stringify(a))]);
+      return Object.assign({ id: r.id, changed: changed }, map);
+    }
     case "ban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = true; x.ban_reason = a.p_reason; } }); return null;
     case "unban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = false; x.ban_reason = null; } }); return null;
     case "request_suspension": { const run = db.suspension_record.filter((x) => x.profile_id === a.p_profile && x.running && x.mode !== "warning")[0];
@@ -258,6 +273,7 @@ async function open(browser, base, o) {
   const ctx = await browser.newContext(Object.assign(o.w ? { viewport: { width: o.w, height: 812 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }, o.dark ? { colorScheme: "dark" } : {}));
   const me = mock.sessionOf(as[0]).profileId, myTag = persona === "commissioner" ? "Commissioner One" : "Official One";
   const db = office({ persona: persona, me: me, myTag: myTag, flip: o.flip }), reads = [], refused = {};
+  db.persona = persona;   /* v5.28: the details door answers by persona, as the database does */
   (o.cmVote || []).forEach((id) => { db.cmVote[id] = true; });
   const H = { delay: 120 };
   const writes = {};

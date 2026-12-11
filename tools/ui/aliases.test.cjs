@@ -128,12 +128,12 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
     const name = h.replace(/^#\//, "").split(/[?\/]/)[0];
     return { v, h, ok: !!S2.pages[name] || (v === "discord" && /^https:\/\//.test(h)) };
   }));
-  A("every link_view the live site writes (" + r.length + ", teams included) opens a page here, or the server invite for discord", r.length === 26 && r.some((x) => x.v === "teams") && r.every((x) => x.ok), r.filter((x) => !x.ok));
+  A("every link_view the live site writes (" + r.length + ", teams included) opens a page here, or the server invite for discord", r.length === 27 && r.some((x) => x.v === "teams") && r.some((x) => x.v === "you") && r.every((x) => x.ok)   /* v5.28: "you", the details notice */, r.filter((x) => !x.ok));
   /* i3f: the league read carries the server invite, so discord opens it (You only when site_config has none) */
   /* health links 3 and 4: lineups pinned Team HQ for a player (locked to them) and transactions pinned Today (nothing about
      the trade); rewritten to a player's week and the league's trades */
   const want = { team: "#/club/BOS", game: "#/games", availability: "#/you?tab=week", lineups: "#/you?tab=week", mgmtapprovals: "#/hq?tab=office", stafftasks: "#/desk", actions: "#/case?id=6a1d0d6e-0000-4000-8000-000000000001" /* v4.93 (P6) */,
-    rulebook: "#/rulebook", draft: "#/draft", forum: "#/today", ownerapp: "#/season", transactions: "#/clubs?view=moves&kind=trade", discord: /^https:\/\//.test(INVITE || "") ? INVITE : "#/you", teams: "#/control?tab=clubs" };
+    rulebook: "#/rulebook", draft: "#/draft", forum: "#/today", ownerapp: "#/season", transactions: "#/clubs?view=moves&kind=trade", discord: /^https:\/\//.test(INVITE || "") ? INVITE : "#/you", teams: "#/control?tab=clubs", you: "#/you" /* v5.28 */ };
   A("each lands where the live one would", Object.keys(want).every((k) => (r.filter((x) => x.v === k)[0] || {}).h === want[k]), r.filter((x) => want[x.v] && want[x.v] !== x.h));
   /* health crawl 9 (2026-11-25): one uuid test, S2.isUuid in js/core.js, for every page that checks an id before it reads
      (the copies in core.js and js/trade.js are gone; today.js's is its page owner's to drop) */

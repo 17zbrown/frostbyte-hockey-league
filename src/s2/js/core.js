@@ -1217,7 +1217,9 @@
       stafftasks: "#/hub/staffdesk", actions: caseUrl || "#/hub/actions", complaints: caseUrl || "#/hub/complaints",
       admin: caseUrl || (p ? "#/admin/" + encodeURIComponent(p) : "#/hub/staffdesk"), application: appUrl || "#/hub/staffdesk", staffdesk: appUrl || "#/hub/staffdesk",
       users: appUrl || "#/admin/users", hub: p === "staffdesk" ? "#/hub/staffdesk" : "#/hub", offers: "#/hub", ownerapp: "#/owner", staffapp: "#/staffapply",
-      forum: isId ? "#/thread?id=" + encodeURIComponent(p) : "#/forums"
+      forum: isId ? "#/thread?id=" + encodeURIComponent(p) : "#/forums",
+      /* v5.28: "The league office updated your details" (office_set_member_details) opens the member's own profile page */
+      you: "#/you"
     })[view] || "#/hub";
     return S2.alias(old) || old;
   };
@@ -1227,7 +1229,7 @@
      rows with a link_view, plus 1,222 with none) and the switch's other cases. v5.00 swap (i2): "teams" joins
      (owner_remove_manager's 12 rows) */
   S2.NOTIF_VIEWS = ["team", "game", "draft", "availability", "lineups", "lineup", "manager", "mgmtapprovals", "transactions", "automations", "preseason", "rulebook",
-    "stafftasks", "actions", "complaints", "admin", "application", "staffdesk", "users", "hub", "offers", "ownerapp", "staffapp", "forum", "discord", "teams"];
+    "stafftasks", "actions", "complaints", "admin", "application", "staffdesk", "users", "hub", "offers", "ownerapp", "staffapp", "forum", "discord", "teams", "you"];
   /* v5.00 (f): what a Discord sign-in sends back. Supabase answers with a bare fragment, #access_token=... on success or
      #error=...&error_description=... on failure, that is not a route. -> null, { pending: true } or { error, desc } */
   S2.authFragment = function (hash) {
