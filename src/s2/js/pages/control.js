@@ -45,7 +45,9 @@
     svTier: "gold", svAll: {},
     /* what the league confirmed since the model was built (keyed by season id, each with the model's generated stamp, so
        the next league read replaces it), and the actions in flight */
-    confirmed: {}, written: {}, busy: {}, cfg: {}, poGames: {}, flags: {}, ballots: null };
+    confirmed: {}, written: {}, busy: {}, cfg: {}, poGames: {}, flags: {}, ballots: null,
+    /* the System tab's League checks switch: a change on its way, and the refusal still on show (netHtml) */
+    netBusy: false, netErr: null };
   /* the season this tab sets up. v5.25 (Season 3 readiness): the model's setup season (M.setupSeason: the lowest-numbered
      upcoming season, which is the next one from the moment the season flip inserts it, else the current one). It was
      Season 2 by number (a constant, SETUP_N), so Season 3 could never have been set up here */
@@ -2217,9 +2219,11 @@
             esc((h.fresh ? "Close to stale: " : "Stale: ") + "checked in " + h.ago + ". " + h.sched + ", stale after " + span(h.lim) + ".") + "</span></span></div>"; }).join("") + "</div>" : "") +
         (J.heartbeats.length ? showAll("Show all " + J.heartbeats.length + " heartbeats", "Hide the heartbeats", hbTable())
           : empty("No heartbeats were read, so no worker can be called fresh.")), first) +
+      band("w", netHtml(), first) +
         tail([["Automations", "Host from job_hosts; the Netlify stand-ins stay as the rollback path. Healthy means the last run succeeded with no drift and no lost runs. Read from ops_job_health(), commissioners only."],
           ["Database jobs", "cron.job and each job's last run, through ops_job_health(); Run now exists for discord-sync only."],
           ["Heartbeats", "A heartbeat counts as stale at twice its schedule and at least five minutes past it, or after an hour for a worker with no fixed schedule; close means inside the last quarter before that. Freshness is read from each heartbeat's own value, never the row's update time. Source: app_config heartbeats."],
+          ["League checks", "Read and saved through network_check_switch(), commissioners only; each change is written to admin_audit."],
           ["Audit log", "admin_audit is not shown on this page."]]);
   }
   /* one Edge Function row; Run now is the live door (the scheduler's own run, part_live.js ~11920): no confirm, the button
@@ -2297,20 +2301,26 @@
       generated: sc.generated || null
     };
   }
-  /* -> resolves when both reads have answered (or failed); repaints the pane in place */
+  /* -> resolves when the three reads have answered (or failed); repaints the pane in place. Each read checks its answer
+     in a step of its own, so an answer that fails the check lands in that read's error: thrown inside the success
+     handler of .then(ok, fail) it skipped fail, Promise.all rejected and the Control Center waited forever (review,
+     2026-12-11) */
   function loadLive(root, again) {
     if (!client() || st.busy.live || (st.live && !again)) return Promise.resolve();
     st.busy.live = true;
-    var now = Date.now(), L = { ctl: null, jobs: null, err: {}, at: now };
+    var now = Date.now(), L = { ctl: null, jobs: null, net: null, err: {}, at: now };
     return Promise.all([
-      rd(function (c) { return c.rpc("s2_control"); }).then(function (sc) { if (!sc) throw new Error("s2_control returned nothing"); L.ctl = ctlOf(sc, now); }, function (e) { L.err.control = e.message; }),
-      rd(function (c) { return c.rpc("ops_job_health"); }).then(function (jh) { if (!jh) throw new Error("ops_job_health returned nothing"); L.jobs = jobsOf(jh, now); }, function (e) { L.err.jobs = e.message; })
+      rd(function (c) { return c.rpc("s2_control"); }).then(function (sc) { if (!sc) throw new Error("s2_control returned nothing"); L.ctl = ctlOf(sc, now); }).then(null, function (e) { L.err.control = e.message; }),
+      rd(function (c) { return c.rpc("ops_job_health"); }).then(function (jh) { if (!jh) throw new Error("ops_job_health returned nothing"); L.jobs = jobsOf(jh, now); }).then(null, function (e) { L.err.jobs = e.message; }),
+      /* v5.32: the System tab's League checks switch; with no argument network_check_switch only reads (netHtml) */
+      rd(function (c) { return c.rpc("network_check_switch"); }).then(function (n) { if (!n || typeof n.enabled !== "boolean") throw new Error("network_check_switch returned no state"); L.net = { on: n.enabled }; }).then(null, function (e) { L.err.net = e.message; })
     ]).then(function () {
       if (L.ctl) L.ctl.jobs = L.jobs || { edge: [], cron: [], heartbeats: [], live: true, err: L.err.jobs };
       else if (L.jobs) L.ctl = { jobs: L.jobs };
       /* no kpis copy: the Overview's sentence reads the members from L.ctl and the jobs through jobHealth() (review
          2026-11-25: the copy was built only when both reads answered, so one refusal left the model's figures standing) */
       st.live = L; st.busy.live = false;
+      if (L.net) st.netErr = null;   /* a fresh read of the switch retires an old refusal */
       liveRepaint(root);
     });
   }
@@ -2353,6 +2363,58 @@
     bindSort(pane, "ccCron", cronCols(), st.cron, cronTable);
     var rl = S2.$("[data-cc-relive]", pane); if (rl) rl.addEventListener("click", function () { if (rl.disabled) return; rl.disabled = true; rl.setAttribute("aria-busy", "true"); loadLive(S2.$("#page"), true); });
     bindSort(pane, "ccHbs", HB_COLS, st.hb, hbTable);
+    bindNet(pane);
+  }
+  /* -- v5.32: the System tab's League checks block, the switch that public.network_check_switch(p_on) reads and sets.
+     The commissioner's ruling of 2026-12-11 that put it here is quoted in the v5.32 SQL record, which also says what the
+     check does; this file names it only where the commissioner reads it. The database decides who may move the switch
+     (is_commissioner(), which reads the ban; 42501 for anyone else) and audits every change for the commissioners alone;
+     with no argument it only reads, which loadLive does once a visit. The switch moves only once the league answers with
+     the state it saved. While a change is on its way (st.netBusy) every repaint draws the switch busy, a refusal stays on
+     show through repaints (st.netErr) until the next try or a fresh read, and the answer is applied to the block on the
+     page when it lands (netPaint reads #page then): Read again, Run now or a live refresh may have redrawn the pane while
+     the write was out, and an answer drawn into the old block was lost (review, 2026-12-11). A read that failed says so
+     in place of a switch, never a guessed position -- */
+  function netHtml() {
+    var N = st.live && st.live.net, err = liveErr("net");
+    return '<div class="cc-block" id="ccNet">' + lead("League checks", "Turn a league check on or off. A switch moves only once the league has saved it.") +
+      (N ? '<div class="list cc-flat"><div class="row"><span class="grow"><span class="title">Second-tagging check (Rule 1.1)</span><span class="sub">' +
+          (N.on ? "On: compares the sign-in network of each member signing up for a season for the first time with the league's members, and reports a match to #staff-notifications."
+            : "Off: nothing is recorded or compared. Switched on again, it starts from that moment.") + "</span></span>" +
+          '<button class="switch" role="switch" data-cc-net aria-checked="' + N.on + '"' + (st.netBusy ? ' disabled aria-busy="true"' : "") +
+          ' aria-label="Second-tagging check"></button></div></div>'
+        : empty(err ? "The second-tagging check's switch could not be read: " + err + "." : "The second-tagging check's switch has not been read.")) +
+      '<p class="fl-err" role="alert" data-cc-neterr' + (st.netErr ? ">" + esc(st.netErr) : " hidden>") + "</p></div>";
+  }
+  /* the block on the page now, redrawn from st; focus goes back to its switch when the reader had not moved on */
+  function netPaint(focus) {
+    var root = S2.$("#page"), h = root && S2.$("#ccNet", root); if (!h) return;
+    h.outerHTML = netHtml(); bindNet(root);
+    var nb = focus && S2.$("[data-cc-net]", root); if (nb) nb.focus();
+  }
+  function bindNet(root) {
+    var host = S2.$("#ccNet", root); if (!host) return;
+    host.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-cc-net]"); if (!b || b.disabled || st.netBusy || !(st.live && st.live.net)) return;
+      var on = !st.live.net.on, e0 = S2.$("[data-cc-neterr]", host);
+      st.netBusy = true; st.netErr = null; b.disabled = true; b.setAttribute("aria-busy", "true"); if (e0) e0.hidden = true;
+      var stayed = function () {   /* on the switch (or dropped to the page by a repaint), not on another control */
+        var a = document.activeElement, h = S2.$("#ccNet", S2.$("#page"));
+        return !a || a === document.body || !!(h && h.contains(a));
+      };
+      S2.write("network_check_switch", { p_on: on }, {}).then(function (r) {
+        var got = r && r.data, f = stayed();
+        st.netBusy = false;
+        if (!got || typeof got.enabled !== "boolean") {   /* fail loud: never draw a position the league did not state */
+          st.netErr = "The league answered without saying whether the check is on. Use Read again to see it.";
+          netPaint(f);
+          return;
+        }
+        st.live.net = { on: got.enabled };
+        netPaint(f);
+        S2.toast("Second-tagging check switched " + (got.enabled ? "on" : "off"), "ok");
+      }, function (e2) { var f = stayed(); st.netBusy = false; st.netErr = "Not saved: " + e2.message; netPaint(f); });
+    });
   }
 
 

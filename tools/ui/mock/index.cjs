@@ -246,6 +246,11 @@ function liveDefaults(s) {
          reads them the same way): a commissioner holds every department; staff review applications; 11 voters
          (2026-11-24); is_any_committee_manager does not exist yet (PGRST202, how the desk tells the two apart) */
       has_department: ok(!!s.isCommissioner), is_app_reviewer: ok(!!(s.isStaff || s.isCommissioner)), staff_voter_count: ok(11), can_vote_committee_app: ok(false),
+      /* v5.32: the Control Center's System tab reads its check switch (public.network_check_switch() with no argument) as
+         production answers it once installed: on, for a commissioner; "commissioners only" (42501, 403) for any other
+         member; and signed out, no EXECUTE at all (401). A suite that moves the switch answers its own (control.test.cjs) */
+      network_check_switch: s.isCommissioner ? ok({ enabled: true }) : s.profileId ? fail("42501", "commissioners only")
+        : Object.assign(fail("42501", "permission denied for function network_check_switch"), { status: 401 }),
       /* v4.69: the Rule 7.7 headings the Staff Desk discipline form offers, in public.conduct_reasons()'s shape and order */
       conduct_reasons: ok([{ code: "vulgar", label: "Vulgar language", league_space: true }, { code: "slurs", label: "Slurs", league_space: true }, { code: "inappropriate", label: "Posting inappropriate content", league_space: true }, { code: "spam", label: "Spamming", league_space: true }, { code: "abandonment", label: "Club abandonment", league_space: false }, { code: "other", label: "Other", league_space: true }]),
       is_any_committee_manager: notYet("function", "is_any_committee_manager(p_profile)"), season_survey_results: ok({ responses: [] }), ea_lookup_health: ok(null),

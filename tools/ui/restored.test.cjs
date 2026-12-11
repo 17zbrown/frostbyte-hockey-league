@@ -65,7 +65,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("no em dashes, en dashes or spaced hyphens in its copy", noDash(r.t));
   await go(p, "#/privacy");
   r = await p.evaluate(() => ({ h2: [...document.querySelectorAll("#page h2")].map((x) => x.textContent), t: document.getElementById("page").textContent }));
-  A("Privacy: what we store, where it lives, deleting your data", JSON.stringify(r.h2) === '["What we store","Where it lives","Deleting your data"]' && /Last updated July 16, 2026/.test(r.t) && noDash(r.t), r.h2);
+  /* v5.32: the page says what the one-account check records (Rule 1.1, "From your visits"), and its date moves with it */
+  A("Privacy: what we store, where it lives, deleting your data", JSON.stringify(r.h2) === '["What we store","Where it lives","Deleting your data"]' && /Last updated December 11, 2026/.test(r.t) && /From your visits:/.test(r.t) && noDash(r.t), r.h2);
   await done(p);
 
   console.log("## News");

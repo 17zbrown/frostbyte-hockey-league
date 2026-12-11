@@ -176,6 +176,14 @@ function answers(o, reads, base) {
     await p.fill("#flea", "  TestEaName "); await p.selectOption("#flconsole", "PS5"); await wait(150); await p.fill("#fltag", "TestTag");
     await next(p); await wait(250);
     await p.click('.sheet input[name="flpos"][value="LD"]', { force: true }); await next(p); await wait(250);
+    /* v5.32 (commissioner, 2026-12-10: "Can we build into our standard privacy policy so we do not have to have people
+       manually click an agree button?"): the review carries one line beside the button, no checkbox, no link. Commissioner,
+       2026-12-11, verbatim: remove the "including the network check for second accounts" */
+    const fine = await p.evaluate(() => { const f = document.querySelector(".sheet .fl-fine"), a = document.querySelector(".sheet .fl-actions [data-send]");
+      return { t: f && f.textContent, before: !!(f && a && (f.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)), links: f ? f.querySelectorAll("a").length : -1,
+        boxes: document.querySelectorAll('.sheet input[type="checkbox"]').length }; });
+    A("the review names the rulebook and the Privacy page above the button, with no checkbox and no link",
+      fine.t === "By submitting, you accept the rulebook and the Privacy page." && fine.before && fine.links === 0 && fine.boxes === 0, fine);
     await send(p); await wait(400);
     const mid = await p.evaluate(() => { const bt = document.querySelector(".sheet [data-send]"); return { text: bt && bt.textContent, disabled: bt && bt.disabled, done: !!document.querySelector(".sheet .fl-done") }; });
     A("while the database has not answered: Sending, the button waits, no receipt", mid.text === "Sending…" && mid.disabled && !mid.done, mid);

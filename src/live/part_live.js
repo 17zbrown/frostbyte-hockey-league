@@ -4986,17 +4986,18 @@ CG.ROUTES.legal = function(){
       "<b>From Discord (when you sign in):</b> your Discord id, username, display name, and avatar. Discord also passes your email to our sign-in provider, but the league never uses or displays it. If you're not in the Chel Gaming server yet, you'll get an in-site notification with the invite.",
       "<b>From you:</b> your EA ID and platform, season registrations, weekly availability, applications, and anything you write on the site (messages, complaints, trade notes).",
       "<b>From play:</b> scores and full box-score statistics import automatically from the EA NHL match record after every league game. These form the league's permanent competitive record.",
+      "<b>From your visits:</b> to enforce the one-account rule (Rule 1.1), the league records each network you use the site from while signed in, including the one you sign up from. Our sign-in provider records the network address of each sign-in, as sign-in services do, and the league's nightly encrypted backups keep a copy of those records for 30 days. For the one-account check, the league keeps only a coded value made from that address with a secret key, never the address itself. If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address; when either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them. A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records; reports already made are kept with the league's records.",
       "Discord shares your email with our sign-in provider, but the league never uses or displays it. Availability is visible only to your club's management and league staff. Complaint evidence is private to the league office."
     ])+
     sec("Where it lives", [
-      "The site runs on Netlify, data lives in Supabase (Postgres), game-night automation posts to the league's Discord server, and stream status is checked against Twitch. Each processor sees only what it needs to run its part.",
+      "The site runs on Netlify, data lives in Supabase (Postgres) in the United States, game-night automation posts to the league's Discord server, and stream status is checked against Twitch. Each processor sees only what it needs to run its part.",
       "Backups of the league database are taken nightly and kept encrypted for 30 days."
     ])+
     sec("Deleting your data", [
-      "Message any commissioner from <a href='#/hub/messages' style='font-weight:700;border-bottom:2px solid var(--chrome)'>Messages</a> (or on Discord) to delete your account. Deletion removes your profile, registrations, availability, applications, and messages. The permanent game record — box scores and results — is retained with your gamertag, the same way any league's record book works.",
+      "Message any commissioner from <a href='#/hub/messages' style='font-weight:700;border-bottom:2px solid var(--chrome)'>Messages</a> (or on Discord) to see what the league keeps about you or to delete your account. Deletion removes your profile, registrations, availability, applications, messages, and coded network values. The permanent game record, box scores and results, is retained with your gamertag, the same way any league's record book works.",
       "Questions about any of this go to the league office — reach the commissioners in the league Discord."
     ])+
-    '<p class="caption">Last updated July 16, 2026 · applies to chelgamingleague.com and the league Discord.</p>'+
+    '<p class="caption">Last updated December 11, 2026 · applies to chelgamingleague.com and the league Discord.</p>'+
   '</div>';
 };
 

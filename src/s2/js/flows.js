@@ -355,6 +355,11 @@
           } } ] }
       ],
       submit: function (d) { return d.regPos ? "Save my sign-up" : "Submit registration"; },
+      /* v5.32 (commissioner, 2026-12-10: "Can we build into our standard privacy policy so we do not have to have people
+         manually click an agree button?"): one line beside the button, no checkbox. Plain text: a "#/" link inside a sheet
+         closes it. Commissioner, 2026-12-11: the line names nothing but the rulebook and the Privacy page, and the Privacy
+         page alone says what the league records (the rulings in full: the v5.32 SQL record) */
+      fine: "By submitting, you accept the rulebook and the Privacy page.",
       /* the database refuses a sign-up from outside the league Discord (require_registration_details, JOIN_DISCORD), as
          the current site checks first (CG.registerForSeason): the form says so before the member fills it in (QA nits
          2026-11-25) */
@@ -894,6 +899,8 @@
       return out.map(function (t) { return '<p class="fl-note fl-warn">' + esc(t) + "</p>"; }).join("");
     }
     function errHtml() { return sendErr ? '<p class="fl-err fl-senderr" role="alert">' + esc(sendErr) + "</p>" : ""; }
+    /* v5.32: a flow's fine print, shown wherever its submit button is */
+    function fineHtml() { return def.fine ? '<p class="fl-help fl-fine">' + esc(val(def.fine, d)) + "</p>" : ""; }
     function sendLabel(l) { return sending ? "Sending…" : l; }
     function busy() { return sending ? " disabled aria-busy=\"true\"" : ""; }
     function paint(focusSel, noFocus) {
@@ -911,14 +918,14 @@
           return s.fields.filter(function (f) { return visible(f, d) && f.type !== "html"; }).map(function (f) {
             return '<div><dt>' + esc(val(f.label, d)) + '</dt><dd>' + esc(display(f, d)) + '</dd><button type="button" class="btn plain sm" data-edit="' + si + '" aria-label="Change ' + esc(val(f.label, d)) + '">Change</button></div>';
           }).join("");
-        }).join("") + "</dl>" + errHtml() +
+        }).join("") + "</dl>" + errHtml() + fineHtml() +
           '<div class="fl-actions"><button type="button" class="btn" data-send data-autofocus' + busy() + ">" + esc(sendLabel(def.confirm ? def.confirm(d, ctx) : val(def.submit, d))) + '</button><button type="button" class="btn secondary" data-back>Back</button></div>';
       } else {
         var s = def.steps[step], last = step === def.steps.length - 1, note = val(s.note, d);
         s.fields.forEach(function (f) { if (visible(f, d)) prune(f, d); });
         html = stepper() + (step === 0 && def.lede ? '<p class="t-sub fl-lede">' + esc(val(def.lede)) + "</p>" : "") + (step === 0 ? notesHtml() : "") + (note ? '<p class="fl-note">' + esc(note) + "</p>" : "") +
           '<form class="fl-form" novalidate>' + s.fields.filter(function (f) { return visible(f, d); }).map(function (f) { return fieldHtml(f, d, errs[f.k]); }).join("") +
-          (last && def.review === false ? errHtml() : "") +
+          (last && def.review === false ? errHtml() + fineHtml() : "") +
           '<div class="fl-actions"><button type="submit" class="btn"' + (last && def.review === false ? busy() : "") + ">" + (!last ? "Continue" : def.review === false ? esc(sendLabel(val(def.submit, d))) : "Review") + "</button>" +
           (step > 0 ? '<button type="button" class="btn secondary" data-back>Back</button>' : '<button type="button" class="btn secondary" data-cancel>Cancel</button>') + "</div></form>";
       }

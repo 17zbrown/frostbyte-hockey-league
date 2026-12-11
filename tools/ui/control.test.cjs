@@ -683,6 +683,74 @@ const DESK = {
   A("qa2: the club editor's league band counts the divisions and the clubs in words, as the clubs step does", (r || "").indexOf("One league, " + W[divN.length] + " divisions" + cap(W[F.teams.length]) + " clubs in the ") >= 0 && !/\d+ clubs/.test(r || ""), (r || "").slice(0, 160));
   await done(p);
 
+  /* v5.32 (commissioner, 2026-12-11: "Make sure the second tag check is togglable on and off in the control center"): the
+     System tab's switch, read with the live read and moved only on the league's answer (sql v5.32 network_check_switch) */
+  console.log("## the System tab's check switch: read once a visit, moved through network_check_switch(p_on)");
+  const netRead = (n) => baseRead({ "rpc:s2_control": () => ({ data: SC }), "rpc:ops_job_health": () => ({ data: JH }), "rpc:network_check_switch": n });
+  const netSays = (p) => txt(p, "#ccNet");
+  const netPos = (p) => p.evaluate(() => { const b = document.querySelector("#ccNet [data-cc-net]"); return b ? b.getAttribute("aria-checked") : null; });
+  const netAt = (p, v) => until(p, (want) => { const b = document.querySelector("#ccNet [data-cc-net]"); return !!b && b.getAttribute("aria-checked") === want; }, v);
+  const netErr = (p) => until(p, () => { const e = document.querySelector("#ccNet [data-cc-neterr]"); return !!e && !e.hidden; });
+  p = await page("#/control?tab=system", { persona: "commissioner", read: netRead(() => ({ data: { enabled: true } })), writes: { network_check_switch: (a) => mock.ok({ enabled: a.p_on }) } });
+  A("the switch is read with the live read, with no argument (a read), and nothing is written",
+    await netAt(p, "true") && H.reads.some((r) => r.name === "network_check_switch" && Object.keys(r.args).length === 0) && calls(p).length === 0, { reads: H.reads.map((r) => r.name), calls: calls(p) });
+  A("it shows the state the league answered, named as the staff reports name it", /Second-tagging check \(Rule 1\.1\)\s*On: /.test(await netSays(p)) && /#staff-notifications/.test(await netSays(p)), await netSays(p));
+  await p.click("#ccNet [data-cc-net]");
+  A("a click sends p_on false through the league's door; the switch moves on the answer, keeps focus, and says so",
+    await netAt(p, "false") && calls(p).length === 1 && calls(p)[0].rpc === "network_check_switch" && calls(p)[0].args.p_on === false
+    && await p.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute("data-cc-net")) && await toastSaid(p, /Second-tagging check switched off/)
+    && /\(Rule 1\.1\)\s*Off: nothing is recorded/.test(await netSays(p)), { calls: calls(p), said: await netSays(p) });
+  await p.click("#ccNet [data-cc-net]");
+  A("and back on the same way", await netAt(p, "true") && calls(p).length === 2 && calls(p)[1].args.p_on === true && await toastSaid(p, /Second-tagging check switched on/), calls(p));
+  await done(p);
+  p = await page("#/control?tab=system", { persona: "commissioner", read: netRead(() => ({ data: { enabled: true } })), writes: { network_check_switch: mock.fail("42501", "commissioners only") } });
+  await netAt(p, "true");
+  await p.click("#ccNet [data-cc-net]");
+  A("a refused move says Not saved in the league's words; the switch stays where the league left it and can be tried again",
+    await netErr(p) && /Not saved: commissioners only/.test(await txt(p, "#ccNet [data-cc-neterr]")) && (await netPos(p)) === "true"
+    && !(await p.evaluate(() => document.querySelector("#ccNet [data-cc-net]").disabled)), await netSays(p));
+  await done(p);
+  p = await page("#/control?tab=system", { persona: "commissioner", read: netRead(() => ({ data: { enabled: false } })), writes: { network_check_switch: mock.ok(null) } });
+  A("a read of off draws the switch off", await netAt(p, "false") && /\(Rule 1\.1\)\s*Off: /.test(await netSays(p)), await netSays(p));
+  await p.click("#ccNet [data-cc-net]");
+  A("an answer that does not state the switch is said, never drawn as a position and never called saved or refused",
+    await netErr(p) && /answered without saying whether the check is on/.test(await txt(p, "#ccNet [data-cc-neterr]")) && (await netPos(p)) === "false" && !/Not saved/.test(await netSays(p))
+    && !(await p.evaluate(() => [...document.querySelectorAll(".toast-root *")].some((e) => /switched/.test(e.textContent)))), await netSays(p));
+  await done(p);
+  /* review, 2026-12-11: a move is one at a time, and its answer lands in the switch on the page even when the pane was
+     drawn again while the write was out (Read again here; Run now and a live refresh repaint the same way) */
+  {
+    let release; const gate = new Promise((r) => { release = r; });
+    const held = () => p.evaluate(() => { const b = document.querySelector("#ccNet [data-cc-net]"); return b && { on: b.getAttribute("aria-checked"), dis: b.disabled, busy: b.getAttribute("aria-busy") }; });
+    p = await page("#/control?tab=system", { persona: "commissioner", read: netRead(() => ({ data: { enabled: true } })),
+      writes: { network_check_switch: async (a) => { await gate; return mock.ok({ enabled: a.p_on }); } } });
+    await netAt(p, "true");
+    await p.click("#ccNet [data-cc-net]");
+    await wait(200);
+    const h1 = await held();
+    await p.click("#ccNet [data-cc-net]", { force: true, timeout: 1000 }).catch(() => {});
+    A("while the league has not answered, the switch stays where it was, disabled and busy, and a second click sends nothing",
+      !!h1 && h1.on === "true" && h1.dis && h1.busy === "true" && calls(p).length === 1, { h1, calls: calls(p) });
+    await p.click("[data-cc-relive]");
+    const redrawn = await until(p, () => { const r = document.querySelector("[data-cc-relive]"), b = document.querySelector("#ccNet [data-cc-net]"); return !!r && !r.disabled && !!b && b.disabled; });
+    const h2 = await held();
+    release();
+    A("a repaint while the move is out draws the new switch busy too, and the answer lands in the switch on the page",
+      redrawn && !!h2 && h2.busy === "true" && await netAt(p, "false") && await toastSaid(p, /Second-tagging check switched off/)
+      && !(await p.evaluate(() => document.querySelector("#ccNet [data-cc-net]").disabled)) && calls(p).length === 1, { h2, said: await netSays(p) });
+    await done(p);
+  }
+  p = await page("#/control?tab=system", { persona: "commissioner", read: netRead(() => ({ data: {} })) });
+  A("a read that answers without the state is that read's error: the live read still lands and the block says so, no switch",
+    await until(p, () => /could not be read: network_check_switch returned no state\./.test((document.getElementById("ccNet") || {}).textContent || ""))
+    && !(await p.$("#ccNet [data-cc-net]")), await netSays(p));
+  await done(p);
+  p = await page("#/control?tab=system", { persona: "commissioner", read: netRead(() => ({ data: null, error: { code: "42501", message: "commissioners only" } })) });
+  A("a refused read says so in place of a switch, never a guessed position",
+    await until(p, () => /could not be read/.test((document.getElementById("ccNet") || {}).textContent || "")) && !(await p.$("#ccNet [data-cc-net]"))
+    && /could not be read: commissioners only\./.test(await netSays(p)), await netSays(p));
+  await done(p);
+
   console.log("## a staffer: the Control Center is the commissioners' alone");
   p = await page("#/control?tab=setup", { persona: "staff", read: baseRead() });
   A("the staffer gets the locked page, no Control Center", !(await p.$("#ccPane")) && !(await p.$("[data-cc-step]")));

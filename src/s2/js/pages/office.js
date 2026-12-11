@@ -164,7 +164,11 @@
 
   /* =================================== TERMS AND PRIVACY =================================== */
   /* the live page (src/live/part_live.js CG.ROUTES.legal, last updated July 16, 2026), word for word but for its two em
-     dashes (house style), split into the two pages a footer links to */
+     dashes (house style), split into the two pages a footer links to.
+     v5.32 (commissioner, 2026-12-10: "Can we build into our standard privacy policy so we do not have to have people
+     manually click an agree button?"): both pages gain "From your visits", the data's country and the right to see it,
+     and the sign-up form's line beside its button accepts the rulebook and the Privacy page (js/flows.js, def.fine).
+     Commissioner, 2026-12-11: the Privacy page is the only page that says what the league records from visits */
   var LEGAL = {
     terms: { k: "League office", t: "Terms of play", lede: "What you agree to by playing in the league.", secs: [
       ["Terms of play", ["Chel Gaming Hockey League is a free, community-run competitive EA Sports NHL league. Registering commits you to the rulebook, availability, conduct and game-night procedures included. League staff and the commissioners may suspend or remove accounts that break it (Chapter 7).",
@@ -174,10 +178,11 @@
       ["What we store", ["<b>From Discord, when you sign in:</b> your Discord id, username, display name, and avatar. Discord also passes your email to our sign-in provider, but the league never uses or displays it. If you're not in the Chel Gaming server yet, you'll get an in-site notification with the invite.",
         "<b>From you:</b> your EA ID and platform, season registrations, weekly availability, applications, and anything you write on the site (messages, complaints, trade notes).",
         "<b>From play:</b> scores and full box-score statistics import automatically from the EA NHL match record after every league game. These form the league's permanent competitive record.",
+        "<b>From your visits:</b> to enforce the one-account rule (Rule 1.1), the league records each network you use the site from while signed in, including the one you sign up from. Our sign-in provider records the network address of each sign-in, as sign-in services do, and the league's nightly encrypted backups keep a copy of those records for 30 days. For the one-account check, the league keeps only a coded value made from that address with a secret key, never the address itself. If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address; when either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them. A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records; reports already made are kept with the league's records.",
         "Availability is visible only to your club's management and league staff. Complaint evidence is private to the league office."]],
-      ["Where it lives", ["The site runs on Netlify, data lives in Supabase (Postgres), game-night automation posts to the league's Discord server, and stream status is checked against Twitch. Each processor sees only what it needs to run its part.",
+      ["Where it lives", ["The site runs on Netlify, data lives in Supabase (Postgres) in the United States, game-night automation posts to the league's Discord server, and stream status is checked against Twitch. Each processor sees only what it needs to run its part.",
         "Backups of the league database are taken nightly and kept encrypted for 30 days."]],
-      ["Deleting your data", ["Message any commissioner from <a href=\"#/you?tab=inbox\">your inbox</a> (or on Discord) to delete your account. Deletion removes your profile, registrations, availability, applications, and messages. The permanent game record, box scores and results, is retained with your gamertag, the same way any league's record book works.",
+      ["Deleting your data", ["Message any commissioner from <a href=\"#/you?tab=inbox\">your inbox</a> (or on Discord) to see what the league keeps about you or to delete your account. Deletion removes your profile, registrations, availability, applications, messages, and coded network values. The permanent game record, box scores and results, is retained with your gamertag, the same way any league's record book works.",
         "Questions about any of this go to the league office: reach the commissioners in the league Discord."]]] }
   };
   function legal(key) {
@@ -185,7 +190,7 @@
     return hero(L.k, L.t, esc(L.lede)) + '<div class="of-legal reveal">' + L.secs.map(function (s, i) {
         return '<section class="of-l-sec" aria-labelledby="ofL' + i + '"><h2 class="d-3" id="ofL' + i + '">' + esc(s[0]) + "</h2>" + s[1].map(function (p) { return '<p class="of-p">' + p + "</p>"; }).join("") + "</section>";
       }).join("") +
-      '<p class="t-foot of-upd">Last updated July 16, 2026. Applies to chelgamingleague.com and the league Discord.</p>' +
+      '<p class="t-foot of-upd">Last updated December 11, 2026. Applies to chelgamingleague.com and the league Discord.</p>' +
       '<p class="of-back"><a class="arrow" href="' + other[0] + '"><span>' + other[1] + "</span>" + S2.ic("chev") + "</a></p></div>";
   }
   S2.page("terms", { title: "Terms of play", tab: "", render: function () { return legal("terms"); } });
