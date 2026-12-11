@@ -160,7 +160,10 @@
   function dueOf(games) {   /* Rule 5.1: availability is due at 7:30 PM ET on the week's first night */
     return games.length ? Date.parse(games[0].at) - (etMinutes(games[0].at) - (19 * 60 + 30)) * 60000 : null;
   }
-  function lockOf(g) { var at = Date.parse(g.at); return { lock: at - LOCK_MS, at: at, close: at + LATE_MS }; }
+  /* v5.30 (commissioner, 2026-12-11: "Can you make the deadline for all 3 games each night to be 30 minutes before the first
+     game?"): due is the lineup deadline, the night's lock for every game of the night (js/lobby.js S2.lobby.releaseAt, the
+     client's reading of public.night_lock_at); lock stays the game's own, when its sheet is published (Rule 5.3) */
+  function lockOf(g) { var at = Date.parse(g.at); return { due: S2.lobby.releaseAt(g), lock: at - LOCK_MS, at: at, close: at + LATE_MS }; }
   function lockState(g, t) { var k = lockOf(g); t = t == null ? now() : t; return t < k.lock ? "open" : t < k.close ? "locked" : "underway"; }
   /* the signed-in member's player in the season on screen (null signed out, or with no line, spot or sign-up there; the
      You page draws such a member from their profile, js/pages/you.js self()) */
@@ -1132,10 +1135,10 @@
   function nextInner(code) {
     var n = byNight(weekGames(code))[0];
     if (!n) return empty("No games ahead", "The next night appears here once the schedule has one.");
-    var t = now(), first = n.games.filter(function (g) { return lockState(g, t) === "open"; })[0], filed = n.games.filter(function (g) { return luOf(code, g).filed; }).length;
+    var t = now(), first = n.games.filter(function (g) { return lockState(g, t) === "open"; })[0], filed = n.games.filter(function (g) { return luOf(code, g).filed; }).length, due = lockOf(n.games[0]).due;
     return '<section class="hqx-mc"' + inkAttrs() + ' aria-label="Next night, ' + esc(n.label) + '"><div class="hqx-ink-h">' + dateBlock(n.games[0].at) +
         '<div class="hqx-ink-copy"><span class="kicker">Next night · Week ' + n.games[0].week + '</span><h3 class="d-2">' + esc(plural(n.games.length, "game") + ", " + plural(filed, "sheet") + " filed") + "</h3></div>" +
-        '<div class="hqx-cd">' + (first ? cd(lockOf(first).lock, "Locked", "d-num") + "<span>until the first lineup locks</span>" : '<b class="d-num">Locked</b><span>every lineup has locked</span>') + "</div></div>" +
+        '<div class="hqx-cd">' + (t < due ? cd(due, "Due", "d-num") + "<span>until the night's lineups are due</span>" : first ? cd(lockOf(first).lock, "Locked", "d-num") + "<span>until the next lineup locks</span>" : '<b class="d-num">Locked</b><span>every lineup has locked</span>') + "</div></div>" +
       '<div class="hqx-plan-l">' + n.games.map(function (g) { return planRow(code, g, t); }).join("") + "</div>" +
       '<div class="hqx-ink-f">' + arrow("Plan the night", "#/hq?tab=lineups") + "</div></section>";
   }
@@ -1819,10 +1822,12 @@
   function planRow(code, g, t) {
     var L = luOf(code, g), st = lockState(g, t), k = lockOf(g), o = opp(g, code), f = filledN(L);
     /* commissioner, 2026-11-24: "If a team does not set their initial lineup for that game before the deadline to set the
-       lineups, that team forfeits the game." */
-    var lost = st !== "open" && !L.filed && g.stage !== "playoff";
+       lineups, that team forfeits the game." v5.30: the deadline is the night's lock, k.due, for every game of the night */
+    var past = (t == null ? now() : t) >= k.due, lost = past && !L.filed && g.stage !== "playoff";
     var state = lost ? tag("loss", "Forfeit: no lineup") : st === "underway" ? tag("", "Under way") : L.filed ? tag("win", st === "locked" ? "Published" : "Filed") : f ? tag("warn", "Draft " + f + "/6") : tag("loss", "Not filed");
-    var when = lost ? "No lineup by the " + esc(clock(k.lock)) + " lock, so the game is forfeited (Rule 3.2)" : st === "open" ? "Locks in " + cd(k.lock) + (L.filed ? "" : " · file it by then or forfeit") : st === "locked" ? "Published to " + esc(o) + " · changes free until " + esc(clock(k.close)) : "Who played comes from the box score";
+    var when = lost ? "No lineup by the " + esc(clock(k.due)) + " deadline, so the game is forfeited (Rule 3.2)" :
+      st === "open" ? (past ? (L.filed ? "Set by the " : "Not set by the ") + esc(clock(k.due)) + " deadline · locks in " + cd(k.lock) :
+        "Due in " + cd(k.due) + (L.filed ? " · locks at " + esc(clock(k.lock)) : " · file it by then or forfeit")) : st === "locked" ? "Published to " + esc(o) + " · changes free until " + esc(clock(k.close)) : "Who played comes from the box score";
     /* on an archive (or a later season) the row is the record, not a door to the sheet (QA round 2 nit, 2026-11-25) */
     var el = ro() ? "div" : "button";
     return "<" + el + ' class="row hqx-plan-r"' + (ro() ? "" : ' data-act="sheet" data-g="' + g.id + '"') + ">" + timeHtml(g) + M.crest(o) +

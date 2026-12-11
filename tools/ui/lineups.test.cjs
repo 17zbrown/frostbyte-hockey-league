@@ -136,14 +136,15 @@ function tablesFor(X, staff) {
   A("camp requests, lines and night plans are read too", ["market_pool_requests", "team_lines", "team_line_plan"].every((t) => H.R.some((x) => x.t === t)), H.R.map((x) => x.t));
   r = await plan(p);
   A("the plan is the database's: six on file is Filed, five is a draft, none is Not filed", /Filed/.test(r.rows[X.g1]) && /Draft 5\/6/.test(r.rows[X.g2]) && /Not filed/.test(r.rows[X.g3]), r.rows);
-  A("the night's head counts sets, and says the no-lineup forfeit before the lock (Rule 3.2)", /1 of 3 set/.test(r.text) && /has not set a full lineup of six by a game's lock forfeits that game \(Rule 3\.2\)/.test(r.text), r.text);
+  /* v5.30 (commissioner, 2026-12-11): every lineup of the night is due at the night's lock, 30 minutes before its first game */
+  A("the night's head counts sets, and says the night's deadline and the no-lineup forfeit (Rule 3.2)", /1 of 3 set/.test(r.text) && /Every lineup of the night is due by /.test(r.text) && /has not set a full lineup of six for a game by then forfeits that game \(Rule 3\.2\)/.test(r.text), r.text);
   A("no sample mark, clock or series panel on the page", await p.evaluate(() => !S2.$("#page .chip.sample") && !S2.$("#hqxClock") && !S2.$('[data-w="poff"]')));
 
   console.log("## a sheet: fill, refuse short, file");
   const root = await p.evaluate(() => { const h = S2.$(".hqx"); h.__keep = 1; return !!h; });
   await sheetOpen(p, X.g3);
   s = await sheet(p);
-  A("an empty game says it is not set and what the lock costs, before the lock", /Not set yet\./.test(s.text) && /A club that has not set a full lineup of six by the lock forfeits this game \(Rule 3\.2\)/.test(s.text), s.text.slice(0, 300));
+  A("an empty game says it is not set and what the deadline costs, before the deadline (v5.30: the night's lock)", /Not set yet\./.test(s.text) && /Due in .* 30 minutes before the night's first puck drop: a club that has not set a full lineup of six by then forfeits this game \(Rule 3\.2\)/.test(s.text) && /Locks at /.test(s.text), s.text.slice(0, 300));
   A("a camp player who accepted another game is not on this game's bench (Rule S2.5)", !X.guest || s.bench.indexOf(X.guest) < 0);
   A("the bench carries no weekly count (Season 2 has no weekly limit, Rule S2.7)", !/allowed games this week/.test(await p.evaluate(() => [...document.querySelectorAll(".sheet .hqx-chip")].map((c) => c.getAttribute("aria-label")).join("|"))));
   await p.click('.sheet [data-x="fill"]'); await wait(400);
@@ -194,7 +195,7 @@ function tablesFor(X, staff) {
   const confirmText = () => p.evaluate(() => { const c = [...document.querySelectorAll(".sheet")].filter((x) => x.querySelector("[data-cf]")).pop(); return c ? c.textContent.replace(/\s+/g, " ") : null; });
   await p.click('.sheet [data-x="withdraw"]'); await wait(400);
   const cf = await confirmText();
-  A("Withdraw sheet asks first, naming the game, the lock and the forfeit (Rule 3.2), with nothing sent", cf && /Withdraw this lineup\?/.test(cf) && /forfeits the game \(Rule 3\.2\)/.test(cf) && /before it locks at \d/.test(cf) && calls().length === before, cf);
+  A("Withdraw sheet asks first, naming the game, the lock and the forfeit (Rule 3.2), with nothing sent", cf && /Withdraw this lineup\?/.test(cf) && /forfeits the game \(Rule 3\.2\)/.test(cf) && /before the .{4,14} deadline, or the club forfeits/.test(cf) && calls().length === before, cf);
   await p.click('[data-cf="no"]'); await wait(400);
   A("Keep it sends nothing and leaves the sheet set", calls().length === before && /Set: all six are on file/.test((await sheet(p)).text));
   await p.click('.sheet [data-x="withdraw"]'); await wait(400);
@@ -260,6 +261,10 @@ function tablesFor(X, staff) {
   console.log("## the lock");
   await p.evaluate(() => { window.__now = window.__fx.at1 - 20 * 60000; });
   await route(p);
+  /* v5.30 (commissioner, 2026-12-11): the night's lock is the deadline for every game of the night, so the second game, five
+     on file and its own lock still ahead, already reads as forfeited */
+  r = await plan(p);
+  A("past the night's lock, a later game with five on file reads as forfeited before its own lock (v5.30)", /Forfeit: no lineup/.test(r.rows[X.g2]) && /deadline/.test(r.rows[X.g2]), r.rows[X.g2]);
   await sheetOpen(p, X.g1);
   s = await sheet(p);
   A("past its lock a set sheet is published, with the price of a swap said (Rule 5.3)", /Published to/.test(s.text) && /A swap now is reported to/.test(s.text), s.text.slice(0, 200));

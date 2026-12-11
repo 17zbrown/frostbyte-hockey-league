@@ -42,7 +42,9 @@ const NEW = {
     "A pool player who has accepted plays only in the game accepted, may play any position in it, and receives that game's lobby code by direct message, with no access to the club's room.",
     "A pool player's statistics count in full, including toward the six (6) games of Rule S2.6, and a pool player in a game they accepted is never treated as a non-rostered player (Rules 4.2 and 5.3).", /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     "No pool player plays in the playoffs (Rule S2.7).",
-    "A club that has not set a full lineup of six (6) for a game by that game's lineup lock forfeits the game (Rule 3.2).",
+    /* v5.30 (commissioner, 2026-12-11): the Season 2 deadline is the night's lock for every game of the night; the new wording
+       is pinned here and in tools/night-lineup-deadline-v530.test.cjs */
+    "A club that has not set a full lineup of six (6) for a game by the night's lineup lock forfeits the game (Rule 3.2).",
   ],
   "S2.6": [
     "Only a pool player who has played at least six (6) games may be bid on.",
@@ -74,10 +76,14 @@ const NEW = {
     "A member of league staff may apply for a committee manager seat that is vacant.",
     "it is approved once more than half of all league staff and commissioners approve it",
   ],
-  "3.2": ["For Season 2, a club that has not set a full lineup of six (6) for a game by that game's lineup lock, thirty (30) minutes before its scheduled puck drop (Rule 5.3), forfeits the game; if neither club has set a full lineup, the game is voided. The forfeit, or the void, is ruled once, at the lock, and a lineup filed after the lock does not undo it. This provision applies in every stage of the season, the playoffs included (Rule S2.5)."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  /* v5.30 (commissioner, 2026-12-11): the Season 2 deadline is the night's lock for every game of the night; the new wording
+     is pinned here and in tools/night-lineup-deadline-v530.test.cjs */
+  "3.2": ["For Season 2, a club that has not set a full lineup of six (6) for a game by the night's lineup deadline, thirty (30) minutes before the night's first scheduled puck drop (Rule 5.3), forfeits the game; the deadline is the same for every game of the night. If neither club has set a full lineup, the game is voided. The forfeit, or the void, is ruled once, at the deadline, and a lineup filed after the deadline does not undo it. This provision applies in every stage of the season, the playoffs included (Rule S2.5)."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   "4.2": ["For Season 2, a training camp pool player who has accepted a club's request for a game also receives that game's code, at the same moment, by direct message (Rule S2.5)."],
   "5.3": [
-    "For Season 2 the lineup lock is also the lineup deadline: a club that has not set a full lineup of six (6) for a game by its lock forfeits the game (Rule 3.2).",
+    /* v5.30 (commissioner, 2026-12-11): the Season 2 deadline is the night's lock for every game of the night; the new wording
+       is pinned here and in tools/night-lineup-deadline-v530.test.cjs */
+    "For Season 2 the lineup deadline for every game of a night is the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop: a club that has not set a full lineup of six (6) for a game by then forfeits the game (Rule 3.2), and a club may withdraw a lineup only before then.",
     "A training camp pool player who has accepted the club's request for a game may be dressed in that game, provided no more than three (3) pool players are in the lineup (Rule S2.5).",
   ],
 };

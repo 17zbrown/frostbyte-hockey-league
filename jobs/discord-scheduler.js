@@ -626,7 +626,10 @@ async function gameReminders(games, teamById, now, errors) {
       lines.push(`• ${ha} ${teamTag(teamById, oppId)} · ${fmtTime(g.scheduled_at)} · ${srv} · ${code}`);
     }
     /* Rule 5.3: a LINEUP locks 30 minutes before its OWN puck drop, so at the night's lock only
-       the first game's sheet is shut. Say which are still open rather than implying all of them. */
+       the first game's sheet is shut. Say which are still open rather than implying all of them.
+       v5.30 (commissioner, 2026-12-11: "Can you make the deadline for all 3 games each night to be 30 minutes before the
+       first game?"): the night's lock is now the lineup deadline for every game of the night (Rule 3.2), so this says the
+       deadline has passed and names when each later sheet is published, not a time it can still be filed by. */
     const open = mine.filter((g) => Date.parse(g.scheduled_at) - NIGHT_LOCK_MS > nowMs);
     const allSettled = mine.every((g) => (byGame[g.id] || {}).server);
     lines.push("",
@@ -634,7 +637,7 @@ async function gameReminders(games, teamById, now, errors) {
         ? `🔒 Server picks are locked for the night and the servers above are final (Rule 4.2). The codes are yours alone: rostered players and your front office, never a public channel.`
         : `🔒 Server picks are locked for the night (Rule 4.2). One or more servers had not settled when this went out — the schedule desk has the final word. The codes are yours alone: rostered players and your front office, never a public channel.`,
       open.length
-        ? `📋 Lineups lock 30 minutes before each game's OWN puck drop (Rule 5.3), so ${open.length === mine.length ? "every sheet is" : "the rest are"} still open: ${open.map((g) => `the ${fmtTime(g.scheduled_at).replace(" ET", "")} sheet until ${fmtTime(new Date(Date.parse(g.scheduled_at) - NIGHT_LOCK_MS).toISOString()).replace(" ET", "")}`).join(", ")}.`
+        ? `📋 Tonight's lineup deadline has passed: a game without a full lineup of six on file at the night's lock is forfeited (Rule 3.2). Each sheet is published to your opponent 30 minutes before its OWN puck drop (Rule 5.3): ${open.map((g) => `the ${fmtTime(g.scheduled_at).replace(" ET", "")} sheet at ${fmtTime(new Date(Date.parse(g.scheduled_at) - NIGHT_LOCK_MS).toISOString()).replace(" ET", "")}`).join(", ")}. Until 10 minutes after puck drop you can still swap a player at no cost.`
         : `📋 Every sheet for tonight is locked, which publishes it to your opponent but does not close it. You can still change a line at no cost until 10 minutes after puck drop, as long as the player is on your active roster or in training camp and the positions still work. The other club is told automatically (Rule 5.3).`,
       `https://chelgamingleague.com/#/hub/schedule`);
     const res = await postChannel(team.discord_channel_id, lines.join("\n"));
@@ -735,7 +738,12 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
    locks, which is 8:30 PM ET for a 9:00 PM start and moves with the night rather than being pinned
    to a clock. It is still a request, not a lock: every game keeps its own T-30 under Rule 5.3, so a
    10:10 game is genuinely editable until 9:40. The reminder opens four hours before the night's
-   first puck drop and stays open until that first lock, claimed once per ET day. */
+   first puck drop and stays open until that first lock, claimed once per ET day.
+   v5.30 (commissioner, 2026-12-11: "Can you make the deadline for all 3 games each night to be 30 minutes before the first
+   game?"): that first lock is now the lineup DEADLINE for every game of the night (Rule 3.2: no full six by then forfeits
+   the game); each game still publishes its sheet at its own T-30 (Rule 5.3), and a club that was set may still swap.
+   shortcut: the posts say the deadline without reading public.market_on (every season since Season 2 runs the market),
+   revisit if a season runs without it */
 const LINEUP_LEAD_MS = 4 * 60 * 60 * 1000;
 /* THE definition of "tonight's lineups are due": the night's first puck drop minus the lock. */
 const nightLockAt = (list) => Math.min(...list.map((g) => Date.parse(g.scheduled_at))) - NIGHT_LOCK_MS;
@@ -777,7 +785,7 @@ async function lineupReminder(season, games, teamById, cfg, now, dry, forced, er
     ? `<@&${roles["cghl management"]}>`
     : ["owner", "general manager", "assistant general manager"].map((k) => roles[k]).filter(Boolean).map((id) => `<@&${id}>`).join(" ");
   const body = `${ping}\n🗓️ **Tonight: ${tonight.length} game${tonight.length === 1 ? "" : "s"}, ${slots}.** Set tonight's lines now, on the day, with the week's availability in front of you.`
-    + `\n**All of tonight's sheets are due by ${fmtTime(new Date(dl).toISOString())}**, when the night's first game locks.`
+    + `\n**All of tonight's sheets are due by ${fmtTime(new Date(dl).toISOString())}**, when the night's first game locks: a club without a full lineup of six for a game by then forfeits that game (Rule 3.2).`
     + (missing ? `\nStill to file tonight: **${missing} of ${total}** (${short}).` : `\nEvery sheet for tonight is already filed. Nothing to do.`)
     + `\nTeam HQ, Lineups: https://chelgamingleague.com/#/hub/lineup`
     + `\nEach later game still has its own lock 30 minutes before its own puck drop. The lock publishes the sheet to your opponent, it does not close it: you can still change a line **at no cost** until 10 minutes after puck drop, provided the player is on your active roster or in training camp and the lineup still meets the position rules and the appearance limits. A change after the lock is reported to the other club automatically (Rule 5.3).`;
@@ -974,11 +982,11 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
     const still = Object.keys(owed).filter((tid) => owed[tid] > 0)
       .sort((a, b) => owed[b] - owed[a]).map((tid) => `${(teamById[tid] || {}).code || "?"} ${owed[tid]}`).join(" · ");
     return `${ping}\n🗓️ **Week ${wk} availability closes ${closes}** (Rule 5.1).`
-      + `\n**Lineups are set day by day**: each night's sheets are due when that night's FIRST game locks, ${linesBy.split(", ").pop()} on a normal night, and you get a reminder that afternoon. You are never asked to file the whole week at once.`
+      + `\n**Lineups are set day by day**: each night's sheets are due when that night's FIRST game locks, ${linesBy.split(", ").pop()} on a normal night, and a club without a full lineup of six for a game by then forfeits that game (Rule 3.2); you get a reminder that afternoon, and you are never asked to file the whole week at once.`
       + `\nSheets filed for the week so far: **${total - sheets} of ${total}**${still ? ` (still to file: ${still})` : ""}.`
       + `\nTeam HQ, Lineups: https://chelgamingleague.com/#/hub/lineup`
       + `\nAvailability still outstanding: ${(missing || []).length} player${(missing || []).length === 1 ? "" : "s"}; each club's list is in its own room.`
-      + `\nThe lock is unchanged: each game locks 30 minutes before its own puck drop. What the lock does is publish the sheet to your opponent; it does not close it. You can still change a line **at no cost**, with no permission needed, until 10 minutes after puck drop, provided the player is on your active roster or in training camp and the lineup still meets the position rules and the appearance limits. Late changes are reported to the other club automatically. From then the box score, not the filed sheet, is the record (Rule 5.3).`;
+      + `\nEach game still locks 30 minutes before its own puck drop. What the lock does is publish the sheet to your opponent; it does not close it. You can still change a line **at no cost**, with no permission needed, until 10 minutes after puck drop, provided the player is on your active roster or in training camp and the lineup still meets the position rules and the appearance limits. Late changes are reported to the other club automatically. From then the box score, not the filed sheet, is the record (Rule 5.3).`;
   };
   if (dry) return { week: wk, closes, missing: (missing || []).length, sheetsOwed: Object.values(owed).reduce((a, b) => a + b, 0), clubs: Object.keys(byClub).map((tid) => clubBody(tid)), management: mgmtBody() };
 

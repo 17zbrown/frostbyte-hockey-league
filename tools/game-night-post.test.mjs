@@ -155,11 +155,14 @@ console.log("\n— at the lock, one message per club with everything in it");
   A("it is ONE message, not one per game", clubPosts().filter((p) => p.channel === "ch1").length === 1);
   A("it says the picks are locked and the servers final", /Server picks are locked for the night/.test(c));
   A("it says the codes are not for a public channel", /never a public channel/.test(c));
-  A("it does NOT claim every sheet is locked — only the first game's is (Rule 5.3)",
-    /Lineups lock 30 minutes before each game's OWN puck drop/.test(c) && /still open: the /.test(c),
-    c.split("\n").find((l) => /Lineups lock/.test(l)));
-  A("...and it names each open sheet with its own deadline, in words",
-    /the \d?\d:\d\d [AP]M sheet until \d?\d:\d\d [AP]M/.test(c), c.split("\n").find((l) => /sheet until/.test(l)));
+  /* v5.30 (commissioner, 2026-12-11): the night's lock is the lineup deadline for every game of the night (Rule 3.2); each
+     later sheet is still published at its own lock (Rule 5.3), so the post says both and names no time to file by */
+  A("it says tonight's lineup deadline has passed, at the night's lock (Rule 3.2)",
+    /Tonight's lineup deadline has passed/.test(c) && /forfeited \(Rule 3\.2\)/.test(c) && !/still open/.test(c),
+    c.split("\n").find((l) => /deadline/.test(l)));
+  A("...and it names when each later sheet is published, before its OWN puck drop (Rule 5.3)",
+    /published to your opponent 30 minutes before its OWN puck drop/.test(c) && /the \d?\d:\d\d [AP]M sheet at \d?\d:\d\d [AP]M/.test(c) && /at no cost/.test(c),
+    c.split("\n").find((l) => /sheet at/.test(l)));
   A("no link preview", bos.flags === 4);
   A("the board was asked for exactly one night", new Set(boardCalls).size === 1, boardCalls.join(","));
 }
