@@ -54,8 +54,10 @@ A("a mismatch is left unlinked and flagged, and a failed check fails the build l
 
 console.log("\n4. The site");
 const flows = R("src/s2/js/flows.js"), you = R("src/s2/js/pages/you.js"), desk = R("src/s2/js/pages/desk.js"), inbox = R("src/s2/js/inbox.js");
-A("the EA ID change card, its field and its row", flows.includes('["ea_id_change", "EA ID change",') && flows.includes('{ k: "newEa", label: "New EA ID"')
-  && flows.includes('row.requested_ea_id = trim(d.newEa);') && inbox.includes('ea_id_change: "EA ID change"'));
+/* v5.29 (commissioner, 2026-12-11: "Lock them too"): the same request now also asks for a console or console name, so the
+   card, its EA ID field (no longer required alone) and its row read the widened form; the EA ID half is pinned as before */
+A("the EA ID change card, its field and its row", flows.includes('["ea_id_change", "EA ID or console change",') && flows.includes('{ k: "newEa", label: "New EA ID (if it changes)"')
+  && flows.includes('row.requested_ea_id = orNull(trim(d.newEa));') && inbox.includes('ea_id_change: "EA ID or console change"'));
 A("the EA ID on file shows read-only in the sign-up and profile forms, and in Settings with a request link",
   (flows.match(/\{ k: "eaKept", type: "html", show: function \(d\) \{ return !!d\.eaKept; \}, html: eaKeptHtml \}/g) || []).length === 2
   && you.includes("(r.ea_id ? ' readonly aria-describedby=\"yxEaFine\"' : \"\")") && you.includes('data-flow="case" data-type="ea_id_change"'));
@@ -70,9 +72,9 @@ const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForF
 vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const s11 = (ctx.CG.rulebookForFormat(rb, "basic").chapters.filter((ch) => !ch.shelved).flatMap((ch) => ch.sections).find((x) => x.id === "1.1") || { paragraphs: [] }).paragraphs.join(" ");
-A("Rule 1.1: the EA ID is fixed once signed up, changed by request, every change recorded, the club check", s11.includes("The EA ID is fixed once the player has signed up for a season")
+A("Rule 1.1: the EA ID is fixed once signed up, changed by request, every change recorded, the club check", s11.includes("The EA ID, the console and the console name are fixed once the player has signed up for a season")   /* v5.29 */
   && s11.includes("is recorded") && s11.includes("credits a box-score line to a member only when that member was on the line's club for that game") && !s11.includes("may be corrected there at any time; a correction"));
-A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes("The EA ID is fixed once the player has signed up for a season"));
+A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes("The EA ID, the console and the console name are fixed once the player has signed up for a season"));   /* v5.29 */
 const log = rb.changelog.find((e) => e.version === "5.07");
 A("v5.07 (found by version), plain words, no dashes, Rule 1.1", log && log.dateIso === "2026-12-03" && [log.summary].concat(log.items).every((t) => !DASHES.test(t) && !/ - /.test(t))
   && log.items.some((i) => i === "Rule 1.1."));

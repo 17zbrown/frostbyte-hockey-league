@@ -44,10 +44,12 @@ vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const p11 = (ctx.CG.rulebookForFormat(rb, "basic").chapters.flatMap((ch) => ch.sections).find((s) => s.id === "1.1") || { paragraphs: [""] }).paragraphs[0];
 const SENT = "A commissioner may correct a member's EA ID, console, console name or suggested server on the member's record; the correction states its reason, and the member is notified of it on the league's website.";
-A("Rule 1.1: the EA ID changes by request or by a commissioner's correction", p11.includes("it changes only by an EA ID change request, which league staff decide as they decide a position change, or by a commissioner's correction."), p11);
+/* v5.29 (commissioner, 2026-12-11: "Lock them too"): the console and console name joined the EA ID, so the sentence names all three */
+A("Rule 1.1: the details change by request or by a commissioner's correction", p11.includes("they change only by a change request, which league staff decide as they decide a position change, or by a commissioner's correction."), p11);
 A("Rule 1.1: what a commissioner may correct, with a reason and a notice", p11.includes(SENT), p11);
 A("Rule 1.1: every change is still recorded", p11.includes("Every change of a member's EA ID or of the EA account linked to their profile is recorded."));
-A("Rule 1.1: the member still corrects their own console and console name", p11.includes("The console and the console name may be corrected there at any time."));
+/* v5.29: the member no longer corrects them alone once signed up (the commissioner's "Lock them too") */
+A("Rule 1.1: the console and console name are fixed once signed up, like the EA ID", p11.includes("The EA ID, the console and the console name are fixed once the player has signed up for a season") && !p11.includes("may be corrected there at any time"));
 A("no dashes in Rule 1.1", !DASHES.test(p11));
 A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes(SENT));
 const log = rb.changelog.find((e) => e.version === "5.28");

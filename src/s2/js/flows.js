@@ -108,14 +108,23 @@
     });
   }
   /* the three details the database needs before a sign-up (CG.regMissing's three), as the form holds them */
-  function detailsFrom(d, p) { d.ea = p.ea_id || ""; d.console = p.platform || ""; d.tag = p.platform_gamertag || ""; d.eaKept = trim(p.ea_id) !== ""; }
+  function detailsFrom(d, p) { d.ea = p.ea_id || ""; d.console = p.platform || ""; d.tag = p.platform_gamertag || ""; d.eaKept = trim(p.ea_id) !== "";
+    /* v5.29 (commissioner, 2026-12-11: "Lock them too"): the console and console name on file are shown, not edited, as the EA ID */
+    d.pfKept = !!p.platform; d.tagKept = trim(p.platform_gamertag) !== ""; }
+  function consoleName(k) { var c = CONSOLES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; }
+  function tagName(k) { var c = CONSOLES.filter(function (x) { return x[0] === k; })[0]; return c ? c[2] : "Xbox Gamertag or PSN Name"; }
+  function consoleKeptHtml(d) {
+    return (d.pfKept ? '<p class="fl-l">Console</p><p class="t-body"><b>' + esc(consoleName(d.console)) + "</b></p>" : "") +
+      (d.tagKept ? '<p class="fl-l">' + esc(tagName(d.console)) + '</p><p class="t-body"><b>' + esc(d.tag) + "</b></p>" : "") +
+      '<p class="fl-help">Your console details change only through a change request in the Action Center, which the league office decides (Rule 1.1).</p>';
+  }
   /* v5.07 (commissioner, 2026-12-03, ruling R10; Rule 1.1): an EA ID on file is shown, not edited; the forms send it back
      unchanged, and a change is an EA ID change request. shortcut: the form locks any EA ID on file, while the database locks
      it once the member has signed up for any season; a member with an EA ID who never signed up asks by request too, and
      the office approves it. Read the member's sign-up history here if that ever matters */
   function eaKeptHtml(d) {
     return '<p class="fl-l">EA ID</p><p class="t-body"><b>' + esc(d.ea) + "</b></p>" +
-      '<p class="fl-help">Your EA ID changes only through an EA ID change request in the Action Center, which the league office decides (Rule 1.1).</p>';
+      '<p class="fl-help">Your EA ID changes only through a change request in the Action Center, which the league office decides (Rule 1.1).</p>';
   }
   function detailsChanged(d, p) { return trim(d.ea) !== trim(p.ea_id) || (d.console || "") !== (p.platform || "") || trim(d.tag) !== trim(p.platform_gamertag); }
   function committeeKey(name) { var c = S2.COMMITTEE_DEFS.filter(function (x) { return x.name === name || x.key === name; })[0]; return c ? c.key : null; }
@@ -235,7 +244,8 @@
     ["position_change", "Position change", "Ask to change your registered position. Open until the trade deadline (Rule 2.9)."],
     /* v5.07 (commissioner, 2026-12-03, "Yes, send all", ruling R10): the EA ID is fixed once a member has signed up; a change
        is this request, decided by the league office like a position change (decide_ea_id_change) */
-    ["ea_id_change", "EA ID change", "Ask the league office to change the EA ID on your profile. It is fixed once you have signed up (Rule 1.1)."],
+    /* v5.29 (commissioner, 2026-12-11: "Lock them too"): the same request asks for a new console or console name */
+    ["ea_id_change", "EA ID or console change", "Ask the league office to change your EA ID, console or console name. They are fixed once you have signed up (Rule 1.1)."],
     /* the key is the database's (action_requests_type_check): "stat_fix" was the old form's own and would be refused */
     ["stats_correction", "Statistics correction", "Club management only: a box score the EA import got wrong (Rule 6.3)."],
     /* guard_forfeit_appeal takes only an automatic game-limit forfeit (Rule 5.2); Season 2 has no weekly limit, so any
@@ -329,12 +339,13 @@
       title: function () { var n = regName(); return signedUp() ? "Update your " + n + " sign-up" : "Register for " + n; }, who: "member",
       lede: function () { var s = regSeason(); return "Every player signs up again for " + regName() + ", including everyone who played in " + (s ? "Season " + (s.number - 1) : "an earlier season") + " (Rule S2.2)."; },
       steps: [
-        { t: "Your details", note: function () { return "The league needs your EA ID, console and tag before you can register. What you have on file is filled in: change anything that is wrong."; }, fields: [
+        { t: "Your details", note: function () { return "The league needs your EA ID, console and tag before you can register. What you have on file is filled in; once you have signed up, a change is a request the league office decides (Rule 1.1)."; }, fields: [
           { k: "ea", label: "EA ID", type: "text", req: true, ph: "e.g. YourEAName", help: "Exactly as it shows on your box score.", min: 2, show: function (d) { return !d.eaKept; } },
           { k: "eaKept", type: "html", show: function (d) { return !!d.eaKept; }, html: eaKeptHtml },
-          { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), help: "CGHL is played on console.", refresh: true },
-          { k: "tag", label: function (d) { var c = CONSOLES.filter(function (x) { return x[0] === d.console; })[0]; return c ? c[2] : "Xbox Gamertag or PSN Name"; },
-            type: "text", req: true, help: "Shown to your club's management and to league staff, never publicly.", min: 2 } ] },
+          { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), help: "CGHL is played on console.", refresh: true, show: function (d) { return !d.pfKept; } },
+          { k: "tag", label: function (d) { return tagName(d.console); },
+            type: "text", req: true, help: "Shown to your club's management and to league staff, never publicly.", min: 2, show: function (d) { return !d.tagKept; } },
+          { k: "consoleKept", type: "html", show: function (d) { return d.pfKept || d.tagKept; }, html: consoleKeptHtml } ] },
         { t: "Position", fields: [
           { k: "pos", label: "Primary position", type: "pills", req: true, opts: POS, value: "C", show: function (d) { return !d.regPos; } },
           { k: "posKept", type: "html", show: function (d) { return !!d.regPos; }, html: function (d) {
@@ -509,8 +520,12 @@
           { k: "pos", label: "Requested position", type: "pills", req: true, opts: POS, show: is("type", "position_change"),
             check: function (v, d) { return v && v === d.cur ? "Pick a different position from your current one." : ""; } },
           /* v5.07 (ruling R10): the EA ID asked for; the database checks it differs from the profile's (guard_ea_id_change) */
-          { k: "newEa", label: "New EA ID", type: "text", req: true, min: 2, ph: "e.g. YourEAName", show: is("type", "ea_id_change"),
-            help: function () { var p = S2.auth && S2.auth.profile; return "Exactly as it shows on your box score." + (p && p.ea_id ? " Your EA ID now: " + p.ea_id + "." : "") + " The league office checks it before it changes (Rule 1.1)."; } },
+          { k: "newEa", label: "New EA ID (if it changes)", type: "text", min: 2, ph: "e.g. YourEAName", show: is("type", "ea_id_change"),
+            help: function () { var p = S2.auth && S2.auth.profile; return "Exactly as it shows on your box score." + (p && p.ea_id ? " Your EA ID now: " + p.ea_id + "." : "") + " The league office checks it before it changes (Rule 1.1)."; },
+            /* v5.29: at least one of the three is asked for (guard_ea_id_change says the same) */
+            check: function (v, d) { return !trim(v) && !d.newPf && !trim(d.newTag) ? "Fill in at least one: a new EA ID, console or console name." : ""; } },
+          { k: "newPf", label: "New console (if it changes)", type: "select", opts: [["", "No change"]].concat(CONSOLES.map(function (c) { return [c[0], c[1]]; })), show: is("type", "ea_id_change"), refresh: true },
+          { k: "newTag", label: function (d) { return "New " + (d.newPf ? tagName(d.newPf) : "console name") + " (if it changes)"; }, type: "text", min: 2, show: is("type", "ea_id_change") },
           /* live case details have no length limit, and only a complaint gets the what-happened prompt (part_live.js:9365) */
           { k: "details", label: function (d) { return d.type === "trade_request" ? "Why are you requesting a trade?" : "Details"; }, type: "textarea", rows: 5, req: true,
             ph: function (d) { return d.type === "complaint" ? "What happened, when, and in which game or channel. Link any evidence." : "Explain your request."; }} ] }
@@ -529,7 +544,7 @@
         if (t === "complaint") { var who = memberByName(d.who); row.subject = d.about; row.target = orNull(d.who); row.target_profile_id = who ? who.id : null; if (d.game) row.game_id = d.game; }
         else if (t === "appeal") { row.subject = d.what; if (d.ruling && DISCIPLINE_WHAT.indexOf(d.what) >= 0) row.suspension_id = d.ruling; }
         else if (t === "position_change") { row.current_position = d.cur; row.requested_position = d.pos; }
-        else if (t === "ea_id_change") { row.requested_ea_id = trim(d.newEa); row.subject = "EA ID change"; }   /* v5.07 (ruling R10) */
+        else if (t === "ea_id_change") { row.requested_ea_id = orNull(trim(d.newEa)); row.requested_platform = d.newPf || null; row.requested_platform_gamertag = orNull(trim(d.newTag)); }   /* v5.07 (ruling R10); v5.29: the console too, the subject is the database's */
         else if (t === "stats_correction") { var g = d.game === OTHER_GAME ? null : M().game(d.game); row.subject = g ? gameOpt(g)[1] : "Another game or a season total"; row.game_id = g ? g.id : null; }
         else if (t === "forfeit_appeal") row.game_id = d.game;
         else if (t === "trade_request") {
@@ -580,8 +595,9 @@
         /* Rule 1.1: the EA ID is public (v2.59 shows it on every profile); the console name is for club management and staff */
         { k: "ea", label: "EA ID", type: "text", req: true, ph: "e.g. YourEAName", help: "Exactly as it shows on your box score. It shows on your public profile so members can find you in game (Rule 1.1).", show: function (d) { return !d.eaKept; } },
         { k: "eaKept", type: "html", show: function (d) { return !!d.eaKept; }, html: eaKeptHtml },
-        { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), refresh: true },
-        { k: "tag", label: function (d) { var c = CONSOLES.filter(function (x) { return x[0] === d.console; })[0]; return c ? c[2] : "Xbox Gamertag or PSN Name"; }, type: "text", req: true },
+        { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), refresh: true, show: function (d) { return !d.pfKept; } },
+        { k: "tag", label: function (d) { return tagName(d.console); }, type: "text", req: true, show: function (d) { return !d.tagKept; } },
+        { k: "consoleKept", type: "html", show: function (d) { return d.pfKept || d.tagKept; }, html: consoleKeptHtml },
         /* Rule 4.2: the away club vetoes and the clubs' picks decide; a player's answer only informs their own management */
         { k: "server", label: "Suggested server (optional)", type: "select", opts: [["", "No preference"]].concat(SERVERS.map(function (s) { return [s, s]; })), help: "The server you play best on. Your club's management sees the roster's answers when it sets each game's server picks and veto (Rule 4.2). It is a suggestion, not a vote." },
         { k: "num", label: "Jersey number (optional)", type: "number", min: 1, maxv: 99, ph: "1 to 99", help: "Unique on your club. A blank box keeps the number you have." } ] }],

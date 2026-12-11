@@ -209,8 +209,9 @@ function answers(o, reads, base) {
     const rd = reads.filter((q) => q.name === "profiles")[0];
     A("the sign-up reads the member's own profile first", rd && rd.args.f.id === MEMBER.profileId && /ea_id/.test(rd.args.sel) && /platform_gamertag/.test(rd.args.sel), rd);
     /* v5.07 (commissioner, 2026-12-03, ruling R10): an EA ID on file is shown, not edited; a change is an EA ID change request */
-    A("details on file fill the first step, nothing to retype; the EA ID on file is shown, not editable", !(await p.$("#flea")) && /SavedEa/.test(await sheet(p))
-      && /EA ID change request/.test(await sheet(p)) && (await p.inputValue("#flconsole")) === "XSX" && (await p.inputValue("#fltag")) === "SavedTag"
+    /* v5.29 (commissioner, 2026-12-11: "Lock them too"): the console and console name on file are shown like the EA ID, not edited */
+    A("details on file fill the first step, nothing to retype; the EA ID, console and console name on file are shown, not editable", !(await p.$("#flea")) && /SavedEa/.test(await sheet(p))
+      && /a change request in the Action Center/.test(await sheet(p)) && !(await p.$("#flconsole")) && !(await p.$("#fltag")) && /Xbox/.test(await sheet(p)) && /SavedTag/.test(await sheet(p))
       && /What you have on file is filled in/.test(await sheet(p)));
     await next(p); await wait(250); await next(p); await wait(250); await send(p); const ok = await settled(p);
     const c = calls(x);
@@ -250,9 +251,11 @@ function answers(o, reads, base) {
     prof.preferred_server = await p.evaluate(() => S2.lobby.SERVERS[1]);
     await flow(p, "profile");
     A("a failed read of the profile is said, with Try again, and no empty form that could overwrite it", /Your profile on file could not be read: network/.test(await sheet(p)) && !!(await p.$(".sheet [data-retry]")) && !(await p.$("#flea")));
-    readFails = false; await p.click(".sheet [data-retry]"); await p.waitForSelector("#flconsole");
-    /* v5.07 (ruling R10): the EA ID on file shows as text, not in a field */
-    const v = { ea: !(await p.$("#flea")) && /SavedEa/.test(await sheet(p)) ? "SavedEa" : "(editable)", con: await p.inputValue("#flconsole"), tag: await p.inputValue("#fltag"), srv: await p.inputValue("#flserver"), num: await p.inputValue("#flnum") };
+    readFails = false; await p.click(".sheet [data-retry]"); await p.waitForSelector("#flserver");
+    /* v5.07 (ruling R10): the EA ID on file shows as text, not in a field; v5.29 ("Lock them too"): so do the console and console name */
+    const shown = await sheet(p);
+    const v = { ea: !(await p.$("#flea")) && /SavedEa/.test(shown) ? "SavedEa" : "(editable)", con: !(await p.$("#flconsole")) && /PlayStation/.test(shown) ? "PS5" : "(editable)",
+      tag: !(await p.$("#fltag")) && /SavedTag/.test(shown) ? "SavedTag" : "(editable)", srv: await p.inputValue("#flserver"), num: await p.inputValue("#flnum") };
     A("Try again reads it, and every field starts from the profile on file", v.ea === "SavedEa" && v.con === "PS5" && v.tag === "SavedTag" && v.srv === prof.preferred_server && v.num === "19", v);
     await p.fill("#flnum", "27"); await next(p); let ok = await settled(p);
     let c = calls(x);
@@ -262,16 +265,18 @@ function answers(o, reads, base) {
     A("the receipt says what the database answered for the number (no club yet: a choice for the next one)", /#27 is yours when you join a club/.test(await sheet(p)));
     await p.keyboard.press("Escape"); await wait(300);
     prof.jersey_number = 27;
-    /* v5.07 (ruling R10): the EA ID on file is not edited here, so the save changes the console name and sends the EA ID back as it was */
-    await flow(p, "profile"); await p.waitForSelector("#fltag");
-    await p.fill("#fltag", "NewTag"); await next(p); ok = await settled(p);
+    /* v5.07 (ruling R10): the EA ID on file is not edited here. v5.29 ("Lock them too"): nor the console or console name, so the
+       save changes the server (still the member's) and sends the EA ID, console and console name back as they were */
+    await flow(p, "profile"); await p.waitForSelector("#flserver");
+    const srv2 = await p.evaluate(() => S2.lobby.SERVERS[2]);
+    await p.selectOption("#flserver", srv2); await next(p); ok = await settled(p);
     c = calls(x).slice(2);
-    A("a save that leaves the number alone never calls the number's door, and keeps the saved server and EA ID", ok && c.length === 1 && c[0].rpc === "profiles.update" && c[0].args.set.platform_gamertag === "NewTag"
-      && c[0].args.set.ea_id === "SavedEa" && c[0].args.set.preferred_server === prof.preferred_server, c);
+    A("a save that leaves the number alone never calls the number's door, and keeps the saved EA ID, console and console name", ok && c.length === 1 && c[0].rpc === "profiles.update" && c[0].args.set.preferred_server === srv2
+      && c[0].args.set.ea_id === "SavedEa" && c[0].args.set.platform === "PS5" && c[0].args.set.platform_gamertag === "SavedTag", c);
     A("and its receipt claims no number", /Profile saved/.test(await sheet(p)) && !/#\d/.test(await sheet(p)));
     await p.keyboard.press("Escape"); await wait(300);
     refuse = true;
-    await flow(p, "profile"); await p.waitForSelector("#flconsole");
+    await flow(p, "profile"); await p.waitForSelector("#flserver");
     await p.fill("#flnum", "12"); await next(p); ok = await settled(p);
     const r = await p.evaluate(() => ({ err: (document.querySelector(".sheet .fl-senderr") || {}).textContent, done: !!document.querySelector(".sheet .fl-done"), num: document.querySelector("#flnum").value }));
     A("a number a teammate wears: the profile part is said as saved, the database's sentence follows, the number is kept", ok && r.err === "Your profile was saved, but your number did not change: " + taken && !r.done && r.num === "12", r);
