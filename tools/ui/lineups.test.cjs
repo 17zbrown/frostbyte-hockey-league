@@ -246,13 +246,17 @@ function tablesFor(X, staff) {
   A("the night's line goes to set_team_line_night with the night's three letters", c && c.args.p_night === (await p.evaluate(() => S2.$('[data-lux="night-line"]').dataset.night)) && /^[a-z]{3}$/.test(c.args.p_night) && c.args.p_slot === 2 && c.args.p_season === X.sid, c);
   /* QA round 2 nit (2026-11-25): the lineup pane drew Fill, File all lineups, the sheet doors and the night's line select on
      an archive (each door then refused with S2_ARCHIVE). Season 1's archive has no nights, so this week is made an archive
-     by closing Season 1 in place, as tradepage's archive check does */
+     by closing Season 1 in place, as tradepage's archive check does. v5.30 follow-up: since v5.25 the current and site
+     seasons are the model's, read once per league read (M.currentSeason, M.siteSeason), so closing Season 1 alone no
+     longer made an archive (archErr saw Season 1 still current and the check failed on main); it is staged as a read
+     would carry it, Season 1 complete and Season 2 the current and site season, as tradepage's does since v5.25 */
   r = await p.evaluate(async () => {
-    const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = s1.status; s1.status = "complete";
+    const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = [s1.status, S2.M.currentSeason, S2.M.siteSeason];
+    s1.status = "complete"; S2.M.currentSeason = 2; S2.M.siteSeason = 2;
     try { S2.route(true); await new Promise((res) => setTimeout(res, 400)); const w = S2.$('[data-w="plan"]');
       return { arch: !!S2._hq.archErr(), rows: w ? w.querySelectorAll(".hqx-plan-r").length : 0, lines: /Top line/.test((S2.$('[data-w="lulines"]') || {}).textContent || ""),
         doors: [...document.querySelectorAll('.hqx [data-act="sheet"], .hqx [data-act="file-night"], .hqx [data-lux="fill-night"], .hqx select[data-lux="night-line"], .hqx button.hqx-plan-r')].map((e) => e.getAttribute("data-act") || e.getAttribute("data-lux") || e.className) };
-    } finally { s1.status = was; S2.route(true); }
+    } finally { s1.status = was[0]; S2.M.currentSeason = was[1]; S2.M.siteSeason = was[2]; S2.route(true); }
   });
   await wait(400);
   A("on an archive the night's sheets and lines still read, with no Fill, File all lineups, sheet door or night's line select", r.arch && r.rows > 0 && r.lines && r.doors.length === 0, r);
