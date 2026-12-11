@@ -211,8 +211,10 @@ function build(b) {
     const c1 = clash(S1C.map((x) => x[0]), Wc), c2 = clash(S2C, Wc);
     A("at " + Wc + " px no two pins, targets or code labels touch: Season 1 " + (c1.length ? c1.join(", ") : "clear") + ", Season 2 " + (c2.length ? c2.join(", ") : "clear"), !c1.length && !c2.length, { c1, c2 });
   });
-  /* v5.21 (commissioner, 2026-12-10: "add the St Louis Blues to the league"): Season 2's clubs as they stand, the Blues among them */
-  const S2NOW = ["BOS", "CHI", "COL", "FLA", "NYI", "OTT", "SEA", "STL"];
+  /* v5.21 (commissioner, 2026-12-10: "add the St Louis Blues to the league"): Season 2's clubs as they stand, the Blues among them.
+     v5.27 (commissioner, 2026-12-11: "Change The Ottawa Senators to the Utah Mammoth."): the Mammoth take Ottawa's place, on
+     their Season 1 pin, which now sits beside Colorado's (Colorado was not a Season 1 club, so the two never shared the map) */
+  const S2NOW = ["BOS", "CHI", "COL", "FLA", "NYI", "SEA", "STL", "UTA"];
   A("v5.21: St. Louis has a city and a place for its crest, below the city", Array.isArray(CITY.STL) && JSON.stringify(NUDGE.STL) === "[0,95]");
   [336, 480, 880].forEach((Wc) => {
     const c3 = clash(S2NOW, Wc);

@@ -38,7 +38,8 @@ const T = {
   /* v5.17 (commissioner, 2026-12-07): Carolina and Columbus withdrawn; S2.9 lists the six clubs ("List the six clubs now but keep it quiet") */
   /* v5.18 (commissioner, 2026-12-08): "Bring back the Kraken team ... for season 2": seven clubs, the Kraken last */
   /* v5.21 (commissioner, 2026-12-10): "add the St Louis Blues to the league": eight clubs, the Blues last */
-  s29a: "Season 2 is played by eight (8) clubs: the Boston Bruins, the Chicago Blackhawks, the Colorado Avalanche, the Florida Panthers, the New York Islanders, the Ottawa Senators, the Seattle Kraken and the St. Louis Blues. A club that played in Season 1 and is not among them does not play in Season 2, and its Season 1 record stands unchanged (Rule 6.1). Season 2 has no divisions or conferences: the eight (8) clubs are ranked in a single table by total points earned (Rule 8.1).",
+  /* v5.27 (commissioner, 2026-12-11): "Change The Ottawa Senators to the Utah Mammoth.": still eight, the Mammoth in Ottawa's place, last */
+  s29a: "Season 2 is played by eight (8) clubs: the Boston Bruins, the Chicago Blackhawks, the Colorado Avalanche, the Florida Panthers, the New York Islanders, the Seattle Kraken, the St. Louis Blues and the Utah Mammoth. A club that played in Season 1 and is not among them does not play in Season 2, and its Season 1 record stands unchanged (Rule 6.1). Season 2 has no divisions or conferences: the eight (8) clubs are ranked in a single table by total points earned (Rule 8.1).",
   s29b: "At the conclusion of the regular season, the top four (4) clubs in the table qualify for the playoffs, with ties broken under Rule 8.2, and are seeded one through four in the order of the table. No club receives a bye. The playoffs are played over two (2) rounds in two (2) game-weeks: in the semi-finals the first seed meets the fourth and the second seed meets the third, and the two winners meet in the final. Each round is a best-of-seven series played within a single game-week in the 2-2-3 format of Rule 8.3, and in every series, the final included, the higher seed is the Home club for games 1, 2, 5 and 7 and the lower seed for games 3, 4 and 6. Seeding is fixed as Rule 8.1 provides and does not change between rounds, and every other provision of Chapter 8 applies unchanged."
 };
 
@@ -50,9 +51,11 @@ A("S2.9 holds the two paragraphs, word for word, with no full text", s29.paragra
 A("S2.9 binds in both formats (Chapter S2 has no shelved copy)", ["basic", "full"].every((f) => bound(f, "S2.9").paragraphs.join(" ") === T.s29a + " " + T.s29b));
 /* v5.18: the Seattle Kraken returned (2026-12-08), so they leave the departing list below */
 /* v5.21: the St. Louis Blues joined (2026-12-10) */
-const EIGHT = ["Boston Bruins", "Chicago Blackhawks", "Colorado Avalanche", "Florida Panthers", "New York Islanders", "Ottawa Senators", "Seattle Kraken", "St. Louis Blues"];
-A("the eight clubs of the rulings, each named once, and neither withdrawn club (v5.17, v5.18, v5.21)", EIGHT.every((c) => T.s29a.split(c).length === 2) && !/Carolina|Columbus/.test(T.s29a));
-A("no departing club is named, and no EASHL club id or other long number is printed", !/Stars|Red Wings|Penguins|Utah|Mammoth|Canucks/.test(JSON.stringify(S2)) && !/\d{5,}/.test(T.s29a + T.s29b));
+/* v5.27: the Utah Mammoth took the Ottawa Senators' place (2026-12-11), so the Mammoth leave the departing list below and the
+   Senators join the clubs S2.9 must not name */
+const EIGHT = ["Boston Bruins", "Chicago Blackhawks", "Colorado Avalanche", "Florida Panthers", "New York Islanders", "Seattle Kraken", "St. Louis Blues", "Utah Mammoth"];
+A("the eight clubs of the rulings, each named once, and no withdrawn or replaced club (v5.17, v5.18, v5.21, v5.27)", EIGHT.every((c) => T.s29a.split(c).length === 2) && !/Carolina|Columbus|Ottawa|Senators/.test(T.s29a));
+A("no departing club is named, and no EASHL club id or other long number is printed", !/Stars|Red Wings|Penguins|Canucks|Ottawa|Senators/.test(JSON.stringify(S2)) && !/\d{5,}/.test(T.s29a + T.s29b));
 
 console.log("\n# the general rule keeps Season 1's format and points to S2.9");
 A("Rule 0.1 names the series, not a round count", sec("0.1")[1].includes(T.p01));

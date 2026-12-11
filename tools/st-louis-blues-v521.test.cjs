@@ -42,12 +42,13 @@ vm.runInContext(RENDER[0], ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const book = ctx.CG.rulebookForFormat(rb, "basic");
 const s29 = (book.chapters.flatMap((c) => c.sections).find((s) => s.id === "S2.9") || { paragraphs: [] }).paragraphs.join(" ");
-A("S2.9 names eight clubs, the Kraken and then the Blues last", /Season 2 is played by eight \(8\) clubs: [^.]*the Ottawa Senators, the Seattle Kraken and the St\. Louis Blues\./.test(s29), s29);
+/* v5.27 (commissioner, 2026-12-11: "Change The Ottawa Senators to the Utah Mammoth."): the Mammoth now close the list, after the Kraken and the Blues */
+A("S2.9 names eight clubs, the Kraken and the Blues, then the Mammoth last (v5.27)", /Season 2 is played by eight \(8\) clubs: [^.]*the Seattle Kraken, the St\. Louis Blues and the Utah Mammoth\./.test(s29) && !/Ottawa/.test(s29), s29);
 A("...ranks the eight in one table", /the eight \(8\) clubs are ranked in a single table/.test(s29));
 A("...and the seven-club count is gone", !/seven \(7\) clubs/.test(s29));
 const s2book = R("src/s2/js/rulebook.js");
-A("the Season 2 site's book says the same", s2book.includes("the Seattle Kraken and the St. Louis Blues.") && !/Season 2 is played by seven \(7\) clubs/.test(s2book));
-A("the built page carries it when present", !fs.existsSync(path.join(ROOT, "index.html")) || R("index.html").includes("the Seattle Kraken and the St. Louis Blues."));
+A("the Season 2 site's book says the same", s2book.includes("the Seattle Kraken, the St. Louis Blues and the Utah Mammoth.") && !/Season 2 is played by seven \(7\) clubs/.test(s2book));
+A("the built page carries it when present", !fs.existsSync(path.join(ROOT, "index.html")) || R("index.html").includes("the Seattle Kraken, the St. Louis Blues and the Utah Mammoth."));
 
 console.log("\n# the changelog");
 const e = rb.changelog.find((x) => x.version === "5.21");
