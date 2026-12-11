@@ -264,7 +264,7 @@ function tablesFor(X, staff) {
   /* v5.30 (commissioner, 2026-12-11): the night's lock is the deadline for every game of the night, so the second game, five
      on file and its own lock still ahead, already reads as forfeited */
   r = await plan(p);
-  A("past the night's lock, a later game with five on file reads as forfeited before its own lock (v5.30)", /Forfeit: no lineup/.test(r.rows[X.g2]) && /deadline/.test(r.rows[X.g2]), r.rows[X.g2]);
+  A("past the night's lock, a later game with five on file reads as forfeited before its own lock (v5.30)", /Forfeit: no lineup/.test(r.rows[X.g2]) && /No lineup by the .{4,14} deadline, so the game is forfeited \(Rule 3\.2\)/.test(r.text), r.rows[X.g2] + " | " + r.text.slice(0, 300));
   await sheetOpen(p, X.g1);
   s = await sheet(p);
   A("past its lock a set sheet is published, with the price of a swap said (Rule 5.3)", /Published to/.test(s.text) && /A swap now is reported to/.test(s.text), s.text.slice(0, 200));

@@ -19,22 +19,28 @@
 --      Withdrawn after the deadline, a game would stand ruled set with no sheet behind it.
 --   4. public.mgmt_request_move: the approval notice tells the Owner the night's deadline for a queued sheet.
 --   5. public.night_lock_at and the market_lineup_deadlines table say that the night's lock is now the deadline too.
+--   6. The notices that tell a club to refill a sheet name the night's deadline: public._series_limit_sweep (a player at the
+--      playoff series limit; v4.80 ruled the refill is due "before the lineup deadline") and public.market_pool_answer (a
+--      pool player who backs out). The comments of public._market_guest_off_sheet and public.market_pool_withdraw follow.
 -- NOT changed: each game's own lock, 30 minutes before its own puck drop, which publishes its sheet to the opponent and from
 -- which a change is reported to the opponent (Rule 5.3, the game_lineups read policy, _post_lock_notices); the players'
 -- "You are dressed" notice, which names that publication time; the forfeit itself (1-0, one #game-scores line, ruled once,
 -- a reversal stands); the office, which may file or change a sheet at any time before the game is played (v3.79).
--- The site, the Discord reminders (jobs/discord-scheduler.js) and the rulebook (Rules 3.2, 5.1, 5.3, S2.5) change in the
+-- The site, the Discord reminders (jobs/discord-scheduler.js) and the rulebook (Rules 3.2, 5.1, 5.3, 8.3, S2.5, S2.7) change in the
 -- same version. Nothing here posts to Discord.
 --
--- Applied as migration v530_night_lineup_deadline; see the result line below.
+-- Applied 2026-12-11 as migration v530_night_lineup_deadline (main session, apply_migration): success, every self-check
+-- passed; the nine live functions then carried this record's text byte for byte (8 of 8 patches, the ruling in full), and
+-- tools/sql/grant-audit.sql returned zero rows.
 -- Rehearsal: sql/2026-12-11-night-lineup-deadline-v530.rehearsal.sql.
--- REHEARSAL (2026-12-11, main session, one transaction through `supabase db query -f`, rolled back): raised "REHEARSAL OK
--- (rolled back): R0 before: per-game deadline in the ruling and the save; R1 record ran; W world built; T1 before the
--- deadline A filed five for G4 and withdrew them; T2 C refused completing G2 after the night's lock: The lineup deadline
--- for this game passed at 4:50 PM ET, 30 minutes before the night's first game. A club without a full lineup of six for a
--- game by then forfeits that game.; T3 A refused withdrawing G2; T4 A changed its set G2 sheet; T5 G1 set, G2 forfeited by
--- C 1-0, G3 voided, all at the night's lock, G4 not ruled; T6 the night's lock held". Afterwards production still had the
--- v4.59 ruling (md5 unchanged), no Season 2 games, 14 Season 2 roster spots, the draft in setup and no rulings.
+-- REHEARSAL (2026-12-11, main session, one transaction through `supabase db query -f`, rolled back), run again after patches 6
+-- to 9 joined the record: raised "REHEARSAL OK (rolled back): R0 before: per-game deadline in the ruling and the save; R1
+-- record ran; W world built; T1 before the deadline A filed five for G4 and withdrew them; T2 C refused completing G2 after
+-- the night's lock: The lineup deadline for this game passed at 5:00 PM ET, 30 minutes before the night's first game. A club
+-- without a full lineup of six for a game by then forfeits that game.; T3 A refused withdrawing G2; T4 A changed its set G2
+-- sheet; T5 G1 set, G2 forfeited by C 1-0, G3 voided, all at the night's lock, G4 not ruled; T6 the night's lock held". The
+-- first run (patches 1 to 5) raised the same. Afterwards production still had the v4.59 ruling (md5 unchanged), no Season 2
+-- games, 14 Season 2 roster spots, the draft in setup and no rulings.
 
 create or replace function pg_temp.v530_patch(p_fn text, p_a text, p_b text) returns void language plpgsql as $h$
 declare v_old text := pg_get_functiondef(p_fn::regprocedure); v_new text; n int;
@@ -219,6 +225,43 @@ $b$     Season 1 has no rulings, so its locks are unchanged. */
      night is ruled at this lock (public._market_lineup_forfeits) and every ruling of the night keeps it. */
 $b$);
 
+-- 6. the series-limit pull tells the club to refill by the night's deadline (v4.80: before the lineup deadline)
+select pg_temp.v530_patch('public._series_limit_sweep(uuid,integer)',
+$a$    if public.market_on(p_season) and now() < s.scheduled_at - interval '30 minutes' then
+      v_tail := ' Fill the open spot before the lineup lock at '
+        || to_char((s.scheduled_at - interval '30 minutes') at time zone 'America/New_York', 'FMHH12:MI AM') || ' ET (Rule 5.3).';
+    end if;
+$a$,
+$b$    /* v5.30 (commissioner, 2026-12-11): the lineup deadline is the night's lock (public.night_lock_at), 30 minutes before the
+       night's first game, for every game of the night; the refill is due by it (v4.80: "before the lineup deadline") */
+    if public.market_on(p_season) and now() < public.night_lock_at(s.game_id) then
+      v_tail := ' Fill the open spot before the night''s lineup deadline at '
+        || to_char(public.night_lock_at(s.game_id) at time zone 'America/New_York', 'FMHH12:MI AM') || ' ET, 30 minutes before the night''s first game (Rules 3.2 and 8.3).';
+    end if;
+$b$);
+
+-- 7. a pool player who backs out: the club refiles by the night's deadline
+select pg_temp.v530_patch('public.market_pool_answer(uuid,boolean)',
+$a$        || case when v_off > 0 then ' They came off that game''s lineup: refile it with a full six before its lineup lock, or the club forfeits the game.'
+$a$,
+$b$        /* v5.30 (commissioner, 2026-12-11): the deadline is the night's lock for every game of the night */
+        || case when v_off > 0 then ' They came off that game''s lineup: refile it with a full six before the night''s lineup deadline, 30 minutes before the night''s first game, or the club forfeits the game.'
+$b$);
+
+-- 8. and 9. the guest-off-sheet helper and the withdraw door say the deadline in their comments
+select pg_temp.v530_patch('public._market_guest_off_sheet(uuid,uuid,uuid)',
+$a$   to refile (a sheet short of six at the game's lineup lock forfeits the game). The one place this is written: the
+$a$,
+$b$   to refile (a sheet short of six at the lineup deadline forfeits the game; v5.30: the night's lock, public.night_lock_at).
+   The one place this is written: the
+$b$);
+select pg_temp.v530_patch('public.market_pool_withdraw(uuid)',
+$a$   (public._market_guest_off_sheet; the club refiles, since a sheet short of six at the game's lock forfeits it), the
+$a$,
+$b$   (public._market_guest_off_sheet; the club refiles, since a sheet short of six at the lineup deadline forfeits it; v5.30:
+   the night's lock, public.night_lock_at), the
+$b$);
+
 comment on table public.market_lineup_deadlines is 'v4.59: the lineup deadline, ruled ONCE per game and night by market_tick (public._market_lineup_forfeits): whether each club had a full six, and what followed (set: both had one; forfeit; void: neither; officials: a box score was already in, so no result). v5.30: the deadline, and lock_at, is the night''s lock (public.night_lock_at, 30 minutes before the night''s first puck drop) for every game of the night; until v5.30 it was each game''s own lineup lock. The tick never rules a game again on that night, so a reversal or a reopen by the office stands and a sheet the league changes after the lock never forfeits a club. night_lock_at keeps each ruled lock, so voiding or moving a game after its lock never moves the night''s lock. Office only: RLS on, no policy, no API grant.';
 
 do $check$
@@ -227,6 +270,8 @@ declare f text := pg_get_functiondef('public._market_lineup_forfeits(uuid)'::reg
         c text := pg_get_functiondef('public.clear_game_lineup(uuid,uuid)'::regprocedure);
         m text := pg_get_functiondef('public.mgmt_request_move(text,text,jsonb,text)'::regprocedure);
         t text := pg_get_functiondef('public.market_tick()'::regprocedure);
+        w text := pg_get_functiondef('public._series_limit_sweep(uuid,integer)'::regprocedure);
+        q text := pg_get_functiondef('public.market_pool_answer(uuid,boolean)'::regprocedure);
 begin
   if position('clock_timestamp() >= public.night_lock_at(g.season_id, (g.scheduled_at at time zone ''America/New_York'')::date) + interval ''5 seconds''' in f) = 0
      or position('v_lock := public.night_lock_at(p_season, v_night);' in f) = 0
@@ -243,12 +288,18 @@ begin
   if position('to_char(public.night_lock_at(g.id) at time zone' in m) = 0 then
     raise exception 'v5.30 check: the approval notice does not name the night''s lock';
   end if;
+  if position('now() < public.night_lock_at(s.game_id) then' in w) = 0 or position('before the night''''s lineup deadline at ' in w) = 0
+     or position('refile it with a full six before the night''''s lineup deadline' in q) = 0 or position('before its lineup lock' in q) > 0 then
+    raise exception 'v5.30 check: a refill notice does not name the night''s deadline';
+  end if;
   if position('public._market_lineup_forfeits(v_season)' in t) = 0 then
     raise exception 'v5.30 check: market_tick no longer runs the lineup deadline';
   end if;
   if (select bool_and(prosecdef) from pg_proc where oid in ('public._market_lineup_forfeits(uuid)'::regprocedure,
         'public.set_game_lineup(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,boolean)'::regprocedure, 'public.clear_game_lineup(uuid,uuid)'::regprocedure,
-        'public.mgmt_request_move(text,text,jsonb,text)'::regprocedure, 'public.night_lock_at(uuid,date)'::regprocedure)) is not true then
+        'public.mgmt_request_move(text,text,jsonb,text)'::regprocedure, 'public.night_lock_at(uuid,date)'::regprocedure,
+        'public._series_limit_sweep(uuid,integer)'::regprocedure, 'public.market_pool_answer(uuid,boolean)'::regprocedure,
+        'public._market_guest_off_sheet(uuid,uuid,uuid)'::regprocedure, 'public.market_pool_withdraw(uuid)'::regprocedure)) is not true then
     raise exception 'v5.30 check: a patched function is no longer SECURITY DEFINER';
   end if;
   if has_function_privilege('anon', 'public._market_lineup_forfeits(uuid)', 'execute')
