@@ -42,13 +42,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
      v5.34 (commissioner, 2026-12-11): minimums 6 F / 4 D / 2 G and roster 15. The recording has defense and goaltenders
      enough for four clubs at the minimums, so four clubs carry six, four and two (CA eight forwards), the other four
      carry four forwards only and are short, and the check runs on production's Season 2 row (roster 15, $32M) where eight
-     forwards still fit (8 + 4 + 2 = 14). The lede counts the four short clubs instead of "All 8 clubs sit inside" */
+     forwards still fit (8 + 4 + 2 = 14). The lede counts the four short clubs instead of "All 8 clubs sit inside".
+     v5.43 (commissioner, 2026-12-12: "allow teams to only have 1 goalie minimum instead of 2"): the four legal clubs keep their two
+     goaltenders (one over the minimum, which binds nothing here), and the limits line says one goaltender */
   const LEGAL = [MINE, CA, CB, CD], legal = (o) => { const r = {}; LEGAL.forEach((c) => { r[c] = Object.assign({ F: 6, D: 4, G: 2 }, (o || {})[c] || {}); }); return r; };
   X.reset(); X.w.s2 = { roster_max: 15, salary_cap: 32000000 }; X.fill(4, 0, 0, legal({ [CA]: { F: 8 } }));
   let { ctx, p } = await desk();
   let r = await p.evaluate(() => ({ sub: S2.$("#dkSub").innerText, sec: S2.$("#dkTx section").innerText,
     heads: [...document.querySelectorAll("#dkTx table.dk-tx thead th")].map((th) => th.innerText.trim()) }));
-  A("the table is headed by the Season 2 limits and says how cap room is counted", /Season 2 limits in force: 15 active, with at least 6 forwards, 4 defense and 2 goaltenders/.test(r.sec)   /* minimums 3/2/1 since 2026-11-23; v5.34: 6/4/2 and roster 15 (2026-12-11) */ && /Season 2 cap room: \$32M less the active roster/.test(r.sec)   /* commissioner, 2026-11-09: "For now, set it at 30 Million for season 2" */, r.sec.slice(0, 400));
+  A("the table is headed by the Season 2 limits and says how cap room is counted", /Season 2 limits in force: 15 active, with at least 6 forwards, 4 defense and 1 goaltender, /.test(r.sec)   /* minimums 3/2/1 since 2026-11-23; v5.34: 6/4/2 and roster 15 (2026-12-11) */ && /Season 2 cap room: \$32M less the active roster/.test(r.sec)   /* commissioner, 2026-11-09: "For now, set it at 30 Million for season 2" */, r.sec.slice(0, 400));
   A("no Season 1 group limit and no camp-inclusive payroll on the desk", !/Season 1 limit|7 forwards, 5 defense|camp contracts/i.test(r.sec + r.sub) && r.heads.indexOf("Camp") < 0, r.heads);
   A("the lede is a Season 2 sentence: the four short clubs counted against the Season 2 limits", /^4 clubs are outside a Season 2 limit: over 15 active, short of a minimum or over the cap/.test(r.sub), r.sub);
   let rows = await deskRows(p);
@@ -68,7 +70,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("while the club acted for leads a lot, its cap room on the desk is the room before leads", det && det.cells[5] === r.room && det.cells[5] !== r.free, [r, det && det.cells[5]]);
   await ctx.close();
   /* one club with no goaltender: flagged in red and in words */
-  X.reset(); X.fill(4, 0, 0, legal({ [CD]: { G: 0 } }));   /* v5.34: the 6/4/2 minimums, four clubs filled (see above) */
+  X.reset(); X.fill(4, 0, 0, legal({ [CD]: { G: 0 } }));   /* v5.34: four clubs filled 6/4/2 (see above); v5.43: none is still short of the one goaltender */
   ({ ctx, p } = await desk());
   rows = await deskRows(p);
   const shortRow = rows.filter((x) => x.club === CD)[0];

@@ -15,7 +15,7 @@
                 after the draft by a random registered player who fits, at $750,000 (RULED 2026-11-23), and a pick with no
                 fill that fits lapses.
      Rule S2.4  the season's roster limit for the whole season (fifteen since v5.34), and the database refuses a pick that
-                would leave a club unable to reach the minimums inside it (draft_fits; 6 F / 4 D / 2 G since v5.34, 2026-12-11).
+                would leave a club unable to reach the minimums inside it (draft_fits; 6 F / 4 D / 1 G since v5.43, 2026-12-12; 2 G under v5.34).
      Rule S2.5  everyone not drafted joins the league-wide training camp pool. */
 (function () {
   "use strict";
@@ -244,8 +244,8 @@
                 for spectators, and when the draft completes every open room re-reads once, spread over two minutes.
      The rules the room mirrors (the database is the gate; the room only explains): Rule 2.8 (the order, the clock, a
      skipped pick, pay by round, the commissioner's controls), Rule S2.3 (the season's rounds; a skipped pick filled at
-     random after the draft at $750K, or lapsing) and Rule S2.4 (the season's limit; the minimums, 6 F / 4 D / 2 G since
-     v5.34, reachable after every pick,
+     random after the draft at $750K, or lapsing) and Rule S2.4 (the season's limit; the minimums, 6 F / 4 D / 1 G since
+     v5.43 (2 G under v5.34), reachable after every pick,
      draft_fits with roster_min_gap and _undrafted_left, D-SUPPLY 2026-11-23).
      ===================================================================================================== */
   /* knobs the room's suite turns down (tools/ui/draftroom.test.cjs); the numbers are the current site's (v2.71) */

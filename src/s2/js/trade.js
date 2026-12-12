@@ -245,7 +245,7 @@
     } else {
       body = '<ul class="tr-needs">' + chk.problems.map(function (x) { return '<li class="bad">' + esc(x.text) + "</li>"; }).join("") + "</ul>";
     }
-    return '<section class="tr-after"><div class="tr-sec-h"><span class="kicker">After the trade</span><h4 class="d-3">Cap room and roster shape, now and after</h4><p>The rules from Season 2 on (Rule S2.4): up to ' + M().RULES.s2.limit + ' on the active roster all season, at least ' + M().RULES.s2.min.F + ' forwards, ' + M().RULES.s2.min.D + ' defense and ' + M().RULES.s2.min.G + ' goaltender, and the payroll of the active roster under the ' + esc(cash(M().RULES.s2.cap)) + ' cap. Every player who arrives joins the active roster.</p></div>' + body + "</section>";
+    return '<section class="tr-after"><div class="tr-sec-h"><span class="kicker">After the trade</span><h4 class="d-3">Cap room and roster shape, now and after</h4><p>The rules from Season 2 on (Rule S2.4): up to ' + M().RULES.s2.limit + ' on the active roster all season, at least ' + M().RULES.s2.min.F + ' forwards, ' + M().RULES.s2.min.D + ' defense and ' + M().RULES.s2.min.G + (M().RULES.s2.min.G === 1 ? ' goaltender' : ' goaltenders') + ', and the payroll of the active roster under the ' + esc(cash(M().RULES.s2.cap)) + ' cap. Every player who arrives joins the active roster.</p></div>' + body + "</section>";
   }
 
   /* ---------- the full detail ---------- */
@@ -305,7 +305,7 @@
   function tag(pid) { var p = P(pid); return p ? p.tag : "a player"; }
   function poss(code) { var t = club(code), f = t ? t.full : String(code || "a club"); return "the " + f + (/s$/.test(f) ? "'" : "'s"); }
   /* the placement under the Season 2 rules (Rule S2.4): no club camps and no group limits, every arrival joins the active
-     roster, a club carries up to its limit and keeps the minimums (M.RULES.s2.min: 6 F / 4 D / 2 G since v5.34), and cap room is the
+     roster, a club carries up to its limit and keeps the minimums (M.RULES.s2.min: 6 F / 4 D / 1 G since v5.43, 2 G under v5.34), and cap room is the
      season's cap less the ACTIVE payroll. moves: [{ pid, from, to }]; room is judged after every player has moved */
   function count(ps) { return ps.reduce(function (a, p) { if (p.unit) a[p.unit]++; a.total++; return a; }, { F: 0, D: 0, G: 0, total: 0 }); }
   function plan(moves) {

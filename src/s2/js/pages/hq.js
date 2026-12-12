@@ -1239,7 +1239,7 @@
       '<div class="hqx-legend"><span><i class="a"></i>Active roster <b class="num">' + money(act) + '</b></span><span><i class="c"></i>Room <b class="num' + (room < 0 ? " hqx-bad" : "") + '">' + money(room) + "</b></span></div></section>";
   }
 
-  /* ---- Roster & cap: the cap, the ledger in rink order, the S2 gauge (the season's roster limit) with the S2.4 minimums (6 F / 4 D / 2 G since v5.34, 2026-12-11; 3 F / 2 D / 1 G before), the rules in force ---- */
+  /* ---- Roster & cap: the cap, the ledger in rink order, the S2 gauge (the season's roster limit) with the S2.4 minimums (6 F / 4 D / 1 G since v5.43, 2026-12-12; 6 F / 4 D / 2 G under v5.34; 3 F / 2 D / 1 G before), the rules in force ---- */
   /* Season 2 view (2026-11-02): the Season 1 Rule 2.1 composition card and its squad freeze went with the club camps.
      Its 7 F / 5 D / 3 G maximums flagged legal claims and bid signings as violations (review: "8 of 7 Forwards" in red),
      so the Season 1 figures now sit in About this data, labeled with their date, and nothing live is measured by them */

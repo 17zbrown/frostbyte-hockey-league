@@ -72,17 +72,19 @@ const sec = (id) => (rb.chapters.flatMap((c) => c.sections || []).find((s) => s.
    GM and AGM before the draft and 5/3/1. The rest of v4.52 (twelve all season, a floor of six) stands.
    v5.34 re-pin (commissioner, 2026-12-11: "Increase the roster sizes to 15 players", "13 rounds", minimums "6 forwards, 4
    defensemen, 2 goalies", the playoff floor "12 games"): the pins below carry the v5.34 figures; tools/season2-rules-v534.test.cjs
-   holds the full v5.34 checks. */
+   holds the full v5.34 checks.
+   v5.43 re-pin (commissioner, 2026-12-12: "allow teams to only have 1 goalie minimum instead of 2"): S2.4 pins one (1)
+   goaltender; tools/goalie-minimum-one-v543.test.cjs holds the v5.43 checks. */
 A("S2.3: thirteen rounds (v5.34), the Owner and GM before the draft, the AGM after it (v4.58, superseding v4.52's nine)", /^The draft is thirteen \(13\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: .*so that the Owner, the General Manager and the club's thirteen \(13\) selections make up its fifteen \(15\) players \(Rule S2\.4\)\..*An Owner may nominate their Assistant General Manager only after the draft is complete/.test(sec("S2.3")), sec("S2.3"));
-A("S2.4: fifteen for the whole of Season 2, the minimums 6/4/2 (v5.34)", /^A club's roster limit is fifteen \(15\) players for the whole of Season 2, from the draft through the end of the playoffs\./.test(sec("S2.4")) &&
-  /at least six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders/.test(sec("S2.4")));
+A("S2.4: fifteen for the whole of Season 2, the minimums 6/4/1 (v5.43; 6/4/2 under v5.34)", /^A club's roster limit is fifteen \(15\) players for the whole of Season 2, from the draft through the end of the playoffs\./.test(sec("S2.4")) &&
+  /at least six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender/.test(sec("S2.4")));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("S2.7: twelve games, prorated (v5.34)", /the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games, prorated for a player first placed after opening night/.test(sec("S2.7")));
 A("8.3: twelve (v5.34), and the rounding worked on twelve", /\(the playoff eligibility floor\) is twelve \(12\), as set by the commissioner on December 11, 2026/.test(sec("8.3")) &&
   /forty-five \(45\) of the club's fifty-four \(54\) games left needs ten \(10\)/.test(sec("8.3")) && /For Season 1 the commissioner set the floor at fourteen \(14\) games in place of that figure/.test(sec("8.3")));
 A("...and 12 x 45 / 54 is 10", 12 * 45 / 54 === 10);
 A("Rule 6.1 says what the six stands on", /A rating is held toward the middle until a player's sixth league game at that position/.test(sec("6.1")));
-A("2.1 names Season 2's twelve (and, since v4.58, its minimums)", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")));
+A("2.1 names Season 2's twelve (and, since v4.58, its minimums)", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")));   /* v5.43: one (1) goaltender, two (2) under v5.34 */
 A("2.8, 0.1, 0.8 and 10.1 say twelve (v5.34)", /floor of twelve \(12\) regular-season games that Rule 8\.3 sets/.test(sec("2.8")) && /is not a setting: it is twelve \(12\) regular-season games/.test(sec("0.1")) &&
   /at least twelve \(12\) regular-season games, the playoff eligibility floor \(Rule 8\.3\)/.test(sec("0.8")) && /Rule 8\.3 fixes it at twelve \(12\) regular-season games/.test(sec("10.1")));
 /* v4.58: "ten (10) rounds" is the newer ruling's wording again, so the old-wording check looks for v4.52's nine instead */

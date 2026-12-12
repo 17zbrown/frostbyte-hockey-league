@@ -992,11 +992,12 @@ window.S2.fillModel = function (D) {
        commissioner 2026-11-23: 12 = 2 + 10; v5.34: 15 = 2 + 13); the AGM is named from them after the draft (Rule 2.6).
        min: commissioner, 2026-11-23, "do 3 forwards, 2 defensemen, and 1 goalie": one full lineup, minimums only, no
        maximums (it replaced 5 F / 3 D / 1 G). v5.34 (commissioner rulings 2026-12-11): 6 forwards, 4 defense and 2
-       goaltenders, with the limit 15, 13 rounds and the $32M cap (those three read from the seasons row). Every reader
-       goes through M.RULES.s2.min or S2.market.clubState().mins. */
+       goaltenders, with the limit 15, 13 rounds and the $32M cap (those three read from the seasons row). v5.43
+       (commissioner, 2026-12-12): "allow teams to only have 1 goalie minimum instead of 2", so 6 F / 4 D / 1 G. Every
+       reader goes through M.RULES.s2.min or S2.market.clubState().mins. */
     /* poolNight, ownMin: commissioner, 2026-11-23 (late, PROPOSED): "A team is allowed to play with up to 3 training camp
        players per night. The requirement is that at least half the game lineup should consist of players on the club." */
-    s2: (S2_SET = { min: { F: 6, D: 4, G: 2 }, poolNight: 3, ownMin: 3,
+    s2: (S2_SET = { min: { F: 6, D: 4, G: 1 }, poolNight: 3, ownMin: 3,
       source: "Rulebook Chapter S2 (commissioner rulings 2026-10-12 and 13, 2026-11-02, 2026-11-17)",
       bidding: "Live every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except in holiday weeks: every bid starts a five-minute countdown, and no bidding opens on a new player after 10 PM" })
   };

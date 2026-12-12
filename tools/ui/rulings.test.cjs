@@ -119,27 +119,29 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("dark mode keeps Glacier's dark accent", r.dark === "dark" && r.accent.toLowerCase() === "#3b94ff", r);
   await done(p);
 
-  /* v5.34 re-pin (commissioner, 2026-12-11): the minimums are 6 F / 4 D / 2 G (they replaced 3 / 2 / 1) */
-  console.log("## 12. minimums of 6 F, 4 D and 2 G");
+  /* v5.34 re-pin (commissioner, 2026-12-11): the minimums are 6 F / 4 D / 2 G (they replaced 3 / 2 / 1)
+     v5.43 re-pin (commissioner, 2026-12-12: "allow teams to only have 1 goalie minimum instead of 2"): 6 F / 4 D / 1 G, and every
+     caption says "goaltender" in the singular, so each pin below ends past the word */
+  console.log("## 12. minimums of 6 F, 4 D and 1 G");
   p = await page("#/hq?tab=roster", { role: "office" });
   r = await p.evaluate(() => ({ min: S2.M.RULES.s2.min, cs: S2.market.clubState(S2.session.teamCode).mins, gauge: (document.querySelector(".hqx-gaugecard .sec-head p") || {}).textContent || "",
     page: document.getElementById("page").textContent }));
-  A("one definition: M.RULES.s2.min and the market's club state say 6, 4 and 2", JSON.stringify(r.min) === '{"F":6,"D":4,"G":2}' && JSON.stringify(r.cs) === '{"F":6,"D":4,"G":2}', r);
-  A("the Season 2 gauge says at least 6 forwards, 4 defense and 2 goaltenders", /At least 6 forwards, 4 defense and 2 goaltenders from the draft on/.test(r.gauge), r.gauge);
+  A("one definition: M.RULES.s2.min and the market's club state say 6, 4 and 1", JSON.stringify(r.min) === '{"F":6,"D":4,"G":1}' && JSON.stringify(r.cs) === '{"F":6,"D":4,"G":1}', r);
+  A("the Season 2 gauge says at least 6 forwards, 4 defense and 1 goaltender", /At least 6 forwards, 4 defense and 1 goaltender from the draft on/.test(r.gauge), r.gauge);
   A("the gauge says the AGM is named from the roster after the draft", /the Owner and GM are seated before it and 10 rounds follow \(Rule S2\.3\); the AGM is then named from the club's own roster \(Rule 2\.6\)/.test(r.gauge), r.gauge);
   A("no five-forward minimum is left on Roster & cap", !/at least 5 forwards|five forwards/i.test(r.page));
   await done(p);
   p = await page("#/camp");
-  A("the training camp page says six forwards, four defense and two goaltenders", await p.evaluate(() => /keeps at least six forwards, four defense and two goaltenders/.test(document.getElementById("page").textContent)));
+  A("the training camp page says six forwards, four defense and one goaltender", await p.evaluate(() => /keeps at least six forwards, four defense and one goaltender\. /.test(document.getElementById("page").textContent)));
   await done(p);
   p = await page("#/season");
   await p.click('[data-door="draft"]'); await wait(450);
   r = await p.evaluate(() => document.querySelector(".sheet").textContent);
-  A("the draft room's door: ten rounds, the GM before it, the AGM after it from the twelve, the 3/2/1 minimums", /The draft is ten rounds\. Every club must have its General Manager seated before it, so the Owner, the General Manager and the ten picks make a club's twelve; the Assistant General Manager is named after it, from those players/.test(r) && /six forwards, four defense and two goaltenders inside its twelve/.test(r), r);
+  A("the draft room's door: ten rounds, the GM before it, the AGM after it from the twelve, the 6/4/1 minimums (v5.43)", /The draft is ten rounds\. Every club must have its General Manager seated before it, so the Owner, the General Manager and the ten picks make a club's twelve; the Assistant General Manager is named after it, from those players/.test(r) && /six forwards, four defense and one goaltender inside its twelve/.test(r), r);
   await done(p);
   p = await page("#/rulebook?rule=S2.4");
   r = await p.evaluate(() => ({ s24: document.querySelector('#rb-S2\\.4 .lg-rb-p').textContent, s23: document.querySelector('#rb-S2\\.3 .lg-rb-p').textContent }));
-  A("S2.4 says six (6) forwards, four (4) defensemen and two (2) goaltenders, and no maximum (v5.34)", /Every roster must include at least six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders from the draft onward, through the end of the playoffs, and no position group has a maximum/.test(r.s24), r);
+  A("S2.4 says six (6) forwards, four (4) defensemen and one (1) goaltender, and no maximum (v5.43)", /Every roster must include at least six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender from the draft onward, through the end of the playoffs, and no position group has a maximum/.test(r.s24), r);
 
   console.log("## 13. the AGM after the draft, from the club's own roster");
   /* coordinator, 2026-11-23: the commissioner set the draft at ten rounds the same day (Owner + GM + ten picks = 12) */

@@ -41,7 +41,7 @@ function setup(o) {
   M.view = { season: 2 };
   M.teams.forEach((t) => { t.id = "team-" + t.code; });
   const row = M.control.season(2).settings;
-  /* v5.34 re-pin (commissioner, 2026-12-11): the Season 2 row as it stands now, roster 15 and thirteen rounds (minimums 6 F / 4 D / 2 G) */
+  /* v5.34 re-pin (commissioner, 2026-12-11): the Season 2 row as it stands now, roster 15 and thirteen rounds (minimums 6 F / 4 D / 2 G; 1 G since v5.43) */
   Object.assign(row, { id: "season-2", signup_deadline_at: "2026-12-12T04:59:00Z", roster_max: 15, draft_rounds: 13 });
   /* every club keeps only its Owner and GM; Detroit's are a forward and a defenseman */
   M.players.forEach((p) => { if (p.rostered && p.seat !== "Owner" && p.seat !== "GM") { p.rostered = false; p.seat = null; } });
@@ -247,18 +247,21 @@ function setup(o) {
   A("no demo door was opened", (await p.evaluate(() => window.__demo)).length === 0, await p.evaluate(() => window.__demo));
   await done(p);
 
-  console.log("## the minimums mirror of draft_fits (Rule S2.4; 6/4/2 since v5.34)");
-  p = await room({ persona: "gm", detForwards: 8, atDetPick: true });
+  console.log("## the minimums mirror of draft_fits (Rule S2.4; 6/4/1 since v5.43)");
+  /* v5.43 re-pin (commissioner, 2026-12-12: "allow teams to only have 1 goalie minimum instead of 2"): Detroit has made nine forward picks, not
+     eight, so its last four picks must still bring three defensemen and one goaltender and a tenth forward is refused, as
+     the eighth was refused under two goaltenders */
+  p = await room({ persona: "gm", detForwards: 9, atDetPick: true });
   r = await p.evaluate(() => {
     const row = (pid) => { const a = document.querySelector('#drPoolList a[href="#/player/' + pid + '"]'); if (!a) return null; const li = a.closest("li"), b = li.querySelector("[data-draft]"); return { text: li.textContent, cls: b.className, title: b.title }; };
     return { f: row(window.__pool.F[12]), g: row(window.__pool.G[0]), d: row(window.__pool.D[0]), sum: document.querySelector(".lg-dr-sum").textContent };
   });
-  A("ten of fifteen after eight forward picks; needs three defensemen and two goaltenders (v5.34 minimums)", /^10 of 15 spots filled/.test(r.sum) && /Still needs 3 defensemen and 2 goaltenders/.test(r.sum), r.sum);
+  A("eleven of fifteen after nine forward picks; needs three defensemen and a goaltender (v5.43 minimums)", /^11 of 15 spots filled/.test(r.sum) && /Still needs 3 defensemen and a goaltender\./.test(r.sum), r.sum);
   A("a forward would leave Detroit short: the row says so and the button names the database's question",
-    r.f && /would leave the club short of the minimums/.test(r.f.text) && /secondary/.test(r.f.cls) && r.f.title === "After this pick the Detroit Red Wings would still need 3 defensemen and 2 goaltenders to reach the minimums, with 4 picks left (Rule S2.4).", r.f);
+    r.f && /would leave the club short of the minimums/.test(r.f.text) && /secondary/.test(r.f.cls) && r.f.title === "After this pick the Detroit Red Wings would still need 3 defensemen and a goaltender to reach the minimums, with 3 picks left (Rule S2.4).", r.f);
   A("a goaltender and a defenseman fit", r.g && !/short/.test(r.g.text) && !/secondary/.test(r.g.cls) && r.d && !/short/.test(r.d.text), [r.g, r.d]);
   await done(p);
-  p = await room({ persona: "gm", detForwards: 8, atDetPick: true, noGoalies: true });
+  p = await room({ persona: "gm", detForwards: 9, atDetPick: true, noGoalies: true });
   r = await p.evaluate(() => { const a = document.querySelector('#drPoolList a[href="#/player/' + window.__pool.F[12] + '"]').closest("li"); return a.textContent; });
   A("D-SUPPLY: with no goaltender left to draft, a forward no longer counts as leaving the club short", !/short/.test(r), r);
   await done(p);

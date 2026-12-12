@@ -576,7 +576,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
     ["office", "#/trade?with=BOS", "t", "table thead th", "P/GP", /^Points per game/],
     ["staff", "#/desk?tab=people", "t", ".dk-phead span", "OVR", /^Overall rating$/],
     /* the Season 2 minimums are 3 F / 2 D / 1 G since 2026-11-23 (commissioner: "do 3 forwards, 2 defensemen, and 1 goalie") */
-    /* v5.34 re-pin (commissioner, 2026-12-11): the minimums are 6 F / 4 D / 2 G */
+    /* v5.34 re-pin (commissioner, 2026-12-11): the minimums are 6 F / 4 D / 2 G (1 G since v5.43; this pin reads the F) */
     ["staff", "#/desk?tab=transactions", "w", "#app main *", "6F", /^6 forwards$/],
     ["commish", "#/control", "w", "#app .sub", "GM", /^General Manager$/],
     ["commish", "#/control?tab=system", "w", "#app td", "ET", /^Eastern Time$/],

@@ -123,8 +123,9 @@ A("the Season 2 site's engine copy agrees", /playoff_min_gp:12/.test(R("src/s2/j
   A("S2.3: thirteen rounds make fifteen players, $32M, $3,750,000 to $750,000 in the thirteenth round, no traded selections",
     /The draft is thirteen \(13\) rounds\./.test(sec("S2.3")) && /thirteen \(13\) selections make up its fifteen \(15\) players/.test(sec("S2.3")) && /\$32,000,000/.test(sec("S2.3"))
     && /\$3,750,000 in the first round/.test(sec("S2.3")) && /thirteenth \(13th\) round/.test(sec("S2.3")) && /Draft selections may not be traded \(Rule 2\.3\)\./.test(sec("S2.3")));
-  A("S2.4 and 2.1: fifteen players, minimums of six forwards, four defensemen and two goaltenders",
-    /roster limit is fifteen \(15\) players/.test(sec("S2.4")) && /six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders/.test(sec("S2.4")) && /fifteen roster spots/.test(sec("S2.4"))
+  /* v5.43 re-pin (commissioner, 2026-12-12: "allow teams to only have 1 goalie minimum instead of 2"): the goaltender minimum is one (1); tools/goalie-minimum-one-v543.test.cjs holds the v5.43 checks */
+  A("S2.4 and 2.1: fifteen players, minimums of six forwards, four defensemen and one goaltender (two under v5.34)",
+    /roster limit is fifteen \(15\) players/.test(sec("S2.4")) && /six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender/.test(sec("S2.4")) && /fifteen roster spots/.test(sec("S2.4"))
     && /fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards/.test(sec("2.1")));
   A("S2.5: one club at a time in waiver order, points percentage, back of the line, the clock, pass, the one game",
     /offered to the other clubs one at a time, in the waiver order/.test(sec("S2.5")) && /lowest points percentage/.test(sec("S2.5")) && /a club that has played comes before a club that has not/.test(sec("S2.5")) && /moves to the back of the order/.test(sec("S2.5"))

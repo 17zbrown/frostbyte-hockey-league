@@ -205,7 +205,7 @@ module.exports = function marketWorld(mock) {
   }
   /* every club a Season 2 roster for the desk checks: f forwards, d defense and g goaltenders each, from the sign-ups the
      market does not use, with a count per club where a check needs one ({ CODE: { F, D, G } }).
-     v5.34: the recording's spare sign-ups (18 D, 11 G) fill at most four clubs to the 6/4/2 minimums, never all eight */
+     v5.34: the recording's spare sign-ups (18 D, 11 G) fill at most four clubs to the 6/4/2 minimums, never all eight (the minimums are 6/4/1 since v5.43; the suites still fill 6/4/2) */
   function fill(f, d, g, over) {
     const used = new Set([L1, L2, L3, S1, S2P, W1, W2, F1].concat(X.w.pool.map((x) => x.profile_id))), by = { F: [], D: [], G: [] };
     ids.filter((id) => !used.has(id)).forEach((id) => by[grp(posOf(id))].push(id));

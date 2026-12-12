@@ -227,7 +227,7 @@
      that ($32M in Season 2 since v5.34; $30M by the commissioner, 2026-11-09). Room and spots are read BEFORE the bids a club leads in a live room, never
      freeSpots or freeRoom: the bidding clubs stay hidden until a lot is over, from staff too (Rule S2.6). Without the
      market there is nothing true to show, so the pane says so instead of falling back to Season 1 figures */
-  /* qa (visual 19, function 15): the minimums (6/4/2 since v5.34) run "from the draft onward" (Rule S2.4), so before the season's draft
+  /* qa (visual 19, function 15): the minimums (6/4/1 since v5.43; 6/4/2 under v5.34) run "from the draft onward" (Rule S2.4), so before the season's draft
      is complete an empty group is the expected state, never a club outside a limit. Complete is draft_state.status, the
      test the market itself opens on (public._market_draft_done, v4.58) and Team HQ's draftPhase reads: the league read's
      draft section (S2.M.draft, kept current by the pulse), or the market's own draft_done once a page has read the market.
