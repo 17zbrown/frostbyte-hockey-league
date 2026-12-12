@@ -147,8 +147,11 @@ const masked = (s) => s && Object.assign({}, s, { user: s.user ? "<user>" : null
       out.fail = gone.error && gone.error.code + " " + gone.status;
       const odd = await q("club_notices").select("id").contains("kind", ["trade"]);
       out.unsupported = odd.error && odd.error.message;
-      /* i3f: game_vetoes is one of the live defaults now (the empty league office); direct_messages has none anywhere */
-      const nobody = await q("direct_messages").select("id");
+      /* i3f: game_vetoes is one of the live defaults now (the empty league office). Test fix (2026-12-12): this read named
+         direct_messages, which has had a default since v4.63 (the Inbox port: js/live.js N.mine reads it on every page),
+         so the check failed on the base. A real table drifts into the defaults as the mock covers more of the site (both
+         of these did), so the read names a made-up table that no default will ever answer */
+      const nobody = await q("no_such_table").select("id");
       out.unanswered = nobody.error && nobody.status;
       out.me = (await q("profiles").select("id,gamertag").eq("id", S2.session.profileId).maybeSingle()).data;
       out.me = out.me && out.me.id === S2.session.profileId && typeof out.me.gamertag === "string";
@@ -177,7 +180,7 @@ const masked = (s) => s && Object.assign({}, s, { user: s.user ? "<user>" : null
     A("a table nobody answers is 501", r.unanswered === 501, r.unanswered);
     A("the default profiles table holds the persona's own row", r.me === true);
     A("read RPCs answer from rpcs and respond rpc: (a function sees args and persona)", r.rpc === true && r.rpcNo === false && r.voters === 11, [r.rpc, r.rpcNo, r.voters]);
-    A("both refusals are listed as unexpected, nothing else", mock.unexpected(ctx).join("|") === "GET /rest/v1/club_notices|GET /rest/v1/direct_messages", mock.unexpected(ctx));
+    A("both refusals are listed as unexpected, nothing else", mock.unexpected(ctx).join("|") === "GET /rest/v1/club_notices|GET /rest/v1/no_such_table", mock.unexpected(ctx));
     await ctx.close();
   }
 
