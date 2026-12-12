@@ -150,7 +150,7 @@ function setup(o) {
   r = await p.evaluate(() => ({ drafts: document.querySelectorAll("[data-draft]").length, stars: document.querySelectorAll("[data-star]").length, cc: !!document.querySelector(".lg-dr-cc"),
     doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr), clock: document.getElementById("drClock").textContent, head: document.getElementById("drHead").textContent,
     text: document.getElementById("app").textContent, joins: window.__rt.joins, rereads: window.__rereads.slice() }));
-  A("no Draft button, no star, no controls: only the pool's Show more", r.drafts === 0 && r.stars === 0 && !r.cc && r.doors.every((d) => d === "more"), r);
+  A("no Draft button, no star, no controls, and no Show more (v5.35: the whole pool shows at once)", r.drafts === 0 && r.stars === 0 && !r.cc && r.doors.length === 0, r);
   A("the clock runs from the league's clock_ends_at", /^1:5\d$/.test(r.clock), r.clock);
   A("Detroit is first on the clock", r.head === S2_DET, r.head);
   A("the room joins the draft-live channel on draft_state and draft_picks", r.joins.length === 1 && r.joins[0].name === "draft-live" && r.joins[0].binds.join() === "draft_state:*,draft_picks:*", r.joins);
@@ -237,7 +237,6 @@ function setup(o) {
 
   console.log("## the minimums mirror of draft_fits (Rule S2.4; 6/4/2 since v5.34)");
   p = await room({ persona: "gm", detForwards: 8, atDetPick: true });
-  await p.evaluate(() => { let m, i = 0; while ((m = document.querySelector('[data-dr="more"]')) && i++ < 10) m.click(); }); await wait(80);
   r = await p.evaluate(() => {
     const row = (pid) => { const a = document.querySelector('#drPoolList a[href="#/player/' + pid + '"]'); if (!a) return null; const li = a.closest("li"), b = li.querySelector("[data-draft]"); return { text: li.textContent, cls: b.className, title: b.title }; };
     return { f: row(window.__pool.F[12]), g: row(window.__pool.G[0]), d: row(window.__pool.D[0]), sum: document.querySelector(".lg-dr-sum").textContent };
@@ -248,14 +247,13 @@ function setup(o) {
   A("a goaltender and a defenseman fit", r.g && !/short/.test(r.g.text) && !/secondary/.test(r.g.cls) && r.d && !/short/.test(r.d.text), [r.g, r.d]);
   await done(p);
   p = await room({ persona: "gm", detForwards: 8, atDetPick: true, noGoalies: true });
-  await p.evaluate(() => { let m, i = 0; while ((m = document.querySelector('[data-dr="more"]')) && i++ < 10) m.click(); }); await wait(80);
   r = await p.evaluate(() => { const a = document.querySelector('#drPoolList a[href="#/player/' + window.__pool.F[12] + '"]').closest("li"); return a.textContent; });
   A("D-SUPPLY: with no goaltender left to draft, a forward no longer counts as leaving the club short", !/short/.test(r), r);
   await done(p);
 
   console.log("## the commissioner runs the room");
   p = await room({ persona: "commish", status: "none" });
-  r = await p.evaluate(() => ({ doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr).filter((d) => d !== "more"), kick: (document.querySelector(".lg-dr-cc .kicker") || {}).textContent, secs: document.querySelectorAll("[data-sec]").length }));
+  r = await p.evaluate(() => ({ doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr), kick: (document.querySelector(".lg-dr-cc .kicker") || {}).textContent, secs: document.querySelectorAll("[data-sec]").length }));
   A("before the start: Start the draft, the seconds and Redraw the order, under Commissioner", JSON.stringify(r.doors) === '["start","redraw"]' && r.kick === "Commissioner" && r.secs === 4, r);
   A("a commissioner is never asked for the draft key", (await rpcs(p)).length === 0);
   A("entering before the start reads the draft once (draft_state is not on the league pulse)", JSON.stringify(await p.evaluate(() => window.__rereads)) === '["draft"]', await p.evaluate(() => window.__rereads));
@@ -271,7 +269,7 @@ function setup(o) {
   A("Redraw is generate_draft_board: the season's thirteen rounds, random, no manual order (Season 2: fully random)", c.rpc === "generate_draft_board" && JSON.stringify(c.args) === '{"p_season_number":2,"p_rounds":13,"p_style":"random","p_manual":null}', c);
   await done(p);
   p = await room({ persona: "commish", status: "live", detForwards: 1, current: 2 });
-  r = await p.evaluate(() => [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr).filter((d) => d !== "more"));
+  r = await p.evaluate(() => [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr));
   A("live: Pause, Reset, Skip, Reverse the last pick, Conclude", JSON.stringify(r) === '["pause","reset","skip","undo","conclude"]', r);
   await p.click('[data-dr="pause"]'); await wait(20);
   A("a door in flight is disabled until the database answers", await p.evaluate(() => document.querySelector('[data-dr="pause"]').disabled));
@@ -306,7 +304,7 @@ function setup(o) {
   await done(p);
 
   console.log("## who runs the clock: the database's own answer (has_department('draft')), asked once");
-  const doorsOf = (p) => p.evaluate(() => ({ doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr).filter((d) => d !== "more"),
+  const doorsOf = (p) => p.evaluate(() => ({ doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr),
     kick: (document.querySelector(".lg-dr-cc .kicker") || {}).textContent || null, note: (document.querySelector('#drNow .lg-dr-meta[role="status"]') || {}).textContent || "" }));
   p = await room({ persona: "manager", dept: true, detForwards: 1, current: 2 });
   r = await doorsOf(p);
@@ -462,7 +460,7 @@ function setup(o) {
     if (PERSONA === "commissioner") {
       console.log("## --mode mock, the commissioner: every control through j1's write mock");
       let p = await room({ status: "none", writes: W }), r;
-      r = await p.evaluate(() => ({ live: S2.LIVE, commish: S2.session.isCommissioner, doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr).filter((d) => d !== "more") }));
+      r = await p.evaluate(() => ({ live: S2.LIVE, commish: S2.session.isCommissioner, doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr) }));
       A("the persona is the commissioner's, and the room is live: Start and Redraw", r.live && r.commish && JSON.stringify(r.doors) === '["start","redraw"]', r);
       A("a commissioner is never asked for the draft key", (await rpcs(p)).length === 0);
       await p.click('[data-dr="start"]'); await wait(300); await p.click('.sheet [data-cf="ok"]'); await wait(400);

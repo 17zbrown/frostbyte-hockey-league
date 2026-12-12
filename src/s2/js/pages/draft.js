@@ -205,9 +205,9 @@
      drawn again; the clicks are the room's, bound once above */
   function drBindParts(room) {
     var q = S2.$("#drQ", room), list = S2.$("#drPoolList", room), count = S2.$("#drPoolCount", room);
-    if (q) q.addEventListener("input", function () { DR.q = q.value; DR.shown = 30; list.innerHTML = drPoolHtml(); count.innerHTML = drPoolCount(); });
+    if (q) q.addEventListener("input", function () { DR.q = q.value; list.innerHTML = drPoolHtml(); count.innerHTML = drPoolCount(); });
     var seg = S2.$("#drUnit", room);
-    if (seg) S2.segmented(seg, function (v, b) { DR.unit = v; DR.shown = 30; intoRow(b); swap(list, drPoolHtml(), true); count.innerHTML = drPoolCount(); });
+    if (seg) S2.segmented(seg, function (v, b) { DR.unit = v; intoRow(b); swap(list, drPoolHtml(), true); count.innerHTML = drPoolCount(); });
     var sel = S2.$("#drClubSel", room);
     if (sel) sel.addEventListener("change", function () { DR.watch = sel.value; drPaint(); });
   }
@@ -311,7 +311,7 @@
       order: order, picks: picks, sign: sign, status: status, cur: cur, secs: secs, chosen: prev.chosen || null,
       endsAt: st && st.clock_ends_at ? Date.parse(st.clock_ends_at) : 0, left: (st && st.paused_remaining != null ? st.paused_remaining : secs) * 1000,
       placed: [], board: prev.board || {}, boardAt: prev.boardAt || 0, boardErr: prev.boardErr || null, busy: prev.busy || {},
-      q: prev.q || "", unit: prev.unit || "all", shown: prev.shown || 30, view: prev.view || 1, follow: prev.follow == null ? true : prev.follow,
+      q: prev.q || "", unit: prev.unit || "all", view: prev.view || 1, follow: prev.follow == null ? true : prev.follow,
       watch: prev.watch || null, away: false, fast: false, reserved: null };
   }
   /* a player's position group in the draft: the sign-up's (draft_make_pick and draft_fits read season_registrations) */
@@ -497,7 +497,9 @@
     var rows = drPoolRowsLive(), me = drMeLive(), done = DR.status === "done", board = me.mine ? DR.board[me.mine] || [] : [];
     var forClub = drForClub(me), fitFor = forClub || me.mine, canDraft = !done && (me.runs || (!!me.mine && !!drClubLive(me.mine).next));
     if (!rows.length) return '<div class="lg-empty"><p class="d-3">No one matches</p><p>' + (DR.q ? "Nobody available has a gamertag containing “" + esc(DR.q) + "”." : "Nobody in this group is still available.") + " Clear the filter to see everyone.</p></div>";
-    return '<ul class="lg-dr-pool">' + rows.slice(0, DR.shown).map(function (p) {
+    /* v5.35: the whole pool shows at once, no Show more paging. Commissioner, 2026-12-12: "remove the 'Show more' buttons so
+       the whole list is shown at once" */
+    return '<ul class="lg-dr-pool">' + rows.map(function (p) {
       var gp = (M.careerGames || {})[p.id] || 0, on = board.indexOf(p.id) >= 0, why = fitFor && !done ? drFitsLive(fitFor, p.id) : null, busy = DR.busy.pick;
       var text = drPosName(p.id) + ", " + (gp ? plural(gp, "league game", "league games") + " before this season" : "new to the league") + (why ? ", would leave the club short of the minimums" : "");
       return '<li class="lg-dr-pr"><span class="lg-ovr num' + (p.ovr ? (p.ovr.provisional ? " prov" : "") : " none") + '"' + (p.ovr ? ' title="Rating ' + p.ovr.ovr + (p.ovr.provisional ? ", provisional" : "") + '"' : ' title="No rating yet"') + ">" + (p.ovr ? p.ovr.ovr : "–") + "</span>" +
@@ -505,8 +507,7 @@
         (done ? '<span class="lg-tag">Pool</span>' :
           (me.mine ? '<button type="button" class="icon-btn lg-dr-star" data-star="' + p.id + '" data-key="t-' + p.id + '" aria-pressed="' + on + '" aria-label="' + (on ? "On your board: " : "Add to your board: ") + esc(p.tag) + '">' + DR_STAR + "</button>" : "") +
           (canDraft ? '<button type="button" class="btn sm' + (forClub && !why ? "" : " secondary") + '" data-draft="' + p.id + '" data-key="d-' + p.id + '"' + (why ? ' title="' + esc(why) + '"' : "") + (busy ? " disabled" : "") + ">" + (busy === p.id ? "Drafting" : "Draft") + "</button>" : "")) + "</li>";
-    }).join("") + "</ul>" +
-      (rows.length > DR.shown ? '<button type="button" class="btn site outline lg-more" data-dr="more" data-key="a-more">Show ' + Math.min(30, rows.length - DR.shown) + " more of " + (rows.length - DR.shown) + "</button>" : "");
+    }).join("") + "</ul>";
   }
   /* ---------- the player card (v5.24) ----------
      Commissioner, 2026-12-10: "when clicking on a players name listed in the pool in the draft room, instead of it taking
@@ -600,7 +601,6 @@
   }
   function drActLive(id) {
     var k = drOn(), sn = DR.season, me = drMeLive();
-    if (id === "more") { DR.shown += 30; var h = document.getElementById("drPoolList"); if (h) h.innerHTML = drPoolHtml(); return; }
     if (!sn) { S2.toast("The room does not know which season's draft this is. Reload the page.", "err"); return; }
     if (id === "start") drAsk(id, { title: "Start the draft", ok: "Start the draft", rpc: "start_draft", args: { p_season_number: sn, p_pick_seconds: DR.secs },
       why: ["The first club goes on the clock with " + DR.secs + " seconds, and every club then picks in the drawn order (Rule 2.8). Each club needs its Owner and General Manager seated; the league refuses to start otherwise and names who is missing (Rule S2.3)."],
