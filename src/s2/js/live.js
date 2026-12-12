@@ -552,7 +552,7 @@
      note (am_read), and the conversations they are in (dm_select). N.cases and N.dms are null until read; N.mineErr is
      the database's words when a read failed (the Inbox says so, never "nothing here").
      shortcut: the newest 100 cases and 400 direct messages; page further when a member nears either */
-  N.cases = null; N.dms = null; N.mineErr = null; N.names = {};
+  N.cases = null; N.dms = null; N.mineErr = null; N.names = {}; N.gone = {};
   var mineAt = 0, mineBusy = null;
   /* v5.01 (R8): decided_at (a message from before a filing's last decision stays the record) and edited_at (marked) */
   /* v5.03 (appeals-cases 3): suspension_id and appeal_of, so the appeal form leaves out a decision already appealed; kept
@@ -583,8 +583,8 @@
         /* the names in the threads: the league read holds most; the rest (a commissioner who never played) are read once */
         var who = {}; msgs.forEach(function (m) { who[m.author_id] = 1; }); x[0].forEach(function (c) { if (c.profile_id) who[c.profile_id] = 1; });   /* v5.06: a club filing's filer */ x[1].forEach(function (m) { who[m.sender_id] = 1; who[m.recipient_id] = 1; });
         var need = Object.keys(who).filter(function (id) { return id !== uid && !N.names[id] && !(S2.M && S2.M.player(id)); });
-        return (need.length ? rd(sb.from("profiles").select("id,gamertag,display_name").in("id", need), "Names") : Promise.resolve([])).then(function (ps) {
-          ps.forEach(function (p) { N.names[p.id] = p.gamertag || p.display_name || "A member"; });
+        return (need.length ? rd(sb.from("profiles").select("id,gamertag,display_name,deleted_at").in("id", need), "Names") : Promise.resolve([])).then(function (ps) {
+          ps.forEach(function (p) { N.names[p.id] = p.gamertag || p.display_name || "A member"; if (p.deleted_at) N.gone[p.id] = true; });
           N.cases = x[0]; N.dms = x[1].filter(function (m) { return !m.deleted_at; }); N.mineErr = null; mineAt = Date.now();
         });
       });
@@ -594,6 +594,8 @@
   };
   /* a member's name for the Inbox: the league read's tag, else the one read above */
   N.name = function (id) { var p = S2.M && S2.M.player(id); return p ? p.tag : N.names[id] || "A member"; };
+  /* v5.36: a deleted account (Rule 1.1), from the league read or, for a partner it does not hold, the names read above */
+  N.isGone = function (id) { return !!((S2.M && S2.M.isGone(id)) || N.gone[id]); };
   /* a notification opens the record it is about; the server invite opens in a new tab */
   N.open = function (n) {
     if (/^https?:\/\//.test(n.route)) { window.open(n.route, "_blank", "noopener"); return; }

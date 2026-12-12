@@ -363,9 +363,17 @@ window.S2.fillModel = function (D) {
   const LINES = arr(D.lines).map(shapeLine);
 
   /* ---------- players: rosters (07) + lines (04) + ratings (07) + tenures + honors ---------- */
+  /* v5.36 (commissioner, 2026-12-11: "Keep record, erase name", Rule 1.1): a deleted account keeps its record under the name
+     "Former member" (the league read marks it, people[].deleted). Its games, seasons and awards still count; it is never
+     linked (S2.unlinkGone in js/core.js), never listed as a member (People, the Players directory, search, member pickers),
+     and its page says only that the account was deleted */
+  const GONE = {};
+  arr(D.people).forEach((x) => { if (x && x.id && x.deleted) GONE[x.id] = true; });
+  M.isGone = (pid) => !!(pid && GONE[pid]);
+  M.anyGone = Object.keys(GONE).length > 0;
   const P = {};
   const ensure = (id, tag) => (P[id] = P[id] || { id: id, tag: tag || "Unknown player", href: "#/player/" + id, club: null, pos: null, posSource: null,
-    squad: null, num: null, salary: null, seat: null, origin: null, onBlock: false, rostered: false, former: false, lines: { S: null, G: null }, ratingRows: [] });
+    squad: null, num: null, salary: null, seat: null, origin: null, onBlock: false, rostered: false, former: false, deleted: !!GONE[id], lines: { S: null, G: null }, ratingRows: [] });
   arr(D.rosters).forEach((r) => { const p = ensure(r.pid, r.tag);
     Object.assign(p, { club: r.club, pos: r.pos, posSource: "roster", squad: r.squad, num: r.num, salary: r.salary, seat: r.seat, origin: r.origin, onBlock: !!r.on_block, rostered: true }); });
   LINES.forEach((l) => { const p = ensure(l.pid, l.tag); p.lines[l.role] = l; if (!p.rostered) { p.club = p.club || l.club; p.former = true; } });
@@ -449,7 +457,7 @@ window.S2.fillModel = function (D) {
   };
   /* every member the league read lists (body.people), for a form that picks a member by name: M.players holds only the
      members with a roster spot, a line, a rating or a sign-up (QA nits 2026-11-25: six could not be written to) */
-  M.members = arr(D.people).map((x) => ({ id: x.id, tag: x.gamertag || x.display_name || null, role: x.role || null })).filter((x) => x.id && x.tag)
+  M.members = arr(D.people).filter((x) => x && !GONE[x.id]).map((x) => ({ id: x.id, tag: x.gamertag || x.display_name || null, role: x.role || null })).filter((x) => x.id && x.tag)
     .sort((a, b) => String(a.tag).toLowerCase().localeCompare(String(b.tag).toLowerCase()));
 
   /* ---------- standings (02) with CG.standings order, race math and power rankings ---------- */
@@ -1245,7 +1253,7 @@ window.S2.fillModel = function (D) {
   const findGame = (test) => { for (let i = withBox.length - 1; i >= 0; i--) { const g = M.game(withBox[i].id); if (g && test(g)) return g.id; } return null; };
   M.examples = {
     /* the season's points leader, for a bare #/player (it was a member named by hand; no member is named in this file) */
-    pointsLeader: (M.leaders("p", 1, { minGp: 1 })[0] || {}).id || null,
+    pointsLeader: (M.leaders("p", 25, { minGp: 1 }).filter((x) => !M.isGone(x.id))[0] || {}).id || null,   /* v5.36: never a deleted record */
     twoRoleGame: findGame((g) => g.twoRole.length > 0) || findGame((g) => g.offRoleCount > 0),   /* no game has one player in both roles yet, so: a skater in goal */
     formerPlayerGame: findGame((g) => g.formerCount > 0),
     unidentifiedGame: findGame((g) => g.unidentified > 0),
@@ -1296,7 +1304,7 @@ window.S2.fillModel = function (D) {
     M.teams.forEach((t) => out.push({ label: t.full, hint: (t.division ? t.division + " Division · " : "") + t.code, href: t.href, icon: "clubs", kw: t.code + " " + t.city + " " + t.name }));
     M.allTeams.filter((t) => M.teams.indexOf(t) < 0).forEach((t) => out.push({ label: t.full, hint: (t.seasons.length ? "Season " + t.seasons.join(", ") + " club · " : "") + t.code,
       href: t.href, icon: "clubs", kw: t.code + " " + t.city + " " + t.name }));
-    M.players.forEach((p) => out.push({ label: p.tag, hint: [p.pos, p.club, p.former ? "former" : null].filter(Boolean).join(" · "), href: p.href, icon: "you", kw: (p.team ? p.team.full : "") + " " + (p.posName || "") }));
+    M.players.filter((p) => !p.deleted).forEach((p) => out.push({ label: p.tag, hint: [p.pos, p.club, p.former ? "former" : null].filter(Boolean).join(" · "), href: p.href, icon: "you", kw: (p.team ? p.team.full : "") + " " + (p.posName || "") }));   /* v5.36: never a deleted record */
     M.games.slice().sort(by("at")).forEach((g) => out.push({ label: g.away + " at " + g.home + (g.isFinal && g.hs != null ? ", " + g.as + " to " + g.hs : ""), hint: g.label + " · " + g.date + " · Week " + g.week,
       href: g.href, icon: "scores", kw: (M.team(g.home) || {}).full + " " + (M.team(g.away) || {}).full }));
     return out;
@@ -1630,7 +1638,7 @@ window.S2.fillModel = function (D) {
       signups: arr(body.signups).map((r) => ({ pid: r.profile_id, tag: r.gamertag || tagOf(r.profile_id), pos: r.position, status: r.status, at: r.created_at, waived_at: r.waived_at || null })),
       draft: obj(body.draft), suspensions: arr(body.suspensions), career: obj(body.career),
       /* the league's members as the read lists them (M.members) */
-      people: arr(body.people).map((p) => ({ id: p.id, gamertag: p.gamertag || null, display_name: p.display_name || null, role: p.role || null }))
+      people: arr(body.people).map((p) => ({ id: p.id, gamertag: p.gamertag || null, display_name: p.display_name || null, role: p.role || null, deleted: !!p.deleted }))   /* v5.36: deleted, Rule 1.1 */
     };
   }
 

@@ -348,7 +348,7 @@ const DESK = {
   await done(p);
 
   console.log("## office tools: news, site features, award ballots, member roles, a game moved or re-opened");
-  const officeRead = baseRead({ "from:award_ballots": () => ({ data: [] }), "from:profiles": (a) => ({ data: [{ id: "p-target", gamertag: "TestMember", display_name: null, role: "member" }] }) });
+  const officeRead = baseRead({ "from:award_ballots": () => ({ data: [] }), "from:profiles": (a) => ({ data: [{ id: "p-target", gamertag: "TestMember", display_name: null, role: "member", deleted_at: null }] }) });
   p = await page("#/control", { persona: "commissioner", read: officeRead, writes: {
     "news.insert": (args) => mock.ok([{ id: "n1" }]), "feature_flags.update": (args) => mock.ok([{ key: args.match.key, enabled: args.set.enabled }]),
     "award_ballots.upsert": mock.ok([{ id: "b1" }]), finalize_season_award: mock.ok("TestWinner") } });
@@ -480,7 +480,7 @@ const DESK = {
      typed, a gamertag search or a game picker. Here the two reads answer 1.5 seconds late, after the reader has started */
   const slow = (body) => () => new Promise((res) => setTimeout(() => { H.slowDone = (H.slowDone || 0) + 1; res({ data: body }); }, 1500));
   const slowRead = baseRead({ "rpc:s2_control": slow(SC), "rpc:ops_job_health": slow(JH), "from:award_ballots": () => ({ data: [] }),
-    "from:profiles": () => ({ data: [{ id: "p-target", gamertag: "TestMember", display_name: null, role: "member" }] }) });
+    "from:profiles": () => ({ data: [{ id: "p-target", gamertag: "TestMember", display_name: null, role: "member", deleted_at: null }] }) });
   const bothAnswered = async () => { for (let i = 0; i < 80 && (H.slowDone || 0) < 2; i++) await wait(100); await wait(300); return (H.slowDone || 0) >= 2; };
   p = await page("#/control", { persona: "commissioner", read: slowRead });
   await p.fill("#ccNwTitle", "Half a headline"); await p.click("#ccNwBody"); await p.keyboard.type("Still typing");

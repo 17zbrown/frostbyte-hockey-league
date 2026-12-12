@@ -268,7 +268,7 @@
     },
     /* qa (function 25): the same flip test the pane's body (lvAppsLead) and its ballots read */
     applications: function () { return (LV.flip ? "Every staffer and commissioner votes" : "The applications reviewers vote, every staffer and commissioner on a committee seat") + ", and the applicant only ever sees the decision. Owner applications stay confidential to the league office until owners are decided."; },
-    people: function () { return M.players.length + " people on record. Open one for their club, their lines this season and the discipline tools."; },
+    people: function () { return people("all", "").length + " people on record. Open one for their club, their lines this season and the discipline tools."; },
     committees: function () { return "One staff, " + S2.words(COMMITTEES.length, "zero") + " committees. Anyone on staff may pick up any item; each committee has a manager who knows the topic best and is the first stop when something needs a second look."; },
     transactions: function () {
       var t = txOver();
@@ -805,9 +805,11 @@
   /* PEOPLE                                                                                                      */
   /* =========================================================================================================== */
   /* short labels, so the strip stays one row at 1024 (a wrapped underline bar reads as broken); Rostered is CG.poolState's */
-  var PF = [["all", "Everyone"], ["active", "Rostered"], ["camp", "Camp"], ["former", "Former"], ["office", "Front office"], ["staff", "Staff"], ["suspended", "Suspended"]];
+  /* v5.36: Deleted is the commissioner's (the accounts that can still be restored, below) */
+  var PF = [["all", "Everyone"], ["active", "Rostered"], ["camp", "Camp"], ["former", "Former"], ["office", "Front office"], ["staff", "Staff"], ["suspended", "Suspended"], ["deleted", "Deleted"]];
   function people(f, q) {
-    var l = M.players.filter(function (p) { return f === "active" ? p.rostered && p.squad === "pro" : f === "camp" ? p.squad === "tc" : f === "former" ? p.former : f === "office" ? !!p.seat : true; });
+    /* v5.36: a deleted account is never a member of these lists (Rule 1.1); its record stays under "Former member" */
+    var l = M.players.filter(function (p) { return !p.deleted && (f === "active" ? p.rostered && p.squad === "pro" : f === "camp" ? p.squad === "tc" : f === "former" ? p.former : f === "office" ? !!p.seat : true); });
     if (q) { q = q.toLowerCase(); l = l.filter(function (p) { return (p.tag + " " + (p.club || "") + " " + (p.team ? p.team.full : "")).toLowerCase().indexOf(q) >= 0; }); }
     return l;
   }
@@ -823,17 +825,196 @@
       (LV.staff.length ? LV.staff.map(function (s) { return '<div class="row"><span class="avatar">' + esc(initials(s.gamertag)) + '</span><span class="grow"><span class="title">' + esc(s.gamertag || "Staff member") + '</span><span class="sub">' + esc(s.role === "commissioner" ? "Commissioner" : "Staff") + "</span></span></div>"; }).join("")
         : stateBox("muted", "No staff list", "The league returned no staff list.")) + "</div></section>";
     if (f === "suspended") return '<section class="card pad-0" id="dkPList">' + stateBox("lock", "Names stay on each person record", "Discipline in force: " + esc(lvDiscCounts()) + ". Open a member's record for their reasons and games left.") + "</section>";
+    if (f === "deleted") return delBody();
     var l = people(f, q);
     return '<section class="card pad-0" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span>Club</span><span class="dk-pc">Pos</span><span class="dk-pc">OVR</span><span class="dk-pc">GP</span></div>' +
       (l.length ? '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(personRow).join("") + "</div>" : stateBox("muted", q ? "No one matches “" + esc(q) + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
-      '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + M.players.length + " shown. OVR with * is provisional (under " + M.SETTLE_GP + " games at that position).</p></section>";
+      '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + people("all", "").length + " shown. OVR with * is provisional (under " + M.SETTLE_GP + " games at that position).</p></section>";
   }
+  function pfCount(k) { return k === "staff" ? LV.staff.length : k === "suspended" ? null : k === "deleted" ? (Array.isArray(LV.mdel) ? LV.mdel.length : null) : people(k, "").length; }
+  function pfChip(x, f) { var c = pfCount(x[0]); return '<button class="dk-chip" data-pf="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + (c ? ' <span class="num dk-chipn">' + c + "</span>" : "") + "</button>"; }
   function panePeople(r) {
-    var f = PF.some(function (x) { return x[0] === r.q.filter; }) ? r.q.filter : st.pfilter; st.pfilter = f;
-    var n = function (k) { return k === "staff" ? LV.staff.length : k === "suspended" ? null : people(k, "").length; };
-    return '<div class="dk-views ' + R + '" role="group" aria-label="Filter people">' + PF.map(function (x) { var c = n(x[0]); return '<button class="dk-chip" data-pf="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + (c ? ' <span class="num dk-chipn">' + c + "</span>" : "") + "</button>"; }).join("") + "</div>" +
-      '<div class="dk-psearch ' + R + '"' + (f === "staff" || f === "suspended" ? " hidden" : "") + '><label class="sr" for="dkPSearch">Search people</label><input class="input" id="dkPSearch" type="search" autocomplete="off" placeholder="Search by gamertag or club" value="' + esc(st.pq) + '"></div>' +
-      '<div class="' + R + '" id="dkPWrap">' + peopleBody(f, st.pq) + "</div>";
+    var cm = me().commish, f = PF.some(function (x) { return x[0] === r.q.filter; }) ? r.q.filter : st.pfilter;
+    if (f === "deleted" && !cm) f = "all";
+    st.pfilter = f;
+    if (cm && LV.mdel == null) delLoad();   /* the Deleted count, read once */
+    if (cm && f === "all") fileSearch(st.pq, true);   /* back on Everyone with a search typed: look through everyone on file again */
+    return '<div class="dk-views ' + R + '" role="group" aria-label="Filter people">' + PF.filter(function (x) { return x[0] !== "deleted" || cm; }).map(function (x) { return pfChip(x, f); }).join("") + "</div>" +
+      '<div class="dk-psearch ' + R + '"' + (f === "staff" || f === "suspended" || f === "deleted" ? " hidden" : "") + '><label class="sr" for="dkPSearch">Search people</label><input class="input" id="dkPSearch" type="search" autocomplete="off" maxlength="64" placeholder="' +
+      (cm && f === "all" ? "Search by gamertag, club, Discord or EA ID" : "Search by gamertag or club") + '" value="' + esc(st.pq) + '"></div>' +
+      '<div class="' + R + '" id="dkPWrap">' + peopleBody(f, st.pq) + fileBody(f) + "</div>" +
+      /* v5.36 review: born empty and never repainted, so a screen reader hears each answer the commissioner waits for */
+      '<p class="sr" role="status" id="dkPSay"></p>';
+  }
+  function pSay(t) { var el = $("#dkPSay"); if (el) el.textContent = t; }
+
+  /* v5.36 (commissioner, 2026-12-11: "Add the ability to search delete players from the site database and history even if
+     they are no longer in the server but only show commissioners that button"; rulings the same day: "Keep record, erase
+     name", "Yes, keep the ban", "Staff Desk record"). A commissioner looks through everyone on file under Everyone (members
+     who left the server, were banned or never played, by name, Discord name or ID, EA ID or console name), opens the
+     record and deletes the account there, with a reason and the member's name typed exactly; Deleted lists the accounts
+     that can still be restored (30 days). The three doors are commissioner only in the database, and so is every refusal
+     (a seat, a roster, a sign-up, an open case: sql/2026-12-11-member-delete-v536.sql); the page only leaves out what the
+     database would refuse, and says the database's own words when it refuses */
+  var fileT = 0;
+  /* quiet: called from the pane's own render, which draws LV.file itself, so nothing is repainted here */
+  function fileSearch(q, quiet) {
+    clearTimeout(fileT); q = String(q || "").trim();
+    if (!me().commish || st.pfilter !== "all") return;
+    if (q.length < 2) { if (LV.file) { LV.file = null; if (!quiet) fileRepaint(); } return; }
+    if (LV.file && LV.file.q === q && LV.file.rows) return;
+    /* rows already on screen stay until the new answer replaces them, so the list never blinks while the name is typed */
+    var showing = !!(LV.file && LV.file.rows);
+    LV.file = { q: q, rows: null, err: null };
+    if (!showing && !quiet) fileRepaint();
+    fileT = setTimeout(function () {
+      rpcRd("office_member_search", { p_q: q }).then(function (r) {
+        if (!LV.file || LV.file.q !== q) return;   /* a newer search is on its way */
+        if (!r || !Array.isArray(r.members)) throw new Error("The league answered the search without a list.");
+        r.members.forEach(function (m) { LV.fileById[m.id] = m; });
+        LV.file.rows = r.members;
+        if (Array.isArray(r.deleted)) { LV.mdel = r.deleted; pfRecount(); }
+        fileRepaint();
+        var more = $$("#dkPFile [data-person]").length;
+        pSay(more ? more + (more === 1 ? " more member on file matches." : " more members on file match.") : "No one else on file matches.");
+      }).then(null, function (e) {
+        if (!LV.file || LV.file.q !== q) return;
+        console.error("Staff Desk: the search of everyone on file failed", e);
+        LV.file.err = e.message || "The league did not answer."; fileRepaint(); pSay("The search of everyone on file did not answer.");
+      });
+    }, 250);
+  }
+  function fileRow(m) {
+    var sub = [m.discord ? "@" + m.discord : null, m.in_guild ? "In the server" : "Left the server", m.banned ? "Banned" : null, m.seat ? "Front office, " + m.seat : null].filter(Boolean).join(" · ");
+    return '<a class="dk-prow dk-filerow" href="#/desk/person/' + esc(m.id) + '" data-person="' + esc(m.id) + '" data-kbd-item><span class="avatar">' + esc(initials(m.name)) + '</span><span class="dk-pname"><span class="title" title="' + esc(m.name) + '">' + esc(m.name) +
+      '</span><span class="sub">' + esc(sub) + '</span></span><span class="num dk-fgp">' + esc(m.games + (m.games === 1 ? " game" : " games")) + "</span></a>";
+  }
+  function fileBody(f) {
+    if (!me().commish || f !== "all") return "";
+    var F = LV.file, q = String(st.pq || "").trim(), inner;
+    if (q.length < 2) inner = '<p class="caption dk-pad">Type two or more letters to look through everyone on file: members who left the server, were banned or never played, by name, Discord name or ID, EA ID or console name.</p>';
+    else if (!F || F.q !== q || (!F.rows && !F.err)) inner = '<p class="caption dk-pad">Looking through everyone on file.</p>';
+    else if (F.err) inner = stateBox("err", "The search did not answer", esc(F.err) + " An empty list here would not mean no match.");
+    else {
+      var shown = {}; people("all", q).forEach(function (p) { shown[p.id] = true; });
+      var rows = F.rows.filter(function (m) { return !shown[m.id]; });
+      inner = rows.length ? '<div class="dk-prows" data-kbd-list>' + rows.map(fileRow).join("") + "</div>" + (F.rows.length >= 25 ? '<p class="caption dk-pad">The first 25 matches. Type more of the name to narrow them.</p>' : "")
+        : '<p class="caption dk-pad">No one else on file matches “' + esc(q) + "”.</p>";
+    }
+    return '<section class="card pad-0 dk-file" id="dkPFile" aria-labelledby="dkPFileH"><p class="t-cap dk-pad dk-file-h" id="dkPFileH">Everyone else on file</p>' + inner + "</section>";
+  }
+  /* v5.36 review: a repaint that takes the focused row puts focus back on the same member, else the first row, else the
+     card's heading, as repaintCases does; never BODY */
+  function fileRepaint() {
+    var el = $("#dkPFile"); if (!el) return;
+    var had = el.contains(document.activeElement), at = had && document.activeElement.closest("[data-person]"), id = at && at.getAttribute("data-person");
+    var keep = R; R = ""; el.outerHTML = fileBody(st.pfilter); R = keep;
+    if (had) landOn((id && $('#dkPFile [data-person="' + id + '"]')) || $("#dkPFile [data-person]") || $("#dkPFileH"));
+  }
+  /* a member found on file who is on none of the season's lists opens the same record, built from the search's row */
+  // shortcut: a member found only on file opens from a search this visit; their record's address after a reload says no member, revisit if commissioners pass record links around
+  function filePerson(id) {
+    var m = LV.fileById[id]; if (!m || !me().commish) return null;
+    return { id: m.id, tag: m.name, file: m, href: null, club: m.seat || null, seat: m.seat ? "Front office" : null, lines: { S: null, G: null }, tenures: [], gp: m.games, deleted: false };
+  }
+  function fileOverview(p) {
+    var m = p.file, row = function (t, v) { return '<div class="row dk-det-row"><span class="title">' + esc(t) + '</span><span class="dk-det-v">' + esc(v) + "</span></div>"; };
+    return '<div class="dk-ps"><h3 class="t-title2 dk-ps-name">' + esc(p.tag) + '</h3><p class="t-foot">On none of this season\'s lists: no roster spot, game, rating or sign-up this season.</p>' +
+      '<div class="list dk-det-list dk-mt">' + row("Discord", m.discord ? "@" + m.discord : "Not linked") + row("Server", m.in_guild ? "In the server" : "Left the server") +
+      row("EA ID", m.ea_id || "Not given") + row("Console", DET_CONSOLE[m.platform] || "Not given") + row("Games on file", String(m.games || 0)) +
+      row("Seasons signed up", (m.seasons || []).length ? m.seasons.map(function (n) { return "Season " + n; }).join(", ") : "None") + row("Joined", m.joined ? M.etFull(m.joined) : "Not known") +
+      (m.banned ? row("Standing", "Banned") : "") + "</div>" + mdelHtml(p) + "</div>";
+  }
+  /* the delete door on the record: the commissioner's alone, never their own record */
+  function mdelHtml(p) {
+    if (!me().commish || !p || p.id === myId() || p.deleted) return "";
+    return '<section class="dk-mdel dk-mt" aria-labelledby="dkMdelH"><p class="t-cap" id="dkMdelH">Account</p><div class="list dk-mdel-list">' +
+      '<button type="button" class="row dk-mdel-go" data-mdel="' + esc(p.id) + '"><span class="grow"><span class="title">Delete account</span><span class="sub">Erases their name, Discord, EA ID, console and private data. Their games, seasons and awards stay, under Former member.</span></span>' + S2.chev() + "</button></div>" +
+      '<p class="t-foot dk-det-foot">Commissioners only. A deleted account can be restored for 30 days from People, Deleted (Rule 1.1).</p></section>';
+  }
+  function mdelOpen(p) {
+    if (!me().commish || !p || p.id === myId()) return;
+    var name = String(p.tag || "");
+    writeSheet({ title: "Delete " + name + "'s account?", ok: "Delete account", danger: true, busy: "Deleting…",
+      why: "Their name, Discord, EA ID, console, sign-in and private data are erased, and their name leaves the website's box scores, news and notices; posts already made in the league Discord stay as they are. Their games, seasons, awards and discipline stay on the record under Former member, so every season still adds up. " +
+        "A banned member keeps the ban, so they cannot sign up or sign back in; anyone else who signs in with Discord again starts as a new member with none of this history. Nobody is told. The account can be restored for 30 days (Rule 1.1).",
+      html: '<label class="dk-a-lbl" for="dkMdWhy">Reason<span class="t-foot">Required. Kept on the league\'s audit record</span></label><textarea class="input" id="dkMdWhy" rows="3" maxlength="500" placeholder="For example: the member asked for their data to be deleted" data-autofocus></textarea>' +
+        '<label class="dk-a-lbl" for="dkMdName"><span>Type <span class="dk-mdel-name">' + esc(name) + '</span> to confirm</span></label><input class="input" id="dkMdName" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64">',
+      read: function (el, err) {
+        var w = val(el, "dkMdWhy").trim(), t = val(el, "dkMdName").trim();
+        if (w.length < 5) { err("Write why the account is deleted, in at least five characters."); fieldBad(el, "dkMdWhy"); return null; }
+        if (t !== name.trim()) { err("Type the member's name exactly as shown to confirm."); fieldBad(el, "dkMdName"); return null; }
+        return { why: w, name: t };
+      },
+      run: function (x) { return S2.write("office_delete_member", { p_profile: p.id, p_reason: x.why, p_confirm: x.name }, { sections: ["people"] }); },
+      done: function (res) {
+        var r = res && res.data;
+        if (!r || r.id !== p.id || !r.restore_until) { S2.toast("The league did not confirm the deletion. Reload the page to see the account.", "err"); return; }
+        delete LV.fileById[r.id]; if (LV.file && LV.file.rows) LV.file.rows = LV.file.rows.filter(function (m) { return m.id !== r.id; });
+        LV.mdel = null;
+        var ps = st.psheet; if (ps && ps.p.id === r.id) { ps.quiet = true; ps.sh.close(); }
+        S2.toast(name + "'s account is deleted. It can be restored from People, Deleted, until " + M.etDate(r.restore_until) + ".", "ok");
+        swapTo("#/desk?tab=people&filter=deleted", false); landOn($('[data-pf="deleted"]'));   /* swapTo replaced the row focus was on */
+      } });
+  }
+  /* the field a refusal names takes focus and is marked invalid until it is next edited, as readStmt focuses its field */
+  function fieldBad(el, id) {
+    var f = $("#" + id, el); if (!f) return;
+    f.setAttribute("aria-invalid", "true"); f.focus();
+    f.addEventListener("input", function () { f.removeAttribute("aria-invalid"); }, { once: true });
+  }
+  function delLoad() {
+    if (LV.mdelRun) return LV.mdelRun;
+    LV.mdelRun = rpcRd("office_member_search", { p_q: "" }).then(function (r) {
+      if (!r || !Array.isArray(r.deleted)) throw new Error("The league answered without the list of deleted accounts.");
+      LV.mdel = r.deleted; LV.mdelRun = null; delRepaint();
+      if (st.pfilter === "deleted") pSay(r.deleted.length ? r.deleted.length + (r.deleted.length === 1 ? " deleted account can" : " deleted accounts can") + " be restored." : "No deleted account to restore.");
+    }).then(null, function (e) { console.error("Staff Desk: the deleted accounts did not load", e); LV.mdel = "err"; LV.mdelRun = null; delRepaint(); if (st.pfilter === "deleted") pSay("The deleted accounts did not load."); });
+    return LV.mdelRun;
+  }
+  function pfRecount() { var b = $('[data-pf="deleted"]'); if (b) { var tmp = document.createElement("div"); tmp.innerHTML = pfChip(["deleted", "Deleted"], st.pfilter); b.innerHTML = tmp.firstChild.innerHTML; } }
+  /* v5.36 review: focus inside the list stays on the same row's Restore, else the row now in its place, else the Deleted chip */
+  function delRepaint() {
+    pfRecount();
+    var l = $("#dkPList"); if (!l || st.pfilter !== "deleted" || st.view !== "people") return;
+    var had = l.contains(document.activeElement), btns = $$("[data-mrest]", l), at = had ? btns.indexOf(document.activeElement.closest("[data-mrest]")) : -1, id = at >= 0 ? btns[at].getAttribute("data-mrest") : null;
+    var keep = R; R = ""; l.outerHTML = delBody(); R = keep;
+    if (!had) return;
+    var now = $$("#dkPList [data-mrest]");
+    landOn((id && $('#dkPList [data-mrest="' + id + '"]')) || now[Math.min(Math.max(at, 0), now.length - 1)] || $('[data-pf="deleted"]'));
+  }
+  function delRow(d) {
+    return '<div class="row dk-mdel-r"><span class="avatar">' + esc(initials(d.name || "?")) + '</span><span class="grow"><span class="title">' + esc(d.name || "A member") + '</span><span class="sub">' +
+      esc(["Deleted " + M.etDate(d.deleted_at) + (d.by ? " by " + d.by : ""), d.banned ? "ban kept" : null].filter(Boolean).join(", ")) + '</span>' + (d.reason ? '<span class="t-foot dk-mdel-why">' + esc(d.reason) + "</span>" : "") + "</span>" +
+      '<span class="dk-mdel-act"><span class="t-foot">Until ' + esc(M.etDate(d.restore_until)) + '</span><button type="button" class="btn sm secondary" data-mrest="' + esc(d.id) + '">Restore</button></span></div>';
+  }
+  function delBody() {
+    var foot = '<p class="caption dk-pad">A deleted account can be restored for 30 days. After that only the audit record remains: who deleted it, when and why (Rule 1.1).</p>';
+    if (LV.mdel == null) { delLoad(); return '<section class="card pad-0" id="dkPList"><p class="caption dk-pad">Reading the deleted accounts.</p></section>'; }
+    if (LV.mdel === "err") return '<section class="card pad-0" id="dkPList">' + stateBox("err", "The deleted accounts did not load", "Reload the page to try again. An empty list here would not mean none.") + "</section>";
+    return '<section class="card pad-0" id="dkPList">' + (LV.mdel.length ? '<div class="dk-rows">' + LV.mdel.map(delRow).join("") + "</div>" : stateBox("muted", "No account to restore", "A deleted account is listed here for 30 days.")) + foot + "</section>";
+  }
+  function delRestore(id) {
+    var d = (Array.isArray(LV.mdel) ? LV.mdel : []).filter(function (x) { return x.id === id; })[0]; if (!me().commish) return;
+    /* v5.36 review: a Restore pressed on a row the list no longer holds says so (fail loud), and the list reads again */
+    if (!d) { S2.toast("That account is no longer in the list of deleted accounts. Reading the list again.", "err"); delLoad(); return; }
+    var name = d.name || "this member";
+    writeSheet({ title: "Restore " + name + "'s account?", ok: "Restore account", busy: "Restoring…",
+      why: "Their name, Discord login, EA details, console and sign-in come back, and their name returns to box scores and to league text not edited since the deletion. Sign-ups, availability, applications and queued Discord messages are not put back on their own: the deletion record keeps them until " +
+        M.etDate(d.restore_until) + ", and the office puts them back by hand on request. Nobody is told.",
+      html: '<label class="dk-a-lbl" for="dkMdWhy">Reason<span class="t-foot">Required. Kept on the league\'s audit record</span></label><textarea class="input" id="dkMdWhy" rows="3" maxlength="500" placeholder="For example: deleted by mistake" data-autofocus></textarea>',
+      read: function (el, err) { var w = val(el, "dkMdWhy").trim(); if (w.length < 5) { err("Write why the account is restored, in at least five characters."); fieldBad(el, "dkMdWhy"); return null; } return { why: w }; },
+      run: function (x) { return S2.write("office_restore_member", { p_profile: d.id, p_reason: x.why }, { sections: ["people"] }); },
+      done: function (res) {
+        var r = res && res.data;
+        if (!r || r.id !== d.id) { S2.toast("The league did not confirm the restore. Reload the page to see the account.", "err"); return; }
+        var kept = r.rows_not_restored && Object.keys(r.rows_not_restored).length, since = r.text_changed_since || 0;
+        S2.toast((r.name || name) + "'s account is restored." + (kept ? " Their sign-ups and other kept rows wait in the deletion record until " + M.etDate(r.rows_kept_until) + "." : "") +
+          /* v5.36 review: text edited after the deletion keeps Former member, and the commissioner is told how much */
+          (since ? " " + since + (since === 1 ? " piece of league text was" : " pieces of league text were") + " edited after the deletion and still read Former member." : ""), "ok");
+        /* the list keeps its other rows while it reads again, so a second Restore pressed meanwhile still finds its row */
+        LV.mdel = LV.mdel.filter(function (x) { return x.id !== d.id; }); LV.file = null; delRepaint(); delLoad();
+      } });
   }
   function personHtml(p, tab) {
     var mine = me(), body;
@@ -841,6 +1022,7 @@
     else if (tab === "roles") body = mine.commish ? '<div class="dk-ps"><p class="t-cap">Club seat</p><div class="list"><div class="row"><span class="grow"><span class="title">' + esc(p.seat ? p.seat + " of " + teamName(p.club) : "No seat") + '</span><span class="sub">Seats are set in the club editor (Rule 2.6, one seat, one holder) and show here read-only.</span></span></div></div>' +
       '<p class="t-cap dk-mt">Committee</p>' + stateBox("muted", "Staff and committee roles", "Staff is one group in Season 2. A member joins the staff through an approved staff application, and a committee manager seat is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to an open seat (Rule S2.8).", '<a class="btn sm secondary" href="#/control?tab=staff">See the seats in the Control Center</a>') + "</div>"
       : '<div class="dk-ps">' + stateBox("lock", "Commissioner only", "Staff membership changes only from a commissioner's record. Committee managers are chosen by a staff vote or appointed by a commissioner (Rule S2.8).", '<button class="btn sm secondary" data-lock="roles">' + ic("lock") + "Manage roles</button>") + "</div>";
+    else if (p.file) body = fileOverview(p);   /* v5.36: a member found on file, on none of the season's lists */
     else {
       var S = p.lines.S, G = p.lines.G;
       /* the gamertag appears only here, beside public data; the sheet title stays "Member record" so a screenshot of the
@@ -851,7 +1033,7 @@
         detHtml(p) + '<p class="t-cap dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + S.gp + " games</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
         (G ? '<div class="row"><span class="grow"><span class="title">In goal</span><span class="sub">' + G.gp + " games" + (G.record ? " · " + esc(G.record) : "") + '</span></span><span class="num">' + esc(M.display("sv_pct", G.svpct)) + " SV%</span></div>" : "") + (!S && !G ? '<div class="row"><span class="sub">No games this season</span></div>' : "") + "</div>" +
         '<p class="t-cap dk-mt">Clubs this season</p><ol class="dk-tl">' + (p.tenures.length ? p.tenures.slice().reverse().map(function (t) { return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(t.club + " · " + t.pos) + '</span><span class="t-foot">' + esc(t.fromLabel + " to " + t.toLabel + (t.how_in ? " · " + t.how_in : "")) + "</span></li>"; }).join("") : '<li><span class="t-foot">No club tenures</span></li>') + "</ol>" +
-        '<a class="btn sm secondary dk-mt" href="' + esc(p.href) + '">Open public profile</a></div>';
+        '<a class="btn sm secondary dk-mt" href="' + esc(p.href) + '">Open public profile</a>' + mdelHtml(p) + "</div>";
     }
     return '<div class="dk-views dk-pstabs" id="dkPsTabs" role="group" aria-label="Member record">' + [["overview", "Overview"], ["discipline", "Discipline"], ["roles", "Roles"]].map(function (t) { return '<button class="dk-chip" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div id="dkPsBody">' + body + "</div>";
   }
@@ -984,7 +1166,9 @@
       why: ["Staff membership changes only from a commissioner's record.", "A member joins the staff through an approved staff application. A committee manager seat is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to an open seat (Rule S2.8)."] });
   }
   function openPerson(id, tab) {
-    var p = M.players.filter(function (x) { return x.id === id; })[0];
+    /* v5.36: a deleted account has no record to open (Rule 1.1); a commissioner's find on file opens from its search row */
+    if (M.isGone && M.isGone(id)) { S2.toast("This account was deleted. A commissioner can restore it from People, Deleted, within 30 days of the deletion.", "err"); setHash("#/desk?tab=people"); return; }
+    var p = M.players.filter(function (x) { return x.id === id; })[0] || filePerson(id);
     if (!p) { S2.toast("No member with that link", "err"); setHash("#/desk?tab=people"); return; }
     var ps = st.psheet;
     if (LV.det[id] === "err") delete LV.det[id];   /* v5.28: a failed details read is tried again when the record opens */
@@ -1004,6 +1188,7 @@
       var db = e.target.closest("[data-det]");
       if (db && !db.disabled) { var dv = db.dataset.det; if (dv === "edit") detEdit(ps.p.id); else if (dv === "cancel") detClose(ps.p.id); else if (dv === "save") detSave(ps.p.id); return; }   /* a link leaves the record: no sheet left over a new page */
       var lk = e.target.closest("[data-lock]"); if (lk) { personLock(ps); return; }
+      var md = e.target.closest("[data-mdel]"); if (md) { mdelOpen(ps.p); return; }   /* v5.36 */
       var t = e.target.closest("#dkPsTabs [data-v]"); if (!t || t.getAttribute("aria-pressed") === "true") return;
       ps.tab = t.dataset.v; paintPerson(ps);
     });
@@ -1268,7 +1453,9 @@
      shortcut: the conflict rule is read from the row, not asked of the database; add a can_rule_on_request(id) read if
      that rule ever changes. */
   var LV = { state: "idle", err: null, at: 0, G: null, flip: null, cases: null, msgs: {}, apps: null, ballots: null, amsgs: {},
-    desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null, det: {}, detEdit: null };
+    desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null, det: {}, detEdit: null,
+    /* v5.36: the commissioner's search of everyone on file, and the deletions that can still be undone */
+    file: null, fileById: {}, mdel: null, mdelRun: null };
   function myId() { return (S2.session && S2.session.profileId) || null; }
   /* every desk read goes through S2.rd (js/live.js), the one read door (QA round 2, A10): no read client is an error in the
      desk's own words, never an empty answer, and a refusal carries the database's message, code and hint */
@@ -1847,7 +2034,7 @@
   function reasonField(req) { return '<label class="dk-a-lbl" for="dkLvWhy">Grounds<span class="t-foot">' + (req ? "Required. " : "") + 'The member and league staff see them</span></label><textarea class="input" id="dkLvWhy" rows="3" placeholder="What happened, and the rule it breaks"></textarea>'; }
   function memberPick(pid) {
     if (pid) return "";
-    var opts = M.players.filter(function (p) { return p.id; }).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.tag) + "</option>"; }).join("");
+    var opts = M.players.filter(function (p) { return p.id && !p.deleted; }).map(function (p) {   /* v5.36: a deleted account cannot be disciplined (Rule 1.1) */ return '<option value="' + esc(p.id) + '">' + esc(p.tag) + "</option>"; }).join("");
     return '<label class="dk-a-lbl" for="dkLvWho">Member</label><select class="input" id="dkLvWho"><option value="">Choose the member</option>' + opts + "</select>";
   }
   function val(el, id) { var x = $("#" + id, el); return x ? x.value : ""; }
@@ -2396,8 +2583,9 @@
     if (pane && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); swapTo(pane.getAttribute("href"), true); return; }
     var cm = e.target.closest("[data-committee]");
     if (cm && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); setFocus(cm.dataset.committee, kb); return; }
-    var t = e.target.closest("[data-case],[data-scope],[data-gview],[data-pf],[data-apptype],[data-person],[data-act]");
+    var t = e.target.closest("[data-case],[data-scope],[data-gview],[data-pf],[data-apptype],[data-person],[data-act],[data-mrest]");
     if (!t) return;
+    if (t.dataset.mrest) { delRestore(t.dataset.mrest); return; }   /* v5.36 */
     if (t.dataset.case) { selectCase(t.dataset.case, kb); return; }
     if (t.dataset.scope) {
       if (st.scope === t.dataset.scope) return;
@@ -2447,6 +2635,7 @@
     if (e.target.id === "dkPSearch") {
       st.pq = e.target.value;
       var l = $("#dkPList"); if (l) { var keep = R; R = ""; l.outerHTML = peopleBody(st.pfilter, st.pq); R = keep; }   /* only the list repaints; the field keeps its caret */
+      fileSearch(st.pq);   /* v5.36: the commissioner's look through everyone on file, under Everyone */
     }
     /* an application's drafts live on its item, so a repaint or an update never loses what was typed */
     var ap = (e.target.id === "dkAMsg" || e.target.id === "dkANote") && curApp();
@@ -2484,7 +2673,8 @@
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape") { if ($(".dk-pop")) { closePop(); e.preventDefault(); } return; }
     if (e.key !== "j" && e.key !== "k" && e.key !== "c" && e.key !== "e") return;
-    var list = $("[data-kbd-list]", dk); if (!list) return;
+    /* v5.36: the list the focused row is in (People can show two: the season's list and everyone else on file) */
+    var list = (t && t.closest && t.closest("[data-kbd-list]")) || $("[data-kbd-list]", dk); if (!list) return;
     var items = $$("[data-kbd-item]", list);
     if (!items.length) return;
     var at = items.indexOf(t.closest ? t.closest("[data-kbd-item]") : null);

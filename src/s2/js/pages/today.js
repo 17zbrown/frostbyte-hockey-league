@@ -1308,10 +1308,11 @@
     var arena = M.team(g.home) && M.team(g.home).arena;
     /* Juventus match center: under a final, who scored for each side (from the box lines, keyed by club code) */
     var goals = fin && g.hasBox ? [g.away, g.home].map(function (code) {
-      var t = {}, order = [];
-      (g.box[code] || []).forEach(function (o) { if (o.g > 0) { if (!(o.tag in t)) { t[o.tag] = 0; order.push(o.tag); } t[o.tag] += o.g; } });
+      /* v5.36: by member, not by name: two deleted accounts both read Former member and are still two scorers (Rule 1.1) */
+      var t = {}, who = {}, order = [];
+      (g.box[code] || []).forEach(function (o) { if (o.g > 0) { var k = o.pid || o.tag; if (!(k in t)) { t[k] = 0; who[k] = o.tag; order.push(k); } t[k] += o.g; } });
       /* each scorer in a no-break span, so the line wraps between scorers, never inside a gamertag (review 2026-10-20) */
-      return { code: code, html: order.sort(function (a, b) { return t[b] - t[a]; }).map(function (k) { return '<span class="nb">' + esc(k + (t[k] > 1 ? " " + t[k] : "")) + "</span>"; }).join(", ") };
+      return { code: code, html: order.sort(function (a, b) { return t[b] - t[a]; }).map(function (k) { return '<span class="nb">' + esc(who[k] + (t[k] > 1 ? " " + t[k] : "")) + "</span>"; }).join(", ") };
     }) : null;
     /* a second row of the room's own grid, so each line sits exactly under its club whatever the score's width */
     var goalsRow = goals && (goals[0].html || goals[1].html) ? goals.map(function (x, i) {

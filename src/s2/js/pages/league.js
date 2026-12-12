@@ -1054,7 +1054,8 @@
   var STATES = [["all", "All"], ["rostered", "Rostered"], ["management", "Management"], ["signup", "Signed up"], ["free_agent", "Waived"], ["unregistered", "Not signed up"]];
   function dirRows() {
     var q = DIR.q.trim().toLowerCase();
-    return M.players.filter(function (p) { return (DIR.state === "all" || poolState(p).key === DIR.state) && (!q || p.tag.toLowerCase().indexOf(q) >= 0); });
+    /* v5.36: a deleted account is not a member of the directory (Rule 1.1) */
+    return M.players.filter(function (p) { return !p.deleted && (DIR.state === "all" || poolState(p).key === DIR.state) && (!q || p.tag.toLowerCase().indexOf(q) >= 0); });
   }
   /* a row's line under the name: position, then club (and squad) or the player's state, each only when there is one (health
      crawl 7, 2026-11-25: a player with no position for the season on screen read ", Not signed up", 237 rows of 324) */
@@ -1087,12 +1088,13 @@
       }).join("") + "</div></section>";
     }).join("");
   }
-  function dirCounts() { var counts = {}; M.players.forEach(function (p) { var k = poolState(p).key; counts[k] = (counts[k] || 0) + 1; }); return counts; }
+  function dirAll() { return M.players.filter(function (p) { return !p.deleted; }); }   /* v5.36: the directory's everyone, no deleted record */
+  function dirCounts() { var counts = {}; M.players.forEach(function (p) { if (p.deleted) return; var k = poolState(p).key; counts[k] = (counts[k] || 0) + 1; }); return counts; }   /* v5.36: as dirRows */
   function sxPlayers() {
     var counts = dirCounts();
     return '<section class="lg-sec" aria-label="Players">' +
       '<div class="lg-tools">' + searchBox("dirQ", "Find a player", DIR.q) + findMeBtn("dirMe") + "</div>" +
-      '<div class="lg-hscroll lg-filters">' + utabs("dirSeg", STATES.map(function (s) { return [s[0], esc(s[1]) + ' <span class="num">' + (s[0] === "all" ? M.players.length : counts[s[0]] || 0) + "</span>"]; }), DIR.state, "Player state", "sm") + "</div>" +
+      '<div class="lg-hscroll lg-filters">' + utabs("dirSeg", STATES.map(function (s) { return [s[0], esc(s[1]) + ' <span class="num">' + (s[0] === "all" ? dirAll().length : counts[s[0]] || 0) + "</span>"]; }), DIR.state, "Player state", "sm") + "</div>" +
       '<div id="dirHost" class="lg-dir">' + dirList() + "</div></section>";
   }
   function bindPlayers(root) {
@@ -1308,8 +1310,9 @@
     var ORD = { potw_forward: 1, potw_skater: 1, potw_defense: 2, potw_goalie: 3 };
     var inOrder = function (picks) { return picks.slice().sort(function (a, b) { return (ORD[a.category] || 9) - (ORD[b.category] || 9); }); };
     var s1 = stars[0], tr = M.trophies(AW), cup = cupOf(AW), teamT = tr.filter(function (x) { return x.team && x.key !== "stanley_cup"; });
-    var filed = M.filedTitles(AW), byWho = {};
-    filed.concat(tr.filter(function (x) { return !x.team; })).forEach(function (x) { byWho[x.tag] = (byWho[x.tag] || 0) + 1; });
+    var filed = M.filedTitles(AW), byWho = {}, whoTag = {};
+    /* v5.36: by member, not by name, so two deleted accounts (both Former member) never add up as one holder (Rule 1.1) */
+    filed.concat(tr.filter(function (x) { return !x.team; })).forEach(function (x) { var k = x.id || x.tag; byWho[k] = (byWho[k] || 0) + 1; whoTag[k] = x.tag; });
     var most = Object.keys(byWho).sort(function (a, b) { return byWho[b] - byWho[a]; })[0], nRec = filed.length + tr.filter(function (x) { return !x.team; }).length;
     var clubs = {}; tr.filter(function (x) { return x.team; }).forEach(function (x) { clubs[x.club] = (clubs[x.club] || 0) + 1; });
     var ck = Object.keys(clubs);
@@ -1323,7 +1326,7 @@
         text: "The Stanley Cup goes to the playoff champion and every player on its roster or in its training camp when the final is decided, the Presidents' Trophy to the best regular-season record, and the Prince of Wales Trophy and the Clarence S. Campbell Bowl to the East and West Division champions." }) +
       cupPanel(cup) + '<div class="lg-tiles lg-trs">' + teamT.map(trophyTile).join("") + "</div></section>" : "") +
       (nRec ? '<section class="lg-sec" aria-labelledby="hrec">' + secHead({ kicker: "By the record", id: "hrec",
-        title: most && byWho[most] > 1 ? most + " takes " + word(byWho[most]) + " of the " + word(nRec) : cap(word(nRec)) + " awards by the record",
+        title: most && byWho[most] > 1 ? whoTag[most] + " takes " + word(byWho[most]) + " of the " + word(nRec) : cap(word(nRec)) + " awards by the record",
         text: "The league's titles go to the best rate per game among playoff-eligible players (" + rule("9.2") + "). Beside them, the NHL's three trophies decided by the numbers count season totals, the NHL's way." }) +
         recBoard(AW) + '<p class="lg-rec-note">Four more are decided by vote: Most Valuable Player, Best Goaltender, Best Defenseman and Rookie of the Year (' + rule("9.2") + "). " + votedNote(AW) + "</p></section>" : "") +
       ballotSec() +
@@ -1370,7 +1373,7 @@
       goalies: ["Every game in goal counts, including skaters who went in net (marked Skater). GAA is goals against per game played in goal, the measure the Goaltending Title uses. A quality start is a game saved at .885 or better.",
         "DS is desperation saves, SOP is shutout periods (periods with no goal against, which a goaltender can earn in a loss) and PS% is the save percentage on penalty shots. All three are EA's own counts."],
       teams: ["Goals and special teams come from all " + FINALS + " finals. Everything else comes from the games with a box score; a forfeit without one has none, so the Box column shows how many games each club&rsquo;s figures cover. Shots, time on attack and PASS% are EA&rsquo;s own club figures, every sitting of a game added together, and a club&rsquo;s shots can run above what its players&rsquo; shots add up to. Hits, blocks, takeaways, interceptions, giveaways, penalty minutes and faceoffs add up every player line, so a club&rsquo;s FO% counts every position. Tap any heading to sort; tap it again to flip the order."],
-      players: ["Everyone in the league&rsquo;s records for " + VIEW.name + " (" + M.players.length + "): those who played, were rostered or signed up. The labels are the league&rsquo;s player states: Management for an Owner, GM or AGM, Rostered, Signed up, Waived for a waived free agent, and Not signed up. A dashed ring on a rating means fewer than " + SETTLE + " games at that position."],
+      players: ["Everyone in the league&rsquo;s records for " + VIEW.name + " (" + dirAll().length + "): those who played, were rostered or signed up. The labels are the league&rsquo;s player states: Management for an Owner, GM or AGM, Rostered, Signed up, Waived for a waived free agent, and Not signed up. A dashed ring on a rating means fewer than " + SETTLE + " games at that position."],
       awards: ["Trophies and titles are Season " + AW + "&rsquo;s as decided, read from the league&rsquo;s records. The Stanley Cup goes to the playoff champion and to every player on its roster or in its training camp when the final is decided; the Presidents&rsquo; Trophy to the most points in the regular season; the Prince of Wales Trophy and the Clarence S. Campbell Bowl to the East and West Division champions.",
         "The NHL hands out three trophies by the numbers alone, and here they count season totals the NHL&rsquo;s way: the Art Ross Trophy (points), the Maurice &ldquo;Rocket&rdquo; Richard Trophy (goals) and the William M. Jennings Trophy (the goaltender of the club that allowed the fewest goals, with 17 or more games in goal: the NHL&rsquo;s 25 of 82, scaled to the 54-game season). The league&rsquo;s own four titles go to the best rate per game (" + rule("9.2") + "). The trophies are proposed for the rulebook in " + rule("9.1") + " and " + rule("9.2") + " (the commissioner&rsquo;s rulings of November 21, 2026).",
         "Players of the Week: weeks 1 and 2 named a Skater and a Goaltender; from week 3, a Forward, a Defenseman and a Goaltender (" + rule("9.1") + ").",
@@ -1417,7 +1420,7 @@
       /* the players count in words too: once Season 2's Owners and GMs are seated, before the draft, every rostered player
          holds a seat ("No players on rosters, 16 in front offices") */
       return { title: rostered.length ? cap(S2.words(on)) + (on === 1 ? " player" : " players") + " on rosters, " + seats + " in front offices" : "No players on rosters yet",
-        lede: "Of the " + M.players.length + " players in the records, " + S2.words(waived, "none") + (waived === 1 ? " was" : " were") + " waived and " + S2.words(c.unregistered || 0, "none") + ((c.unregistered || 0) === 1 ? " is" : " are") + " not signed up. The number beside each name is the headline rating, 75 to 99 with a league median of 85.",
+        lede: "Of the " + dirAll().length + " players in the records, " + S2.words(waived, "none") + (waived === 1 ? " was" : " were") + " waived and " + S2.words(c.unregistered || 0, "none") + ((c.unregistered || 0) === 1 ? " is" : " are") + " not signed up. The number beside each name is the headline rating, 75 to 99 with a league median of 85.",
         cta: arrow("#/stats?tab=skaters", "Every line", "skaters") };
     }
     if (t === "awards") {

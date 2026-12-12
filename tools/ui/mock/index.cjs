@@ -209,8 +209,10 @@ function liveDefaults(s) {
   if (s.seat) teams.filter((t) => t.id === s.teamId)[0][s.seat + "_profile_id"] = s.profileId;
   const mine = s.teamId && !s.seat ? [{ id: "mock-spot", profile_id: s.profileId, team_id: s.teamId, team: s.teamCode, season_id: cur.id, teams: { code: s.teamCode } }] : [];
   const profiles = b.people.map((x) => ({ id: x.id, gamertag: x.gamertag, display_name: x.display_name, avatar_url: x.avatar_url, role: x.role,
-    /* v4.95: preferred_server is a production column (Team HQ's Game nights reads the roster's answers, Rule 4.2 p9) */
-    banned: !!x.banned, discord_id: null, discord_username: null, in_guild: true, preferred_server: null }));
+    /* v4.95: preferred_server is a production column (Team HQ's Game nights reads the roster's answers, Rule 4.2 p9).
+       v5.36: so is deleted_at (a deleted account, Rule 1.1): the member pickers filter on it and the inbox's names read
+       selects it, and this mock answers 42703 for a column no row carries, so a row without it refuses those reads */
+    banned: !!x.banned, discord_id: null, discord_username: null, in_guild: true, preferred_server: null, deleted_at: null }));
   return {
     /* v4.99: the Register form reads the member's own sign-up first (its position is kept); none on file by default */
     tables: { profiles, teams, seasons: clone(b.seasons), notifications: [], season_registrations: [],

@@ -31,6 +31,28 @@
   /* ---------- tiny DOM helpers ---------- */
   S2.$ = function (sel, root) { return (root || document).querySelector(sel); };
   S2.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  /* v5.36 (commissioner, 2026-12-11: "Keep record, erase name", Rule 1.1): a deleted account's record stays under the name
+     "Former member" and is never linked. Pages draw member links in many places, so the rule is kept here, once: a link to
+     a deleted member's page that reaches the document becomes the same words with no link, whichever page drew it. The
+     element stays, so every layout written for it holds (a card, a Cup names row, a club color stripe): it loses its address
+     and is marked data-gone, which css/ui.css draws as plain text with no hover or press. An <a> with no address is not a
+     link and takes no focus. (The first build swapped in a span and dropped the layout; review 2026-12-11.) Nothing runs
+     while no account is deleted (S2.M.anyGone, js/model.js) */
+  S2.unlinkGone = function (root) {
+    var M0 = S2.M; if (!M0 || !M0.anyGone || !M0.isGone || !root || root.nodeType !== 1) return;
+    var sel = 'a[href^="#/player/"]', list = (root.matches(sel) ? [root] : []).concat(S2.$$(sel, root));
+    list.forEach(function (a) {
+      var m = /^#\/player\/([^?\/#]+)/.exec(a.getAttribute("href") || ""), id = m ? m[1] : "";
+      try { id = decodeURIComponent(id); } catch (e) { /* a cut-short address: compared as written */ }
+      if (!M0.isGone(id)) return;
+      ["href", "target", "rel", "tabindex"].forEach(function (k) { a.removeAttribute(k); });
+      a.setAttribute("data-gone", "");
+    });
+  };
+  if (window.MutationObserver) new MutationObserver(function (recs) {
+    if (!S2.M || !S2.M.anyGone) return;
+    recs.forEach(function (r) { Array.prototype.forEach.call(r.addedNodes, S2.unlinkGone); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
   S2.esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   S2.fmt = function (n, d) { if (n == null || isNaN(n)) return "–"; return Number(n).toLocaleString("en-US", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   S2.pct = function (n, d) { return n == null || isNaN(n) ? "–" : (n * 100).toFixed(d == null ? 1 : d) + "%"; };

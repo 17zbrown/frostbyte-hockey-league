@@ -843,12 +843,20 @@
       '<div class="pfx-nf-act"><button type="button" class="btn site pf-press" data-act="search">' + S2.ic("search") + 'Search players</button><a class="btn site outline pf-press" href="#/stats?tab=players">Player directory</a></div></header>';
   }
 
+  /* v5.36 (commissioner, 2026-12-11: "Keep record, erase name", Rule 1.1): a deleted account keeps its games, seasons and
+     awards under "Former member" and has no page. Links to it are taken out (S2.unlinkGone); an old bookmark lands here */
+  function goneP() {
+    return '<header class="hero pfx-nf reveal">' + crumb([["#/stats?tab=players", "Players"]], "Former member") + '<h1 class="d-1">Former member</h1><p class="lede-l">' +
+      "This member's account was deleted. Their games, seasons and awards still count in the league's records, under Former member, with no page of their own (Rule 1.1).</p>" +
+      '<div class="pfx-nf-act"><a class="btn site outline pf-press" href="#/stats?tab=players">Player directory</a></div></header>';
+  }
+
   /* ---- Compare sheet: pick anyone in the same role; the two animate side by side ---- */
   var CMP = { S: ["pts_pg", "g_pg", "a_pg", "sog_pg", "shot_pct", "onnet_pct", "pm_pg", "tk_pg", "hits_pg", "pass_pct", "gv_pg"], G: ["sv_pct", "gaa", "sv_pg", "sa_pg", "brk_sv_pct", "so_pg", "dsv_pg", "sop_pg"] };
   function cmpDefault(A, role) {
     var key = role === "G" ? "sv_pct" : "pts_pg";
-    var same = M.lines({ role: role, group: A.group, minGp: M.SETTLE_GP, sort: key }).filter(function (l) { return l.pid !== A.pid; });
-    if (!same.length) same = M.lines({ role: role, minGp: 1, sort: key }).filter(function (l) { return l.pid !== A.pid; });
+    var same = M.lines({ role: role, group: A.group, minGp: M.SETTLE_GP, sort: key }).filter(function (l) { return l.pid !== A.pid && !M.isGone(l.pid); });
+    if (!same.length) same = M.lines({ role: role, minGp: 1, sort: key }).filter(function (l) { return l.pid !== A.pid && !M.isGone(l.pid); });
     return same[0] || null;
   }
   /* a season line keeps the club it was built for; after a demo trade the player's club is where they are now */
@@ -890,8 +898,9 @@
   function openCompare(p, role) {
     var A = p.lines[role]; if (!A) return;
     var B = cmpDefault(A, role), st = { q: "" };
-    var pool = M.lines({ role: role, minGp: 1, sort: role === "G" ? "gp" : "p" }).filter(function (l) { return l.pid !== A.pid; });
-    var sugg = M.lines({ role: role, group: A.group, minGp: M.SETTLE_GP, sort: role === "G" ? "sv_pct" : "pts_pg" }).filter(function (l) { return l.pid !== A.pid; }).slice(0, 4);
+    /* v5.36: a deleted record (Former member) is never offered to compare against, as the member pickers leave it out */
+    var pool = M.lines({ role: role, minGp: 1, sort: role === "G" ? "gp" : "p" }).filter(function (l) { return l.pid !== A.pid && !M.isGone(l.pid); });
+    var sugg = M.lines({ role: role, group: A.group, minGp: M.SETTLE_GP, sort: role === "G" ? "sv_pct" : "pts_pg" }).filter(function (l) { return l.pid !== A.pid && !M.isGone(l.pid); }).slice(0, 4);
     var mates = pool.filter(function (l) { return clubNow(l) === clubNow(A); }).slice(0, 1);
     sugg = sugg.concat(mates.filter(function (m) { return !sugg.some(function (s) { return s.pid === m.pid; }); }));
     var html = '<div class="pf-cmp">' +
@@ -946,6 +955,7 @@
     render: function (r) {
       fresh();
       var p = M.player(arg(r.arg) || M.examples.pointsLeader);
+      if (p && p.deleted) { CUR = null; return '<div class="pf" id="pfRoot">' + goneP() + "</div>"; }   /* v5.36 */
       CUR = p;
       if (!p) return '<div class="pf" id="pfRoot">' + notFound(arg(r.arg)) + "</div>";
       var st = pst(p), role = r.q.role && p.lines[r.q.role] ? r.q.role : p.mainRole;   /* the address is the source of truth for the line on screen */

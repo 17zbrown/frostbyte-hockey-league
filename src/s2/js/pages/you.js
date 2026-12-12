@@ -476,7 +476,7 @@
   function dataSheet() {
     sheet({ title: "Your data", back: ['[data-ya="data"]'], html: '<div class="yx-data">' +
       '<p class="t-body">The league stores your Discord identity (id, username, avatar), your EA ID and platform, your registrations and availability, and the stats you generate in league games. Discord passes your email to our sign-in provider, but the league never uses or displays it; availability is visible only to your club\'s management and league staff.</p>' +
-      '<p class="t-body">Read the <a href="#/terms">Terms of play</a> and the <a href="#/privacy">Privacy</a> page. To delete your account and data, message any commissioner from <a href="#/you?tab=inbox">your inbox</a> (or on Discord). Deletion covers everything except the league\'s permanent game record: box scores keep your gamertag.</p></div>' });
+      '<p class="t-body">Read the <a href="#/terms">Terms of play</a> and the <a href="#/privacy">Privacy</a> page. To delete your account and data, message any commissioner from <a href="#/you?tab=inbox">your inbox</a> (or on Discord). Deletion erases your name and private data; the league\'s permanent game record stays under the name Former member, and the Privacy page says what else is kept.</p></div>' });
   }
   function lprofInner() { return lprofReal(self()); }
 

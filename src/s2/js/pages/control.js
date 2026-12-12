@@ -1865,7 +1865,7 @@
   }
   function awardsHtml() {
     var sid = viewSeasonId(), A0 = st.ballots && st.ballots.sid === sid ? st.ballots : null, me = S2.session && S2.session.profileId;
-    var pool = M().players.filter(function (p) { return p.rostered || p.club; }), W = awardsWhen(M().view ? M().view.season : setupN());
+    var pool = M().players.filter(function (p) { return (p.rostered || p.club) && !p.deleted; }), W = awardsWhen(M().view ? M().view.season : setupN());   /* v5.36: no ballot for a deleted account */
     if (!client()) return '<div class="cc-block" id="ccAwards">' + lead("Season awards", "The ballots are read from the league, which this page cannot reach here.") + "</div>";
     return '<div class="cc-block" id="ccAwards">' + lead("Season awards", A0 ? (A0.err ? "The ballots could not be read: " + esc(A0.err) : esc(W.say)) : "Reading the ballots.") +
       (A0 && !A0.err ? '<div class="list cc-flat">' + AWARDS.map(function (a) {
@@ -1937,7 +1937,8 @@
     function search() {
       var t = q.value.trim(), mine = ++seq;
       if (t.length < 2) { out.innerHTML = ""; return; }
-      rd(function (c) { return c.from("profiles").select("id,gamertag,display_name,role").ilike("gamertag", "%" + t.replace(/[%_\\]/g, "\\$&") + "%").order("gamertag").limit(20); }).then(function (r) {
+      /* v5.36: never a deleted account; its record cannot change (Rule 1.1) and every one is named Former member */
+      rd(function (c) { return c.from("profiles").select("id,gamertag,display_name,role").ilike("gamertag", "%" + t.replace(/[%_\\]/g, "\\$&") + "%").is("deleted_at", null).order("gamertag").limit(20); }).then(function (r) {
         if (mine !== seq) return; rows = r || []; out.innerHTML = roleRows(rows);   /* only the results repaint, never the field being typed in */
       }, function (e) { if (mine === seq) out.innerHTML = '<p class="fl-err" role="alert">' + esc(e.message) + "</p>"; });
     }

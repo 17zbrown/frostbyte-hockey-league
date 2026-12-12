@@ -38,8 +38,9 @@ function seed() {
       line("r2", GID, { skater_name: "EA Bravo", team_side: "B", position: "G", is_goalie: true, saves: 20, shots_against: 25, goals_against: 5 }),
       line("r3", GID, { skater_name: "EA Charlie", team_side: "B", goals: 1, plus_minus: -1 }),
       line("r9", GID2, { profile_id: PB, skater_name: "EA Delta" })],
-    profiles: [{ id: PA, gamertag: "Member Alpha", display_name: "Alpha", ea_id: "EA Alpha" }, { id: PB, gamertag: "Member Bravo", display_name: "Bravo", ea_id: null },
-      { id: PC, gamertag: "Member Charlie", display_name: "Charlie", ea_id: "EA Charlie" }]
+    /* v5.36: deleted_at as production carries it; the picker's read filters deleted accounts out (deleted_at=is.null) */
+    profiles: [{ id: PA, gamertag: "Member Alpha", display_name: "Alpha", ea_id: "EA Alpha", deleted_at: null }, { id: PB, gamertag: "Member Bravo", display_name: "Bravo", ea_id: null, deleted_at: null },
+      { id: PC, gamertag: "Member Charlie", display_name: "Charlie", ea_id: "EA Charlie", deleted_at: null }]
   };
 }
 /* the league's people as the harness's default profiles table carries them (the persona's own row among them, for

@@ -23,7 +23,9 @@ const DOORS = ["assign_case", "action_requests.update", "action_messages.insert"
   /* v5.20: the commissioner's length change and the ban from club management */
   "edit_suspension", "ban_from_management", "lift_management_ban",
   /* v5.28: the commissioner's correction of a member's console details from the member record */
-  "office_set_member_details"];
+  "office_set_member_details",
+  /* v5.36: the commissioner's account deletion from the member record, and its 30-day undo from People, Deleted */
+  "office_delete_member", "office_restore_member"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the desk's personas on the harness's: a committee manager is the staff persona with a seat (the session option) */
@@ -70,6 +72,13 @@ function office(o) {
   const P = (tag, role) => ({ gamertag: tag, role: role || "member" });
   return {
     flip: !!o.flip, gates: GATES[o.persona], voters: 11, cmVote: {}, subject: null,
+    /* v5.36: members on file who are on none of the season's lists (office_member_search finds them), the accounts deleted
+       here (gone, which the league read then marks as the live one does) and the deletions still in their 30 days */
+    file: [{ id: "u-file1", name: "Placeholder Departed", discord: "placeholder_departed", ea_id: "PlaceholderDeparted", platform: "PS5", in_guild: false, banned: false, role: "member",
+      joined: iso(2000), seat: null, games: 12, seasons: [1] },
+      { id: "u-file2", name: "Placeholder Expelled", discord: "placeholder_expelled", ea_id: null, platform: "XSX", in_guild: false, banned: true, role: "member",
+      joined: iso(3000), seat: null, games: 1, seasons: [1] }],
+    gone: {}, deletedList: [],
     s2_desk: { staff: [{ id: me, gamertag: o.myTag, role: o.persona === "commissioner" ? "commissioner" : "staff" }, { id: "u-off2", gamertag: "Official Two", role: "staff" }, { id: "u-off3", gamertag: "Official Three", role: "staff" }],
       /* the real shape (s2_desk, v4.57): n is every row in the group and running a COUNT; the games group holds one active
          suspension that is not running, so a reader of n would say three */
@@ -178,7 +187,21 @@ function rpcs(db, reads, me) {
       : mock.fail("42501", "A ban's grounds are shown only to the member and to league staff (Rule 7.2)."))),
     /* v5.20: the ban from club management in force, in public.management_ban_record's shape (null when none) */
     management_ban_record: r("management_ban_record", (a) => mock.ok((db.mgmtBans || []).filter((x) => x.profile_id === a.p_profile && !x.lifted).map((x) => ({ id: x.id, since: x.since, reason: x.reason }))[0] || null)),
-    s2_league: (a) => mock.ok(league(a)),
+    /* v5.36: a deleted account comes back from the league read as it does live: people[].deleted, named Former member */
+    s2_league: (a) => {
+      const b = league(a);
+      if (Array.isArray(b.people)) b.people = b.people.map((x) => (db.gone[x.id] ? Object.assign({}, x, { gamertag: "Former member", display_name: null, deleted: true }) : x));
+      return mock.ok(b);
+    },
+    /* v5.36: the commissioner's search of everyone on file, in public.office_member_search's shape: members (two letters at
+       least, 25 at most, never a deleted account) and the deletions still in their 30 days */
+    office_member_search: r("office_member_search", (a) => {
+      if (!G().is_commissioner) return mock.fail("42501", "Only a commissioner searches every member on file (Rule 1.1).");
+      db.searches = (db.searches || []).concat([a.p_q]);
+      const q = String(a.p_q || "").trim().toLowerCase();
+      const members = q.length < 2 ? [] : db.file.filter((m) => !db.gone[m.id] && [m.name, m.discord, m.ea_id].some((v) => v && v.toLowerCase().indexOf(q) >= 0)).slice(0, 25);
+      return mock.ok(JSON.parse(JSON.stringify({ members: members, deleted: db.deletedList })));
+    }),
     /* js/survey.js asks at sign-in; the survey stays shut over the desk */
     season_survey_done: () => mock.ok(true)
   };
@@ -219,6 +242,29 @@ function apply(db, me, myTag, rpc, a) {
       if (!Object.keys(changed).length) fail("22023", "Nothing changed: these are already the member's details.");
       db.detailsCalls = (db.detailsCalls || []).concat([JSON.parse(JSON.stringify(a))]);
       return Object.assign({ id: r.id, changed: changed }, map);
+    }
+    /* v5.36: the delete door, commissioner only, a reason and the typed name required, never one's own or a deleted account;
+       its other refusals (a seat, a roster, a sign-up, an open case) are the database's, put on with L.refuse */
+    case "office_delete_member": {
+      if (!(GATES[db.persona] || {}).is_commissioner) fail("42501", "Only a commissioner deletes a member's account (Rule 1.1).");
+      if (a.p_profile === me) fail("42501", "A commissioner does not delete their own account (Rule 1.1).");
+      if (db.gone[a.p_profile]) fail("55000", "This account is already deleted (Rule 1.1).");
+      if (!/\S/.test(a.p_reason || "") || a.p_reason.trim().length < 5) fail("22023", "Write why the account is deleted, in at least five characters (Rule 1.1).");
+      if (!/\S/.test(a.p_confirm || "")) fail("22023", "Type the member's name to confirm (Rule 1.1).");
+      const f = db.file.filter((m) => m.id === a.p_profile)[0];
+      db.gone[a.p_profile] = true;
+      const until = new Date(Date.now() + 30 * 864e5).toISOString();
+      db.deletedList.unshift({ id: a.p_profile, name: a.p_confirm.trim(), deleted_at: new Date().toISOString(), reason: a.p_reason.trim(), banned: !!(f && f.banned), restore_until: until, by: myTag });
+      db.deleteCalls = (db.deleteCalls || []).concat([JSON.parse(JSON.stringify(a))]);
+      return { id: a.p_profile, name: a.p_confirm.trim(), banned: !!(f && f.banned), removed: { season_registrations: 1 }, text_changed: { game_stats: 9 }, names_shared_with_others: [], restore_until: until };
+    }
+    case "office_restore_member": {
+      if (!(GATES[db.persona] || {}).is_commissioner) fail("42501", "Only a commissioner restores a deleted account (Rule 1.1).");
+      if (!/\S/.test(a.p_reason || "") || a.p_reason.trim().length < 5) fail("22023", "Write why the account is restored, in at least five characters (Rule 1.1).");
+      const d = db.deletedList.filter((x) => x.id === a.p_profile)[0];
+      if (!d) fail("55000", "No deletion of this account can still be undone (Rule 1.1).");
+      db.deletedList = db.deletedList.filter((x) => x.id !== a.p_profile); delete db.gone[a.p_profile];
+      return { id: d.id, name: d.name, text_restored: { game_stats: 9 }, text_changed_since: [], rows_restored: { direct_messages: 2 }, rows_not_restored: { season_registrations: 1 }, rows_kept_until: d.restore_until };
     }
     case "ban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = true; x.ban_reason = a.p_reason; } }); return null;
     case "unban_player": db.profiles.forEach((x) => { if (x.id === a.p_profile) { x.banned = false; x.ban_reason = null; } }); return null;

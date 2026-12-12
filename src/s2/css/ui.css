@@ -20,6 +20,9 @@ body {
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
 img, svg { display: block; max-width: 100%; }
 a { color: var(--accent-ink); text-decoration: none; }
+/* v5.36 (Rule 1.1): a deleted member's name keeps its element and its place but is no longer a link (S2.unlinkGone,
+   js/core.js): it reads as plain text, with no hover and no press, whatever link styles its page gives it */
+a[data-gone] { color: inherit !important; text-decoration: none !important; pointer-events: none; cursor: auto; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 /* the ONE focus ring (QA visual 2026-11-25): solid accent, at least 3:1 against what is around it (WCAG 1.4.11; the 55%
    tint measured 2.2 to 2.6:1). It follows each element's own corners: the 10px radius it used to set changed the shape of

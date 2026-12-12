@@ -651,6 +651,24 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
   .dk-phead { display: grid; gap: 12px; padding: 12px 16px 8px; font: 600 .6875rem/1 var(--font); color: var(--muted); letter-spacing: .02em; text-transform: uppercase; border-bottom: 1px solid var(--separator); }
   .dk-pc { display: block; }
 }
+/* v5.36: the commissioner's delete tool (Rule 1.1). Everyone else on file sits under the season's list as its own card, in
+   the same row shape with the games count in the last column at every width; the record's Account group is one row whose
+   label wears the loss ink (it is the only destructive row on the record); a deleted account's row keeps its reason under
+   the name and Restore at the end. No motion of its own: rows press and highlight as every desk row does */
+.dk-file { margin-top: 16px; }
+.dk-file-h { padding-top: 14px; }
+.dk-prow.dk-filerow { grid-template-columns: 36px minmax(0, 1fr) auto; }   /* not .dk-frow: the Focus rows own that name */
+.dk-fgp { font: 500 .8125rem/1 var(--font-num); color: var(--ink-2); white-space: nowrap; }
+.dk-mdel-go .title { color: var(--loss-ink); }
+.dk-mdel-go .sub { white-space: normal; }
+/* the record is a sheet outside .dk, so the desk's row hover (line 134) does not reach its one row (review 2026-12-11) */
+@media (hover: hover) and (pointer: fine) { .dk-mdel-go:hover { background: var(--fill-2); } }
+.dk-mdel-name { font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap; }   /* two spaces in a name show as two, the way they must be typed */
+.dk-mdel-r { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; position: relative; padding: 10px 16px; }
+.dk-mdel-r .avatar { width: 36px; height: 36px; font-size: .75rem; }
+.dk-mdel-why { display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.dk-mdel-act { display: grid; justify-items: end; gap: 6px; }
+.dk-mdel-act .t-foot { margin: 0; white-space: nowrap; }
 .dk-ps { display: grid; gap: 0; }
 /* the record is a sheet: centered on a desktop, anchored to the bottom on a phone, so a shorter tab would re-center or
    drop the whole sheet. One height for all three tabs; a longer tab scrolls inside it */

@@ -494,7 +494,9 @@ async function fuzzyProfile(gt) {
     /* v3.02: discord_username is gone from here. A Discord handle is not evidence about who was
        in an EA lobby, and it is the one field a member can change at will without telling the
        league. The three that remain are all in-game identities. */
-    const rows = await sbGet(`profiles?or=(ea_id.ilike.${q},platform_gamertag.ilike.${q},gamertag.ilike.${q})&select=id&limit=2`);
+    /* v5.36: never a deleted record ("Former member" contains "Member" and "Former"); a re-filed game's exact name still
+       links by the exact steps above (review 2026-12-11) */
+    const rows = await sbGet(`profiles?or=(ea_id.ilike.${q},platform_gamertag.ilike.${q},gamertag.ilike.${q})&deleted_at=is.null&select=id&limit=2`);
     const ids = [...new Set((rows || []).map((r) => r.id))];
     if (ids.length === 1) return ids[0];
     if (ids.length > 1) return null;   // ambiguous — a looser pattern can only get MORE ambiguous

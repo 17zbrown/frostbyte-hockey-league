@@ -237,7 +237,8 @@ async function fuzzyProfile(gt) {
   if (!toks.length) return null;
   for (const pat of [toks.join("*"), `*${toks.join("*")}*`]) {
     const q = encodeURIComponent(pat);
-    const rows = await sbGet(`profiles?or=(ea_id.ilike.${q},platform_gamertag.ilike.${q},gamertag.ilike.${q},discord_username.ilike.${q})&select=id&limit=2`);
+    /* v5.36: never a deleted record; this importer has no club-evidence check after it (review 2026-12-11) */
+    const rows = await sbGet(`profiles?or=(ea_id.ilike.${q},platform_gamertag.ilike.${q},gamertag.ilike.${q},discord_username.ilike.${q})&deleted_at=is.null&select=id&limit=2`);
     const ids = [...new Set((rows || []).map((r) => r.id))];
     if (ids.length === 1) return ids[0];
     if (ids.length > 1) return null;   // ambiguous — a looser pattern can only get MORE ambiguous

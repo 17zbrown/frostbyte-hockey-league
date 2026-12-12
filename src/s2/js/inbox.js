@@ -147,6 +147,9 @@
     return '<div class="hqx-actions" style="margin-top:12px"><button type="button" class="btn secondary" data-inbox-withdraw="' + esc(i.id) + '">Withdraw this request</button></div>';
   }
   function replyHtml(i) {
+    /* v5.36 (Rule 1.1): a deleted account reads no messages and the league refuses one to it (review 2026-12-11), so the
+       thread says so instead of offering a box whose Send could only fail */
+    if (i.kind === "messages" && S2.notifs.isGone(i.other)) return '<p class="t-foot" style="margin-top:16px">This account was deleted, so replies cannot be sent (Rule 1.1).</p>';
     return '<form class="field" data-inbox-reply="' + esc(i.id) + '" style="margin-top:16px"><label for="ibReply">' + "Reply to " + (i.kind === "cases" ? (i.rec.route === "manager" ? "your front office" : "the league office") : esc(i.from)) + "</label>" +
       '<textarea class="input" id="ibReply" rows="3" maxlength="2000"></textarea>' +
       '<p class="hqx-err t-foot" role="alert" hidden></p><div class="hqx-actions"><button type="submit" class="btn">Send</button></div></form>';

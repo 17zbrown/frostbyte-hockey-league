@@ -457,10 +457,13 @@
   };
   function profLabel(p) { return (p.gamertag || p.display_name || "(no name)") + (p.ea_id ? " · EA: " + p.ea_id : ""); }
   function profOpts(sel, gt) {
-    var o = '<option value="">Unassigned</option>';
-    if (!PROFS.rows) return o + (sel ? '<option value="' + esc(sel) + '" selected>' + esc(gt || "Linked member") + "</option>" : "");
-    PROFS.rows.forEach(function (p) { o += '<option value="' + esc(p.id) + '"' + (p.id === sel ? " selected" : "") + ">" + esc(profLabel(p)) + "</option>"; });
-    return o;
+    var o = '<option value="">Unassigned</option>', cur = sel ? '<option value="' + esc(sel) + '" selected>' + esc(gt || "Linked member") + "</option>" : "";
+    if (!PROFS.rows) return o + cur;
+    var list = "", hit = false;
+    PROFS.rows.forEach(function (p) { if (p.id === sel) hit = true; list += '<option value="' + esc(p.id) + '"' + (p.id === sel ? " selected" : "") + ">" + esc(profLabel(p)) + "</option>"; });
+    /* v5.36: a line linked to a member the list leaves out (a deleted account, or one past the cap) keeps its link on screen,
+       so saving the row never quietly unlinks it */
+    return o + (hit ? "" : cur) + list;
   }
   function rowHtml(x) {
     var gt = x.profiles && x.profiles.gamertag, who = x.skater_name || "this line";
@@ -516,7 +519,7 @@
   function loadProfiles() {
     if (PROFS.rows || PROFS.pending) return;
     var req = ++PROFS.req; PROFS.pending = true; PROFS.err = null;
-    rd(function (c) { return c.from("profiles").select("id,gamertag,display_name,ea_id").order("gamertag").limit(API_MAX); }).then(function (rows) {
+    rd(function (c) { return c.from("profiles").select("id,gamertag,display_name,ea_id").is("deleted_at", null).order("gamertag").limit(API_MAX); }).then(function (rows) {   /* v5.36: never a deleted account (Rule 1.1) */
       if (req !== PROFS.req) return;
       PROFS.pending = false; PROFS.rows = rows || []; PROFS.capped = PROFS.rows.length >= API_MAX;
       Array.prototype.forEach.call(document.querySelectorAll('#puRows select[data-f="profile_id"]'), function (s) {

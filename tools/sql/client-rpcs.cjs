@@ -8,10 +8,12 @@
    Check 4 keeps its hand list exactly as it was (eleven tests pin its words); 4b, right under it, holds the rest.
    Found as string literals passed to the call doors: .rpc("x"), the CG.sbAllRpc/sbCapped family ("...Rpc("x""),
    simpleRpc(id, "x") in the classic draft room, S2.write("x") and /rest/v1/rpc/x. A call whose name is a variable is not
-   found; tools/s2-site-modes.test.cjs pins that the classic list stays above 100 names. */
+   found; tools/s2-site-modes.test.cjs pins that the classic list stays above 100 names.
+   v5.36: also the Staff Desk's read door, rpcRd("x") (js/pages/desk.js), which none of the patterns matched: the commissioner's
+   office_member_search, and every other desk read, reached check 4 only if a hand had added it. */
 const fs = require("fs"), path = require("path");
 const PATTERNS = [/[.\s(]rpc\(\s*["']([a-z_0-9]+)["']/g, /Rpc\(\s*["']([a-z_0-9]+)["']/g, /simpleRpc\(\s*["'][A-Za-z0-9_]+["']\s*,\s*["']([a-z_0-9]+)["']/g,
-  /S2\.write\(\s*["']([a-z_0-9]+)["']/g, /\/rpc\/([a-z_0-9]+)/g];
+  /S2\.write\(\s*["']([a-z_0-9]+)["']/g, /\/rpc\/([a-z_0-9]+)/g, /rpcRd\(\s*["']([a-z_0-9]+)["']/g];
 const HAND = /-- 4\)[^\n]*\n[^\n]*\nfrom unnest\(array\[([^\]]*)\]\)/, ANCHOR = /(-- 4b\)[^\n]*\n[^\n]*\n[^\n]*\nfrom unnest\(array\[)([^\]]*)(\]\))/;
 
 function files(d) {
