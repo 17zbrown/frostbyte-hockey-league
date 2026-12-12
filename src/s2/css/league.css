@@ -939,6 +939,10 @@
 .lg-dr-rt.live { background: none; box-shadow: inset 0 0 0 1.5px currentColor; color: var(--accent-ink); }
 .lg-dr-rt:active { scale: .96; }
 .lg-dr-dot { display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--live); vertical-align: middle; }
+/* v5.38: the round a paused draft stands on wears a pause mark (two bars) in the tab's own ink, told from the running
+   clock's red dot by shape; amber (--warn) measured 1.87:1 on the plain tab and 1.89:1 on the pressed dark tab (review
+   2026-12-12, the trap desk.css records), under the 3:1 a state mark needs. border-box: 6px wide holds two 2px bars */
+.lg-dr-dot.paused { width: 6px; height: 8px; border-radius: 0; background: none; border: solid currentColor; border-width: 0 2px; }
 .lg-dr-rh { margin: 14px 0 10px; font: 400 .9375rem/1.45 var(--font); color: var(--muted); }
 .lg-dr-rl { border-top: 2px solid var(--ink); }
 .lg-dr-rl li { display: grid; grid-template-columns: 40px 28px minmax(0, 7.5em) minmax(0, 1fr); gap: 12px; align-items: center; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--separator); }

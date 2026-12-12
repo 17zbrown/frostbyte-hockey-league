@@ -202,7 +202,11 @@ button.row:active, a.row:active { background: var(--fill-2); }
 .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 9px; border-radius: 999px; background: var(--fill);
   font: 600 .75rem/1 var(--font); color: var(--ink-2); letter-spacing: -0.005em; white-space: nowrap; }
 .chip.accent { background: var(--accent-soft); color: var(--accent-ink); }
-.chip.live { background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live-ink); }
+/* v5.38 (review 2026-12-12): --live-ink on its red tint over the draft room's highlighted row (--accent-soft) measured
+   3.88:1, 4.47:1 on white, under AA for the chip's 12px text, so the text is mixed toward ink as the warn chip's is:
+   about 5.8:1 on that row in light. A dark scope keeps the plain token (5.53:1); the draft room is its only reader */
+.chip.live { background: color-mix(in srgb, var(--live) 14%, transparent); color: color-mix(in srgb, var(--live-ink) 72%, var(--ink)); }
+[data-theme="dark"] .chip.live { color: var(--live-ink); }
 .chip.win { background: color-mix(in srgb, var(--win) 16%, transparent); color: var(--win-ink); }
 .chip.loss { background: color-mix(in srgb, var(--loss) 14%, transparent); color: var(--loss-ink); }
 /* the amber tint under the text took --warn-ink to 4.46:1 on the gray canvas (review 2026-10-20), so the chip's text is

@@ -38,6 +38,14 @@
   function drPay(round) { return 750000 + (drRounds() - round) * 250000; }
   function drTaken() { var t = {}; DR.picks.forEach(function (k) { if (k.pid) t[k.pid] = k.club; }); return t; }
   function drOn() { return DR.status === "done" ? null : DR.picks[DR.cur] || null; }
+  /* v5.38 (commissioner, 2026-12-12, on the club card naming the Islanders before the draft began): "Do not show they are
+     on the clock unless the countdown has started. If it is paused, show the label as "Paused" or if we have not started
+     the draft, show the label of "Waiting for Draft" or something." drOn() still names the pick the draft starts or
+     resumes at (its .now highlight marks it), but only a running clock says On the clock: one word per state for every
+     label that names that pick (the head, the board, the rounds, the followed club). short: the board cell clamps to two
+     lines (.lg-dr-ct), so it says Waiting; any other state reads as not started, never as a running clock */
+  function drOnWord(short) { return DR.status === "live" ? "On the clock" : DR.status === "paused" ? "Paused" : short ? "Waiting" : "Waiting for the draft"; }
+  function drOnChip() { return '<span class="chip' + (DR.status === "live" ? " live" : DR.status === "paused" ? " warn" : "") + '">' + drOnWord() + "</span>"; }
   function drLast() { return drLastLive(); }
   /* the club this reader drafts for: the club whose seat they hold (S2.session), and nobody else */
   function drMine() { return drMeLive().mine; }
@@ -94,10 +102,10 @@
       head = '<div class="lg-dr-who"><span class="kicker">' + (st === "paused" ? "Paused" : "Live") + '</span><p class="d-1 lg-dr-club" id="drHead" tabindex="-1">Moving to the next pick</p></div>';
     } else {
       var you = k.club === mine;
-      head = '<div class="lg-dr-who"><span class="kicker">' + (st === "idle" ? "First on the clock" : st === "paused" ? "Paused" : you ? "You are on the clock" : "On the clock") + "</span>" +
+      head = '<div class="lg-dr-who"><span class="kicker">' + (st === "live" ? (you ? "You are on the clock" : "On the clock") : drOnWord()) + "</span>" +
         '<div class="lg-dr-team">' + cr(k.club, "lg") + '<p class="d-1 lg-dr-club" id="drHead" tabindex="-1">' + esc(M.team(k.club).name) + "</p></div>" +
-        '<p class="lg-dr-meta">' + esc("Round " + k.round + ", pick " + k.slot + ", " + ord(k.n) + " overall. The pick pays " + M.money(drPay(k.round)) + ".") + "</p></div>" +
-        '<div class="lg-dr-clockbox' + (you ? " you" : "") + '"><span class="d-num lg-dr-clock" id="drClock" role="timer" aria-label="Time left on the clock">0:00</span><span class="lg-dr-bar" aria-hidden="true"><i id="drBar"></i></span>' +
+        '<p class="lg-dr-meta">' + esc((st === "idle" ? "First pick when the draft starts: round " : "Round ") + k.round + ", pick " + k.slot + ", " + ord(k.n) + " overall. The pick pays " + M.money(drPay(k.round)) + ".") + "</p></div>" +
+        '<div class="lg-dr-clockbox' + (you ? " you" : "") + '"><span class="d-num lg-dr-clock" id="drClock"' + (st === "live" ? ' role="timer" aria-label="Time left on the clock"' : st === "paused" ? ' role="timer" aria-label="Time left, paused"' : "") + '>0:00</span><span class="lg-dr-bar" aria-hidden="true"><i id="drBar"></i></span>' +
         '<span class="lg-dr-secl">' + DR.secs + " seconds a pick</span></div>";
     }
     var lp = last && last.pid && M.player(last.pid);
@@ -123,25 +131,25 @@
         var p = k.pid && M.player(k.pid), u = p && drUnitOf(k.pid);
         var state = p ? "made u-" + u : k.skipped ? "skip" : k === cur ? "now" : "";
         var via = k.club !== c ? ", held by the " + teamName(k.club) : "";
-        var label = ord(k.n) + " overall, round " + r + ", " + teamName(c) + via + ": " + (p ? p.tag + ", " + (p.posName || p.pos || drPosName(k.pid)) : k.skipped ? "skipped" : k === cur ? "on the clock" : "still to come");
+        var label = ord(k.n) + " overall, round " + r + ", " + teamName(c) + via + ": " + (p ? p.tag + ", " + (p.posName || p.pos || drPosName(k.pid)) : k.skipped ? "skipped" : k === cur ? drOnWord().toLowerCase() : "still to come");
         html += '<button type="button" class="lg-dr-cell ' + state + (k.club === mine ? " me" : "") + '" data-cell="' + k.n + '" data-key="g-' + k.n + '" aria-label="' + esc(label) + '">' +
-          '<span class="lg-dr-cn num">' + k.n + '</span><span class="lg-dr-ct">' + (p ? esc(p.tag) : k.skipped ? "Skipped" : k === cur ? "On the clock" : "") + '</span><span class="lg-dr-cu">' + (p ? u : "") + "</span></button>";
+          '<span class="lg-dr-cn num">' + k.n + '</span><span class="lg-dr-ct">' + (p ? esc(p.tag) : k.skipped ? "Skipped" : k === cur ? drOnWord(true) : "") + '</span><span class="lg-dr-cu">' + (p ? u : "") + "</span></button>";
       });
     }
     return '<div class="lg-dr-grid" role="group" aria-label="Draft board: clubs in the drawn order, one row a round">' + html + "</div>";
   }
   function drRoundHtml() {
-    var cur = drOn(), live = cur ? cur.round : null, chips = [];
+    var cur = drOn(), live = cur ? cur.round : null, chips = [], run = DR.status === "live" || DR.status === "paused";
     if (DR.follow && live) DR.view = live;
-    for (var r = 1; r <= drRounds(); r++) chips.push('<button type="button" class="lg-dr-rt" data-round="' + r + '" data-key="r-' + r + '" aria-pressed="' + (r === DR.view) + '">Round ' + r + (r === live ? '<i class="lg-dr-dot" aria-label=", on the clock"></i>' : "") + "</button>");
-    if (live && !DR.follow) chips.push('<button type="button" class="lg-dr-rt live" data-round="live" data-key="r-live">Follow the clock</button>');
+    for (var r = 1; r <= drRounds(); r++) chips.push('<button type="button" class="lg-dr-rt" data-round="' + r + '" data-key="r-' + r + '" aria-pressed="' + (r === DR.view) + '">Round ' + r + (r === live && run ? '<i class="lg-dr-dot' + (DR.status === "paused" ? " paused" : "") + '" aria-hidden="true"></i><span class="sr">, ' + drOnWord().toLowerCase() + "</span>" : "") + "</button>");
+    if (live && run && !DR.follow) chips.push('<button type="button" class="lg-dr-rt live" data-round="live" data-key="r-live">Follow the clock</button>');
     var picks = DR.picks.filter(function (x) { return x.round === DR.view; });
     return '<div class="lg-hscroll"><div class="lg-dr-rtabs" role="group" aria-label="Round">' + chips.join("") + "</div></div>" +
       '<p class="lg-dr-rh">' + esc("Round " + DR.view + " pays " + M.money(drPay(DR.view)) + " a pick and runs " + (DR.view % 2 || !DR.snake ? "in the drawn order." : "in reverse order.")) + "</p>" +
       '<ol class="lg-dr-rl">' + picks.map(function (k) {
         var p = k.pid && M.player(k.pid);
         var what = p ? '<a href="' + esc(p.href) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(p.posName || p.pos || drPosName(k.pid)) + "</span>" :
-          k.skipped ? '<span class="lg-dr-rs">Skipped, filled at random after the draft</span>' : k === cur ? '<span class="chip live">On the clock</span>' : "";
+          k.skipped ? '<span class="lg-dr-rs">Skipped, filled at random after the draft</span>' : k === cur ? drOnChip() : "";
         var from = k.orig && k.orig !== k.club ? ", from the " + teamName(k.orig) : "";
         return '<li id="drp' + k.n + '" class="' + (k === cur ? "now" : "") + (k.club === drMine() ? " me" : "") + '"><span class="lg-dr-on d-num">' + k.n + "</span>" + cr(k.club) +
           '<span class="lg-dr-rb"><span class="lg-dr-rc">' + esc(M.team(k.club).name) + '</span><span class="lg-dr-rs">' + esc("Pick " + k.slot + from) + "</span></span>" + '<span class="lg-dr-rw">' + what + "</span></li>";
@@ -472,11 +480,11 @@
       var p = k.pid && M.player(k.pid);
       var what = p ? '<a href="' + esc(p.href) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(p.posName || p.pos || drPosName(k.pid)) + "</span>" :
         k.skipped ? '<span class="lg-dr-rs">' + esc(DR.status === "done" ? "Skipped: filled at random after the draft at $750K, or lapses if no player fits" : "Skipped, filled at random after the draft") + "</span>" :
-        k === cur ? '<span class="chip live">On the clock</span>' : '<span class="lg-dr-rs">' + ord(k.n) + " overall" + esc(k.orig !== k.club ? ", from the " + teamName(k.orig) : "") + "</span>";
+        k === cur ? drOnChip() : '<span class="lg-dr-rs">' + ord(k.n) + " overall" + esc(k.orig !== k.club ? ", from the " + teamName(k.orig) : "") + "</span>";
       rows.push('<li class="' + (p ? "made" : k === cur ? "now" : "") + '"><span class="lg-dr-rr num">R' + k.round + '</span><span class="lg-dr-rn">' + what + '</span><span class="num lg-dr-rp">' +
         (p ? M.money(drPay(k.round)) : '<span class="lg-dr-rs">' + M.money(drPay(k.round)) + "</span>") + "</span></li>");
     });
-    var status = DR.status === "done" ? "The draft is over" : c.next ? (c.next === cur ? "On the clock now" : "Next pick: round " + c.next.round + ", pick " + c.next.slot + ", " + ord(c.next.n) + " overall") : "Every selection made";
+    var status = DR.status === "done" ? "The draft is over" : c.next ? (c.next === cur ? (DR.status === "live" ? "On the clock now" : DR.status === "paused" ? "Paused, picks next when the draft resumes" : "Waiting for the draft, picks first") : "Next pick: round " + c.next.round + ", pick " + c.next.slot + ", " + ord(c.next.n) + " overall") : "Every selection made";
     return '<div class="lg-dr-mh">' + cr(code, "lg") + '<span><span class="d-3">' + esc(M.team(code).full) + '</span><span class="lg-dr-ms">' + esc(status) + "</span></span></div>" +
       '<p class="lg-dr-sum">' + esc(c.total + " of " + lim + " spots filled, payroll " + M.money(c.pay) + "." + (n.total ? " Still needs " + drNeedText(n) + "." : " The minimums are met.")) + "</p>" +
       '<ul class="lg-dr-need" aria-label="Minimums">' + ["F", "D", "G"].map(meter).join("") + "</ul>" +

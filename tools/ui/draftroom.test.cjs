@@ -315,6 +315,60 @@ function setup(o) {
   A("no demo door was opened", (await p.evaluate(() => window.__demo)).length === 0, await p.evaluate(() => window.__demo));
   await done(p);
 
+  console.log("## v5.38: On the clock only while the clock runs");
+  /* commissioner, 2026-12-12: "Do not show they are on the clock unless the countdown has started. If it is paused, show the
+     label as "Paused" or if we have not started the draft, show the label of "Waiting for Draft" or something." A watcher
+     follows Detroit, who picks first in the fixture. The room is read before the start (setup with current_overall 1, as
+     production stood at 2:36 PM ET on draft day, and with no draft_state row at all), then the same page goes live and
+     pauses through the draft_state channel: every label that names the pick reads the state, and the room repaints in place */
+  const clockWords = (p) => p.evaluate(() => {
+    const room = document.getElementById("drRoom"), t = (s) => (room.querySelector(s) || {}).textContent || "", cell = room.querySelector('#drGrid [data-cell="1"]');
+    return { kick: t("#drNow .lg-dr-who .kicker"), meta: t("#drNow .lg-dr-who .lg-dr-meta"), timer: document.getElementById("drClock").getAttribute("aria-label"), role: document.getElementById("drClock").getAttribute("role"),
+      status: t(".lg-dr-ms"), chips: [...room.querySelectorAll(".lg-dr-roster .chip, .lg-dr-rl .chip")].map((x) => x.className + "|" + x.textContent),
+      cell: t('#drGrid [data-cell="1"] .lg-dr-ct'), cellLabel: cell ? cell.getAttribute("aria-label") : "", cellNow: !!cell && cell.classList.contains("now"),
+      dots: [...room.querySelectorAll(".lg-dr-dot")].map((x) => x.className + "|" + (x.nextElementSibling && x.nextElementSibling.classList.contains("sr") ? x.nextElementSibling.textContent : "")),
+      mark: [...room.querySelectorAll(".lg-dr-dot")].map((x) => { const c = getComputedStyle(x); return [c.borderLeftWidth, c.borderRightWidth, c.backgroundColor, c.borderLeftColor === getComputedStyle(x.parentElement).color].join(" "); }),
+      said: /on the clock/i.test(room.textContent) || [...room.querySelectorAll("[aria-label]")].some((x) => /on the clock/i.test(x.getAttribute("aria-label"))),
+      kept: room.__kept === 1 };
+  });
+  /* pin round 3, read whether Follow the clock is offered, then go back to round 1 (which follows again) */
+  const followOffered = async (p) => {
+    await p.click('#drRoom [data-round="3"]'); await wait(60);
+    const f = await p.evaluate(() => !!document.querySelector('#drRoom [data-round="live"]'));
+    await p.click('#drRoom [data-round="1"]'); await wait(60);
+    return f;
+  };
+  for (const st of ["setup", "none"]) {
+    p = await room({ status: st });
+    r = await clockWords(p);
+    A("before the start (" + st + "): the head waits and names the first pick, and the still clock is no timer",
+      r.kick === "Waiting for the draft" && /^First pick when the draft starts: round 1, pick 1, 1st overall\. The pick pays \$3\.75M\.$/.test(r.meta) && r.timer === null && r.role === null, r);
+    A("before the start (" + st + "): Detroit's card says Waiting for the draft, picks first, and its R1 row and the round list wear the plain chip",
+      r.status === "Waiting for the draft, picks first" && r.chips.length === 2 && r.chips.every((x) => x === "chip|Waiting for the draft"), r);
+    A("before the start (" + st + "): the board's first cell says Waiting (its label the full words), still marked as the first pick",
+      r.cell === "Waiting" && / waiting for the draft$/.test(r.cellLabel) && r.cellNow, r);
+    A("before the start (" + st + "): no round dot, no Follow the clock, and nothing in the room says on the clock",
+      r.dots.length === 0 && !(await followOffered(p)) && !r.said, r);
+    if (st === "none") { await done(p); break; }
+    await p.evaluate(() => window.__push("draft_state", "UPDATE", { season_number: 2, status: "live", current_overall: 1, pick_seconds: 120, clock_ends_at: new Date(Date.now() + 120000).toISOString(), paused_remaining: null }));
+    await wait(150);
+    r = await clockWords(p);
+    A("live: On the clock in the head, the timer, the card, both chips, the cell and the red dot, repainted in place",
+      r.kick === "On the clock" && /^Round 1, pick 1, 1st overall\./.test(r.meta) && r.timer === "Time left on the clock" && r.role === "timer" && r.status === "On the clock now" &&
+      r.chips.length === 2 && r.chips.every((x) => x === "chip live|On the clock") && r.cell === "On the clock" && / on the clock$/.test(r.cellLabel) &&
+      JSON.stringify(r.dots) === '["lg-dr-dot|, on the clock"]' && r.kept, r);
+    A("live: Follow the clock is offered once another round is pinned", await followOffered(p));
+    await p.evaluate(() => window.__push("draft_state", "UPDATE", { season_number: 2, status: "paused", current_overall: 1, pick_seconds: 120, clock_ends_at: null, paused_remaining: 77 }));
+    await wait(150);
+    r = await clockWords(p);
+    A("paused: Paused in the head, the timer, the card, both chips (warn), the cell, and a pause mark in the tab's ink, and nothing says on the clock",
+      r.kick === "Paused" && r.timer === "Time left, paused" && r.role === "timer" && r.status === "Paused, picks next when the draft resumes" &&
+      r.chips.length === 2 && r.chips.every((x) => x === "chip warn|Paused") && r.cell === "Paused" && / paused$/.test(r.cellLabel) &&
+      JSON.stringify(r.dots) === '["lg-dr-dot paused|, paused"]' && JSON.stringify(r.mark) === '["2px 2px rgba(0, 0, 0, 0) true"]' && !r.said && r.kept, r);
+    A("paused: the clock shows the paused remainder and Follow the clock still finds the round", (await p.evaluate(() => document.getElementById("drClock").textContent)) === "1:17" && await followOffered(p));
+    await done(p);
+  }
+
   console.log("## who runs the clock: the database's own answer (has_department('draft')), asked once");
   const doorsOf = (p) => p.evaluate(() => ({ doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr),
     kick: (document.querySelector(".lg-dr-cc .kicker") || {}).textContent || null, note: (document.querySelector('#drNow .lg-dr-meta[role="status"]') || {}).textContent || "" }));
