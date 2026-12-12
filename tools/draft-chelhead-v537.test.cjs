@@ -88,7 +88,7 @@ A("the follow-up's rehearsal ran its body, ended on an UNCAUGHT raise, and is re
   && /raise exception 'REHEARSAL v5\.37b \(rolled back\):%', out;\s*end\s*\$reh\$;\s*$/.test(rehb)
   && /seat rows=116 distinct=116 staff rows=116 commissioner rows=116 outside-pick-door=0 pick-door-missing=0/.test(rehb)
   && /given-a-spot:left spot-deleted:back \(tenure kept=true\)/.test(rehb) && /anon=false public=false authenticated=true/.test(rehb));
-A("the follow-up record says it was applied, with the grant audit", sqlb.includes("Applied 2026-12-12 at about 1:10 PM ET as migration v537b_draft_chelhead_pool")
+A("the follow-up record says it was applied, with the grant audit", sqlb.includes("Applied 2026-12-12 at 12:36 PM ET as migration v537b_draft_chelhead_pool")
   && sqlb.includes("tools/sql/grant-audit.sql returned zero rows"));
 A("no dashes in the follow-up's prose", [sqlb, rehb].every((t) => noDash(t.split("\n").filter((l) => l.startsWith("--")).join(" "))));
 

@@ -1,4 +1,4 @@
--- v5.37b (2026-12-12): the ChelHead link's pool is the pick door's pool. Checking v5.37 on the live site (12:45 PM ET), the
+-- v5.37b (2026-12-12): the ChelHead link's pool is the pick door's pool. Checking v5.37 on the live site (12:30 PM ET), the
 -- draft room listed 116 pool players while public.draft_pool_console_names answered for 115. The one left out had held a
 -- Season 2 roster spot that ended "suspended for the season" (v3.85: a season-long suspension takes a player off their
 -- roster) and is not suspended now; the room lists them and the pick door takes them. A club may draft even a suspended
@@ -78,7 +78,7 @@ begin
 end
 $chk$;
 
--- Applied 2026-12-12 at about 1:10 PM ET as migration v537b_draft_chelhead_pool (the function and the self-checks above).
+-- Applied 2026-12-12 at 12:36 PM ET as migration v537b_draft_chelhead_pool (the function and the self-checks above).
 -- Its self-checks passed; the md5 of the stored body equals that of the body here (affa4cfef20823021636dfbec13d8d06);
 -- anon and PUBLIC have no EXECUTE and authenticated keeps it; tools/sql/grant-audit.sql returned zero rows. The site needs
 -- no change: the draft room already asks this door and keeps the link to the players its own pool lists.
