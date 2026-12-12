@@ -793,3 +793,9 @@ $chk$;
 --   Result (C): REHEARSAL OK: the record and its self-checks, T18b and T21 passed; 0.3 s
 --   Afterwards a read found nothing left, and the admin_audit read policy and staff_activity() in their text from before
 --   v5.32.
+--
+-- Applied 2026-12-11 at 8:02 PM ET, ten minutes after the site's v5.32 went live, as migration
+-- v532_second_tag_network_check: this file with the comments outside its statements taken out (every function body and
+-- DO block exactly as written). Its self-checks passed; the md5 of each new function's stored body equals that of its
+-- body here; tools/sql/grant-audit.sql returned zero rows. The window opened at 8:02:55 PM ET, and the first run, at
+-- 8:03 PM, succeeded with nothing to record yet (rl_network-check_result ok true).
