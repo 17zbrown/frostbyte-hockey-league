@@ -89,7 +89,8 @@
      number had to retype the EA ID the box-score importer matches on, and a save without the server picked again wrote
      preferred_server null over the one their management reads (Rule 4.2). A member always has a profiles row, so none is
      an error, never an empty form */
-  var PROFILE_COLS = "id,ea_id,platform,platform_gamertag,preferred_server,jersey_number";
+  /* v5.48: platform_gamertag is not readable by column (Rule 1.1); S2.withConsoleName adds it from public.console_name */
+  var PROFILE_COLS = "id,ea_id,platform,preferred_server,jersey_number";
   function mine(kind) {
     return Promise.resolve().then(function () {
       var sb = S2.ensureSb && S2.ensureSb(), id = signedIn(), s = regSeason();
@@ -103,6 +104,7 @@
       return q.maybeSingle().then(function (r) {
         if (r.error) throw fromDb(r.error);
         if (kind === "profile" && !r.data) throw fail("Your league profile was not found. Sign out, sign in again and retry.", "S2_NO_PROFILE");
+        if (kind === "profile") return S2.withConsoleName(r.data);
         return r.data || null;
       });
     });

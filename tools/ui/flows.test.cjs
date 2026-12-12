@@ -98,7 +98,9 @@ function answers(o, reads, base) {
   const calls = (x) => mock.calls(x.ctx).map((c) => ({ rpc: c.rpc, args: c.args, approval: c.approval }));
   const noSurvey = { "rpc:season_survey_done": () => ({ data: true }) };
   /* the member's profile on file (the register and League profile forms read it first): nothing on file, or these fields */
-  const onFile = (o) => ({ "from:profiles": (a) => ({ data: Object.assign({ id: a.f.id, ea_id: null, platform: null, platform_gamertag: null, preferred_server: null, jersey_number: null }, o || {}) }) });
+  /* v5.48 (Rule 1.1): the console name is not read by column; public.console_name answers it (S2.withConsoleName) */
+  const onFile = (o) => ({ "from:profiles": (a) => ({ data: Object.assign({ id: a.f.id, ea_id: null, platform: null, preferred_server: null, jersey_number: null }, o || {}, { platform_gamertag: undefined }) }),
+    "rpc:console_name": () => ({ data: (o || {}).platform_gamertag != null ? o.platform_gamertag : null }) });
   const noDetails = Object.assign(onFile(), noSurvey);
 
   console.log("## the real site: no demo device, a refusal keeps every answer");
@@ -218,7 +220,9 @@ function answers(o, reads, base) {
       writes: { "season_registrations.upsert": () => mock.ok([{ id: "reg-2" }]) } }), p = x.p;
     await flow(p, "register");
     const rd = reads.filter((q) => q.name === "profiles")[0];
-    A("the sign-up reads the member's own profile first", rd && rd.args.f.id === MEMBER.profileId && /ea_id/.test(rd.args.sel) && /platform_gamertag/.test(rd.args.sel), rd);
+    const cn = reads.filter((q) => q.name === "console_name")[0];
+    A("the sign-up reads the member's own profile first, the console name through its door (v5.48, Rule 1.1)", rd && rd.args.f.id === MEMBER.profileId && /ea_id/.test(rd.args.sel)
+      && !/platform_gamertag/.test(rd.args.sel) && cn && cn.args.p_profile === MEMBER.profileId, [rd, cn]);
     /* v5.07 (commissioner, 2026-12-03, ruling R10): an EA ID on file is shown, not edited; a change is an EA ID change request */
     /* v5.29 (commissioner, 2026-12-11: "Lock them too"): the console and console name on file are shown like the EA ID, not edited */
     A("details on file fill the first step, nothing to retype; the EA ID, console and console name on file are shown, not editable", !(await p.$("#flea")) && /SavedEa/.test(await sheet(p))
@@ -256,7 +260,8 @@ function answers(o, reads, base) {
     let readFails = true, refuse = false;
     const taken = "#12 is already worn by another player on your club. Pick another number.";
     const x = await open({ persona: "member",
-      reads: Object.assign({ "from:profiles": (a) => readFails ? { data: null, error: { message: "network" } } : { data: Object.assign({ id: a.f.id }, prof) } }, noSurvey),
+      reads: Object.assign({ "from:profiles": (a) => readFails ? { data: null, error: { message: "network" } } : { data: Object.assign({ id: a.f.id }, prof, { platform_gamertag: undefined }) },
+        "rpc:console_name": () => ({ data: prof.platform_gamertag }) }, noSurvey),   /* v5.48: the console name through its door (Rule 1.1) */
       writes: { "profiles.update": () => mock.ok([{ id: MEMBER.profileId }]),
         set_my_jersey_number: (args) => refuse ? mock.fail("23505", taken) : mock.ok({ chosen: args.p_number, wearing: null, team_id: null }) } }), p = x.p;
     prof.preferred_server = await p.evaluate(() => S2.lobby.SERVERS[1]);

@@ -56,7 +56,8 @@ A("both files record the result", [rec, reh].every((s) => flat(s).includes("R71-
 console.log("\n3. The grant audit");
 const ga = R("tools/sql/grant-audit.sql");
 A("check 11b: a view or a definer function that exposes a ban's grounds", ga.includes("-- 11b) (v5.03") && ga.includes("p.prosrc ~ '(ban_reason|banned_by)' and p.proname not in ('ban_grounds', 'ban_player', 'unban_player')"));
-A("check 12: a column a signed-in member cannot read, outside the private list", ga.includes("select 'column-not-granted'") && ga.includes("'profiles.ban_reason', 'profiles.banned_by', 'roster_spots.on_block')"));
+/* v5.48: the console name joined the private list (Rule 1.1, sql/2026-12-12-private-console-name-v548.sql) */
+A("check 12: a column a signed-in member cannot read, outside the private list", ga.includes("select 'column-not-granted'") && ga.includes("'profiles.ban_reason', 'profiles.banned_by', 'profiles.platform_gamertag', 'roster_spots.on_block')"));
 A("checks 9 and 10 stay the last two", ga.lastIndexOf("-- 10)") > ga.lastIndexOf("-- 9)") && ga.lastIndexOf("-- 9)") > ga.indexOf("-- 12)"));
 
 console.log("\n4. The site and the test mock");

@@ -44,6 +44,81 @@ where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef and p.prorettype 
   and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
   and p.prosrc ~ '(ban_reason|banned_by)' and p.proname not in ('ban_grounds', 'ban_player', 'unban_player')
 union all
+-- 11c) (v5.48) a member's console name readable by an API role. Rule 1.1 shows it to the member, their club's management
+--      and league staff, not publicly; until v5.48 authenticated held SELECT on it, so every signed-in member read all of
+--      them. profiles.platform_gamertag is read only through definer doors: public.console_name (the member, their club's
+--      management, staff) and the office's own tools (check 11d lists them). The draft pool's door,
+--      public.draft_pool_console_names (v5.37), reads the sign-up's copy, season_registrations.platform_gamertag.
+--      sql/2026-12-12-private-console-name-v548.sql.
+select 'console-name-readable', r.role || ' profiles.platform_gamertag', '', r.role = 'anon'
+from unnest(array['anon','authenticated']) r(role)
+where has_column_privilege(r.role, 'public.profiles', 'platform_gamertag', 'SELECT')
+union all
+-- 11d) (v5.48, review; widened by the second and third reviews the same day) the console name through a side door, as
+--      11b for the ban grounds. A row for each of:
+--      * a view the API roles can read by any column (profiles is granted by column, and has_table_privilege misses a
+--        view granted the same way) whose query names a platform_gamertag column, or that runs with its owner's rights
+--        (not security_invoker; a materialized view always does) and reaches profiles or season_registrations, directly
+--        or through other views, since a whole-row reference names no column. The views between are followed whatever
+--        their own setting, though one that is security_invoker reads as the caller, so such a chain may be safe: read
+--        it. Views get no list: one found safe is made security_invoker, or gets a list here if it must run as its owner;
+--      * an API-executable SECURITY DEFINER function that names a platform_gamertag column (requested_platform_gamertag
+--        too: it is a console name a member asks for), returns a whole profiles or season_registrations row, or turns a
+--        row into JSON (to_jsonb(r), to_jsonb(r.*), jsonb_agg(r order by ...)) beside either table, schema-qualified or
+--        not, other than the ones read and found gated on 2026-12-12: console_name; the draft pool's
+--        draft_pool_console_names; the office's decide_ea_id_change and staff_vote_board, and office_withdraw_registration
+--        and sweep_roster_departures (both archive a sign-up where only the office reads it); the commissioner's office_*
+--        tools and abandonment_rule;
+--      * a trigger function that names one, or turns a profiles or sign-up row into JSON, other than the ones read
+--        that day. A BEFORE trigger runs ahead of the RLS check, so one that compares what a caller sent with the
+--        profile a row NAMES answers for someone else. guard_ea_id_change did until v5.48, and passes here only while
+--        the v5.48 refusal of a request for another member is in it (a re-creation from the v5.29 text drops it).
+--        guard_profile_role and guard_registration_columns compare only within the caller's own row (the UPDATE
+--        policies); require_registration_details copies the named member's console name when the caller sends none and
+--        refuses a sign-up without one, which tells any caller only whether one is on file (the v5.48 record's
+--        shortcut); _relink_on_identity_change runs after the RLS check, and guard_discord_suspended_filing turns the
+--        row into JSON only to read its keys.
+--      A new one is a row until it is read and joins its list.
+-- shortcut: a row reached another way (jsonb_build_object or json_object_agg with a row, array_agg of rows, a record
+-- variable returned, an owner's-rights view passing a whole change request or archived sign-up through) names neither the
+-- column nor a JSON call 11d knows, so 11d does not see it, when a definer function or view starts returning profiles,
+-- sign-up or change-request rows in a new shape: read its body before granting it.
+select 'console-name-readable', 'view ' || v.relname, '', has_any_column_privilege('anon', v.oid, 'SELECT')
+from pg_class v
+where v.relnamespace = 'public'::regnamespace and v.relkind in ('v', 'm')
+  and (has_any_column_privilege('anon', v.oid, 'SELECT') or has_any_column_privilege('authenticated', v.oid, 'SELECT'))
+  and (pg_get_viewdef(v.oid) ~* 'platform_gamertag'
+       or (not coalesce((select o.option_value::boolean from pg_options_to_table(v.reloptions) o where o.option_name = 'security_invoker'), false)
+           and v.oid in (with recursive up(oid) as (
+                           select rw.ev_class from pg_rewrite rw join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = rw.oid
+                            where d.refclassid = 'pg_class'::regclass and d.refobjid in ('public.profiles'::regclass, 'public.season_registrations'::regclass)
+                           union
+                           select rw.ev_class from up join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.refclassid = 'pg_class'::regclass and d.refobjid = up.oid
+                             join pg_rewrite rw on rw.oid = d.objid)
+                         select up.oid from up)))
+union all
+select 'console-name-readable', 'function ' || p.proname, pg_get_function_identity_arguments(p.oid), has_function_privilege('anon', p.oid, 'EXECUTE')
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef and p.prorettype <> 'trigger'::regtype
+  and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+  and (p.prosrc ~* 'platform_gamertag' or p.prorettype in ('public.profiles'::regtype, 'public.season_registrations'::regtype)
+       or (p.prosrc ~* '(to_jsonb|row_to_json|to_json|jsonb_agg|json_agg)\s*\(\s*(distinct\s+)?[a-z_][a-z0-9_]*(\.\*)?\s*([),]|order\s+by\M)'
+           and p.prosrc ~* '(^|[^a-z0-9_])(profiles|season_registrations)\M'))
+  and p.proname not in ('console_name', 'draft_pool_console_names', 'decide_ea_id_change', 'staff_vote_board', 'office_withdraw_registration',
+      'sweep_roster_departures', 'office_member_search', 'office_set_member_details', 'office_delete_member', 'office_restore_member',
+      'abandonment_rule')
+union all
+select 'console-name-readable', 'trigger function ' || p.proname, '', false
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prorettype = 'trigger'::regtype
+  and (p.prosrc ~* 'platform_gamertag'
+       or (p.prosrc ~* '(to_jsonb|row_to_json|to_json)\s*\(\s*(new|old)(\.\*)?\s*\)'
+           and exists (select 1 from pg_trigger t where t.tgfoid = p.oid and not t.tgisinternal
+                        and t.tgrelid in ('public.profiles'::regclass, 'public.season_registrations'::regclass))))
+  and p.proname not in ('guard_profile_role', 'guard_registration_columns', 'require_registration_details',
+      '_relink_on_identity_change', 'guard_discord_suspended_filing')
+  and not (p.proname = 'guard_ea_id_change' and position('if new.profile_id is distinct from auth.uid() and not (public.trusted_writer() or public.is_staff() or public.is_commissioner()) then' in p.prosrc) > 0)
+union all
 -- 12) (v5.03, review of v4.93 column-revoke-blast 1) a column a signed-in member cannot read on a relation granted by column
 --     (games, the market tables, profiles, roster_spots): a new column on one of them is unreadable until it is granted by
 --     name, and the site's read of it fails. Every column on this list is private on purpose; any other is a missed grant.
@@ -56,7 +131,7 @@ where n.nspname = 'public' and c.relkind in ('r', 'v', 'm') and not has_table_pr
   and c.relname || '.' || a.attname not in ('games.game_code', 'games.server', 'market_bid_nights.paused_by', 'market_bid_nights.pause_reason',
     'market_bids.placed_by', 'market_lots.void_detail', 'market_lots.voided_by', 'market_pool_requests.requested_by', 'market_pool_requests.ended_by',
     'market_pool_requests.code_dm_at', 'market_waivers.waived_by', 'market_waivers.not_inactive_at', 'market_waivers.claimed_by', 'market_waivers.void_why',
-    'profiles.ban_reason', 'profiles.banned_by', 'roster_spots.on_block')
+    'profiles.ban_reason', 'profiles.banned_by', 'profiles.platform_gamertag', 'roster_spots.on_block')
 union all
 -- 13) (v5.32) the second-tagging network check's marks (Rule 1.1) reachable by an API role. It sits here, after 12, because
 --     tools/roster-delete-door-v426.test.cjs and tools/private-trade-block-v488.test.cjs pin checks 9 and 10 as the last
@@ -87,7 +162,7 @@ union all
 -- 4b) (v5.00 swap) the same check for every other RPC src/live or src/s2 calls. Generated: node tools/sql/client-rpcs.cjs --write
 -- adds what the two sites call and 4 does not list (it never drops a name); tools/s2-site-modes.test.cjs pins it
 select 'client-rpc-not-executable', c.name, '', false
-from unnest(array['admin_remove_from_roster','apply_committee_seat','apply_mgmt_salaries','appoint_committee_manager','assign_case','auto_assign_latecomers','ban_from_management','ban_grounds','ban_player','can_vote_committee_app','clear_game_lineup','conduct_reasons','correct_suspension_venue','create_league','current_season_id','decide_forfeit_appeal','decide_position_change','decide_suspension_request','declare_forfeit','discipline_from_case','distribute_unproven_rookies','draft_auto_advance','draft_conclude','draft_management_gaps','draft_pause','draft_pool_console_names','draft_reset_clock','draft_resume','draft_reverse_pick','draft_skip_pick','ea_dismiss_import','ea_import_issues','edit_suspension','extend_suspension','filing_warnings','finalize_season_award','forfeit_game','forum_board_list','forum_moderate','forum_post_create','forum_post_edit','forum_thread_create','forum_thread_edit','forum_thread_get','forum_thread_list','generate_draft_board','grant_cap_exception','has_department','is_any_committee_manager','is_app_reviewer','is_commissioner','is_staff','is_stats_staff','lift_management_ban','lift_suspension','management_ban_record','mark_dm_read','market_claim','member_pop_stats','mgmt_decide_move','mgmt_request_move','mgmt_withdraw_move','my_discord_accounts','network_check_switch','offer_extension','office_delete_member','office_found_owner_club','office_member_search','office_restore_member','office_set_member_details','office_withdraw_registration','ops_job_health','ops_reschedule_game','override_application_decision','owner_remove_manager','player_rap_sheet','player_rating','preseason_random_assign','preseason_release_now','rankings_clear','rankings_set_order','reopen_game_final','report_ruling_mistake','request_extension','request_suspension','resend_trade','reverse_trade','revoke_cap_exception','s2_control','s2_desk','s2_league','save_draft_board','season_club_ids','season_rules','set_jersey_number','set_league_emblem','set_member_role','set_owner_app_club','set_player_position','set_staff_channels','set_staff_profile','set_team_game_line','set_team_line','set_team_line_night','set_team_manager','set_team_mgmt_policy','staff_activity','staff_channel_status','staff_channel_test','staff_directory','staff_needs_attention','staff_vote_board','staff_vote_cast','staff_vote_close','staff_vote_create','staff_vote_delete','staff_voter_count','start_draft','start_next_season','stats_game_row','stats_game_set_result','stats_pickup_delete','stats_pickup_row','stats_pickup_row_delete','stats_pickup_update_game','suspend_player','switch_discord_account','team_cap_outlook','unban_player','undo_forfeit','unforfeit_game','withdraw_committee_application','withdraw_registration','withdraw_suspension_request']) c(name)
+from unnest(array['admin_remove_from_roster','apply_committee_seat','apply_mgmt_salaries','appoint_committee_manager','assign_case','auto_assign_latecomers','ban_from_management','ban_grounds','ban_player','can_vote_committee_app','clear_game_lineup','conduct_reasons','console_name','correct_suspension_venue','create_league','current_season_id','decide_forfeit_appeal','decide_position_change','decide_suspension_request','declare_forfeit','discipline_from_case','distribute_unproven_rookies','draft_auto_advance','draft_conclude','draft_management_gaps','draft_pause','draft_pool_console_names','draft_reset_clock','draft_resume','draft_reverse_pick','draft_skip_pick','ea_dismiss_import','ea_import_issues','edit_suspension','extend_suspension','filing_warnings','finalize_season_award','forfeit_game','forum_board_list','forum_moderate','forum_post_create','forum_post_edit','forum_thread_create','forum_thread_edit','forum_thread_get','forum_thread_list','generate_draft_board','grant_cap_exception','has_department','is_any_committee_manager','is_app_reviewer','is_commissioner','is_staff','is_stats_staff','lift_management_ban','lift_suspension','management_ban_record','mark_dm_read','market_claim','member_pop_stats','mgmt_decide_move','mgmt_request_move','mgmt_withdraw_move','my_discord_accounts','network_check_switch','offer_extension','office_delete_member','office_found_owner_club','office_member_search','office_restore_member','office_set_member_details','office_withdraw_registration','ops_job_health','ops_reschedule_game','override_application_decision','owner_remove_manager','player_rap_sheet','player_rating','preseason_random_assign','preseason_release_now','rankings_clear','rankings_set_order','reopen_game_final','report_ruling_mistake','request_extension','request_suspension','resend_trade','reverse_trade','revoke_cap_exception','s2_control','s2_desk','s2_league','save_draft_board','season_club_ids','season_rules','set_jersey_number','set_league_emblem','set_member_role','set_owner_app_club','set_player_position','set_staff_channels','set_staff_profile','set_team_game_line','set_team_line','set_team_line_night','set_team_manager','set_team_mgmt_policy','staff_activity','staff_channel_status','staff_channel_test','staff_directory','staff_needs_attention','staff_vote_board','staff_vote_cast','staff_vote_close','staff_vote_create','staff_vote_delete','staff_voter_count','start_draft','start_next_season','stats_game_row','stats_game_set_result','stats_pickup_delete','stats_pickup_row','stats_pickup_row_delete','stats_pickup_update_game','suspend_player','switch_discord_account','team_cap_outlook','unban_player','undo_forfeit','unforfeit_game','withdraw_committee_application','withdraw_registration','withdraw_suspension_request']) c(name)
 where not coalesce((select bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = c.name), false)
 union all
 -- 5) internal notice writers (v3.50). These post into club rooms, ring bells and page staff, and check

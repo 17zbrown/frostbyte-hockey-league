@@ -7,7 +7,8 @@
      s2       the flip: chelgamingleague.com serves ONLY the Season 2 site; /classic and /next go to / (302)
    Commissioner, 2026-11-24 evening: "I want the concept site to be ready to swap out the current site tomorrow fully
    without the /next url", and "move the current site from season 1 off to a separate free domain from netlify in case we
-   ever need to fall back on it": the classic site leaves the domain and the fallback target builds its frozen copy.
+   ever need to fall back on it": the classic site left the domain, and a fallback target built its frozen copy until
+   v5.48 (the copy's site was deleted on 2026-12-12).
    This builds each into a temp folder and pins what it holds, the flip guard, every old link the backend or the database
    writes landing on a Season 2 page, the sign-in return on each site, and grant-audit check 4 covering both sites' RPCs.
    Run: node tools/s2-site-modes.test.cjs */
@@ -27,10 +28,10 @@ const META = /<meta name="cg-build" content="([0-9a-f]{12})">/;
 const content = (() => { const c = { CG: {} }; vm.createContext(c); vm.runInContext(R("src/live/part3_content.js"), c); return c.CG.CONTENT; })();
 
 console.log("the one switch");
-A("ROOT is \"s2\": the root serves the Season 2 site since the release (no /next step; the classic site lives on as the fallback)", SB.ROOT === "s2", SB.ROOT);
+A("ROOT is \"s2\": the root serves the Season 2 site since the release (no /next step)", SB.ROOT === "s2", SB.ROOT);
 A("the three modes are classic, next and s2", JSON.stringify(SB.MODES) === '["classic","next","s2"]');
 A("Netlify's command passes no options (the CLI builds ROOT, with the flip guard on)",
-  /^  if \(a\[0\] === "--fallback"\) fallback\(a\[1\]\);\n  else if \(a\.length > 1 \|\| \(a\[0\] \|\| ""\)\.startsWith\("-"\)\) throw [^\n]+\n  else build\(a\[0\]\);$/m.test(R("tools/site-build.cjs")) &&
+  /^  if \(a\.length > 1 \|\| \(a\[0\] \|\| ""\)\.startsWith\("-"\)\) throw [^\n]+\n  build\(a\[0\]\);$/m.test(R("tools/site-build.cjs")) &&
   /^\s*command = "node tools\/site-build\.cjs"$/m.test(R("netlify.toml")));
 A("an unknown mode is refused", /is not one of classic, next, s2/.test(throws(() => SB.build(path.join(tmp, "x"), { root: "flip" }))));
 
@@ -147,61 +148,36 @@ console.log("\nthe flip guard");
     SB.flipGuard({ html: clean.html, parts: [], files: { js: [] } }).some((h) => /rulebook/.test(h)));
 }
 
-console.log("\nthe fallback: the frozen Season 1 site for its own Netlify site");
-const F = path.join(tmp, "fallback");
-const rf = quiet(() => SB.fallback(F)), FS = path.join(F, "_site"), ft = tree(FS);
+console.log("\nthe wipe guard, and no fallback mode (v5.48)");
 {
-  const fpage = bytes(FS, "index.html").toString("utf8"), cpage = bytes(C, "index.html").toString("utf8");
-  const skip = '<a class="skip" href="#app">Skip to content</a>\n';
-  const want = cpage.replace(META, '<meta name="robots" content="noindex">').replace(skip, skip + SB.FALLBACK_NOTICE);
-  A("the page is the classic page byte for byte but three lines: no cg-build meta, a robots noindex meta, the backup notice", fpage === want && fpage !== cpage &&
-    (cpage.match(new RegExp(META.source, "g")) || []).length === 1 && cpage.split(skip).length === 2);
-  A("...so it carries no build id and is noindex", !META.test(fpage) && !/name="cg-build"/.test(fpage.slice(0, fpage.indexOf("</head>"))) && /<meta name="robots" content="noindex">/.test(fpage.slice(0, fpage.indexOf("</head>"))));
-  A("...and the notice is one line saying it is the Season 1 backup, linking to chelgamingleague.com",
-    SB.FALLBACK_NOTICE.split("\n").length === 2 && /This is the Season 1 site, kept as a backup\./.test(SB.FALLBACK_NOTICE) && /<a href="https:\/\/chelgamingleague\.com"[^>]*>chelgamingleague\.com<\/a>/.test(SB.FALLBACK_NOTICE) &&
-    !/—| - /.test(SB.FALLBACK_NOTICE));
-  /* the real CG._checkBuild: with the page's build id null (the fallback) a changed pulse id does nothing; with an id it
-     would offer the update (so the harness can tell the two apart) */
-  const live = R("src/live/part_live.js"), cb = live.match(/CG\._checkBuild = function\(site\)\{[\s\S]*?\n\};\n/);
-  const runCheck = (build) => { const c = { CG: { BUILD: build, _isLiveHost: () => true, _updateState: () => null, _hideUpdatePill() {}, _showUpdatePill() { c.shown = 1; } }, setTimeout: (fn) => fn(), clearTimeout() {}, Date };
-    vm.createContext(c); vm.runInContext(cb[0], c); c.CG._checkBuild("aaaaaaaaaaaa"); c.CG._checkBuild("bbbbbbbbbbbb"); return { ready: c.CG._updateReady, shown: !!c.shown }; };
-  A("with no build id the reload check never runs, even on a league host (a page with one would chase the new id)",
-    !!cb && runCheck(null).ready === undefined && !runCheck(null).shown && runCheck("cccccccccccc").ready === "bbbbbbbbbbbb" && runCheck("cccccccccccc").shown);
-  A("CG.BUILD reads the cg-build meta (the build-time switch), and part_live.js says so", /CG\.BUILD = \(function\(\)\{ try \{ var m = document\.querySelector\('meta\[name="cg-build"\]'\)/.test(live) && /site-build\.cjs --fallback\) is built without it/.test(live.replace(/\n\s*/g, " ")));
-  const cg = live.match(/CG\.oauthBack = function\(\)\{[^\n]*\};/), c = { location: { origin: "https://chelgamingleague-classic.netlify.app", pathname: "/" } };
-  vm.createContext(c); vm.runInContext("var CG = {};" + cg[0] + "; this.out = CG.oauthBack();", c);
-  A("a Discord sign-in there returns to the fallback's own origin (CG.oauthBack)", c.out === "https://chelgamingleague-classic.netlify.app");
-  A("robots.txt disallows everything", bytes(FS, "robots.txt").toString("utf8") === "User-agent: *\nDisallow: /\n" && SB.FALLBACK_ROBOTS === "User-agent: *\nDisallow: /\n");
-  A("_site holds no function, no Season 2 file, no version.json and no _redirects",
-    !ft.some((p) => /^\/(netlify|\.netlify|functions|src|s2|next|classic)\//.test(p) || /\.(mjs|cjs)$/.test(p) || p === "/version.json" || p === "/_redirects") &&
-    ft.filter((p) => p.endsWith(".js")).every((p) => /^\/vendor\/supabase-js-[0-9.]+\.min\.js$/.test(p)), ft.join(" "));
-  const shared = ft.filter((p) => p !== "/index.html" && p !== "/robots.txt");
-  A("every other file is a classic-site file, byte for byte (" + shared.length + ")", shared.length > 5 && shared.every((p) => cls.includes(p) && bytes(FS, p).equals(bytes(C, p))), shared.filter((p) => !cls.includes(p) || !bytes(FS, p).equals(bytes(C, p))).join(" "));
-  A("the build's file list is the folder, and the folder beside it holds only _site, netlify.toml and the build's own marker", JSON.stringify(rf.files) === JSON.stringify(ft) && fs.readdirSync(F).sort().join(" ") === ".cghl-fallback-build _site netlify.toml");
-  const ftoml = fs.readFileSync(path.join(F, "netlify.toml"), "utf8"), mtoml = R("netlify.toml");
-  const sec = (x) => (x.match(/\[\[headers\]\]\n\s*for = "\/\*"\n\s*\[headers\.values\]\n(?:[ \t]+\S.*\n?)+/) || [""])[0].replace(/\n?$/, "\n");
-  A("its netlify.toml: publish _site, no build command and no functions setting", /^\[build\]\n  publish = "_site"$/m.test(ftoml) && !/^\s*(command|functions|edge_functions|included_files)\s*=/m.test(ftoml) && !/^\[functions\]/m.test(ftoml));
-  A("...one redirect: /api/* proxied (status 200, forced) to https://chelgamingleague.com/api/:splat, so no function or schedule runs twice",
-    (ftoml.match(/^\[\[redirects\]\]$/gm) || []).length === 1 && /\[\[redirects\]\]\n  from = "\/api\/\*"\n  to = "https:\/\/chelgamingleague\.com\/api\/:splat"\n  status = 200\n  force = true\n/.test(ftoml));
-  A("...and the main site's security headers, copied verbatim (one headers block)", sec(mtoml).length > 300 && ftoml.includes(sec(mtoml)) && (ftoml.match(/^\[\[headers\]\]$/gm) || []).length === 1);
-  A("every /api path the classic page calls is under the proxy", [...new Set([...R("src/live/part_live.js").matchAll(/["']\/api\/([a-z-]+)/g)].map((m) => m[1]))].length >= 3);
-  A("it refuses a folder inside a git work tree (netlify-cli would read the repo's config) and a missing folder",
-    /inside the git work tree/.test(throws(() => SB.fallback(path.join(REPO, "fallback-test")))) && /needs a folder/.test(throws(() => SB.fallback())) && !fs.existsSync(path.join(REPO, "fallback-test")));
   /* main session, 2026-11-24: a build wipes only a folder it made (a slip like --fallback ~/Developer/cghl-private would
      otherwise erase files that cannot be recovered) */
   const keep = path.join(os.homedir(), "Developer", ".cghl-wipe-guard-test-" + process.pid);
   fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, "precious.txt"), "x");
-  const refusedFb = throws(() => SB.fallback(keep)), refusedMain = throws(() => SB.build(keep));
-  A("a folder holding files the build did not make is refused by --fallback and by the main build, and keeps its files",
-    /refusing to wipe .*did not make/.test(refusedFb) && /refusing to wipe .*did not make/.test(refusedMain) && fs.readFileSync(path.join(keep, "precious.txt"), "utf8") === "x", [refusedFb, refusedMain]);
+  const refusedMain = throws(() => SB.build(keep));
+  A("a folder holding files the build did not make is refused by the main build, and keeps its files",
+    /refusing to wipe .*did not make/.test(refusedMain) && fs.readFileSync(path.join(keep, "precious.txt"), "utf8") === "x", refusedMain);
   fs.rmSync(keep, { recursive: true, force: true });
-  A("the fallback folder carries its marker beside _site, and a rebuild over its own folder works", fs.existsSync(path.join(F, ".cghl-fallback-build")) && !fs.existsSync(path.join(FS, ".cghl-fallback-build")) && throws(() => SB.fallback(F)) === "");
-  const src = R("tools/site-build.cjs"), fb = src.slice(src.indexOf("function fallback(outArg)"), src.indexOf("module.exports"));
-  A("it fails on a private file exactly as the main build does (the same copier and checkOut)", /const copy = copier\(site, allowed, blocked\);/.test(fb) && /checkOut\(site, allowed, blocked\);/.test(fb) && /blockedBy\(toml\)/.test(fb));
+  /* v5.48 (commissioner, 2026-12-12: "you can actually remove that fallback site we will not use it again"): the Season 1
+     fallback site was deleted, and the mode that built it went with it */
+  const code = SB.codeOnly(R("tools/site-build.cjs"));
+  A("v5.48: no fallback mode is left (no export, no function, no marker, no notice)", SB.fallback === undefined && SB.FALLBACK_NOTICE === undefined && SB.FALLBACK_API === undefined &&
+    !/function fallback|FALLBACK_|\.cghl-fallback-build|fallback-note/.test(code));
+  let usage = "";
+  try { execFileSync(process.execPath, [path.join(REPO, "tools/site-build.cjs"), "--fallback", path.join(tmp, "fb")], { stdio: "pipe" }); } catch (e) { usage = String(e.stderr || e.message); }
+  A("...and the command line refuses --fallback as an unknown option, writing nothing", /usage: node tools\/site-build\.cjs \[dir\]/.test(usage) && !fs.existsSync(path.join(tmp, "fb")), usage.slice(0, 200));
+  /* review of v5.48: the no-build-id guard outlives the fallback (site-build.cjs's closing note, part_live.js CG.BUILD), and
+     this was its only pin. The real CG._checkBuild: with the page's build id null a changed pulse id does nothing; with
+     one it offers the update (so the harness can tell the two apart) */
+  const liveSrc = R("src/live/part_live.js"), cbm = liveSrc.match(/CG\._checkBuild = function\(site\)\{[\s\S]*?\n\};\n/);
+  const runCheck = (build) => { const c = { CG: { BUILD: build, _isLiveHost: () => true, _updateState: () => null, _hideUpdatePill() {}, _showUpdatePill() { c.shown = 1; } }, setTimeout: (fn) => fn(), clearTimeout() {}, Date };
+    vm.createContext(c); vm.runInContext(cbm[0], c); c.CG._checkBuild("aaaaaaaaaaaa"); c.CG._checkBuild("bbbbbbbbbbbb"); return { ready: c.CG._updateReady, shown: !!c.shown }; };
+  A("with no build id the reload check never runs, even on a league host (a copy served without the cg-build meta would chase the new id)",
+    !!cbm && runCheck(null).ready === undefined && !runCheck(null).shown && runCheck("cccccccccccc").ready === "bbbbbbbbbbbb" && runCheck("cccccccccccc").shown);
 }
 
 console.log("\nnothing private, in any mode");
-for (const [name, d] of [["classic", C], ["next", N], ["s2", S], ["fallback", path.join(tmp, "fallback", "_site")]]) {
+for (const [name, d] of [["classic", C], ["next", N], ["s2", S]]) {
   const t = tree(d);
   const PRIV = /^\/(src|sql|tools|concepts|data|docs|bot|jobs|edge|shared|supabase|netlify|node_modules|LG|graphify-out|assets\/role-icons|\.git|\.github|\.claude)\//;
   A(name + ": no source folder, briefing, config, snapshot, share copy or symbolic link",
@@ -240,7 +216,7 @@ console.log("\nsign-in comes back to the site it started on");
   const cg = live.match(/CG\.oauthBack = function\(\)\{[^\n]*\};/), s2b = s2live.match(/function back\(\) \{[^\n]*\}/);
   const run = (src, name, pathname) => { const c = { location: { origin: "https://chelgamingleague.com", pathname } }; vm.createContext(c); vm.runInContext("var CG = {};" + src + "; this.out = " + name + "();", c); return c.out; };
   const cases = [["/", "https://chelgamingleague.com"], ["/classic/", "https://chelgamingleague.com/classic/"], ["/next/", "https://chelgamingleague.com/next/"], ["/next", "https://chelgamingleague.com/next"]];
-  A("classic CG.oauthBack: the bare origin at the root (as before, and on the fallback's own origin), the path anywhere else", !!cg && cases.every(([p, w]) => run(cg[0], "CG.oauthBack", p) === w));
+  A("classic CG.oauthBack: the bare origin at the root (as before), the path anywhere else", !!cg && cases.every(([p, w]) => run(cg[0], "CG.oauthBack", p) === w));
   A("Season 2 back(): the same answers at / and /next", !!s2b && cases.every(([p, w]) => run(s2b[0], "back", p) === w));
   A("every classic Discord redirect (sign-in and both account links) uses CG.oauthBack", (live.match(/redirectTo: CG\.oauthBack\(\)/g) || []).length === 3 && !/redirectTo: window\.location\.origin/.test(live));
   A("both routers keep the OAuth fragment intercept (memory discord-account-switching: never remove it)", /S2\.authFragment\(location\.hash\)/.test(R("src/s2/js/core.js")) && /access_token/.test(R("src/live/part4_ui.js")));
@@ -327,11 +303,15 @@ console.log("\ngrant-audit check 4 covers both sites' RPCs");
   A("4b holds only names 4 does not (one place per name)", lists.gen.every((x) => !lists.hand.includes(x)), lists.gen.filter((x) => lists.hand.includes(x)).join(" "));
 }
 
-/* CLAUDE.md's map names the Season 2 site, the modes, the redirects and the fallback (the v4.62 lines stay) */
+/* CLAUDE.md's map names the Season 2 site, the modes and the redirects (the v4.62 lines stay); v5.48: no fallback build */
 {
   const md = R("CLAUDE.md");
-  A("CLAUDE.md maps src/s2, the three modes, the one switch, the 302s and the fallback", /`src\/s2\/`/.test(md) && /ROOT/.test(md) && /`\/classic`/.test(md) && /\/next\//.test(md) &&
-    /node tools\/site-build\.cjs --fallback/.test(md) && /302/.test(md));
+  A("CLAUDE.md maps src/s2, the three modes, the one switch and the 302s, and no longer says how to build a fallback", /`src\/s2\/`/.test(md) && /ROOT/.test(md) && /`\/classic`/.test(md) && /\/next\//.test(md) &&
+    /302/.test(md) && !/site-build\.cjs --fallback/.test(md) && /fallback site was deleted/.test(md));
+  /* v5.48: the old name was re-registered at once with a page that clears what browsers saved there (commissioner chose
+     "Blank page"); deleting it again frees the name, and Supabase sign-ins saved on that origin never expire */
+  A("CLAUDE.md says the fallback's Netlify name is held on purpose and must never be deleted",
+    /`chelgamingleague-classic`, is held on purpose/.test(md) && /never delete that site/.test(md));
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");

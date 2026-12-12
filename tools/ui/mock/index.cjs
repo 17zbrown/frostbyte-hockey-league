@@ -375,9 +375,10 @@ async function tableRead(st, table, url, req) {
   });
   /* v5.03 (review of v4.93, column-revoke-blast 0): profiles is granted by column, as production grants it (v4.91): a star
      read, or a column the caller's role may not read, answers 42501 as PostgREST does, never a quiet row. anon reads the
-     public columns only; a signed-in reader every column but a ban's grounds and who entered it */
+     public columns only; a signed-in reader every column but a ban's grounds and who entered it.
+     v5.48: nor the console name, which only public.console_name answers (Rule 1.1; the default rpc below) */
   if (table === "profiles") {
-    const hidden = st.persona === "anon" ? ["discord_id", "ban_reason", "banned_at", "banned_by", "platform_gamertag", "discord_username", "is_admin"] : ["ban_reason", "banned_by"];
+    const hidden = st.persona === "anon" ? ["discord_id", "ban_reason", "banned_at", "banned_by", "platform_gamertag", "discord_username", "is_admin"] : ["ban_reason", "banned_by", "platform_gamertag"];
     const asked = sel ? splitTop(sel).map((i) => i.trim()).filter((i) => i && i.indexOf("(") < 0).map((i) => (i.indexOf(":") >= 0 ? i.split(":")[1] : i).split("::")[0].trim()) : ["*"];
     if (asked.some((c) => c === "*" || hidden.indexOf(c) >= 0)) return { status: 403, json: { code: "42501", message: "permission denied for table profiles", hint: null, details: null } };
   }
@@ -592,6 +593,25 @@ async function install(ctx, opts) {
   st.routes = Object.assign({}, opts.routes);
   st.tables = Object.assign(d.tables, opts.tables);
   st.rpcs = Object.assign(d.rpcs, opts.rpcs);
+  /* v5.48 (Rule 1.1): public.console_name. The name comes from this context's own profiles answer for that id (read when
+     asked, so a suite's respond("table:profiles") wins), so a suite that stages a member's row stages their console name
+     with it, through the read the suite's profiles answer would see (an absolute URL, as specs that parse it expect). A
+     guest is refused as production refuses a role with no EXECUTE (42501, status 401).
+     shortcut: the member/staff/management gate is not modeled (a second sign-in by broadcast carries a token the mock cannot
+     read, you.test.cjs); sql/2026-12-12-private-console-name-v548.rehearsal.sql proves the gate on production; answer
+     "rpc:console_name" in a suite that tests a refusal */
+  if (live && !("console_name" in st.rpcs)) st.rpcs.console_name = async (a) => {
+    const pid = a && a.p_profile;
+    if (!pid) return fail("22004", "Name the member whose console name to read.");
+    if (!session.profileId) return Object.assign(fail("42501", "permission denied for function console_name"), { status: 401 });
+    const spec = st.tables.profiles;
+    let rows = typeof spec === "function" ? await spec({ table: "profiles", persona: st.persona,
+      url: "https://" + STORE_KEY.split("-")[1] + ".supabase.co/rest/v1/profiles?select=id,platform_gamertag&id=eq." + pid,
+      select: "id,platform_gamertag", filters: [["id", "eq." + pid]], single: false }) : spec;
+    if (rows && rows.error) return rows;
+    const row = (Array.isArray(rows) ? rows : []).filter((x) => x.id === pid)[0];
+    return ok(row && row.platform_gamertag != null ? row.platform_gamertag : null);
+  };
   if (live) await ctx.addInitScript(storeInit, { key: STORE_KEY, stored: session.user ? JSON.stringify({ access_token: session.accessToken, token_type: "bearer",
     expires_in: 3600, expires_at: 4102444800, refresh_token: "mock-refresh", user: session.user }) : null });
   if (opts.page !== false) { st.page = true; await ctx.addInitScript(pageInit, { persona: name, session: JSON.stringify(session) }); }

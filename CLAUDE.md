@@ -36,11 +36,11 @@ The GitHub repo is public: nothing secret belongs in it.
   bundle `/s2/app-<hash>.js` of the template's scripts; every path in it is absolute. At `"s2"` the build id is a hash of
   that page, in the page and `version.json`. The flip build REFUSES while the page carries a demo device or concept
   wording (`flipGuard`). Every `_redirects` rule is a 302 (a rollback reverses them; browsers cache a 301).
-  `node tools/site-build.cjs --fallback <dir>` builds the frozen Season 1 site for its own free Netlify site (commissioner,
-  2026-11-24: the classic site leaves the domain as a fallback): the classic page minus its build id (so it never reloads
-  toward the new root), plus noindex and a backup notice; its own `netlify.toml` proxies `/api/*` to chelgamingleague.com
-  and it deploys with NO functions. Release and rollback: the runbook in the private briefs; `tools/s2-site-modes.test.cjs`
-  pins every mode and the fallback.
+  The Season 1 fallback site was deleted on 2026-12-12 (commissioner: "you can actually remove that fallback site we will
+  not use it again"), with its build mode and Auth redirect entries; Season 1 stays on the main site (`?season=1`). Its
+  Netlify name, `chelgamingleague-classic`, is held on purpose by a one-page site that erases sign-ins browsers saved
+  there: never delete that site, or whoever claims the freed name can read them.
+  Release and rollback: the runbook in the private briefs; `tools/s2-site-modes.test.cjs` pins every mode.
 - `netlify/functions/*.js`: HTTP functions (ingest-stats, discord-interactions, discord-ops, pickup-import, ea-poll
   fallback) plus gated stand-ins for the five jobs. Every file is ESM; CommonJS must be `.cjs` (Netlify's bundler
   refuses it; `tools/netlify-functions-esm.test.cjs`). A file there with no schedule export is a PUBLIC endpoint.

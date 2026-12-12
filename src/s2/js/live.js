@@ -55,6 +55,15 @@
       return o.list ? (r && r.data) || [] : r ? r.data : null;
     });
   };
+  /* v5.48 (Rule 1.1): a member's console name (profiles.platform_gamertag) is shown to the member, their club's management
+     and league staff, not publicly, so the API roles no longer read the column (every signed-in member could read all of
+     them). It is read only through public.console_name (sql/2026-12-12-private-console-name-v548.sql): a profiles read names
+     every other column and this fills the name in on that row, by its id. A refusal fails the whole read through S2.rd's
+     error (o.offline as there), never a blank name that a save would then write back over the real one */
+  S2.withConsoleName = function (row, o) {
+    if (!row || !row.id) return Promise.reject(new Error("No profile to read the console name of."));
+    return S2.rd(function (c) { return c.rpc("console_name", { p_profile: row.id }); }, o).then(function (t) { row.platform_gamertag = t; return row; });
+  };
   /* v5.03 (review of v4.93, appeals-cases 4): two filings sent at once can both pass the checks and meet a unique index;
      Postgres's own words name the index, so each is said in the rule's words instead */
   var UNIQUE_SAID = { action_requests_one_appeal_per_decision: "You have already appealed this decision. Each decision may be appealed once, and an extension is a new decision you may appeal on its own (Rule 7.6).",

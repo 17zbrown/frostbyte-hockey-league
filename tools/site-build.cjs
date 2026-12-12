@@ -28,14 +28,12 @@
  *              and /next answer a temporary redirect to /. Commissioner, 2026-11-24 evening: "I want the concept site to be
  *              ready to swap out the current site tomorrow fully without the /next url", staff tools "all native first",
  *              and "move the current site from season 1 off to a separate free domain from netlify in case we ever need
- *              to fall back on it": that frozen copy is the "fallback" target below, deployed to its own Netlify site.
+ *              to fall back on it": that frozen copy was built by a --fallback mode here and deployed to its own
+ *              Netlify site until v5.48 (commissioner, 2026-12-12: "you can actually remove that fallback site we will
+ *              not use it again"); the site was deleted that day and the mode removed. Season 1 stays on the main site
+ *              (?season=1, js/load.js).
  *              The switch is ONE release that sets ROOT to "s2"; the rollback is restoreSiteDeploy (seconds), then git
  *              revert (runbook in the private briefs). "next" still builds (the suites use it) but nothing ships it.
- *   fallback   node tools/site-build.cjs --fallback <dir>: <dir>/_site is the classic page byte for byte except three
- *              lines (no cg-build meta, so it never chases the new root's build id; a robots noindex meta; a one-line
- *              notice that it is the Season 1 backup), robots.txt disallows everything, and <dir>/netlify.toml proxies
- *              /api/* to chelgamingleague.com (status 200) and carries the main site's security headers. It deploys with
- *              NO functions, so no function or schedule runs twice. Same private-file guard as the main build.
  * The Season 2 page is ONE html file plus ONE script bundle: demo.html (the shell the suites also serve) with its
  * stylesheets inlined, its <template id="s2-scripts"> list joined into /s2/app-<hash>.js (immutable, so a returning
  * visitor downloads it once per release; netlify.toml), the pinned supabase-js before js/load.js (inlined), and the real
@@ -329,12 +327,11 @@ function copier(out, allowed, blocked) {
 /* the folder a build wipes and writes: never the filesystem root, the repo or a folder holding it.
    main session, 2026-11-24 (review of i2b): that alone let `--fallback ~/Developer/cghl-private` (one tab-completion away
    from the runbook's ~/Developer/cghl-classic-fallback) erase the private briefs, denylist and fixtures, which cannot be
-   recovered. A destructive action gets a guard (CLAUDE.md): a build now wipes only a folder it made. `mark` names the
-   file a target writes at its folder's top (the fallback's, outside the _site it deploys); without a mark, only a
-   folder inside the repo (the default _site) or the system temp folder (the tests) may hold anything. A missing or
-   empty folder is always fine. */
-const FALLBACK_MARK = ".cghl-fallback-build";
-function wipeable(outArg, mark) {
+   recovered. A destructive action gets a guard (CLAUDE.md): a build now wipes only a folder it made: only a folder inside
+   the repo (the default _site) or the system temp folder (the tests) may hold anything. A missing or empty folder is
+   always fine. v5.48: the marker file (.cghl-fallback-build) that let --fallback rebuild over its own folder outside the
+   repo went with that mode. */
+function wipeable(outArg) {
   const out = path.resolve(outArg);
   const up = path.relative(out, REPO);
   if (out === path.parse(out).root || up === "" || !up.startsWith("..")) throw new Error(`site-build: refusing to wipe ${out}`);
@@ -342,8 +339,7 @@ function wipeable(outArg, mark) {
   try { entries = fs.readdirSync(out); } catch (e) { if (e.code !== "ENOENT") throw e; }
   if (!entries.length) return out;
   const inside = (base) => { const r = path.relative(fs.realpathSync(base), fs.realpathSync(out)); return r !== "" && !r.startsWith("..") && !path.isAbsolute(r); };
-  const ours = mark ? entries.includes(mark) : inside(REPO) || inside(require("os").tmpdir());
-  if (!ours) throw new Error(`site-build: refusing to wipe ${out}: it holds files this build did not make` + (mark ? ` (no ${mark} marker)` : "") + "; pick an empty or new folder");
+  if (!inside(REPO) && !inside(require("os").tmpdir())) throw new Error(`site-build: refusing to wipe ${out}: it holds files this build did not make; pick an empty or new folder`);
   return out;
 }
 
@@ -423,87 +419,21 @@ function build(outArg, opts) {
   return { out, root, files: [...allowed].sort(), built: BUILT[root].concat(page ? [page.bundlePath] : []).sort(), blocked, notes, page };
 }
 
-/* ---- the fallback: the frozen Season 1 site on its own free Netlify site (see the header) ----
-   Commissioner, 2026-11-24: "move the current site from season 1 off to a separate free domain from netlify in case we
-   ever need to fall back on it". <dir>/_site is what is published, <dir>/netlify.toml its config; the runbook deploys it
-   from <dir> with no functions. The page differs from the classic page in exactly three ways:
-   1. no cg-build meta: CG.BUILD is null, so CG._checkBuild never runs (src/live/part_live.js). The pulse it reads is the
-      main site's, and that build id is the Season 2 page's: a fallback that took it as "a new version" would reload
-      forever toward a page it can never become. No version.json either (the database reads only chelgamingleague.com's).
-   2. a robots noindex meta (and robots.txt disallows everything): the league has one home.
-   3. a one-line notice under the skip link that this is the Season 1 backup, linking to chelgamingleague.com. */
-const FALLBACK_NOTICE = '<p class="fallback-note" role="note" style="margin:0;padding:8px 16px;text-align:center;font-size:13px;line-height:1.45;' +
-  'background:var(--paper);color:var(--steel);border-bottom:1px solid var(--line)">This is the Season 1 site, kept as a backup. ' +
-  'The league is at <a href="https://chelgamingleague.com" style="color:var(--ink)">chelgamingleague.com</a>.</p>\n';
-const FALLBACK_ROBOTS = "User-agent: *\nDisallow: /\n";
-/* the page's own calls: /api/discord-ops, /api/ingest-stats and /api/pickup-import, each a function on the main site */
-const FALLBACK_API = "https://chelgamingleague.com/api/:splat";
-/* the fallback's netlify.toml: the /api proxy, and the main site's security headers block copied verbatim (one definition:
-   a change to the main CSP reaches the next fallback build) */
-function fallbackToml(mainToml) {
-  const sec = mainToml.match(/\[\[headers\]\]\n\s*for = "\/\*"\n\s*\[headers\.values\]\n(?:[ \t]+\S.*\n?)+/);
-  if (!sec || !/Content-Security-Policy = /.test(sec[0]) || !/X-Frame-Options = /.test(sec[0])) throw new Error("site-build: netlify.toml has no \"/*\" security headers block to copy");
-  return [
-    "# The frozen Season 1 site (CGHL), its own free Netlify site. WRITTEN by node tools/site-build.cjs --fallback <dir>:",
-    "# rebuild it, never edit it. Deploy from this folder with NO functions (no functions setting, no netlify/functions",
-    "# folder), so no Netlify function or schedule runs twice: the private briefs' swap runbook has the commands.",
-    "[build]",
-    "  publish = \"_site\"",
-    "",
-    "# The page's calls to the league's functions go to the main site (a proxy: the browser stays on this origin).",
-    "# shortcut: the Control Center's Run now for a job other than discord-sync calls /.netlify/functions/<job> directly, which",
-    "# 404s here (every job runs on Supabase Edge since 2026-10-15); proxy it too if this site is ever used for operations.",
-    "[[redirects]]",
-    "  from = \"/api/*\"",
-    `  to = "${FALLBACK_API}"`,
-    "  status = 200",
-    "  force = true",
-    "",
-    "# The main site's security headers, copied from its netlify.toml when this was built.",
-    sec[0].replace(/\n?$/, "\n")
-  ].join("\n");
-}
-function fallback(outArg) {
-  if (!outArg) throw new Error("site-build: --fallback needs a folder outside any git repository, for example ~/Developer/cghl-classic-fallback");
-  const out = wipeable(outArg, FALLBACK_MARK);
-  /* netlify-cli reads the config and repository root of the folder it deploys from: inside a git work tree (this repo
-     above all, whose netlify.toml names every function) it could deploy more than this folder holds */
-  for (let d = out; d !== path.dirname(d); d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, ".git"))) throw new Error(`site-build: the fallback folder ${out} is inside the git work tree at ${d}; build it outside any repository`);
-  }
-  fs.rmSync(out, { recursive: true, force: true });
-  const site = path.join(out, "_site");
-  fs.mkdirSync(site, { recursive: true });
-  fs.writeFileSync(path.join(out, FALLBACK_MARK), "tools/site-build.cjs --fallback made this folder; a later --fallback may wipe it\n");
-  execFileSync(process.execPath, [path.join(REPO, "src/live/build.cjs"), path.join(site, "index.html")], { stdio: "inherit" });
-  if (!fs.existsSync(path.join(site, "index.html"))) throw new Error("site-build: src/live/build.cjs did not write index.html");
-  fs.rmSync(path.join(site, "version.json"), { force: true });
-  let html = fs.readFileSync(path.join(site, "index.html"), "utf8");
-  html = once(html, /<meta charset="utf-8">\n<meta name="cg-build" content="[0-9a-f]{12}">/, '<meta charset="utf-8">\n<meta name="robots" content="noindex">', "the classic page's cg-build meta");
-  html = once(html, '<a class="skip" href="#app">Skip to content</a>\n', () => '<a class="skip" href="#app">Skip to content</a>\n' + FALLBACK_NOTICE, "the classic page's skip link");
-  fs.writeFileSync(path.join(site, "index.html"), html);
-  fs.writeFileSync(path.join(site, "robots.txt"), FALLBACK_ROBOTS);
+/* v5.48 (commissioner, 2026-12-12: "you can actually remove that fallback site we will not use it again"): the --fallback
+   mode is gone with the Season 1 fallback site, deleted that day with its two Supabase Auth redirect entries. Two of its
+   traps outlive it: a copy of the classic page served beside the Season 2 root must not carry the cg-build meta, or
+   CG._checkBuild chases the Season 2 page's build id from the pulse (src/live/part_live.js, CG.BUILD); and netlify-cli
+   reads the config and repository root of the folder it deploys from, so a separate site deployed from inside a git work
+   tree (this repo above all, whose netlify.toml names every function) could ship more than that folder holds: deploy one
+   from a folder outside any repository. The shortcut
+   markers that named the site (sql/2026-12-11-second-tag-network-check-v532.sql, sql/2026-12-11-member-delete-v536.sql)
+   closed with it. */
 
-  const toml = fs.readFileSync(path.join(REPO, "netlify.toml"), "utf8");
-  const blocked = blockedBy(toml);
-  const allowed = new Set(["/index.html", "/robots.txt"]);
-  const copy = copier(site, allowed, blocked);
-  for (const r of refs(html)) copy(r, "the classic page");
-  fs.writeFileSync(path.join(out, "netlify.toml"), fallbackToml(toml));
-  checkOut(site, allowed, blocked);
-  /* the marker (wipeable) sits beside _site, never inside what deploys */
-  const top = fs.readdirSync(out).filter((n) => n !== FALLBACK_MARK).sort().join(" ");
-  if (!fs.existsSync(path.join(out, FALLBACK_MARK))) throw new Error("site-build: the fallback folder lost its " + FALLBACK_MARK + " marker");
-  if (top !== "_site netlify.toml") throw new Error("site-build: the fallback folder holds " + top + ", not just _site and netlify.toml");
-  console.log(`site-build: fallback, ${allowed.size} files in ${site} (+ ${path.join(out, "netlify.toml")}): ${[...allowed].sort().join(" ")}`);
-  return { out, site, files: [...allowed].sort(), toml: fs.readFileSync(path.join(out, "netlify.toml"), "utf8"), html };
-}
-
-module.exports = { ROOT, MODES, PRIVATE, FLIP_TOKENS, WORDING_TOKENS, codeOnly, REDIRECTS, FALLBACK_NOTICE, FALLBACK_ROBOTS, FALLBACK_API, refs, blockedBy, isPrivate, checkOut, s2Page, flipGuard, build, fallback };
-/* Netlify runs it with no argument (ROOT, into _site/); --fallback <dir> builds the Season 1 fallback site */
+module.exports = { ROOT, MODES, PRIVATE, FLIP_TOKENS, WORDING_TOKENS, codeOnly, REDIRECTS, refs, blockedBy, isPrivate, checkOut, s2Page, flipGuard, build };
+/* Netlify runs it with no argument (ROOT, into _site/); a folder argument writes there instead. v5.48: --fallback is
+   refused like any other option */
 if (require.main === module) {
   const a = process.argv.slice(2);
-  if (a[0] === "--fallback") fallback(a[1]);
-  else if (a.length > 1 || (a[0] || "").startsWith("-")) throw new Error("site-build: usage: node tools/site-build.cjs [dir] | --fallback <dir>");
-  else build(a[0]);
+  if (a.length > 1 || (a[0] || "").startsWith("-")) throw new Error("site-build: usage: node tools/site-build.cjs [dir]");
+  build(a[0]);
 }

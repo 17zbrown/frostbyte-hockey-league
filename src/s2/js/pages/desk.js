@@ -1057,13 +1057,15 @@
      site notice to the member. Players keep exactly what they had: the EA ID fixed once signed up (Rule 1.1, ruling R10),
      the console and console name theirs to correct on You. The site name is not here: it follows the Discord name (v3.22)
      and discord-sync would put it back. Office staff read the group; Rule 1.1 shows the console name to league staff */
-  var DET_COLS = "id,ea_id,platform,platform_gamertag,preferred_server";
+  var DET_COLS = "id,ea_id,platform,preferred_server";   /* v5.48: the console name comes from public.console_name (S2.withConsoleName) */
   var DET_CONSOLE = { XSX: "Xbox", PS5: "PlayStation" };
   function detLoad(pid) {
     if (LV.det[pid] && LV.det[pid] !== "err") return Promise.resolve(LV.det[pid]);
     LV.det[pid] = null;
     return rd(function (c) { return c.from("profiles").select(DET_COLS).eq("id", pid).maybeSingle(); }).then(function (r) {
       if (!r) throw new Error("No profile for this member.");
+      return S2.withConsoleName(r, { offline: "Not connected to the league, so the desk cannot be read here. Reload the page and try again." });
+    }).then(function (r) {
       LV.det[pid] = r; return r;
     }, function (e) { console.error("Staff Desk: the console details could not be read", e); LV.det[pid] = "err"; throw e; });
   }

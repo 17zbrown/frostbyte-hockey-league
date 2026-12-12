@@ -65,7 +65,8 @@ A("the classic site names its own-row columns (no star read) and its ban screen 
 const selfCols = (classic.match(/CG\.PROFILE_PUBLIC_COLS = ("[^;]+");/) || [])[1];
 const pubCols = selfCols ? vm.runInNewContext(selfCols) : "";
 const extra = (classic.match(/CG\.PROFILE_SELF_COLS = CG\.PROFILE_PUBLIC_COLS \+ "([^"]+)";/) || [])[1] || "";
-A("...and that list leaves out exactly the two closed columns", pubCols && !/ban_reason|banned_by/.test(pubCols + extra) && (pubCols + extra).split(",").length === 23, pubCols + extra);
+/* v5.48: platform_gamertag left the list too (Rule 1.1, tools/private-console-name-v548.test.cjs), so 22 */
+A("...and that list leaves out exactly the closed columns", pubCols && !/ban_reason|banned_by|platform_gamertag/.test(pubCols + extra) && (pubCols + extra).split(",").length === 22, pubCols + extra);
 const reads = [];
 for (const dir of ["src/s2/js", "src/s2/js/pages", "src/live"]) {
   for (const f of fs.readdirSync(path.join(__dirname, "..", dir)).filter((x) => /\.js$/.test(x) && x !== "rulebook.js" && !/part3_content/.test(x))) {

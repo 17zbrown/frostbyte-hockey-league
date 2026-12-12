@@ -68,8 +68,9 @@ console.log("\n— the sign-up requirement, and ONE definition of what is missin
     /CG\.savePlayerDetails = async function[\s\S]{0,700}if\(!\(r\.data\|\|\[\]\)\.length\)/.test(live));
   A("a server-side DETAILS refusal reopens the same form instead of showing a database message",
     /if\(\/\^DETAILS:\/\.test\(m\)\|\|\/DETAILS: \/\.test\(m\)\)/.test(live) && /CG\.promptEaId\(\); return;/.test(live));
+  /* v5.48 (Rule 1.1): the console name is no longer read by column; it comes back through public.console_name */
   A("...after re-reading the profile, so the form shows what the server actually has",
-    /select\("ea_id,platform,platform_gamertag"\)/.test(live));
+    /select\("id,ea_id,platform"\)[\s\S]{0,200}await CG\.withConsoleName\(fp\.data\)/.test(live));
 }
 
 console.log("\n— the Control Center player modal no longer writes its own spelling");

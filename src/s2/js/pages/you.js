@@ -486,7 +486,8 @@
      unrelated save once undid a management renumber, memory player-jersey-numbers-v378). The form is drawn once from
      the member's own row and never redrawn under the typing: a save repaints only the number, its hint and the message ---- */
   var PF = { state: "idle", row: null, err: null, busy: false, worn: undefined };
-  var PF_COLS = "id,ea_id,platform,platform_gamertag,preferred_server,jersey_number,ea_player_id";
+  /* v5.48: platform_gamertag is not readable by column (Rule 1.1); S2.withConsoleName adds it from public.console_name */
+  var PF_COLS = "id,ea_id,platform,preferred_server,jersey_number,ea_player_id";
   function loadProfile() {
     if (PF.state === "loading" || PF.state === "ready") return;
     var uid = S2.session && S2.session.profileId;
@@ -497,6 +498,8 @@
     }).then(function (data) {
       var row = Array.isArray(data) ? data[0] : data;
       if (!row) throw new Error("Your profile was not found. Sign out and back in, then try again.");
+      return S2.withConsoleName(row, { offline: "Not connected to the league, so your profile cannot be read. Reload the page and try again." });
+    }).then(function (row) {
       PF.row = row; PF.state = "ready"; paintProfile();
     }).catch(function (e) { console.warn("You: the league profile could not be read", e); PF.state = "error"; PF.err = e; paintProfile(); });
   }

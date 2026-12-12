@@ -654,7 +654,26 @@ CG.PROFILE_PUBLIC_COLS = "id,gamertag,display_name,avatar_url,role,created_at,tw
 /* v4.91 (review of v4.89, P1): the signed-in member's own row. A signed-in member can no longer read ban_reason or
    banned_by through the API (every member could read every ban's grounds), so a star read of profiles is refused for
    them too; this names every other column. CG.enforceBan reads the grounds through public.ban_grounds. */
-CG.PROFILE_SELF_COLS = CG.PROFILE_PUBLIC_COLS + ",discord_id,discord_username,platform_gamertag,is_admin,banned_at";
+/* v5.48 (Rule 1.1): platform_gamertag left this list. The API roles no longer read the console name by column (every
+   signed-in member could read all of them); CG.withConsoleName reads the member's own through public.console_name. */
+CG.PROFILE_SELF_COLS = CG.PROFILE_PUBLIC_COLS + ",discord_id,discord_username,is_admin,banned_at";
+/* v5.48: the console name onto a profile row, from public.console_name (the member's own here), read with one retry as
+   oneProfile reads the profile. If it still cannot be read the answer is null, exactly as a failed profile read: sign-in
+   keeps the profile it already had, the details re-read changes nothing. Never a row without the name: Settings would
+   draw the box blank and Save profile would write null over the real one (review of v5.48, 2026-12-12; the Season 2
+   twin, S2.withConsoleName, fails the read for the same reason). */
+CG.withConsoleName = function(p){
+  if (!p || !p.id) return Promise.resolve(p);
+  var ask = function(){
+    return CG.sb.rpc("console_name", { p_profile: p.id })
+      .then(function(r){ return (r && !r.error) ? { ok: true, v: r.data } : { ok: false, e: r && r.error }; }, function(e){ return { ok: false, e: e }; });
+  };
+  return ask().then(function(a){ return a.ok ? a : new Promise(function(res){ setTimeout(res, 400); }).then(ask); })
+    .then(function(a){
+      if (!a.ok){ console.error("console_name: the console name could not be read", a.e); return null; }
+      p.platform_gamertag = a.v; return p;
+    });
+};
 /* games: everything but the private lobby code and the server pick. Those two columns are no
    longer granted to the API roles (v2.57, Rule 4.2): they are read through the games_public view,
    which masks them unless the database's can_see_match() says the reader is on one of the two
@@ -1962,7 +1981,7 @@ CG.applySession = async function(session, quiet){
         });
     };
     var mine = await Promise.all([
-      oneProfile(),
+      oneProfile().then(CG.withConsoleName),
       sidA ? one(CG.sb.from("season_registrations").select("*").eq("season_id", sidA).eq("profile_id", uid).maybeSingle()) : null,
       one(CG.sb.from("staff_applications").select("*").eq("profile_id", uid).maybeSingle()),
       /* v3.95: an owner application is made for one season, the one taking registrations */
@@ -2162,7 +2181,7 @@ CG.loadManagerData = async function(){
          and this select still asked for it. PostgREST refuses the WHOLE query for one unknown
          column, so every registration vanished from the Control Center and Draft & placement read
          "no sign-ups" in the middle of a season with 179 of them. */
-      CG.sbAll("season_registrations","id,profile_id,season_id,status,position,scout_ovr,created_at,waived_at, profiles(gamertag,ea_id,platform,platform_gamertag,jersey_number,overall)","created_at"),
+      CG.sbAll("season_registrations","id,profile_id,season_id,status,position,scout_ovr,created_at,waived_at, profiles(gamertag,ea_id,platform,jersey_number,overall)","created_at"),   /* v5.48: no platform_gamertag (Rule 1.1): a column the role cannot read refuses the whole embed */
       CG.sbCapped(CG.sb.from("draft_state").select("*"), "draft_state")
     ]);
     /* ...and it failed SILENTLY, because an error fell back to [] and an empty board looks exactly
@@ -3038,9 +3057,9 @@ CG.avatarHtml = function(){
 CG.setRole = function(){ /* no-op in live — role comes from the real session */ };
 
 /* v5.00 swap (i2, 2026-11-24): where Discord sends a member back: the origin this page is served from. At the root that is
-   the bare origin, exactly as before, so after the flip the frozen Season 1 copy on its own Netlify site (site-build
-   --fallback) signs a member in on that origin, never on chelgamingleague.com; served under a path, it keeps the path
-   (js/live.js back() is the Season 2 twin). The fallback origin must be on Supabase Auth's redirect list (runbook). */
+   the bare origin, exactly as before; served under a path, it keeps the path (js/live.js back() is the Season 2 twin). Any
+   origin it returns to must be on Supabase Auth's redirect list. Until v5.48 that included the frozen Season 1 copy on its
+   own Netlify site; that site and its two redirect entries were removed on 2026-12-12. */
 CG.oauthBack = function(){ return location.pathname === "/" ? location.origin : location.origin + location.pathname; };
 CG.signIn = function(){
   if (!CG.sb || !CG.sb.auth) return;
@@ -5379,8 +5398,8 @@ CG.registerForSeason = async function(position){
     var m=String(r.error.message||"");
     if(/^DETAILS:/.test(m)||/DETAILS: /.test(m)){
       CG.toast(m.replace(/^.*DETAILS:\s*/,""),"err");
-      try { var fp=await CG.sb.from("profiles").select("ea_id,platform,platform_gamertag").eq("id",CG.auth.user.id).maybeSingle();
-            if(fp&&fp.data) Object.assign(CG.auth.profile, fp.data); } catch(e){}
+      try { var fp=await CG.sb.from("profiles").select("id,ea_id,platform").eq("id",CG.auth.user.id).maybeSingle();   /* v5.48: the console name via CG.withConsoleName */
+            if(fp&&fp.data) Object.assign(CG.auth.profile, await CG.withConsoleName(fp.data)); } catch(e){}
       CG.promptEaId(); return;
     }
     CG.toast("Couldn\u2019t register: "+m,"err"); return;
@@ -9945,10 +9964,11 @@ CG.subscribeLeague = function(){
    10 minutes and copies the id into the pulse, so no member's page ever polls Netlify. A page running an older build
    takes the new one at the next click, when it is looked at again after half an hour away, or after 15 idle minutes,
    and never while it is hidden, while a form is half done, while a dialog is open or during a live draft.
-   v5.00 swap (i2, 2026-11-24): the build-time switch for this check is the cg-build meta itself. The frozen Season 1 copy
-   on its own Netlify site (node tools/site-build.cjs --fallback) is built without it, so CG.BUILD is null and
-   CG._checkBuild returns at its first line: that copy reads the main site's pulse, whose build id after the flip is the
-   Season 2 page's, and must never chase it. The main site always carries the meta, so its behavior is unchanged. */
+   v5.00 swap (i2, 2026-11-24): the build-time switch for this check is the cg-build meta itself. A copy of this page
+   built without it has CG.BUILD null, so CG._checkBuild returns at its first line: such a copy reads the main site's
+   pulse, whose build id after the flip is the Season 2 page's, and must never chase it. The frozen Season 1 copy on its
+   own Netlify site was built that way until it was deleted on 2026-12-12 (v5.48 removed the mode). The main site always
+   carries the meta. */
 CG.BUILD = (function(){ try { var m = document.querySelector('meta[name="cg-build"]'); return (m && m.getAttribute("content")) || null; } catch(e){ return null; } })();
 CG._isLiveHost = function(){ return /(^|\.)chelgamingleague\.com$/.test(location.hostname || ""); };
 CG._updateState = function(){ try { return JSON.parse(sessionStorage.getItem("cg_update") || "null"); } catch(e){ return null; } };

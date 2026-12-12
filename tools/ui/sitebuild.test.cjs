@@ -42,10 +42,9 @@ function serve(dir) {
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cghl-sitebuild-"));
-  const N = path.join(tmp, "next"), S = path.join(tmp, "s2"), F = path.join(tmp, "fallback");
+  const N = path.join(tmp, "next"), S = path.join(tmp, "s2");
   quiet(() => SB.build(N, { root: "next" }));
   quiet(() => SB.build(S, { root: "s2" }));   /* the guard on: demo mode is gone (i3f) */
-  quiet(() => SB.fallback(F));
   const b = await chromium.launch();
   const errors = [], strays = [];
   /* the pulse row the live client reads on a catch-up (a table read the recording does not hold) */
@@ -295,30 +294,7 @@ function serve(dir) {
   }
   h.srv.close();
 
-  console.log("## fallback: the frozen Season 1 site, served at its own origin");
-  h = await serve(path.join(F, "_site"));
-  {
-    /* the classic page boots on reads the recording does not hold, so only what the fallback build changed is checked */
-    const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
-    await mock.install(ctx, { persona: "anon", page: false, routes });
-    const fp = await ctx.newPage();
-    await fp.goto(h.origin + "/#/home", { waitUntil: "domcontentloaded" });
-    await fp.waitForFunction(() => window.CG && CG.oauthBack && CG._checkBuild && document.querySelector("#masthead"), null, { timeout: 20000 });
-    r = await fp.evaluate(() => {
-      var note = document.querySelector(".fallback-note"), box = note && note.getBoundingClientRect(), a = note && note.querySelector("a");
-      CG._checkBuild("aaaaaaaaaaaa"); CG._checkBuild("bbbbbbbbbbbb");   /* the main site's pulse moving to a new build id */
-      return { build: CG.BUILD, back: CG.oauthBack(), origin: location.origin, robots: (document.querySelector('meta[name="robots"]') || {}).content,
-        note: note && note.textContent, top: box && Math.round(box.top), h: box && Math.round(box.height), href: a && a.getAttribute("href"), ready: CG._updateReady || null,
-        first: document.body.firstElementChild.className, second: document.body.children[1] === note };
-    });
-    A("the page carries no build id, so a new id on the pulse offers no update (it never chases the Season 2 root)", r.build === null && r.ready === null, r);
-    A("a Discord sign-in returns to the fallback's own origin, and the page is noindex", r.back === r.origin && r.robots === "noindex", r);
-    A("one line under the skip link says it is the Season 1 backup and links to chelgamingleague.com",
-      r.first === "skip" && r.second && r.top === 0 && r.h > 20 && r.h < 60 && /Season 1 site, kept as a backup/.test(r.note) && r.href === "https://chelgamingleague.com", r);
-    A("nothing the page asked this host for was missing (the crawl copied every file it uses)", h.misses.filter((u) => u !== "/favicon.ico" && !/^\/api\//.test(u)).length === 0, h.misses);
-    await ctx.close();
-  }
-  h.srv.close();
+  /* v5.48: the "## fallback" block went with the Season 1 fallback site (deleted 2026-12-12) and site-build's --fallback mode */
 
   const unexpected = errors.filter((e) => !/^\/classic/.test(e));
   A("no console errors on the Season 2 pages", unexpected.length === 0, unexpected.slice(0, 6));
