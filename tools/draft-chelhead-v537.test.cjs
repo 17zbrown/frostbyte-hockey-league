@@ -7,6 +7,8 @@
    once through that door, never a direct read of the console name, the link built from it, kept to pool players, an
    unread answer said), the house icon and styles, the UI mock's default answer, Rule 1.1 in the RENDERED book and the
    Season 2 site's copy, the captions that say who sees a console name, and the changelog entry, found by version.
+   v5.37b (same day, found checking v5.37 live): the pool is the pick door's, no roster spot this season, so a player taken
+   off a roster for a suspension or whose pick is reversed keeps the link (sql/2026-12-12-draft-chelhead-pool-v537b.sql).
    Browser checks: tools/ui/draftroom.test.cjs ("the ChelHead link (v5.37)").
    Run: node tools/draft-chelhead-v537.test.cjs
    When a check fails, fix the code or the text, never the check. */
@@ -37,10 +39,9 @@ A("who: a commissioner, staff, or an Owner, GM or AGM of a club of that season w
 A("anyone else is refused 42501 with the rule's words; an unknown season number is refused P0002",
   fn.includes("raise exception 'Console names are for club management and league staff (Rule 1.1).' using errcode = '42501';")
   && /select s\.id into v_season from public\.seasons s where s\.number = p_season;\s+if v_season is null then\s+raise exception 'No Season %\.', p_season using errcode = 'P0002';/.test(fn));
-A("what: the pool alone (not declined, no roster spot this season, draft-eligible, not banned), the sign-up's console name, trimmed, never blank",
+A("what (v5.37 as applied): not declined, draft-eligible, not banned, the sign-up's console name, trimmed, never blank",
   fn.includes("select sr.profile_id, btrim(sr.platform_gamertag)") && fn.includes("sr.season_id = v_season and sr.status <> 'declined'")
   && fn.includes("btrim(coalesce(sr.platform_gamertag, '')) <> ''")
-  && fn.includes("not exists (select 1 from public.roster_tenures rt where rt.season_id = v_season and rt.profile_id = sr.profile_id)")
   && fn.includes("public.is_draft_eligible(sr.profile_id, v_season)") && fn.includes("not public.is_banned(sr.profile_id)"));
 A("a read only: the function inserts, updates and deletes nothing", fn.length > 200 && !/\b(insert\s+into|update\s+public\.|delete\s+from)\b/i.test(fn));
 A("grants: revoked from public, anon and authenticated; EXECUTE to authenticated alone",
@@ -59,6 +60,37 @@ A("the rehearsal is recorded: the refusals, the same 115 rows for a seat, staff 
 A("the rehearsal ends on an UNCAUGHT raise, so it kept nothing", /raise exception 'REHEARSAL v5\.37 \(rolled back\):%', out;\s*end\s*\$reh\$;\s*$/.test(reh));
 A("the rehearsal ran the record's own function body", reh.includes(sql.slice(sql.indexOf("create or replace function"), sql.indexOf("$fn$;") + 5)));
 A("the record names the rehearsal and its result", sql.includes("Rehearsed 2026-12-12 (sql/2026-12-12-draft-chelhead-v537.rehearsal.sql), rolled back:"));
+
+/* v5.37b (2026-12-12, the live check of v5.37): the pool is the pick door's. v5.37 borrowed _undrafted_left's "has held no
+   roster spot this season" (roster_tenures), which left out a player taken off a roster for a suspension and would have left
+   out a player whose pick is reversed (the spot is deleted, the ended tenure stays); draft_make_pick refuses only a player
+   with a roster spot this season. The newest record is the live definition, so the pool is pinned there. */
+console.log("\n## the pool follows the pick door (v5.37b)");
+const sqlb = R("sql/2026-12-12-draft-chelhead-pool-v537b.sql"), codeb = sqlCode(sqlb);
+const fnb = codeb.slice(codeb.indexOf("create or replace function public.draft_pool_console_names"), codeb.indexOf("$fn$;"));
+const defs = fs.readdirSync(path.join(__dirname, "..", "sql")).filter((f) => /\.sql$/.test(f) && !/\.(rehearsal|reverse)\.sql$/.test(f)
+  && R("sql/" + f).includes("create or replace function public.draft_pool_console_names")).sort();
+A("two records define the door, and the follow-up is the later one", JSON.stringify(defs) === JSON.stringify(["2026-12-12-draft-chelhead-pool-v537b.sql", "2026-12-12-draft-chelhead-v537.sql"])
+  && sqlb.startsWith("-- v5.37b (2026-12-12): the ChelHead link's pool is the pick door's pool."), defs.join(", "));
+A("what: no roster spot this season (roster_spots, as draft_make_pick), never a past tenure; still not declined, draft-eligible, not banned, a trimmed console name",
+  fnb.includes("not exists (select 1 from public.roster_spots rs where rs.season_id = v_season and rs.profile_id = sr.profile_id)") && !/roster_tenures/.test(fnb)
+  && fnb.includes("select sr.profile_id, btrim(sr.platform_gamertag)") && fnb.includes("sr.season_id = v_season and sr.status <> 'declined'")
+  && fnb.includes("btrim(coalesce(sr.platform_gamertag, '')) <> ''") && fnb.includes("public.is_draft_eligible(sr.profile_id, v_season)") && fnb.includes("not public.is_banned(sr.profile_id)"));
+A("who is unchanged in the follow-up", fnb.includes("public.is_commissioner() or public.is_staff()") && fnb.includes("and not public.is_banned(v_me) and not public.is_management_banned(v_me)")
+  && fnb.includes("raise exception 'Console names are for club management and league staff (Rule 1.1).' using errcode = '42501';")
+  && /create or replace function public\.draft_pool_console_names\(p_season integer\)\s+returns table \(profile_id uuid, console_name text\)\s+language plpgsql\s+stable\s+security definer\s+set search_path to ''/.test(codeb));
+A("its self-checks raise on any EXECUTE beyond authenticated, a non-definer, a volatile function, a search_path, or a pool that reads tenures",
+  ["v5.37b: anon may execute", "v5.37b: PUBLIC may execute", "v5.37b: authenticated lost EXECUTE", "v5.37b: not SECURITY DEFINER", "v5.37b: not STABLE",
+    "v5.37b: search_path is not empty", "v5.37b: the pool does not read this season''s roster spots"].every((t) => codeb.includes(t)));
+const rehb = R("sql/2026-12-12-draft-chelhead-pool-v537b.rehearsal.sql");
+A("the follow-up's rehearsal ran its body, ended on an UNCAUGHT raise, and is recorded: 116 rows, exactly the pick door's pool, a staged reversed pick back in",
+  rehb.includes(sqlb.slice(sqlb.indexOf("create or replace function"), sqlb.indexOf("$fn$;") + 5))
+  && /raise exception 'REHEARSAL v5\.37b \(rolled back\):%', out;\s*end\s*\$reh\$;\s*$/.test(rehb)
+  && /seat rows=116 distinct=116 staff rows=116 commissioner rows=116 outside-pick-door=0 pick-door-missing=0/.test(rehb)
+  && /given-a-spot:left spot-deleted:back \(tenure kept=true\)/.test(rehb) && /anon=false public=false authenticated=true/.test(rehb));
+A("the follow-up record says it was applied, with the grant audit", sqlb.includes("Applied 2026-12-12 at about 1:10 PM ET as migration v537b_draft_chelhead_pool")
+  && sqlb.includes("tools/sql/grant-audit.sql returned zero rows"));
+A("no dashes in the follow-up's prose", [sqlb, rehb].every((t) => noDash(t.split("\n").filter((l) => l.startsWith("--")).join(" "))));
 
 /* ------------------------------------------------------------------ the draft room */
 console.log("\n## the draft room");
