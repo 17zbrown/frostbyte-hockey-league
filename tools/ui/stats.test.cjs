@@ -390,14 +390,21 @@ A("no skater line carries a goalie figure", rows.filter((r) => !r.goalie).every(
   /* health crawl 1 (2026-11-25, the league half): ?season=1#/season said "0 members are in so far", and with the model's
      "not read" (a null count, c7011e8) it said "null members". The router now moves the Season page to the current season
      (cfa9767), so the page is drawn here from the archive's model directly: with Season 2's sign-ups not read it leaves the
-     count out, and its now card says the season on screen is complete, with its champion and its final table */
+     count out, and its now card says the season on screen is complete, with its champion and its final table.
+     v5.31 (2026-12-11): since v5.25 the router moves it to the SITE season, and that is Season 1 while Season 2 is upcoming
+     and any of its clubs has no Owner (public.site_season_number()), so the archive's model is the page every visitor
+     gets then. Its draft door read Season 1's rules, which set no minimums (M.RULES.s1, group maximums), threw on R.min.F
+     and drew "This page could not be drawn"; the door now leaves out a rule the season does not set. About's count line
+     has said "an earlier season" since v5.25 (Season 2 literals named per season), and the hero names the season whose
+     sign-ups it states when another season is on screen ("Sign-ups for Season 2 are open until"); these checks pinned the
+     old words, and the archive's check below never ran on main from v5.25 on, because the door threw before it */
   console.log("## health crawl 1: the Season page's sign-up count and its now card");
   p = await livePage("#/season");
   r = await p.evaluate(() => { const sr = S2.M.control.seasonReturn, t = (s) => ((document.querySelector(s) || {}).textContent || "");
     return { n: sr.signedUp, said: S2.words(sr.signedUp) + (sr.signedUp === 1 ? " member" : " members"), played: S2.words(sr.playedS1, "none"), lede: t(".lg-hero .lede-l"), spec: t(".lg-door .spec"), about: t("#lgAboutB") }; });
   A("health crawl 1: with Season 2 on screen, the hero, the Register door and About say the sign-ups the page read", r.n > 0 &&
     (r.lede.indexOf(", and " + r.said + (r.n === 1 ? " is" : " are") + " in so far.") > 0 || r.lede.indexOf(", with " + r.said + " signed up.") > 0) &&
-    new RegExp("Signed up" + r.said + " (so far|in all)Draft").test(r.spec) && r.about.indexOf("now, " + r.played + " of whom played in Season 1.") > 0, r);
+    new RegExp("Signed up" + r.said + " (so far|in all)Draft").test(r.spec) && r.about.indexOf("now, " + r.played + " of whom played in an earlier season.") > 0, r);
   /* review 2026-11-25: the check above passes on the old code too (Season 2's count was always read), so the count's words
      are pinned where the old code said them wrong: one member signed up, none of whom played ("1 members are in so far",
      "Signed up1 members so far", "0 of whom played"). The model's count is set to one and the page drawn from it */
@@ -405,7 +412,7 @@ A("no skater line carries a goalie figure", rows.filter((r) => !r.goalie).every(
     const d = document.createElement("div"); d.innerHTML = S2.pages.season.render({ name: "season", q: {} }); sr.signedUp = keep[0]; sr.playedS1 = keep[1];
     const t = (s) => ((d.querySelector(s) || {}).textContent || ""); return { lede: t(".lg-hero .lede-l"), spec: t(".lg-door .spec"), about: t("#lgAboutB") }; });
   A("health crawl 1: one sign-up is said in words, \"one member is in so far\", none of whom played in Season 1", (/, and one member is in so far\.$/.test(r.lede) || /, with one member signed up\.$/.test(r.lede)) &&
-    /Signed upOne member (so far|in all)Draft/.test(r.spec) && r.about.indexOf("now, none of whom played in Season 1.") > 0 && !/\b[01] (members?|of whom)\b/.test(r.lede + r.spec + r.about), { lede: r.lede, spec: r.spec, about: r.about.slice(-90) });
+    /Signed upOne member (so far|in all)Draft/.test(r.spec) && r.about.indexOf("now, none of whom played in an earlier season.") > 0 && !/\b[01] (members?|of whom)\b/.test(r.lede + r.spec + r.about), { lede: r.lede, spec: r.spec, about: r.about.slice(-90) });
   await p.context().close();
   p = await page("#/standings");
   r = await p.evaluate(() => {
@@ -419,7 +426,7 @@ A("no skater line carries a goalie figure", rows.filter((r) => !r.goalie).every(
   });
   const said = r.lede + " | " + r.spec + " | " + r.about;
   A("health crawl 1: on the archive's model (Season 2's sign-ups not read), no count is said: never 0, never null", r.view === "Season 1" && r.sr === null &&
-    !/\b(0|null|undefined|NaN) (members?|of whom)\b/.test(said) && !/\bnull\b|undefined|NaN/.test(said) && /Sign-ups (are open until|closed) [^.]+\.$/.test(r.lede) && !/members/.test(r.lede) &&
+    !/\b(0|null|undefined|NaN) (members?|of whom)\b/.test(said) && !/\bnull\b|undefined|NaN/.test(said) && /Sign-ups for Season 2 (are open until|closed) [^.]+\.$/.test(r.lede) && !/members/.test(r.lede) &&
     /Signed up(Open|Closed)Draft/.test(r.spec) && !/of whom/.test(r.about), { lede: r.lede, spec: r.spec, about: r.about.slice(-120) });
   A("health crawl 1: the now card says the complete season as decided, its champion and its first club, and opens its final table", r.status === "complete" && !!r.want &&
     r.k === "Season 1 now" && r.h === "Season 1 is complete" && r.p === r.want && JSON.stringify(r.a) === JSON.stringify(["Season 1 final standings", "#/standings"]), { h: r.h, p: r.p, want: r.want, a: r.a });
