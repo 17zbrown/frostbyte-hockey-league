@@ -62,7 +62,32 @@ const POOL = [["C", FWD[0]], ["LW", FWD[1]]].map(([pos, id]) => ({ profile_id: i
   source: "undrafted", last_team_id: null, available_next: true }));
 const CALENDAR = { season_id: CUR, market: true, deadline: at(7 * 24 * 60), moves_locked: false, draft_done: true, game_nights: [], next_bid_night: NIGHT,
   bid_nights: [{ night: NIGHT, skipped: false, why: null, opens_at: at(-10), new_until: at(50), id: "night-1", state: "live", paused: false }] };
-const RPCS = { season_survey_done: mock.ok(true), has_department: mock.ok(false), is_app_reviewer: mock.ok(false), is_any_committee_manager: mock.ok(false),
+/* v5.30 follow-up (2026-12-11): the current season's draft board, as production holds it the day before the draft (sql
+   v5.27's guard: the order drawn, draft_state in setup, no pick made). Since v5.23 (ff81592) the router moves #/draft off
+   ?season=1 to the current season (core.js seasonPageMove reads the room's def.current), and the Season 2 recording
+   (2026-11-24) predates Season 2's board (draft {state: null, picks: []}), so the room drew "No draft board yet" and the
+   guest's "#/draft: R1" row found no R1 on main. Built at run time from the recorded current-season read: its clubs in
+   the recorded order, its own draft_rounds and format, and a snake, as generate_draft_board builds a basic season's
+   (format_rules draft_snake; v5.27's Ottawa picks 6, 11, 22, 27 run the same way). No pick is made, so no member id is
+   written here. Every read of that season that carries the draft section gets it, the room's own re-read on entering too */
+const BOARD = (() => {
+  const row = L2.seasons.filter((x) => x.number === L2.season)[0], R = row.draft_rounds, picks = [];
+  const clubs = L2.teams.filter((t) => (t.seasons || []).some((x) => x.n === L2.season)), n = clubs.length;
+  if (!R || n < 2) throw new Error("abbr: the recorded current season has no draft rounds or fewer than two clubs to draw a board from");
+  for (let r = 1; r <= R; r++) for (let s = 1; s <= n; s++) {
+    const t = clubs[r % 2 ? s - 1 : n - s], ov = (r - 1) * n + s;
+    picks.push({ id: "00000000-0000-4000-8000-" + String(ov).padStart(12, "0"), round: r, overall_pick: ov, original_team: t.code, current_team: t.code,
+      original_team_id: t.id, current_team_id: t.id, player_id: null, used: false, skipped: false, picked_at: null });
+  }
+  return { state: { season_number: L2.season, status: "setup", pick_seconds: 120, current_overall: 1, clock_ends_at: null, paused_remaining: null,
+    order_meta: { order: clubs.map((t) => t.id), codes: clubs.map((t) => t.code), snake: true, format: row.format, rounds: R }, updated_at: L2.generated }, picks };
+})();
+const leagueRead = (a) => {
+  let b; try { b = mock.league(a); } catch (e) { return mock.fail("MOCK0", e.message); }
+  if (b.season === L2.season && b.draft) b.draft = JSON.parse(JSON.stringify(BOARD));
+  return mock.ok(b);
+};
+const RPCS = { s2_league: leagueRead, season_survey_done: mock.ok(true), has_department: mock.ok(false), is_app_reviewer: mock.ok(false), is_any_committee_manager: mock.ok(false),
   ea_lookup_health: mock.ok(null), staff_voter_count: mock.ok(11), market_calendar: mock.ok(CALENDAR), market_pool: mock.ok(POOL), market_club_state: mock.ok(null), my_discord_accounts: mock.ok([]),
   statistical_title_board: mock.ok([]) };   /* QA visual 3 (2026-11-25): the Leaders and Goaltenders tabs read the title race; answered empty here */
 async function page(hash, o) {
@@ -536,11 +561,13 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
     ["guest", "#/bidding", "t", ".bd-lot-meta abbr", "C", /^Center$/],
     ["guest", "#/bidding", "w", "#app main *", "OVR", /^Overall rating$/],
     ["guest", "#/camp", "t", "#app abbr", "LW", /^Left Wing$/],
-    ["guest", "#/draft", "t", ".lg-dr-rr", "R1", /^Round 1$/],
     ["guest", "#/rulebook", "w", "#app main *", "NHL", /^National Hockey League$/],
     ["guest", "#/rulebook", "w", "#app main *", "HQ", /^Headquarters$/],
     /* last of the guest's: this page opens on ?season=1, and the Season page is the current season's, so the router moves
-       it there with a reload (health crawl 1, second pass); every row after it would read the current season instead */
+       it there with a reload (health crawl 1, second pass); every row after it would read the current season instead.
+       v5.30 follow-up (2026-12-11): the draft room is the current season's too since v5.23, so its row moved down here
+       from after #/camp (its reload had put the rulebook rows on the current season), and it reads BOARD above */
+    ["guest", "#/draft", "t", ".lg-dr-rr", "R1", /^Round 1$/],
     ["guest", "#/season", "w", "#app main *", "ET", /^Eastern Time$/],
     ["office", "#/hq?tab=lineups", "w", "p.hqx-lede", "AGM", /^Assistant General Manager$/],
     ["office", "#/hq?tab=roster", "w", "#app .sub", "OVR", /^Overall rating$/],
@@ -572,8 +599,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
     /* v5.00 swap (e6, one book): words, not abbreviations, that the published rulebook and its version history set in capitals
        (Appendix A's UNRESTRICTED and RESTRICTED free agents, v2.48's BASIC and FULL formats, v3.02's DELETE, v3.03's LIVE) */
     UNRESTRICTED: 1, RESTRICTED: 1, FOLLOWS: 1, LIVE: 1, DELETE: 1, ONE: 1, SUBMIT: 1, BASIC: 1, FULL: 1, NO: 1 };
-  const ROUTES = { guest: ["#/today", "#/today?state=tonight", "#/today?state=offseason", "#/games", "#/game/" + gid, "#/standings?view=division", "#/standings?view=league", "#/standings?view=race", "#/standings?view=playoffs", "#/standings?view=power", "#/stats?tab=leaders", "#/stats?tab=skaters", "#/stats?tab=goalies", "#/stats?tab=teams", "#/stats?tab=players", "#/stats?tab=awards", "#/clubs", "#/clubs?view=moves", "#/club/BOS", "#/rulebook", "#/draft", "#/bidding", "#/camp", "#/you",
-      "#/season", "#/season?season=1"],   /* last: from ?season=1 the router moves the Season page to the current season (a reload), as above */
+  const ROUTES = { guest: ["#/today", "#/today?state=tonight", "#/today?state=offseason", "#/games", "#/game/" + gid, "#/standings?view=division", "#/standings?view=league", "#/standings?view=race", "#/standings?view=playoffs", "#/standings?view=power", "#/stats?tab=leaders", "#/stats?tab=skaters", "#/stats?tab=goalies", "#/stats?tab=teams", "#/stats?tab=players", "#/stats?tab=awards", "#/clubs", "#/clubs?view=moves", "#/club/BOS", "#/rulebook", "#/bidding", "#/camp", "#/you",
+      "#/draft", "#/season", "#/season?season=1"],   /* last: from ?season=1 the router moves the Season page to the current season (a reload), as above.
+      v5.30 follow-up (2026-12-11): the draft room too since v5.23, so it moved here from after #/rulebook, where its reload put #/bidding, #/camp and #/you on the current season */
     player: ["#/you?tab=week", "#/you?tab=season", "#/you?tab=inbox", "#/you?tab=applications", "#/you?tab=settings"],
     office: ["#/hq?tab=overview", "#/hq?tab=roster", "#/hq?tab=trades", "#/hq?tab=bidding", "#/hq?tab=lineups", "#/hq?tab=nights", "#/trade?with=BOS", "#/trade", "#/bidding", "#/camp", "#/draft"],
     staff: ["#/desk", "#/desk?tab=cases", "#/desk?tab=games", "#/desk?tab=applications", "#/desk?tab=people", "#/desk?tab=transactions", "#/desk?tab=newsroom", "#/desk?tab=committees", "#/desk/game/" + gid],
