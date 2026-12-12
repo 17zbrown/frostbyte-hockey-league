@@ -444,9 +444,11 @@
       : "Nobody is in the pool right now.") + "</p>";
     if (!list.length) return '<p class="cp-count" aria-live="polite">No pool player matches these filters.</p>';
     return '<p class="cp-count" aria-live="polite">Showing ' + (shown.length < list.length ? shown.length + " of " : "") + plural(list.length, "player") + (list.length < all ? ", of " + all + " in the pool" : "") + ", by " + SORTS[CP.sort] + ".</p>" +
-      '<div class="tbl-wrap cp-tblw"><table class="tbl cp-tbl"><caption class="sr">The training camp pool</caption><thead><tr>' + th("tag", "Player") + th("pos", "Pos", "cp-c-pos") + th("ovr", "OVR") + th("gp", "GP") +
+      /* v5.39: the pool scrolls in its own box (S2.sbox), keyed by its order and filters: a new order or filter opens at its
+         top, and Show all or a repaint keeps the reader's place (rows anchor on data-row) */
+      S2.sbox({ key: "cpPool-" + CP.sort + CP.dir + CP.unit + CP.elig, cls: "tbl-wrap cp-tblw", label: "Training camp pool", html: '<table class="tbl cp-tbl"><caption class="sr">The training camp pool</caption><thead><tr>' + th("tag", "Player") + th("pos", "Pos", "cp-c-pos") + th("ovr", "OVR") + th("gp", "GP") +
         '<th scope="col" class="cp-c-six">To ' + esc(sixW()) + '</th>' + th("club", "Last club", "cp-c-club") + '<th scope="col" class="cp-c-tn">Tonight</th>' + (office() ? '<th scope="col" class="cp-c-act"><span class="sr">Bid board</span></th>' : "") +
-      "</tr></thead><tbody>" + shown.map(poolRow).join("") + "</tbody></table></div>" + more("pool", shown.length, list.length, "players");
+      "</tr></thead><tbody>" + shown.map(poolRow).join("") + "</tbody></table>" }) + more("pool", shown.length, list.length, "players");
   }
   function seg(id, items, cur, label) {
     return '<div class="seg cp-seg" id="' + id + '" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) { return '<button type="button" data-v="' + it[0] + '" aria-pressed="' + (it[0] === cur) + '">' + it[1] + "</button>"; }).join("") + "</div>";

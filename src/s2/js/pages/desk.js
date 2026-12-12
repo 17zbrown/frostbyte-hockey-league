@@ -349,7 +349,7 @@
   function caseRow(c, sel, stop) {
     var s = STATUS[c.status], closed = !isOpen(c), meta = (c.claimant ? '<span class="dk-who"><span class="avatar dk-av xs">' + esc(initials(c.claimant)) + "</span>" + esc(c.claimant) + "</span>" : "") +
       (c.toMgr ? '<span class="dk-status s-esc">With the manager</span>' : "") + (c.escalated ? '<span class="dk-status s-esc">Commissioners</span>' : "") + (closed ? '<span class="dk-status ' + s[1] + '">' + s[0] + "</span>" : "");
-    return '<button class="dk-crow" role="option" aria-selected="' + (sel ? "true" : "false") + '" tabindex="' + (stop ? "0" : "-1") + '" data-case="' + c.id + '" data-kbd-item>' +
+    return '<button class="dk-crow" role="option" aria-selected="' + (sel ? "true" : "false") + '" tabindex="' + (stop ? "0" : "-1") + '" data-case="' + c.id + '" data-row="' + c.id + '" data-kbd-item>' +
       '<span class="dk-crow-top"><span>' + esc(c.typeLabel + " · " + comName(c.c)) + '</span><span class="dk-age num" title="Filed ' + esc(ageLong(c.ageHours)) + '">' + (!closed && !c.claimant ? '<span class="dk-unc">Unclaimed · </span>' : "") + ageShort(c.ageHours) + "</span></span>" +
       '<span class="dk-crow-title">' + esc(c.title) + "</span>" + (meta ? '<span class="dk-crow-meta">' + meta + "</span>" : "") + "</button>";
   }
@@ -382,7 +382,9 @@
       SCOPES.map(function (s) { return '<button class="dk-chip" data-scope="' + s[0] + '" aria-pressed="' + (st.scope === s[0]) + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<div class="dk-mail' + (narrow() && (q || missing) ? " show-detail" : "") + '" id="dkMail">' +   /* a phone says it too, with the way back to the list */
       '<section class="card pad-0 dk-mlist ' + R + '" aria-label="Case list"><div class="dk-mlist-h">' +
-      '<p class="t-foot dk-mlist-note" id="dkCaseNote">' + noteHtml(list) + "</p></div>" + caseRows(list, sel) + "</section>" +
+      '<p class="t-foot dk-mlist-note" id="dkCaseNote">' + noteHtml(list) + "</p></div>" +
+        /* v5.39: the cases scroll in their own box (S2.sbox), keyed by the view; the rows repaint inside it and keep the spot */
+        S2.sbox({ key: "dkCases-" + st.scope, cls: "dk-cbox", label: "Case list", html: caseRows(list, sel) }) + "</section>" +
       /* not a live region: J/K would read the whole case aloud; #dkCaseLive says only what changed */
       '<section class="card dk-mdetail ' + R + '" id="dkCaseDetail" aria-label="Case detail">' + caseDetail(sel, missing) + "</section></div>" +
       '<p class="sr" id="dkCaseLive" role="status" aria-live="polite"></p>' +
@@ -816,7 +818,7 @@
   function squadLabel(p) { return p.former ? "Former player" : p.squad === "tc" ? "Training camp" : p.squad === "pro" ? "Active roster" : "Not rostered"; }
   /* the name is cut with an ellipsis on one line, so it carries the full tag as its title (QA round 2) */
   function personRow(p) {
-    return '<a class="dk-prow" href="#/desk/person/' + p.id + '" data-person="' + p.id + '" data-kbd-item><span class="avatar">' + esc(initials(p.tag)) + '</span><span class="dk-pname"><span class="title" title="' + esc(p.tag) + '">' + esc(p.tag) + '</span><span class="sub">' +
+    return '<a class="dk-prow" href="#/desk/person/' + p.id + '" data-person="' + p.id + '" data-row="' + p.id + '" data-kbd-item><span class="avatar">' + esc(initials(p.tag)) + '</span><span class="dk-pname"><span class="title" title="' + esc(p.tag) + '">' + esc(p.tag) + '</span><span class="sub">' +
       esc([p.posName, squadLabel(p), p.seat].filter(Boolean).join(" · ")) + '</span></span><span class="dk-pclub">' + M.crest(p.club) + "<span>" + esc(p.club || "None") + '</span></span><span class="num dk-pc">' + esc(p.pos || "–") +
       '</span><span class="num dk-pc">' + (p.ovr ? p.ovr.ovr + (p.ovr.provisional ? "*" : "") : "–") + '</span><span class="num dk-pc">' + p.gp + "</span></a>";
   }
@@ -828,7 +830,9 @@
     if (f === "deleted") return delBody();
     var l = people(f, q);
     return '<section class="card pad-0" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span>Club</span><span class="dk-pc">Pos</span><span class="dk-pc">OVR</span><span class="dk-pc">GP</span></div>' +
-      (l.length ? '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(personRow).join("") + "</div>" : stateBox("muted", q ? "No one matches “" + esc(q) + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
+      /* v5.39: the members scroll in their own box (S2.sbox), keyed by the filter and the search, so a new search opens at its
+         top and a repaint keeps the spot; the count and the commissioner's files under it stay in reach */
+      (l.length ? S2.sbox({ key: "dkPeople-" + f + "-" + (q || ""), cls: "dk-pbox", label: "Members", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(personRow).join("") + "</div>" }) : stateBox("muted", q ? "No one matches “" + esc(q) + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
       '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + people("all", "").length + " shown. OVR with * is provisional (under " + M.SETTLE_GP + " games at that position).</p></section>";
   }
   function pfCount(k) { return k === "staff" ? LV.staff.length : k === "suspended" ? null : k === "deleted" ? (Array.isArray(LV.mdel) ? LV.mdel.length : null) : people(k, "").length; }

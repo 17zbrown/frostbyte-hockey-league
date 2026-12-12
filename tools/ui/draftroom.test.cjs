@@ -555,6 +555,64 @@ function setup(o) {
     !r.href && r.note === "The ChelHead link could not be loaded (canceling statement due to statement timeout). Reload the page to try again." && r.asks.length === 1, r);
   await done(p);
 
+  /* v5.39 (2026-12-12): the ONE scroll box (S2.sbox, core.js). Commissioner: "can you fix the scrolling mechanics on the site
+     where it separates the scrolling mechanics for the entire page, and the lists inside the page so you dont have to scroll
+     down entire lists just to see items under those lists on the same page?" The pool is the room's long list: it scrolls in
+     its own box, the board under it is a short page scroll away, a pick taken above the reader moves nothing they are
+     reading, and the box never traps a scroll. Static pins: tools/scroll-box-v539.test.cjs */
+  console.log("## the pool scrolls in its own box (v5.39)");
+  p = await room({ persona: "anon" });
+  const boxSays = (q) => q.evaluate(() => { const b = document.getElementById("drPoolList"), cs = getComputedStyle(b), g = document.getElementById("drGrid");
+    return { sbox: b.classList.contains("sbox"), key: b.getAttribute("data-sbox"), role: b.getAttribute("role"), label: b.getAttribute("aria-label"), tab: b.getAttribute("tabindex"),
+      on: b.classList.contains("sb-on"), up: b.classList.contains("sb-up"), dn: b.classList.contains("sb-dn"), h: b.clientHeight, sh: b.scrollHeight, top: b.scrollTop, oy: cs.overflowY,
+      oby: cs.overscrollBehaviorY, obx: cs.overscrollBehaviorX, gap: g ? Math.round(g.getBoundingClientRect().top - b.getBoundingClientRect().bottom) : null, y: window.scrollY }; });
+  r = await boxSays(p);
+  A("v5.39: the pool is the one scroll box, a labeled region and a tab stop while it scrolls, with the bottom fade on",
+    r.sbox && r.key === "drPool" && r.role === "region" && r.label === "Draft pool" && r.tab === "0" && r.on && r.dn && !r.up, r);
+  A("v5.39: it is capped at 640 px at most and the rest of the pool scrolls inside it", r.h <= 641 && r.sh > r.h + 200 && r.oy === "auto", r);
+  A("v5.39: the board is a short page scroll from the pool, not past the whole pool", r.gap !== null && r.gap < 400, r);
+  A("v5.39: at either end the box hands the scroll to the page (no trap); sideways it keeps it", r.oby === "auto" && r.obx === "contain", r);
+  /* a wheel over the box scrolls the box and leaves the page where it was; once the box is at its end, the next wheel moves
+     the page (the chain a phone's swipe takes too) */
+  /* the pool brought into view first (the board sits above it), the pointer inside it, below the pinned header */
+  await p.evaluate(() => { const b = document.getElementById("drPoolList"); b.scrollTop = 0; window.scrollTo(0, Math.max(0, b.getBoundingClientRect().top + window.scrollY - 120)); }); await wait(300);
+  const over = await p.evaluate(() => { const b = document.getElementById("drPoolList").getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + Math.min(200, b.height / 2)),
+    y0: window.scrollY, room: document.documentElement.scrollHeight - window.innerHeight - window.scrollY }; });
+  await p.mouse.move(over.x, over.y); await p.mouse.wheel(0, 500); await wait(450);
+  r = await boxSays(p);
+  A("v5.39: a wheel over the pool scrolls the pool, and the page stays put", r.top > 100 && r.y === over.y0, [over, r]);
+  await p.evaluate(() => { const b = document.getElementById("drPoolList"); b.scrollTop = b.scrollHeight; }); await wait(300);
+  await p.mouse.move(over.x, over.y); await p.mouse.wheel(0, 400); await wait(450);
+  r = await boxSays(p);
+  A("v5.39: at the pool's end the next wheel scrolls the page (no scroll trap)", over.room > 50 && r.top >= r.sh - r.h - 1 && r.y > over.y0, [over, r]);
+  /* a pick of a player above the rows on screen: the first row the reader sees stays exactly where it was */
+  await p.evaluate(() => { window.scrollTo(0, 0); document.getElementById("drPoolList").scrollTop = 900; }); await wait(250);
+  const firstSeen = (q) => q.evaluate(() => { const b = document.getElementById("drPoolList"), t = b.getBoundingClientRect().top;
+    const row = [...b.querySelectorAll("[data-row]")].find((x) => x.getBoundingClientRect().bottom > t + 1);
+    return row ? { id: row.getAttribute("data-row"), off: Math.round(row.getBoundingClientRect().top - t), top: b.scrollTop } : null; });
+  const seenBefore = await firstSeen(p), taken = (await poolIds(p))[0];
+  await p.evaluate((pid) => { window.__push("draft_picks", "UPDATE", { id: "pk-1", season_number: 2, round: 1, overall_pick: 1, original_team_id: "team-DET", current_team_id: "team-DET", player_id: pid, used: true, skipped: false, picked_at: new Date().toISOString() });
+    window.__push("draft_state", "UPDATE", { season_number: 2, status: "live", current_overall: 2, pick_seconds: 120, clock_ends_at: new Date(Date.now() + 120000).toISOString(), paused_remaining: null }); }, taken);
+  await wait(250);
+  r = await firstSeen(p);
+  A("v5.39: a pick taken above the reader leaves the pool, and the row they had at the top stays put",
+    (await poolIds(p)).indexOf(taken) < 0 && !!seenBefore && !!r && r.id === seenBefore.id && Math.abs(r.off - seenBefore.off) <= 2 && r.top < seenBefore.top, [seenBefore, r]);
+  A("v5.39: the pick repainted the room in place (its node survives)", await kept(p));
+  /* a search is a new list: its box opens at the top; a search that matches nobody leaves no scroll box behind */
+  await p.fill("#drQ", "a"); await wait(200);
+  r = await boxSays(p);
+  A("v5.39: a search opens the pool's box at its top", r.top === 0, r);
+  await p.fill("#drQ", "zzzzqqqq"); await wait(200);
+  r = await boxSays(p);
+  A("v5.39: an empty pool (no match) is no scroll box: no fade, no tab stop", !r.on && !r.dn && r.tab === null && r.sh <= r.h + 1, r);
+  await p.fill("#drQ", ""); await wait(200);
+  /* a phone: the cap is in small-viewport units, under two thirds of the screen, and the chain to the page holds */
+  await p.setViewportSize({ width: 390, height: 812 }); await wait(400);
+  r = await boxSays(p);
+  A("v5.39: on a phone the pool's box is capped under two thirds of the screen and still hands a swipe to the page",
+    r.on && r.h <= Math.round(812 * 0.62) + 1 && r.oby === "auto" && r.obx === "contain", r);
+  await done(p);
+
   A("no page errors", errs.length === 0, errs.slice(0, 4));
   await b.close();
   console.log(fails ? fails + " of " + n + " FAILED" : "all " + n + " passed");

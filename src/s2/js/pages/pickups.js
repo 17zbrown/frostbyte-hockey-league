@@ -346,12 +346,13 @@
     if (L.err) body = S2.empty("err", "Couldn’t load the drop-in games", esc(L.err), '<button type="button" class="btn sm secondary" data-pu="list-retry">Try again</button>');
     else if (!L.rows) body = '<p class="t-foot pu-wait">Loading the drop-in games…</p>';
     else if (!L.rows.length) body = S2.empty("none", "No drop-in games yet", staff ? "Import one above." : "Games from the #drop-ins lobbies show here once their box score is imported.");
-    else body = '<div class="tbl-wrap"><table class="tbl pu-tbl"><caption class="sr">Drop-in games on file, newest first</caption><thead><tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Lines</th>' +
+    /* v5.39: the games on file scroll in their own box (S2.sbox) under a pinned header row */
+    else body = S2.sbox({ key: "puList", cls: "tbl-wrap", label: "Drop-in games on file", html: '<table class="tbl pu-tbl"><caption class="sr">Drop-in games on file, newest first</caption><thead><tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Lines</th>' +
       (staff ? '<th scope="col"><span class="sr">Delete</span></th>' : "") + "</tr></thead><tbody>" + L.rows.map(function (g) {
         var n = (g.pickup_stats && g.pickup_stats[0] && g.pickup_stats[0].count) || 0, busy = L.busy === g.id;
-        return "<tr><td><a href=\"#/pickups/" + esc(g.id) + '">' + esc(scoreText(g)) + "</a>" + (g.went_ot ? ' <span class="chip">OT</span>' : "") + "</td><td>" + esc(day(g.played_at)) + "</td><td>" + n + "</td>" +
+        return '<tr data-row="' + esc(g.id) + '"><td><a href="#/pickups/' + esc(g.id) + '">' + esc(scoreText(g)) + "</a>" + (g.went_ot ? ' <span class="chip">OT</span>' : "") + "</td><td>" + esc(day(g.played_at)) + "</td><td>" + n + "</td>" +
           (staff ? '<td><button type="button" class="btn sm danger" data-pu="list-del" data-id="' + esc(g.id) + '"' + (busy ? ' disabled aria-busy="true"' : "") + ">" + (busy ? "Deleting…" : "Delete") + "</button></td>" : "") + "</tr>";
-      }).join("") + "</tbody></table></div>" + (L.rows.length >= LIST_MAX ? '<p class="t-foot">Showing the newest ' + LIST_MAX + ".</p>" : "");
+      }).join("") + "</tbody></table>" }) + (L.rows.length >= LIST_MAX ? '<p class="t-foot">Showing the newest ' + LIST_MAX + ".</p>" : "");
     return '<section class="pu-sec" id="puList" aria-labelledby="puListH">' + S2.secHead({ kicker: "Profiles only", id: "puListH", focus: true, h: "Drop-in games on file",
       p: "Imported from EA. They show on player profiles and never count toward league standings, eligibility, ratings or awards." }) + note(L.res, "puListRes") + body + "</section>";
   };
@@ -700,12 +701,13 @@
       var game = gm.id ? '<a href="#/pickups/' + esc(gm.id) + '">' + esc(scoreText(gm)) + "</a>" : esc(scoreText(gm));
       var cells = goalie ? [x.shots_against || 0, x.saves || 0, x.goals_against || 0, lineResult(x) || "–"]
         : [x.goals || 0, x.assists || 0, "<b>" + ((x.goals || 0) + (x.assists || 0)) + "</b>", x.shots || 0, (pm > 0 ? "+" : "") + pm, x.pim || 0];
-      return "<tr><td>" + esc(gm.played_at ? day(gm.played_at) : "–") + "</td><td>" + game + (gm.went_ot ? ' <span class="chip">OT</span>' : "") + "</td><td>" + cells.join("</td><td>") + "</td></tr>";
+      return "<tr" + (gm.id ? ' data-row="' + esc(gm.id) + '"' : "") + "><td>" + esc(gm.played_at ? day(gm.played_at) : "–") + "</td><td>" + game + (gm.went_ot ? ' <span class="chip">OT</span>' : "") + "</td><td>" + cells.join("</td><td>") + "</td></tr>";
     }).join("");
     return '<div class="pu-role">' + (both ? '<h3 class="t-head">' + name + "</h3>" : "") +
       '<dl class="pu-figs">' + roleFigures(list, goalie).map(function (f) { return '<div class="metric"><dt class="label">' + f[0] + '</dt><dd class="t-stat-sm num">' + esc(f[1]) + "</dd></div>"; }).join("") + "</dl>" +
-      '<div class="tbl-wrap"><table class="tbl pu-tbl"><caption class="sr">Drop-in game log, ' + name.toLowerCase() + '</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th>' +
-      cols.map(function (c) { return '<th scope="col">' + (c[1] ? '<abbr title="' + c[1] + '">' + c[0] + "</abbr>" : c[0]) + "</th>"; }).join("") + "</tr></thead><tbody>" + log + "</tbody></table></div></div>";
+      /* v5.39: a long drop-in log scrolls in its own box (S2.sbox), one per role */
+      S2.sbox({ key: "puProf" + (goalie ? "G" : "S"), cls: "tbl-wrap", label: "Drop-in game log, " + name.toLowerCase(), html: '<table class="tbl pu-tbl"><caption class="sr">Drop-in game log, ' + name.toLowerCase() + '</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th>' +
+      cols.map(function (c) { return '<th scope="col">' + (c[1] ? '<abbr title="' + c[1] + '">' + c[0] + "</abbr>" : c[0]) + "</th>"; }).join("") + "</tr></thead><tbody>" + log + "</tbody></table>" }) + "</div>";
   }
   /* Try again on the profile's section: the profile page's root has its own click handler, so this one listens once on the
      document and answers only inside the section */

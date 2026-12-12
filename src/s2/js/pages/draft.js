@@ -213,11 +213,13 @@
      drawn again; the clicks are the room's, bound once above */
   function drBindParts(room) {
     var q = S2.$("#drQ", room), list = S2.$("#drPoolList", room), count = S2.$("#drPoolCount", room);
-    if (q) q.addEventListener("input", function () { DR.q = q.value; list.innerHTML = drPoolHtml(); count.innerHTML = drPoolCount(); });
+    /* v5.39: a search, a position group or another club to follow is a new list, so its box opens at its top (S2.sbox.top);
+       a pick, a star or the pulse keeps the reader's place */
+    if (q) q.addEventListener("input", function () { DR.q = q.value; list.innerHTML = drPoolHtml(); count.innerHTML = drPoolCount(); S2.sbox.top(list); });
     var seg = S2.$("#drUnit", room);
-    if (seg) S2.segmented(seg, function (v, b) { DR.unit = v; intoRow(b); swap(list, drPoolHtml(), true); count.innerHTML = drPoolCount(); });
+    if (seg) S2.segmented(seg, function (v, b) { DR.unit = v; intoRow(b); swap(list, drPoolHtml(), true); count.innerHTML = drPoolCount(); S2.sbox.top(list); });
     var sel = S2.$("#drClubSel", room);
-    if (sel) sel.addEventListener("change", function () { DR.watch = sel.value; drPaint(); });
+    if (sel) sel.addEventListener("change", function () { DR.watch = sel.value; drPaint(); S2.sbox.top(S2.$("#drMineHost [data-sbox]", room)); });
   }
 
   /* =====================================================================================================
@@ -488,7 +490,7 @@
     return '<div class="lg-dr-mh">' + cr(code, "lg") + '<span><span class="d-3">' + esc(M.team(code).full) + '</span><span class="lg-dr-ms">' + esc(status) + "</span></span></div>" +
       '<p class="lg-dr-sum">' + esc(c.total + " of " + lim + " spots filled, payroll " + M.money(c.pay) + "." + (n.total ? " Still needs " + drNeedText(n) + "." : " The minimums are met.")) + "</p>" +
       '<ul class="lg-dr-need" aria-label="Minimums">' + ["F", "D", "G"].map(meter).join("") + "</ul>" +
-      '<ol class="lg-dr-roster" aria-label="' + esc(M.team(code).full) + ' draft">' + rows.join("") + "</ol>";
+      S2.sbox({ key: "drClub", cls: "lg-dr-rbox", label: M.team(code).full + " draft", html: '<ol class="lg-dr-roster">' + rows.join("") + "</ol>" });
   }
   /* the board is the club's own (draft_boards: its management and the league office read it), saved whole by
      save_draft_board, as CG.saveMyBoard does */
@@ -500,14 +502,14 @@
     if (!ids) return '<p class="lg-dr-note">Reading your board.</p>';
     if (!ids.length) return '<p class="lg-dr-note">Star players in the pool to rank them here, in the order you add them, then move them up or down. Your club&rsquo;s management shares one board. On the clock, draft from it in one tap.</p>';
     var taken = drTaken(), open = DR.status !== "done";
-    return '<ol class="lg-dr-bl">' + ids.map(function (pid, i) {
+    return S2.sbox({ key: "drBoard", cls: "lg-dr-bbox", label: "Your board", html: '<ol class="lg-dr-bl">' + ids.map(function (pid, i) {
       var p = M.player(pid) || { tag: "A player", href: "#/player/" + pid }, by = taken[pid], gone = by || p.rostered;
       var mv = function (d, off) { return '<button type="button" class="icon-btn lg-dr-' + (d === "up" ? "up" : "dn") + '" data-mv="' + d + '" data-pid="' + pid + '" data-key="' + d + "-" + pid + '"' + (off ? " disabled" : "") + ' aria-label="Move ' + esc(p.tag) + (d === "up" ? " up" : " down") + '">' + S2.ic("chev") + "</button>"; };
-      return '<li class="' + (gone ? "gone" : "") + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '" data-peek="' + esc(pid) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (by ? ", drafted by " + esc(by) : "") + "</span></span>" +
+      return '<li class="' + (gone ? "gone" : "") + '" data-row="' + esc(pid) + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '" data-peek="' + esc(pid) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (by ? ", drafted by " + esc(by) : "") + "</span></span>" +
         (gone || !open ? "" : '<button type="button" class="btn sm" data-draft="' + pid + '" data-key="b-' + pid + '"' + (DR.busy.pick ? " disabled" : "") + ">" + (DR.busy.pick === pid ? "Drafting" : "Draft") + "</button>") +
         (open && ids.length > 1 ? '<span class="lg-dr-mv">' + mv("up", i === 0) + mv("down", i === ids.length - 1) + "</span>" : "") +
         '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button></li>";
-    }).join("") + "</ol>";
+    }).join("") + "</ol>" });
   }
   function drPoolRowsLive() {
     var q = DR.q.trim().toLowerCase();
@@ -535,7 +537,7 @@
     return '<ul class="lg-dr-pool">' + rows.map(function (p) {
       var gp = (M.careerGames || {})[p.id] || 0, on = board.indexOf(p.id) >= 0, why = fitFor && !done ? drFitsLive(fitFor, p.id) : null, busy = DR.busy.pick;
       var text = drPosName(p.id) + ", " + (gp ? plural(gp, "league game", "league games") + " before this season" : "new to the league") + (why ? ", would leave the club short of the minimums" : "");
-      return '<li class="lg-dr-pr"><span class="lg-ovr num' + (p.ovr ? (p.ovr.provisional ? " prov" : "") : " none") + '"' + (p.ovr ? ' title="Rating ' + p.ovr.ovr + (p.ovr.provisional ? ", provisional" : "") + '"' : ' title="No rating yet"') + ">" + (p.ovr ? p.ovr.ovr : "–") + "</span>" +
+      return '<li class="lg-dr-pr" data-row="' + esc(p.id) + '"><span class="lg-ovr num' + (p.ovr ? (p.ovr.provisional ? " prov" : "") : " none") + '"' + (p.ovr ? ' title="Rating ' + p.ovr.ovr + (p.ovr.provisional ? ", provisional" : "") + '"' : ' title="No rating yet"') + ">" + (p.ovr ? p.ovr.ovr : "–") + "</span>" +
         '<span class="lg-dr-pb"><a class="lg-dr-pt" href="' + esc(p.href) + '" data-peek="' + esc(p.id) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(text) + "</span></span>" +
         (done ? '<span class="lg-tag">Pool</span>' :
           (me.mine ? '<button type="button" class="icon-btn lg-dr-star" data-star="' + p.id + '" data-key="t-' + p.id + '" aria-pressed="' + on + '" aria-label="' + (on ? "On your board: " : "Add to your board: ") + esc(p.tag) + '">' + DR_STAR + "</button>" : "") +
@@ -908,7 +910,10 @@
         '<div class="lg-dr-pcol">' + secHead({ kicker: "The pool", title: "Best available", size: "d-2",
             text: drafter ? "Tap Draft when your club is on the clock, or star a player to rank them on your board." : "Every player still available, best rating first. Each pick leaves this list the moment the league records it." }) +
           '<div class="lg-tools">' + searchBox("drQ", "Find a player", DR.q) + '<div class="lg-hscroll lg-hscroll-in">' + utabs("drUnit", DR_UNITS, DR.unit, "Position group", "sm") + "</div></div>" +
-          '<p class="lg-count" id="drPoolCount" aria-live="polite">' + drPoolCount() + '</p><div id="drPoolList">' + drPoolHtml() + "</div></div>" +
+          '<p class="lg-count" id="drPoolCount" aria-live="polite">' + drPoolCount() + "</p>" +
+          /* v5.39: the pool scrolls in its own box (core.js S2.sbox), so the board under it is a short page scroll away on draft
+             night; the box is the host the room repaints, so a pick that lands keeps the reader's row where it was */
+          S2.sbox({ key: "drPool", id: "drPoolList", cls: "lg-dr-pbox", label: "Draft pool", html: drPoolHtml() }) + "</div>" +
         '<aside class="lg-dr-side" aria-label="' + (mine ? "Your club" : "A club") + '"><div class="lg-dr-sideh"><span class="kicker">' + (mine ? "Your club" : "Follow a club") + "</span>" + pick + "</div>" +
           '<div id="drMineHost">' + drMineHtml() + "</div>" +
           '<div class="lg-dr-boardw"><span class="kicker">Your board</span><div id="drBoardHost">' + drBoardHtml() + "</div></div></aside>" +

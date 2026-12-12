@@ -258,6 +258,37 @@ button.row:active, a.row:active { background: var(--fill-2); }
 .tbl th[aria-sort] { color: var(--ink); }
 .tbl tbody tr { transition: background-color 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: var(--fill-2); } }
+/* v5.39: only the header row sticks. The kit's sticky th reached a row's own heading cell too (th scope="row"), which pinned
+   every row to the top of a table's box once the box scrolled down (left: 0 pins stay) */
+.tbl tbody th, .tbl tfoot th { top: auto; }
+
+/* ---- v5.39: the ONE scroll box (core.js S2.sbox). Commissioner, 2026-12-12: "can you fix the scrolling mechanics on the site
+   where it separates the scrolling mechanics for the entire page, and the lists inside the page so you dont have to scroll
+   down entire lists just to see items under those lists on the same page?" A long list scrolls inside its own box past the
+   cap, so what sits under it is a short page scroll away; a shorter list keeps its own height. The cap is in small-viewport
+   units (svh: the height with the browser's bars shown, so the box never grows or shrinks as they slide away) and at most
+   640px, so part of the page always shows around a box and a swipe there scrolls the page. At either end the box hands the
+   swipe on to the page (overscroll auto: no scroll trap on a phone); sideways it keeps it (contain), so a wide table at its
+   edge never sets off the browser's back swipe. A quiet fade at an edge says more is there: a mask, so it suits any
+   background and adds no glass; it steps aside while the box itself has the keyboard focus, so the focus ring shows whole.
+   --sbox-max sets another cap for one box. The fades ease in and out through registered properties (no movement, so
+   Reduce Motion keeps them) */
+@property --sb-t { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sb-b { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.sbox { max-height: var(--sbox-max, min(62svh, 640px)); overflow-y: auto; overscroll-behavior-y: auto; overscroll-behavior-x: contain;
+  scroll-padding-block: 8px 40px; outline-offset: -3px; }   /* a row reached by Tab stops clear of the bottom fade */
+.sbox.sb-on { -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
+  transition: --sb-t var(--t-quick) ease, --sb-b var(--t-quick) ease; }
+.sbox.sb-up { --sb-t: var(--sb-top, 20px); }   /* a box whose top edge is a rule or a pinned header sets --sb-top: 0px */
+.sbox.sb-dn { --sb-b: 40px; }
+.sbox:focus-visible { -webkit-mask-image: none; mask-image: none; }
+/* a table in a box: the header row stays on top of the rows sliding under it (the pinned name column sits at z 1); the
+   header row is the box's top edge, so no fade there, and a row reached by Tab stops below it. :where keeps this rule
+   below a page's own pinned header corner (league .lg-c1 at z 3), which must stay over the header cells sliding under it */
+:where(.sbox) .tbl thead th { z-index: 2; }
+.sbox:has(> .tbl) { scroll-padding-top: 56px; --sb-top: 0px; }
+@media print { .sbox { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; } }
 .crest { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .crest.lg { width: 56px; height: 56px; }
 .crest.xl { width: 88px; height: 88px; }

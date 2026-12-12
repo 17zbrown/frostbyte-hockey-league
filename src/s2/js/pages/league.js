@@ -60,6 +60,7 @@
       var row = S2.$(sel, root); if (!row) { S2.toast("You have no line here yet.", "err"); return; }
       var link = row.querySelector("a") || row, wrap = row.closest(".tbl-wrap");
       if (wrap) wrap.scrollLeft = 0;
+      S2.sbox.drop(row);   /* v5.39: the table's box goes to the row, not back to the spot it had before the filters were cleared */
       row.scrollIntoView({ block: "center", behavior: S2.reduce.matches ? "auto" : "smooth" });
       link.focus({ preventScroll: true });
       row.classList.remove("lg-flash"); void row.offsetWidth; row.classList.add("lg-flash");
@@ -200,7 +201,7 @@
         '<button type="button" data-k="' + c.key + '"' + (c.title ? ' title="' + esc(c.title) + '"' : "") + ">" + esc(c.label) + (on ? sortIcon(T.st.dir) : "") + "</button></th>";
     }).join("");
     var body = rows.map(function (r, i) {
-      return "<tr" + (T.rowCls ? ' class="' + T.rowCls(r) + '"' : "") + ">" + T.cols.map(function (c, ci) {
+      return "<tr" + (T.rowCls ? ' class="' + T.rowCls(r) + '"' : "") + (T.rowKey ? ' data-row="' + esc(T.rowKey(r)) + '"' : "") + ">" + T.cols.map(function (c, ci) {
         var cell = c.f ? c.f(r) : M.display(c.key, c.v(r)), un = c.rate && unsettled(T, c, r);
         return (ci === 0 ? '<th scope="row"' : "<td") + ' class="' + (c.cls || "") + (un ? " lg-un" : "") + '"' + (un ? ' title="Fewer than ' + SETTLE + (c.settle ? " games at center" : " games") + ': ranked after settled lines"' : "") + ">" + cell + (ci === 0 ? "</th>" : "</td>");
       }).join("") + "</tr>" + (T.after ? T.after(r, i, rows, col) : "");
@@ -210,7 +211,10 @@
   }
   function Table(T) {
     TBL[T.id] = T;
-    T.html = function () { return '<div class="tbl-wrap lg-tw ' + (T.cls || "") + '" id="' + T.id + '" tabindex="0" role="region" aria-label="' + esc(T.caption || "Table") + '"><table class="tbl lg-tbl">' + tableInner(T) + "</table></div>"; };
+    /* v5.39: the table's own wrapper is its scroll box (core.js S2.sbox): a long table scrolls inside it under its pinned
+       header row, sideways too when it is wide; it takes the keyboard while it scrolls either way. T.rowKey names a row
+       (a player, a club), so a repaint keeps the reader's row where it was */
+    T.html = function () { return S2.sbox({ key: T.id, id: T.id, cls: "tbl-wrap lg-tw " + (T.cls || ""), label: T.caption || "Table", html: '<table class="tbl lg-tbl">' + tableInner(T) + "</table>" }); };
     T.repaint = function () { if (T.table) T.table.innerHTML = tableInner(T); };
     T.bind = function (root) {
       var wrap = S2.$("#" + T.id, root); if (!wrap) return;
@@ -219,7 +223,7 @@
         var b = e.target.closest("thead button"); if (!b) return;
         var k = b.dataset.k, c = T.cols.filter(function (x) { return x.key === k; })[0];
         if (T.st.key === k) T.st.dir = T.st.dir === "asc" ? "desc" : "asc"; else { T.st.key = k; T.st.dir = c.dir || "desc"; }
-        T.repaint(); T.onSort && T.onSort(T.st);
+        T.repaint(); S2.sbox.top(wrap); T.onSort && T.onSort(T.st);   /* a new order opens at its top */
         var nb = S2.$('thead button[data-k="' + k + '"]', T.table); if (nb) nb.focus({ preventScroll: true });
       });
       /* a hairline appears on the pinned column only once the numbers slide under it; while more columns sit off the right
@@ -934,7 +938,7 @@
     return Table({ id: "skT", cols: cols, cls: "lg-pt", caption: "Skater lines, " + VIEW.name,
       rows: function () { return M.lines({ role: "S" }).filter(function (l) { return SK.group === "all" || l.group === SK.group; }).filter(match(SK.q)); },
       st: { key: "p", dir: "desc" }, settle: function (l) { return l.gp < SETTLE; }, tie: function (a, b) { return b.gp - a.gp || a.tag.localeCompare(b.tag); },
-      rowCls: function (l) { return (l.former ? "lg-former" : "") + (me() && me().id === l.pid ? " lg-me" : ""); },
+      rowCls: function (l) { return (l.former ? "lg-former" : "") + (me() && me().id === l.pid ? " lg-me" : ""); }, rowKey: function (l) { return l.pid; },
       empty: function () { return "No skater matches “" + esc(SK.q) + "”" + (SK.group !== "all" ? " among " + M.GROUP_NAME[SK.group].toLowerCase() : "") + "."; } });
   }
   function gkTable() {
@@ -954,7 +958,7 @@
     return Table({ id: "gkT", cols: cols, cls: "lg-pt", caption: "Goaltender lines, " + VIEW.name,
       rows: function () { return M.lines({ role: "G" }).filter(match(GK.q)); },
       st: { key: "sv_pct", dir: "desc" }, settle: function (l) { return l.gp < SETTLE; }, tie: function (a, b) { return b.gp - a.gp || a.tag.localeCompare(b.tag); },
-      rowCls: function (l) { return (l.former ? "lg-former" : "") + (me() && me().id === l.pid ? " lg-me" : ""); },
+      rowCls: function (l) { return (l.former ? "lg-former" : "") + (me() && me().id === l.pid ? " lg-me" : ""); }, rowKey: function (l) { return l.pid; },
       empty: function () { return "No goaltender matches “" + esc(GK.q) + "”."; } });
   }
   function searchBox(id, ph, val) {
@@ -982,8 +986,9 @@
   function bindPlayerTable(root, id, qId, state, role, countId) {
     bindTables(root);
     var T = TBL[id], q = S2.$("#" + qId, root), cnt = S2.$("#" + countId, root);
-    if (q) q.addEventListener("input", function () { state.q = q.value; T.repaint(); if (cnt) cnt.textContent = countLine(T.rows().length, role); });
-    var g = S2.$("#skG", root), seg = g && role === "S" ? S2.segmented(g, function (v, b) { SK.group = v; intoRow(b); T.repaint(); if (cnt) cnt.textContent = countLine(T.rows().length, "S"); }) : null;
+    /* v5.39: a filter is a new list, so the table's box opens at its top (S2.sbox.top) */
+    if (q) q.addEventListener("input", function () { state.q = q.value; T.repaint(); S2.sbox.top(T.table); if (cnt) cnt.textContent = countLine(T.rows().length, role); });
+    var g = S2.$("#skG", root), seg = g && role === "S" ? S2.segmented(g, function (v, b) { SK.group = v; intoRow(b); T.repaint(); S2.sbox.top(T.table); if (cnt) cnt.textContent = countLine(T.rows().length, "S"); }) : null;
     bindFindMe(root, role === "S" ? "skMe" : "gkMe", function () {
       state.q = ""; if (q) q.value = ""; if (role === "S" && SK.group !== "all") { SK.group = "all"; if (seg && seg.set) seg.set("all"); }
       T.repaint(); if (cnt) cnt.textContent = countLine(T.rows().length, role);
@@ -1014,7 +1019,7 @@
       club("gv_pg", "GV/GP", "Giveaways per game, fewer is better", "asc"), club("pim_pg", "PIM/GP", "Penalty minutes per game, fewer is better", "asc"),
       { key: "bx", label: "Box", title: "Games with a box score", v: function (r) { return r.a.bx; }, f: function (r) { return r.a.bx; } }
     ];
-    var T = Table({ id: "clT", cols: cols, cls: "lg-st", caption: "Club statistics, " + VIEW.name, rows: function () { return rows; }, st: { key: "gfpg", dir: "desc" },
+    var T = Table({ id: "clT", cols: cols, cls: "lg-st", caption: "Club statistics, " + VIEW.name, rows: function () { return rows; }, st: { key: "gfpg", dir: "desc" }, rowKey: function (r) { return r.code; },
       tie: function (a, b) { return a.leagueRank - b.leagueRank; } });
     /* only clubs that have played get a bar: one 0-GP club made every width NaN and the whole chart vanished */
     var played = rows.filter(function (r) { return r.gp; });

@@ -106,6 +106,14 @@
 /* more columns off the right edge: the edge fades, the cue that the table scrolls sideways (macOS hides the scrollbar).
    league.js Table.bind sets lg-more (review 2026-10-20) */
 .lg-tw.lg-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+/* v5.39: the table's wrapper is also its scroll box (core.js S2.sbox, ui.css .sbox), so a long table scrolls inside it under the
+   pinned header row. Scrolling both ways, it fades at the right edge and at the bottom: the two masks, intersected. With the
+   keyboard focus on the box, no fade, so the ring shows whole */
+.lg-tw.lg-more.sb-on:not(:focus-visible) {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent), linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent), linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.lg-tw.lg-more:focus-visible { -webkit-mask-image: none; mask-image: none; }
 .lg-tbl th, .lg-tbl td { padding: 6px 10px; height: 52px; }
 .lg-tbl thead th { height: 44px; padding: 2px 6px; background: var(--lg-bg); font: 650 .6875rem/1 var(--font); letter-spacing: .02em; }
 .lg-tbl thead th:first-child { padding-left: 0; }
@@ -828,7 +836,16 @@
   .lg-dr-need li { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
 }
 .lg-dr-roster, .lg-dr-bl, .lg-dr-pool, .lg-dr-rl, .lg-dr-scale { list-style: none; margin: 0; padding: 0; }
-.lg-dr-roster { margin-top: 18px; border-top: 2px solid var(--ink); }
+/* v5.39: the club's picks, the pool and the board each scroll in their own box (core.js S2.sbox, ui.css .sbox), so on a phone,
+   where the club comes first, the pool is not pushed down by every pick and starred player, and on draft night the board
+   under the pool is a short page scroll away. The ink rule over the picks and the pool stays on top while the rows slide
+   under it, so those two boxes fade only at the bottom (--sb-top). The picks' rule is a sticky line inside the box, whose
+   10px side padding gives the current pick's highlight room to reach past the column, as it does outside a box; a
+   negative margin inside a scroll box would make it scroll sideways. The side column's two boxes are shorter, so on a desk
+   it keeps to about the height of the pool beside it */
+.lg-dr-rbox { --sbox-max: min(40svh, 420px); --sb-top: 0px; margin: 18px -10px 0; padding: 0 10px; }
+.lg-dr-rbox::before { content: ""; position: sticky; top: 0; z-index: 1; display: block; height: 2px; background: var(--ink); }
+.lg-dr-bbox { --sbox-max: min(36svh, 360px); }
 .lg-dr-roster li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--separator); }
 .lg-dr-roster li.now { background: var(--accent-soft); margin: 0 -10px; padding: 6px 10px; border-radius: 6px; }
 .lg-dr-rr { font: 650 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
@@ -852,7 +869,8 @@
 .lg-dr-up:disabled, .lg-dr-dn:disabled { opacity: .35; }
 
 /* the pool: rating, name and Season 1 line, then the star and Draft */
-.lg-dr-pool { border-top: 2px solid var(--ink); }
+.lg-dr-pbox { border-top: 2px solid var(--ink); --sb-top: 0px; }
+.lg-dr-pbox > .lg-empty { border-top: 0; }   /* the box's ink rule is already the line over it */
 .lg-dr-pr { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--separator); }
 .lg-dr-pb { display: grid; gap: 3px; min-width: 0; }
 .lg-dr-pt { font: 600 1rem/1.25 var(--font); color: var(--ink); overflow-wrap: anywhere; }

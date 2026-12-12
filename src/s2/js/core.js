@@ -411,6 +411,90 @@
     });
   };
 
+  /* ---------- v5.39: the ONE scroll box (styles: .sbox in ui.css) ----------
+     Commissioner, 2026-12-12: "can you fix the scrolling mechanics on the site where it separates the scrolling mechanics
+     for the entire page, and the lists inside the page so you dont have to scroll down entire lists just to see items under
+     those lists on the same page?" A list that can grow long is drawn inside S2.sbox: past the cap it scrolls inside its own
+     box, so whatever sits under it is a short page scroll away; a list under the cap keeps its own height, as before.
+     o: key (the box's name on its page, one box per key), label (the region's name for a screen reader), html, and
+     optionally id and cls (extra classes, so a table's own wrapper can be the box). Callers escape their own data. A row
+     may carry data-row="<stable id>" (a player's id, a message's id): the box then keeps THAT row where the reader had it.
+     The region takes the keyboard (tabindex 0) only while it scrolls (sbEdges), so a short list adds no empty tab stop */
+  S2.sbox = function (o) {
+    return '<div class="sbox' + (o.cls ? " " + o.cls : "") + '"' + (o.id ? ' id="' + S2.esc(o.id) + '"' : "") + ' data-sbox="' + S2.esc(o.key) +
+      '" role="region" aria-label="' + S2.esc(o.label) + '">' + (o.html || "") + "</div>";
+  };
+  /* A box keeps its spot through every repaint, solved once here for every page: a widget's host.innerHTML or outerHTML,
+     the router's soft route (the pulse, S2.quietRepaint) and the draft room's Realtime picks all draw new markup, and a new
+     box opens at its top. The page holds its place the same way (S2.route keeps window.scrollY); without this a box would
+     snap to the top on every repaint, on draft night on every pick. One capture listener notes where each box was scrolled
+     to, and one MutationObserver gives that spot back to the box drawn in its place (or to a box whose rows were drawn
+     again), in the same task, before the browser paints. With a data-row anchor the row the reader had at the top stays
+     there, so a row taken out above them (a player drafted) moves nothing they are reading; without one the box keeps its
+     offset. The spots last one visit: a real navigation (S2.route not soft) starts every box at its top, as it does the
+     page. A user's own change to a list (a sort, a filter, a search) is a new list, so the page sends that box to its top
+     with S2.sbox.top(el), or keys the box by what it shows, so a new list is a new box. A box that stayed in the page and
+     was scrolled in the same task as the repaint (a row brought into view at once, the desk's J and K) keeps that scroll; a
+     page that scrolls a box drawn anew, or smoothly (Find me's scrollIntoView), first calls S2.sbox.drop(el), or the spot
+     given back would undo its scroll */
+  var SB = { spots: {}, seen: window.WeakSet ? new WeakSet() : null,
+    ro: window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { sbEdges(e.target); }); }) : null };
+  /* the first row the reader sees: rows run in reading order, so a binary search reads a handful of positions, not 300 */
+  function sbRow(box) {
+    var rows = box.querySelectorAll("[data-row]"), top = box.getBoundingClientRect().top, lo = 0, hi = rows.length - 1, hit = null;
+    while (lo <= hi) { var mid = (lo + hi) >> 1; if (rows[mid].getBoundingClientRect().bottom > top + 1) { hit = rows[mid]; hi = mid - 1; } else lo = mid + 1; }
+    return hit;
+  }
+  function sbNote(box) {
+    var y = box.scrollTop, row = y > 0 ? sbRow(box) : null;
+    SB.spots[box.getAttribute("data-sbox")] = { el: box, y: y, row: row ? row.getAttribute("data-row") : null, off: row ? row.getBoundingClientRect().top - box.getBoundingClientRect().top : 0 };
+  }
+  /* the edge fades follow the scroll (sb-up: rows above, sb-dn: rows below), and the region is a tab stop only while it
+     scrolls, either way (a wide table sideways too) */
+  function sbEdges(box) {
+    var y = box.scrollTop, h = box.scrollHeight - box.clientHeight, w = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("sb-on", h > 1);
+    box.classList.toggle("sb-up", h > 1 && y > 1);
+    box.classList.toggle("sb-dn", h > 1 && y < h - 1);
+    if (h > 1 || w > 1) { if (!box.hasAttribute("tabindex")) box.setAttribute("tabindex", "0"); }
+    else if (box.getAttribute("tabindex") === "0") box.removeAttribute("tabindex");
+  }
+  function sbGive(box) {
+    var s = SB.spots[box.getAttribute("data-sbox")];
+    if (s && s.el === box && box.scrollTop !== s.y) sbNote(box);   /* the same box, moved since: scrolled on purpose, so that stands */
+    else if (s && (s.y || box.scrollTop)) {
+      var r = s.row ? box.querySelector('[data-row="' + CSS.escape(s.row) + '"]') : null;
+      var d = r ? r.getBoundingClientRect().top - box.getBoundingClientRect().top - s.off : s.y - box.scrollTop;
+      if (Math.abs(d) >= 1) box.scrollTop += d;   /* no write when nothing moved: a write stops a smooth scroll on its way */
+      sbNote(box);
+    }
+    sbEdges(box);
+  }
+  S2.sbox.drop = function (el) {
+    var box = el && el.closest ? el.closest("[data-sbox]") : null; if (box) delete SB.spots[box.getAttribute("data-sbox")];
+    return box;
+  };
+  S2.sbox.top = function (el) { var box = S2.sbox.drop(el); if (box) { box.scrollTop = 0; sbEdges(box); } };
+  S2.sbox.forget = function () { SB.spots = {}; };   /* S2.route, on a real navigation */
+  document.addEventListener("scroll", function (e) {
+    var b = e.target; if (!b || b.nodeType !== 1 || !b.hasAttribute("data-sbox")) return;
+    sbNote(b); sbEdges(b);   /* a scroll event comes once a frame at most, while layout is clean, so the reads are cheap */
+  }, { capture: true, passive: true });
+  if (window.MutationObserver) new MutationObserver(function (recs) {
+    var boxes = [], add = function (b) { if (b && boxes.indexOf(b) < 0) boxes.push(b); };
+    var each = function (n, f) { if (n.nodeType !== 1) return; if (n.hasAttribute("data-sbox")) f(n); Array.prototype.forEach.call(n.querySelectorAll("[data-sbox]"), f); };
+    recs.forEach(function (r) {
+      if (r.target.closest) add(r.target.closest("[data-sbox]"));   /* rows drawn again inside a box that stays */
+      Array.prototype.forEach.call(r.addedNodes, function (n) { each(n, add); });   /* a box drawn in place of another */
+      if (SB.ro) Array.prototype.forEach.call(r.removedNodes, function (n) { each(n, function (b) { if (!b.isConnected) { SB.ro.unobserve(b); if (SB.seen) SB.seen.delete(b); } }); });
+    });
+    boxes.forEach(function (b) {
+      if (!b.isConnected) return;
+      if (SB.ro && SB.seen && !SB.seen.has(b)) { SB.seen.add(b); SB.ro.observe(b); }   /* a resize or a font load can change whether it scrolls */
+      sbGive(b);
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });   /* the root, so a sheet on the body counts too */
+
   /* ---------- website furniture shared by every page (review 2026-10-19: five pages drew "About this data" five ways and
      three drew breadcrumbs three ways). Styles: .about and .crumbs in ui.css ---------- */
   /* the ONE sources-and-method disclosure. body: an html string, or an array of html strings (one paragraph each;
@@ -1337,6 +1421,7 @@
     var ws = S2.WORKSPACES.filter(function (w) { return w[0] === r.name; })[0]; if (ws && !S2.has(ws[2])) def = S2.pages.locked || def;
     var page = S2.$("#page"), key = entryKey(), y = soft ? window.scrollY : restore ? spots[key] || 0 : 0;
     here = key;
+    if (!soft) S2.sbox.forget();   /* v5.39: a visit starts every scroll box at its top, as it starts the page; a soft route keeps their spots */
     /* wayfinding (header v2): each bar item, phone row and the avatar lists the routes it holds (data-here, from S2.NAV),
        so a deep page lights the menu it lives under. Swept inside the header and the menu only: pages keep their own
        data-tab (control.js, hq.js). A menu trigger is current, not a page, so it says aria-current="true" */

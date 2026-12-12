@@ -129,7 +129,9 @@
     var body = sortRows(rows, cols, s).map(function (r) {
       return "<tr>" + cols.map(function (c, i) { var v = c.cell ? c.cell(r) : esc(r[c.k] == null ? "–" : r[c.k]); return i === 0 ? '<th scope="row">' + v + "</th>" : "<td>" + v + "</td>"; }).join("") + "</tr>";
     }).join("");
-    return '<div class="tbl-wrap pf-tbl-wrap" id="' + id + '"><table class="tbl pf-tbl" aria-label="' + esc(label) + '"><thead><tr>' + hd + "</tr></thead><tbody>" + body + "</tbody></table></div>";
+    /* v5.39: the table is its own scroll box (S2.sbox, core.js): a long game log or a club's lines scroll under the pinned
+       header row, and the sections under the table stay a short page scroll away */
+    return S2.sbox({ key: id, id: id, cls: "tbl-wrap pf-tbl-wrap", label: label, html: '<table class="tbl pf-tbl" aria-label="' + esc(label) + '"><thead><tr>' + hd + "</tr></thead><tbody>" + body + "</tbody></table>" });
   }
 
   /* repaint one widget in place, then wire what it brought: switches, chart scrubbing, bar entrances.
@@ -997,7 +999,7 @@
         else if (act === "claim") { if (S2.claimDoor) S2.claimDoor(p.id); else console.error("[profile] S2.claimDoor is missing: load js/pages/hq.js"); }
         else if (act === "cell") selectCell(+a.dataset.i, false);
         else if (act === "sort") { var s = SORT[a.dataset.tbl], k = a.dataset.k; s.dir = s.k === k && s.dir === "desc" ? "asc" : s.k === k ? "desc" : (k === "at" || k === "opp" ? "asc" : "desc"); s.k = k;
-          swap(a.dataset.tbl, table(a.dataset.tbl, logCols(st.role), M.log(p.id, st.role), s, "Game log"), root, ctx); var f = S2.$("#" + a.dataset.tbl + ' [data-k="' + k + '"]'); if (f) f.focus(); }
+          swap(a.dataset.tbl, table(a.dataset.tbl, logCols(st.role), M.log(p.id, st.role), s, "Game log"), root, ctx); S2.sbox.top(document.getElementById(a.dataset.tbl)); var f = S2.$("#" + a.dataset.tbl + ' [data-k="' + k + '"]'); if (f) f.focus(); }
       });
       function selectCell(i, focus) {
         var log = M.log(p.id, st.role); if (!log[i]) return;
@@ -1340,7 +1342,9 @@
           '<span class="grow"><b>' + (home ? "vs " : "at ") + esc((M.team(opp) || {}).full || opp) + "</b><span>" + esc(sub) + "</span></span>" + right + S2.chev() + "</a></li>";
       }).join("") + "</ul></section>";
     }).join("") : empty(s.games === "upcoming" ? "Nothing scheduled" : "No results yet", s.games === "upcoming" ? "The regular season schedule for this club is complete." : "Results appear after the first final.");
-    return '<div id="pfcGamesB">' + body + "</div>";
+    /* v5.39: a season of results scrolls in its own box (S2.sbox), keyed by what it lists, so Results and To play each keep
+       their own spot and the club strip under them is a short page scroll away */
+    return S2.sbox({ key: "pfcGames-" + s.games, id: "pfcGamesB", label: s.games === "upcoming" ? "Games to play" : "Results", html: body });
   }
   function gamesPanel(t, s) {
     var x = gamesData(t);
@@ -1535,7 +1539,7 @@
         var a = e.target.closest('[data-act="sort"]'); if (!a || !root.contains(a)) return;
         var id = a.dataset.tbl, sv = SORT[id], k = a.dataset.k;
         sv.dir = sv.k === k && sv.dir === "desc" ? "asc" : sv.k === k ? "desc" : (k === "tag" || k === "posTop" ? "asc" : "desc"); sv.k = k;
-        swap(id, table(id, statsCols(s.stats), statsRows(t, s), sv, t.full + " lines"), root, ctx);
+        swap(id, table(id, statsCols(s.stats), statsRows(t, s), sv, t.full + " lines"), root, ctx); S2.sbox.top(document.getElementById(id));   /* v5.39: a new order opens at its top */
         var f = S2.$("#" + id + ' [data-k="' + k + '"]'); if (f) f.focus();
       });
     }
