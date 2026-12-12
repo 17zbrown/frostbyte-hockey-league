@@ -60,6 +60,26 @@ html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink)
 .fact span { display: block; font-size: 36px; line-height: 1.3; color: var(--ink-2); }
 .fact .rule { display: inline-block; font: 650 26px/1 var(--font); color: var(--accent-ink); margin-top: 18px; }
 
+/* tiers: the banned X-Factors by color (commissioner, 2026-12-12: "show every single banned trait separated by color and
+   use the specific colors so people do not get confused"). One column per tier color, the same rows in the same order in
+   each, every ability with EA's own icon in that color (tools/guides/art/xf). The band is the color the game shows,
+   sampled from the icons' frames, with the name in ink (7.4, 4.5 and 5.0 to 1). A row the column does not ban is
+   dimmed and says Allowed, so nobody has to read a missing row as legal. */
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.tier { background: var(--surface); border-radius: var(--r-xl); outline: 1px solid var(--hairline); overflow: hidden; }
+.tier.gold { --tc: #cca65f; }
+.tier.blue { --tc: #5785cd; }
+.tier.red { --tc: #f94d19; }
+.slide .tier h3 { margin: 0; padding: 18px 32px 16px; background: var(--tc); color: #1d1d1f; font: 800 56px/1 var(--font-brand); font-stretch: 75%;
+  text-transform: uppercase; letter-spacing: .02em; }
+.slide .tier ul { padding: 12px 28px 14px; }
+.slide .tier li { display: flex; align-items: center; gap: 16px; height: 70px; padding: 0; margin: 0; font-weight: 650; color: var(--ink); white-space: nowrap; }
+.slide .tier li::before { content: none; }
+.tier li img { width: 68px; height: 68px; flex: none; }
+.slide .tier li.ok { color: var(--muted); }
+.tier li.ok img { opacity: .35; }
+.tier li.ok em { margin-left: auto; font: 650 26px/1 var(--font); font-style: normal; color: var(--win-ink); background: rgba(52, 199, 89, .14); border-radius: 999px; padding: 9px 16px; }
+
 /* the title slide: the forum card's thumbnail, so one big line and nothing small near the middle */
 .slide.title { background: var(--ink-band); color: #fff; padding: 112px 140px; display: flex; flex-direction: column; justify-content: center; }
 .slide.title .brand { position: absolute; left: 140px; top: 96px; display: flex; align-items: center; gap: 22px; font: 800 40px/1 var(--font-brand); font-stretch: 75%; letter-spacing: .02em; }

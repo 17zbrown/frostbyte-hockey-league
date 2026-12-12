@@ -7,7 +7,11 @@
    A topic is tools/guides/s2/<topic>/: meta.json (forum, title, headline, sub, tag, body) and deck.html (the content
    slides: <section class="slide step|wide|facts">, with <figure class="shot" data-shot="name"> for a capture and
    <i class="mark" data-mark="1" data-pos="left" data-ring></i> inside it for a numbered puck on that capture's mark 1).
-   The builder adds the title slide (the forum card's thumbnail) and every footer, then FAILS, naming the slide, on: a
+   <img data-art="xf/name.png"> shows a picture from tools/guides/art (loadout guide, 2026-12-12, after v5.43: EA's X-Factor
+   icons, redrawn at three times their slide size before the PDF is made, because Chromium embeds a picture at full size
+   and twenty 1024 px icons made a 17 MB PDF, past the poster's 8 MB cap).
+   The builder adds the title slide (the forum card's thumbnail; none when meta.json sets "cover": false, and the first
+   content slide is the card) and every footer, then FAILS, naming the slide, on: a
    slide not exactly 1920x1080, text that runs out of its box or under the footer, body text under 36 px, more than 60
    words on a slide, an em dash, en dash or spaced hyphen, a capture or mark the manifest lacks, a picture that did not
    load, the Archivo face missing, or more than nine slides (Discord carries ten files a post: nine slides and the PDF).
@@ -35,6 +39,7 @@ function args(argv) {
 }
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fileUrl = (f) => "file://" + f.split(path.sep).map(encodeURIComponent).join("/");
+const ART = path.join(__dirname, "../art");
 /* the CGHL power-mark, as src/s2/js/core.js S2.mark draws it */
 const MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ink)"/><path d="M22.5 10.2A8.4 8.4 0 1016 24.4a8.4 8.4 0 006.5-3.1" fill="none" stroke="var(--canvas)" stroke-width="3.2" stroke-linecap="round"/><path d="M15.5 16.2h8" stroke="var(--accent-2)" stroke-width="3.2" stroke-linecap="round"/></svg>';
 
@@ -53,7 +58,11 @@ function page(topic, meta, deck, manifest) {
   return '<!doctype html><html data-theme="light" data-mode="site"><head><meta charset="utf-8">' +
     '<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">' +
     '<link rel="stylesheet" href="' + fileUrl(path.join(REPO, "src/s2/css/tokens.css")) + '"><link rel="stylesheet" href="' + fileUrl(path.join(__dirname, "slides.css")) + '">' +
-    "<script>window.__GUIDE = " + JSON.stringify({ topic, title: meta.title, kicker, manifest }) + "</script></head><body>" + title + deck + "</body></html>";
+    "<script>window.__GUIDE = " + JSON.stringify({ topic, title: meta.title, kicker, manifest }) + "</script></head><body>" + (meta.cover === false ? "" : title) +
+    deck.replace(/<img data-art="([^"]+)"/g, (m, n) => {
+      if (!fs.existsSync(path.join(ART, n))) throw new Error(topic + ": no picture tools/guides/art/" + n);
+      return '<img data-art="' + n + '" src="' + fileUrl(path.join(ART, n)) + '"';
+    }) + "</body></html>";
 }
 
 /* runs in the page: captures and pucks placed from the manifest, footers added; returns what is wrong */
@@ -61,7 +70,7 @@ function lay() {
   const G = window.__GUIDE, bad = [];
   const slides = [...document.querySelectorAll(".slide")];
   slides.forEach((s, i) => {
-    if (i > 0) s.insertAdjacentHTML("beforeend", '<div class="foot"><b>CGHL</b><span>' + G.kicker + "</span><span>·</span><span>" + G.title.replace(/</g, "&lt;") + '</span><span class="pg">' + (i + 1) + " / " + slides.length + "</span></div>");
+    if (!s.classList.contains("title")) s.insertAdjacentHTML("beforeend", '<div class="foot"><b>CGHL</b><span>' + G.kicker + "</span><span>·</span><span>" + G.title.replace(/</g, "&lt;") + '</span><span class="pg">' + (i + 1) + " / " + slides.length + "</span></div>");
     s.querySelectorAll("figure.shot[data-shot]").forEach((f) => {
       const key = G.topic + "/" + f.dataset.shot, m = G.manifest[key];
       if (!m) { bad.push("slide " + (i + 1) + ": no capture " + key + " in the manifest (run the shots suite)"); return; }
@@ -104,7 +113,7 @@ function audit(MAX) {
       s.querySelectorAll(".copy").forEach((c) => { const b = c.getBoundingClientRect();
         if (a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1) bad.push(n + ": a capture overlaps the words; shorten the capture or the words"); }); });
     s.querySelectorAll("p, li, .note, .fact span:not(.rule)").forEach((e) => { if (e.closest(".foot")) return; const px = parseFloat(getComputedStyle(e).fontSize); if (px < 36) bad.push(n + ": text at " + px + " px (floor 36): " + e.textContent.slice(0, 40)); });
-    const words = [...s.querySelectorAll("h1, h2, p, li, .note, .fact, .kicker")].filter((e) => !e.closest(".foot") && !e.parentElement.closest("p, li, .note, .fact")).map((e) => e.innerText).join(" ").split(/\s+/).filter(Boolean).length;
+    const words = [...s.querySelectorAll("h1, h2, h3, p, li, .note, .fact, .kicker")].filter((e) => !e.closest(".foot") && !e.parentElement.closest("p, li, .note, .fact")).map((e) => e.innerText).join(" ").split(/\s+/).filter(Boolean).length;
     if (words > 60 && !s.classList.contains("title")) bad.push(n + ": " + words + " words (at most 60; aim for 40)");
     const text = s.innerText;
     if (/[\u2014\u2013]|\s-\s/.test(text)) bad.push(n + ": an em dash, en dash or spaced hyphen (house rule): " + (text.match(/.{0,30}([\u2014\u2013]|\s-\s).{0,30}/) || [""])[0]);
@@ -125,7 +134,9 @@ const pngSize = (f) => { const b = fs.readFileSync(f); if (b.toString("ascii", 1
 
 (async () => {
   const o = args(process.argv.slice(2));
-  const browser = await chromium.launch();
+  /* loadout guide, 2026-12-12: file pages may read each other, so a canvas can redraw the deck's own art below (Chromium
+     otherwise treats every file:// page as its own origin and refuses to read a picture back off the canvas) */
+  const browser = await chromium.launch({ args: ["--allow-file-access-from-files"] });
   let failed = 0;
   try {
     for (const topic of o.topics) {
@@ -143,7 +154,18 @@ const pngSize = (f) => { const b = fs.readFileSync(f); if (b.toString("ascii", 1
       const errs = []; p.on("pageerror", (e) => errs.push(e.message));
       await p.goto(fileUrl(html));
       const laid = await p.evaluate(lay);
-      await p.evaluate(() => Promise.all([document.fonts.ready].concat([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })))));
+      const settle = () => p.evaluate(() => Promise.all([document.fonts.ready].concat([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })))));
+      await settle();
+      /* loadout guide, 2026-12-12: each art picture redrawn at three times its slide size (crisp in the 2x PNGs and in a
+         zoomed PDF); Chromium embeds a picture at full size, and twenty 1024 px icons made a 17 MB PDF */
+      await p.evaluate(() => document.querySelectorAll("img[data-art]").forEach((im) => {
+        if (!im.naturalWidth) return;   /* the audit names a picture that did not load */
+        const r = im.getBoundingClientRect(), c = document.createElement("canvas");
+        c.width = Math.round(r.width * 3); c.height = Math.round(r.height * 3);
+        const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+        im.src = c.toDataURL("image/png");
+      }));
+      await settle();
       await p.waitForTimeout(200);
       const a = await p.evaluate(audit, MAX_SLIDES);
       const bad = laid.concat(a.bad, errs.map((e) => "page error: " + e));
@@ -162,6 +184,7 @@ const pngSize = (f) => { const b = fs.readFileSync(f); if (b.toString("ascii", 1
       await p.pdf({ path: pdf, width: "1920px", height: "1080px", printBackground: true, preferCSSPageSize: true });
       const boxes = (fs.readFileSync(pdf, "latin1").match(/\/MediaBox\s*\[\s*0 0 1440 810\s*\]/g) || []).length;
       if (boxes !== slides.length) { failed++; console.log("FAIL " + topic + ".pdf has " + boxes + " 1440x810 pages for " + slides.length + " slides"); }
+      if (fs.statSync(pdf).size > 8 * 1024 * 1024) { failed++; console.log("FAIL " + topic + ".pdf is over 8 MB (the poster refuses it)"); }
       console.log("PASS " + topic + ": " + slides.length + " slides at 3840x2160 and a " + boxes + "-page 16:9 PDF in " + out);
       await ctx.close();
     }

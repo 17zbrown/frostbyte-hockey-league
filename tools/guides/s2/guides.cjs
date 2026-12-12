@@ -5,7 +5,9 @@
 const fs = require("fs"), path = require("path");
 exports.GUIDES = ["signup", "week", "pool", "loadout", "office", "draft", "gamenight", "moves", "bidding"];
 exports.FORUMS = { player: ["player"], management: ["management"], both: ["player", "management"] };
-/* Discord carries ten files on a message: nine slides (the title slide first, which is the forum card's picture) and the PDF */
+/* Discord carries ten files on a message: nine slides (the title slide first, which is the forum card's picture) and the PDF.
+   Loadout guide, 2026-12-12 (after v5.43; commissioner: "edit the loadout bans FAQ pdf to be 1 or 2 pages"): "cover": false
+   in meta.json drops the title slide, and the first content slide is the card. */
 exports.MAX_SLIDES = 9;
 exports.readMeta = function readMeta(topic) {
   if (exports.GUIDES.indexOf(topic) < 0) throw new Error("no guide " + topic + " (known: " + exports.GUIDES.join(", ") + ")");
@@ -15,5 +17,6 @@ exports.readMeta = function readMeta(topic) {
   if (!exports.FORUMS[meta.forum]) throw new Error(topic + "/meta.json: forum must be player, management or both");
   if (meta.title.length > 100) throw new Error(topic + "/meta.json: a thread title is at most 100 characters");
   if (meta.body.length > 280) throw new Error(topic + "/meta.json: body is at most 280 characters");
+  if ("cover" in meta && typeof meta.cover !== "boolean") throw new Error(topic + "/meta.json: cover is true or false, not " + JSON.stringify(meta.cover));
   return { dir, meta };
 };

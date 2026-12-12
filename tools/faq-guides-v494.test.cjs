@@ -103,6 +103,39 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("dry run is the default and nothing is ever deleted", /const post = flag\("--post"\)/.test(post) && !/"DELETE"/.test(post));
   A("old threads are retired by archive and lock, which is reversible", /archived: true, locked: true/.test(post));
 
+  console.log("\u2014 the banned X-Factors by color (loadout guide, 2026-12-12)");
+  /* commissioner, 2026-12-12: "edit the loadout bans FAQ pdf to be 1 or 2 pages. The first pages should show every single
+     banned trait separated by color and use the specific colors so people do not get confused." The chart is checked
+     against Rule 4.5's own list, so a change to the rule fails here until the guide follows it. */
+  const rbx = { window: {}, CG: {} }; require("vm").createContext(rbx); require("vm").runInContext(R("src/live/part3_content.js"), rbx);
+  const r45 = rbx.CG.CONTENT.rulebook.chapters.flatMap((c) => c.sections).find((x) => x.id === "4.5").paragraphs.join(" ");
+  const every = ((r45.match(/banned at every tier the game offers them: ([^.]+)\./) || [])[1] || "").split(/, | and /).filter(Boolean);
+  const redOnly = ((r45.match(/banned at the Red tier only: ([^,]+),/) || [])[1] || "").split(/ and /).filter(Boolean);
+  A("Rule 4.5 names six abilities banned at every tier and two at the Red tier only", every.length === 6 && redOnly.length === 2, every.concat(redOnly));
+  const ld = R("tools/guides/s2/loadout/deck.html");
+  A("one or two pages: two content slides and no title slide", (ld.match(/<section class="slide[ "]/g) || []).length === 2 && metas.loadout && metas.loadout.cover === false);
+  const ICON = { "Truculence": "truculence", "Spark Plug": "spark_plug", "Hipster": "hipster", "Pressure+": "pressure_plus", "Unstoppable Force": "unstoppable", "Big Rig": "big_rig", "Stick \u2019Em Up": "stick_em_up", "Big Tipper": "big_tipper" };
+  const cols = {};
+  for (const m of ld.matchAll(/<div class="tier (gold|blue|red)">([\s\S]*?)<\/ul>/g))
+    cols[m[1]] = [...m[2].matchAll(/<li( class="ok")?><img data-art="xf\/([a-z_]+)_(gold|blue|red)\.png" alt="">([^<]+)(<em>Allowed<\/em>)?<\/li>/g)]
+      .map((r) => ({ dim: !!r[1], icon: r[2], color: r[3], name: r[4], allowed: !!r[5] }));
+  for (const c of ["gold", "blue", "red"]) {
+    const rows = cols[c] || [];
+    A(c + ": every ability banned at every tier, with EA's " + c + " icon for it", every.length === 6 && every.every((n) => rows.some((r) => r.name === n && !r.dim && !r.allowed && r.icon === ICON[n] && r.color === c)), rows);
+    A(c + ": the two Red-tier-only abilities " + (c === "red" ? "banned" : "dimmed and marked Allowed"), redOnly.length === 2 &&
+      redOnly.every((n) => rows.some((r) => r.name === n && r.icon === ICON[n] && r.color === c && (c === "red" ? !r.dim && !r.allowed : r.dim && r.allowed))));
+    A(c + ": eight rows, each ability once, none the rule does not name", rows.length === 8 && new Set(rows.map((r) => r.name)).size === 8 && rows.every((r) => every.concat(redOnly).includes(r.name)));
+  }
+  A("the rows run in the same order in every color", ["blue", "red"].every((c) => JSON.stringify((cols[c] || []).map((r) => r.name)) === JSON.stringify((cols.gold || []).map((r) => r.name))));
+  A("each color's band is the color the game shows (sampled from the icons' frames)", /\.tier\.gold \{ --tc: #cca65f; \}/.test(css) && /\.tier\.blue \{ --tc: #5785cd; \}/.test(css) && /\.tier\.red \{ --tc: #f94d19; \}/.test(css));
+  A("every picture a deck names is in tools/guides/art", G.GUIDES.every((t) => [...R("tools/guides/s2/" + t + "/deck.html").matchAll(/data-art="([^"]+)"/g)].every((m) => fs.existsSync(path.join(ROOT, "tools/guides/art", m[1])))));
+  A("a guide may drop its title slide (\"cover\" true or false only), and every other slide keeps its footer",
+    /meta\.cover === false \? "" : title/.test(bd) && /if \(!s\.classList\.contains\("title"\)\) s\.insertAdjacentHTML/.test(bd) && /typeof meta\.cover !== "boolean"/.test(R("tools/guides/s2/guides.cjs")));
+  A("art is checked, redrawn at three times its slide size before the PDF, and a PDF over 8 MB fails the build",
+    /no picture tools\/guides\/art\//.test(bd) && /querySelectorAll\("img\[data-art\]"\)/.test(bd) && /r\.width \* 3/.test(bd) && /toDataURL\("image\/png"\)/.test(bd) &&
+    /--allow-file-access-from-files/.test(bd) && /\.pdf is over 8 MB/.test(bd));
+  A("column headings count toward the 60 words", /querySelectorAll\("h1, h2, h3, p, li, \.note, \.fact, \.kicker"\)/.test(bd));
+
   console.log("— the release (v5.02: the guides went up on Discord)");
   /* v5.02 (2026-12-02, commissioner: "Post them for me"): the nine guides were posted from the bot server; the changelog
      entry is found by version, never by changelog[0] */
