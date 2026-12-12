@@ -253,6 +253,13 @@ function liveDefaults(s) {
          member; and signed out, no EXECUTE at all (401). A suite that moves the switch answers its own (control.test.cjs) */
       network_check_switch: s.isCommissioner ? ok({ enabled: true }) : s.profileId ? fail("42501", "commissioners only")
         : Object.assign(fail("42501", "permission denied for function network_check_switch"), { status: 401 }),
+      /* v5.37: the draft card's ChelHead link reads the pool's console names (public.draft_pool_console_names(p_season)) as
+         production answers it: a commissioner, staff or a club seat reads the pool (empty here: the recorded data names no
+         console); any other member is refused with the rule's words (42501, 403); signed out, no EXECUTE at all (401). A
+         suite that shows the link answers its own (draftroom.test.cjs) */
+      draft_pool_console_names: s.isCommissioner || s.isStaff || s.seat ? ok([])
+        : s.profileId ? fail("42501", "Console names are for club management and league staff (Rule 1.1).")
+        : Object.assign(fail("42501", "permission denied for function draft_pool_console_names"), { status: 401 }),
       /* v4.69: the Rule 7.7 headings the Staff Desk discipline form offers, in public.conduct_reasons()'s shape and order */
       conduct_reasons: ok([{ code: "vulgar", label: "Vulgar language", league_space: true }, { code: "slurs", label: "Slurs", league_space: true }, { code: "inappropriate", label: "Posting inappropriate content", league_space: true }, { code: "spam", label: "Spamming", league_space: true }, { code: "abandonment", label: "Club abandonment", league_space: false }, { code: "other", label: "Other", league_space: true }]),
       is_any_committee_manager: notYet("function", "is_any_committee_manager(p_profile)"), season_survey_results: ok({ responses: [] }), ea_lookup_health: ok(null),

@@ -524,7 +524,7 @@
     return "Your number, 1 to 99. When you join a club you wear it there if nobody else does; if somebody does, you get a free number and can change it here.";
   }
   function lprofReal(p) {
-    var foot = "Your gamertag, position and EA ID are public on your profile (Rule 1.1). Your console name is seen only by your club's management and league staff. A position change is a request to the league office.";
+    var foot = "Your gamertag, position and EA ID are public on your profile (Rule 1.1). Your console name is seen only by your club's management and league staff, and, while you are in the draft pool, by every club's management. A position change is a request to the league office.";
     if (PF.state === "error") return group("League profile", '<div class="row"><span class="grow"><span class="title">Your league profile could not be read</span><span class="sub">' + esc(readSaid(PF.err)) + '</span></span><button class="btn secondary sm" data-ya="pf-reload">Try again</button></div>');
     if (PF.state !== "ready" || !p) return group("League profile", '<div class="row"><span class="grow sub" aria-live="polite">Reading your league profile…</span></div>');
     var r = PF.row, plat = r.platform || "", j = jersey(p), num = j.wearing || j.chosen || "", cons = (consoleField("console") || { opts: [] }).opts;

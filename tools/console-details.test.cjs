@@ -95,7 +95,13 @@ console.log("\n— the published rule");
   A("Rule 1.1 says CGHL is played on console", /CGHL is played on console\./.test(body));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...and names the three required things", /three items: their EA ID, the console they play on \(Xbox or PlayStation\), and the gamertag or PSN name that console shows/.test(body));
-  A("...says what each is FOR", /the name the league's box scores are matched on/.test(body) && /The console name is used by the player's club to add the player and invite them to a party/.test(body));
+  /* v5.37 correction (2026-12-12): the EA ID is not the name box scores are matched on. EA reports a line under the console
+     name (34 of the 35 members whose two names differ, read 2026-12-12), and the importer matches each line on every
+     in-game name (netlify/functions/ingest-stats.js: ea_id, platform_gamertag, gamertag). The rule now says so, and still
+     says what each item is for (tools/draft-chelhead-v537.test.cjs) */
+  A("...says what each is FOR", /so that any member can find the player in-game/.test(body)
+    && /EA reports each player's box-score line under the player's console name, and the league matches each line to a member by the in-game names on the member's profile/.test(body)
+    && /The console name is used by the player's club to add the player and invite them to a party/.test(body));
   A("...draws the privacy line between them",
     /shown on the player's public profile and in the player directory/.test(body)
     && /shown to the management of the player's club and to league staff rather than publicly/.test(body));

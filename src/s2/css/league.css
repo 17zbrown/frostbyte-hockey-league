@@ -898,6 +898,11 @@
 .lg-pk-d.down { color: var(--loss-ink); }
 .lg-pk-none { margin: 0; font: 400 .9375rem/1.45 var(--font); color: var(--ink-2); }
 .lg-pk-go { justify-self: start; }
+/* v5.37: the card's ways out, side by side, wrapping onto two lines on a narrow phone. The ChelHead link leaves the site,
+   so its arrow points up and to the right and moves that way on hover (ui.css moves the house chevron right) */
+.lg-pk-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
+.lg-pk-links .lg-pk-sub { flex-basis: 100%; }
+@media (hover: hover) and (pointer: fine) { .arrow.lg-pk-out:hover svg { transform: translate(3px, -3px); } }
 
 /* the board: nine columns (rounds and the eight clubs) that fit 320px; names show from 700px */
 .lg-dr-gridw { margin-bottom: 28px; }

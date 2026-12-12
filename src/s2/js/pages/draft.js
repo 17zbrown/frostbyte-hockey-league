@@ -276,6 +276,31 @@
     }).then(null, function (e) { DEPT.ok = null; DEPT.err = drErr(e); console.error("draft room: has_department('draft') could not be read", e); })
       .then(function () { DEPT.asking = false; drPaint(); });
   }
+  /* v5.37 (commissioner, 2026-12-12: asked "Do you rule that every club's management and league staff may see a pool
+     player's console name through a ChelHead link, so I can build it before tonight's draft?", answered "Yes, build it"):
+     the player card links a pool player's EASHL stats on ChelHead. ChelHead looks players up by the console name EA
+     reports, which Rule 1.1 keeps from the public, so the room never selects it: public.draft_pool_console_names(p_season)
+     is the one door (sql/2026-12-12-draft-chelhead-v537.sql). The database decides who may read (a commissioner, staff, or
+     the Owner, GM or AGM of a club of the season) and answers for the pool only; the room asks once per signed-in front
+     office, staffer or commissioner and season, and a failed answer is said on the card and logged, never read as "no
+     console name".
+     shortcut: read once per page load, so a player whose pick is reversed after the read has no link until a reload; read
+     again on a reversal if clubs ask for it */
+  var CON = { key: null, map: null, err: null, asking: false };
+  function drConKey() { var s = drSess(), n = drSeasonNo(); return s.user && (s.seat || s.isStaff || s.isCommissioner) && n ? (s.user.id || s.profileId || "me") + ":" + n : null; }
+  function drConAsk() {
+    var k = drConKey(); if (!k || (CON.key === k && (CON.asking || CON.map || CON.err))) return;
+    var sb = S2.ensureSb && S2.ensureSb();
+    CON.key = k; CON.map = null; CON.err = null;
+    if (!sb) { CON.err = "the league could not be reached"; drPkRelink(); return; }
+    CON.asking = true;
+    Promise.resolve(sb.rpc("draft_pool_console_names", { p_season: drSeasonNo() })).then(function (r) {
+      if (r && r.error) throw r.error;
+      var m = {}; ((r && r.data) || []).forEach(function (x) { m[x.profile_id] = x.console_name; });
+      CON.map = m;
+    }).then(null, function (e) { CON.map = null; CON.err = drErr(e); console.error("draft room: draft_pool_console_names could not be read", e); })
+      .then(function () { CON.asking = false; drPkRelink(); });
+  }
   function drSeasonNo() { var st = M.draft && M.draft.state; return (st && st.season_number) || (M.view && M.view.season) || null; }
   function drRow() { var s = M.control && M.control.season(DR && DR.season || drSeasonNo()); return (s && s.settings) || {}; }
   /* the room's state from the league's records; what the reader chose (search, tab, round, the club followed, the board,
@@ -569,14 +594,35 @@
         (rts.length > 1 ? '<p class="lg-pk-also">' + esc("Also rated " + list(rts.slice(1).map(function (r) { return r.posName + " " + r.ovr; }))) + ".</p>" : "")
       : '<div class="lg-pk-top"><p class="lg-pk-id"><b>CGHL rating</b><span>Not rated yet: a rating follows a player’s first league games.</span>' + (signed ? "<span>" + esc("Signed up at " + signed) + "</span>" : "") + "</p></div>";
     return '<div class="lg-pk">' + rate + '<section class="lg-pk-sec">' + drPkSeason(p, pid) + "</section>" +
-      (hr && hr.radar.axes.length ? '<section class="lg-pk-sec">' + drPkCats(hr) + "</section>" : "") +
-      '<a class="arrow lg-pk-go" href="' + esc(p ? p.href : "#/player/" + pid) + '"><span>Full player page</span>' + S2.ic("chev") + "</a></div>";
+      (hr && hr.radar.axes.length ? '<section class="lg-pk-sec">' + drPkCats(hr) + "</section>" : "") + drPkLinks(pid) + "</div>";
+  }
+  /* v5.37: ChelHead's player page, by the console name alone: view-player/common-gen5/<name> is the link ChelHead's own
+     club rosters use, and works without EA's numeric player id. common-gen5 is the current generation, both consoles
+     (Xbox Series X|S and PlayStation 5), the only consoles a sign-up may name */
+  var DR_CHELHEAD = "https://chelhead.com/view-player/common-gen5/";
+  function drPkLinks(pid) {
+    var p = M.player(pid), k = drConKey(), chel = "";
+    if (k && CON.key === k && drPoolLive().some(function (x) { return x.id === pid; })) {
+      if (CON.err) chel = '<p class="lg-pk-sub" role="status">' + esc("The ChelHead link could not be loaded (" + CON.err + "). Reload the page to try again.") + "</p>";
+      else if (CON.map && CON.map[pid]) chel = '<a class="arrow lg-pk-out" href="' + esc(DR_CHELHEAD + encodeURIComponent(CON.map[pid])) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span>EASHL stats on ChelHead<i class="sr"> (opens in a new tab)</i></span>' + S2.ic("out") + "</a>";
+    }
+    return '<div class="lg-pk-links"><a class="arrow lg-pk-go" href="' + esc(p ? p.href : "#/player/" + pid) + '"><span>Full player page</span>' + S2.ic("chev") + "</a>" + chel + "</div>";
+  }
+  /* the open card, so the ChelHead answer can land in it in place (the links row only: the sheet, its scroll and focus stay) */
+  var DR_PK_OPEN = { el: null, pid: null };
+  function drPkRelink() {
+    var box = DR_PK_OPEN.el && document.body.contains(DR_PK_OPEN.el) && DR_PK_OPEN.el.querySelector(".lg-pk-links");
+    if (box) box.outerHTML = drPkLinks(DR_PK_OPEN.pid);
   }
   function drPeek(pid) {
     var p = M.player(pid);
+    drConAsk();
     var sh = S2.sheet({ title: p ? p.tag : "Player", label: (p ? p.tag : "Player") + ": rating and stats", html: drPkHtml(pid) });
     sh.el.classList.add("lg-pk-sheet");
-    /* the full page is a different page, so the sheet closes on the press (profile.js openCompare does the same) */
+    DR_PK_OPEN.el = sh.el; DR_PK_OPEN.pid = pid;
+    /* the full page is a different page, so the sheet closes on the press (profile.js openCompare does the same); the
+       ChelHead link opens a new tab and leaves the card open */
     sh.el.addEventListener("click", function (e) { if (e.target.closest('a[href^="#/"]')) sh.close(); });
     S2.charts.hydrate(sh.body);
   }
@@ -822,6 +868,7 @@
     if (!running && Date.now() - SYNC.enterAt > 10000) drReread(["draft"]);
     SYNC.enterAt = SYNC.beatAt = Date.now();
     drDeptAsk();
+    drConAsk();
     drBoardRead(false);
     drOnClockToast();
     if (DR.status !== "done" && DR.picks.length) drArm();

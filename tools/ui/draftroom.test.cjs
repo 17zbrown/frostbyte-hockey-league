@@ -94,12 +94,20 @@ function setup(o) {
   };
   window.__rt = { joins: [], handlers: {}, cb: null, removed: 0, boardReads: [], rpcs: [] };
   window.__dept = o.dept == null ? false : o.dept;
+  window.__con = o.con || null;
   S2.ensureSb = () => ({
     channel(name) { const ch = { binds: [], on(ev, f, fn) { window.__rt.handlers[f.table] = fn; ch.binds.push(f.table + ":" + f.event); return ch; },
       subscribe(cb) { window.__rt.joins.push({ name: name, binds: ch.binds.slice() }); window.__rt.cb = cb; setTimeout(() => cb("SUBSCRIBED"), 0); return ch; } }; return ch; },
     removeChannel() { window.__rt.removed++; },
-    /* has_department(p_key), the database's answer to "may this staffer run the draft room"; "error" refuses the read */
-    rpc(name, args) { window.__rt.rpcs.push({ name: name, args: args }); const d = window.__dept;
+    /* has_department(p_key), the database's answer to "may this staffer run the draft room"; "error" refuses the read.
+       v5.37: draft_pool_console_names(p_season), the pool's console names for the card's ChelHead link, as the database
+       answers it: every staged pool player (drafted ones too: the room, not the stub, keeps a drafted player's link off
+       the card), each named "<tag> Pad&1" so the link's encoding shows; window.__con { error } refuses it, { delay } answers late */
+    rpc(name, args) { window.__rt.rpcs.push({ name: name, args: args });
+      if (name === "draft_pool_console_names") { const c = window.__con || {}, ids = [].concat(window.__pool.F, window.__pool.D, window.__pool.G);
+        const out = c.error ? { data: null, error: { code: "42501", message: c.error } } : { data: ids.map((id) => ({ profile_id: id, console_name: M.player(id).tag + " Pad&1" })), error: null };
+        return new Promise((ok) => setTimeout(() => ok(out), c.delay || 0)); }
+      const d = window.__dept;
       return Promise.resolve(d === "error" ? { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } } : { data: d === true, error: null }); },
     /* draft_boards is the room's read; any other table (the real boot's own session reads, js/live.js) answers empty */
     from(t) { const q = { f: [], select(c) { q.sel = c; return q; }, eq(k, v) { q.f.push(k + "=" + v); return q; }, order(k) { q.o = k; return q; }, maybeSingle() { q.one = true; return q; },
@@ -121,8 +129,9 @@ function setup(o) {
   async function room(o) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }), p = await ctx.newPage();
     p.on("pageerror", (e) => errs.push(e.message));
-    /* the two the room logs on purpose: a refused auto-advance and an unread draft key (both also said on the page) */
-    p.on("console", (m) => { if (m.type() === "error" && !/draft_auto_advance failed|has_department\('draft'\) could not be read/.test(m.text())) errs.push(m.text()); });
+    /* the three the room logs on purpose: a refused auto-advance, an unread draft key and unread console names (v5.37),
+       each also said on the page */
+    p.on("console", (m) => { if (m.type() === "error" && !/draft_auto_advance failed|has_department\('draft'\) could not be read|draft_pool_console_names could not be read/.test(m.text())) errs.push(m.text()); });
     await p.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-01" })); } catch (e) { /* storage blocked */ } });
     /* main session 2026-11-25 (release check): --mode mock boots the real site too (i3f retired demo mode), so the context
        opts into live mode before the page loads, as the persona with its writes and the page layer (S2_MOCK, the session) */
@@ -143,6 +152,9 @@ function setup(o) {
   const poolIds = (p) => p.evaluate(() => [...document.querySelectorAll("#drPoolList .lg-dr-pr .lg-dr-pt")].map((a) => a.getAttribute("href").replace("#/player/", "")));
 
   const rpcs = (p) => p.evaluate(() => window.__rt.rpcs);
+  /* v5.37: every front office, staffer and commissioner is asked for the console names behind the ChelHead link; the checks
+     of what else the room asks set that one read aside ("the ChelHead link (v5.37)" checks it), and still fail on any other */
+  const asksBut = async (p) => (await rpcs(p)).filter((x) => x.name !== "draft_pool_console_names");
   if (mock) { await mockRun(); return; }
 
   console.log("## a spectator (signed out) watches the live board, read-only");
@@ -194,7 +206,7 @@ function setup(o) {
   r = await p.evaluate(() => ({ hot: document.querySelectorAll('#drPoolList [data-draft]:not(.secondary)').length, stars: document.querySelectorAll("#drPoolList [data-star]").length,
     cc: !!document.querySelector(".lg-dr-cc"), start: !!document.querySelector('[data-dr="start"]'), reads: window.__rt.boardReads, toast: window.__toasts.join(" | ") }));
   A("the pool's Draft buttons are live and every row has a star", r.hot > 10 && r.stars > 10, r);
-  A("a GM sees no room controls, and is never asked for the draft key (not staff)", !r.cc && !r.start && (await rpcs(p)).length === 0);
+  A("a GM sees no room controls, and is never asked for the draft key (not staff)", !r.cc && !r.start && (await asksBut(p)).length === 0, await rpcs(p));
   A("the club's board is read from draft_boards: this season, this club, by rank", r.reads.length === 1 && r.reads[0].t === "draft_boards" && r.reads[0].f.join() === "season_id=season-2,team_id=team-DET" && r.reads[0].o === "rank" && r.reads[0].sel === "profile_id,rank", r.reads);
   A("the GM is told they are on the clock", /You are on the clock: 120 seconds/.test(r.toast || ""), r.toast);
   let pid = (await poolIds(p))[0];
@@ -255,7 +267,7 @@ function setup(o) {
   p = await room({ persona: "commish", status: "none" });
   r = await p.evaluate(() => ({ doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr), kick: (document.querySelector(".lg-dr-cc .kicker") || {}).textContent, secs: document.querySelectorAll("[data-sec]").length }));
   A("before the start: Start the draft, the seconds and Redraw the order, under Commissioner", JSON.stringify(r.doors) === '["start","redraw"]' && r.kick === "Commissioner" && r.secs === 4, r);
-  A("a commissioner is never asked for the draft key", (await rpcs(p)).length === 0);
+  A("a commissioner is never asked for the draft key", (await asksBut(p)).length === 0, await rpcs(p));
   A("entering before the start reads the draft once (draft_state is not on the league pulse)", JSON.stringify(await p.evaluate(() => window.__rereads)) === '["draft"]', await p.evaluate(() => window.__rereads));
   await p.click('[data-sec="60"]'); await wait(60);
   A("a seconds choice before the start is the room's, not a write", (await calls(p)).length === 0 && /starts with 60 seconds/.test(await toast(p)));
@@ -310,12 +322,14 @@ function setup(o) {
   r = await doorsOf(p);
   A("the seated Draft and Bidding manager: the database says yes, so the clock and a skip, never reverse, conclude or the order",
     JSON.stringify(r.doors) === '["pause","reset","skip"]' && r.kick === "Draft and Bidding manager", r);
-  A("asked once: has_department with p_key draft", JSON.stringify(await rpcs(p)) === '[{"name":"has_department","args":{"p_key":"draft"}}]', await rpcs(p));
+  /* v5.37: a staffer is also asked for the pool's console names (the ChelHead link), so this counts has_department alone */
+  const deptAsks = async (p) => (await rpcs(p)).filter((x) => x.name === "has_department");
+  A("asked once: has_department with p_key draft", JSON.stringify(await deptAsks(p)) === '[{"name":"has_department","args":{"p_key":"draft"}}]', await rpcs(p));
   await done(p);
   p = await room({ persona: "staff", dept: false, detForwards: 1, current: 2 });
   r = await doorsOf(p);
   A("an ordinary staffer: the database says no, so no controls (the flip keeps the draft key closed to them)", r.doors.length === 0 && !r.kick && !r.note, r);
-  A("the staffer was asked, once", (await rpcs(p)).length === 1);
+  A("the staffer was asked, once", (await deptAsks(p)).length === 1);
   await done(p);
   p = await room({ persona: "staff", dept: true, detForwards: 1, current: 2 });
   r = await doorsOf(p);
@@ -383,6 +397,13 @@ function setup(o) {
      node stay; Escape, the X and the full-page link each close it */
   console.log("## the player card");
   const SHOTS = process.env.S2_SHOTS || null;
+  /* v5.37: the open card's ChelHead link (or the note said in its place), the link it should be (the stub names every pool
+     player "<tag> Pad&1"), and what the room asked */
+  const chel = (p) => p.evaluate(() => { const sh = document.querySelector(".sheet.lg-pk-sheet"), a = sh && sh.querySelector(".lg-pk-out"), go = sh && sh.querySelector(".lg-pk-go");
+    const pid = go ? decodeURIComponent(go.getAttribute("href").replace("#/player/", "")) : null, pl = pid && S2.M.player(pid);
+    return { open: !!sh, pid: pid, href: a ? a.getAttribute("href") : null, target: a ? a.target : null, rel: a ? a.rel : null, text: a ? a.textContent : null,
+      want: pl ? "https://chelhead.com/view-player/common-gen5/" + encodeURIComponent(pl.tag + " Pad&1") : null, kept: !!(sh && sh.__kept),
+      note: ((sh && sh.querySelector(".lg-pk-links .lg-pk-sub")) || {}).textContent || null, asks: window.__rt.rpcs.filter((x) => x.name === "draft_pool_console_names") }; });
   const card = (p) => p.evaluate(() => {
     const sh = document.querySelector(".sheet.lg-pk-sheet"); if (!sh) return null;
     const a = sh.querySelector(".lg-pk-go"), pid = a ? decodeURIComponent(a.getAttribute("href").replace("#/player/", "")) : null, pl = pid && S2.M.player(pid);
@@ -405,6 +426,9 @@ function setup(o) {
   A("v5.24: the card shows the league's numbers: the rating the ring says, the season line's games, and one row per rating category",
     !!r && r.ring === r.ovr && (r.want ? r.gp === r.want && r.tiles[0] === "Games" : r.none) && r.cats === r.axes && !r.junk, r);
   A("v5.24: on a desk it is the centered card", !!r && !r.grabber && r.w <= 620, r);
+  /* v5.37: the ChelHead link is for club management and staff (chel below); a spectator's card has none, unasked */
+  r = await chel(p);
+  A("v5.37: a spectator's card has no ChelHead link, and the room never asks for console names", r.open && !r.href && !r.note && r.asks.length === 0, r);
   if (SHOTS) await p.screenshot({ path: SHOTS + "/peek-desk.png" });
   await p.keyboard.press("Escape"); await wait(350);
   r = await p.evaluate(() => ({ sheet: !!document.querySelector(".lg-pk-sheet"), hash: location.hash, inert: !!document.getElementById("app").inert }));
@@ -441,6 +465,42 @@ function setup(o) {
   A("v5.24: the player page's radar still draws the median player (M.ratingMedian) and the same gaps the card shows", !r.rated || (r.med && r.dashed === 1 && JSON.stringify(r.gaps) === JSON.stringify(r.want)), r);
   await done(p);
 
+  /* v5.37 (commissioner, 2026-12-12: asked "Do you rule that every club's management and league staff may see a pool
+     player's console name through a ChelHead link, so I can build it before tonight's draft?", answered "Yes, build it"):
+     the card links a pool player's EASHL stats on ChelHead by their console name, from the database's own answer
+     (draft_pool_console_names), for a front office, staff and a commissioner. A drafted player has left the pool, so their
+     card has no link even though the answer read before the pick still names them */
+  console.log("## the ChelHead link (v5.37)");
+  p = await room({ persona: "gm", detForwards: 1, current: 2 });
+  await p.click("#drPoolList .lg-dr-pt"); await wait(450);
+  r = await chel(p);
+  A("v5.37: a front office's card links the player's EASHL stats on ChelHead by their console name, encoded, in a new tab",
+    !!r.href && r.href === r.want && r.target === "_blank" && /noopener/.test(r.rel) && /noreferrer/.test(r.rel) && /^EASHL stats on ChelHead/.test(r.text) && !r.note, r);
+  A("v5.37: asked once, at the room's door, with the season number", JSON.stringify(r.asks) === '[{"name":"draft_pool_console_names","args":{"p_season":2}}]', r.asks);
+  await p.keyboard.press("Escape"); await wait(350);
+  /* Detroit's first pick took the first staged forward: a [data-peek] name (as on the club's board) opens their card */
+  await p.evaluate(() => { const a = document.createElement("a"), id = window.__pool.F[0]; a.href = "#/player/" + id; a.dataset.peek = id; a.textContent = "probe";
+    document.getElementById("drRoom").appendChild(a); a.click(); a.remove(); });
+  await wait(450);
+  r = await chel(p);
+  A("v5.37: a drafted player's card has no ChelHead link (they have left the pool)", r.open && r.pid === (await p.evaluate(() => window.__pool.F[0])) && !r.href && !r.note, r);
+  await done(p);
+  p = await room({ persona: "gm", con: { delay: 1500 } });
+  await p.click("#drPoolList .lg-dr-pt"); await wait(300);
+  await p.evaluate(() => { document.querySelector(".sheet.lg-pk-sheet").__kept = 1; });
+  const early = await chel(p);
+  await wait(1600);
+  r = await chel(p);
+  A("v5.37: an answer that comes after the card opened lands in it in place (no link before, the link after, the same sheet)",
+    early.open && !early.href && r.kept && r.href === r.want && r.asks.length === 1, [early, r]);
+  await done(p);
+  p = await room({ persona: "staff", dept: false, con: { error: "canceling statement due to statement timeout" } });
+  await p.click("#drPoolList .lg-dr-pt"); await wait(450);
+  r = await chel(p);
+  A("v5.37: an answer that did not come is said on the card, never read as no console name",
+    !r.href && r.note === "The ChelHead link could not be loaded (canceling statement due to statement timeout). Reload the page to try again." && r.asks.length === 1, r);
+  await done(p);
+
   A("no page errors", errs.length === 0, errs.slice(0, 4));
   await b.close();
   console.log(fails ? fails + " of " + n + " FAILED" : "all " + n + " passed");
@@ -462,7 +522,7 @@ function setup(o) {
       let p = await room({ status: "none", writes: W }), r;
       r = await p.evaluate(() => ({ live: S2.LIVE, commish: S2.session.isCommissioner, doors: [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr) }));
       A("the persona is the commissioner's, and the room is live: Start and Redraw", r.live && r.commish && JSON.stringify(r.doors) === '["start","redraw"]', r);
-      A("a commissioner is never asked for the draft key", (await rpcs(p)).length === 0);
+      A("a commissioner is never asked for the draft key", (await asksBut(p)).length === 0, await rpcs(p));
       await p.click('[data-dr="start"]'); await wait(300); await p.click('.sheet [data-cf="ok"]'); await wait(400);
       r = last(p);
       A("Start: start_draft for Season 2 at 120 seconds, recorded by the mock", r && r.rpc === "start_draft" && JSON.stringify(r.args) === '{"p_season_number":2,"p_pick_seconds":120}' && r.approval === null, r);
@@ -497,7 +557,7 @@ function setup(o) {
       A("the persona's session is j1's (" + PERSONA + "), and the room joins its channel, reading nothing more while the draft runs", r.joins === 1 && r.rr.length === 0, r);
       if (!seat) A("no Draft button, no star, no controls", r.drafts === 0 && r.stars === 0 && !r.cc, r);
       A(staff ? "a staffer is asked for the draft key once, and without it gets no controls" : "a member who is not staff is never asked for the draft key",
-        staff ? (await rpcs(p)).length === 1 && !r.cc : (await rpcs(p)).length === 0, await rpcs(p));
+        staff ? (await asksBut(p)).length === 1 && !r.cc : (await asksBut(p)).length === 0, await rpcs(p));
       await wait(2200);
       const adv = mock.calls(p.context()).filter((x) => x.rpc === "draft_auto_advance").length;
       A(r.s && r.s.user && (seat || staff) ? "a front office or staffer advances the expired clock, once" : "a member or guest never advances an expired clock", r.s && r.s.user && (seat || staff) ? adv === 1 : adv === 0, adv);

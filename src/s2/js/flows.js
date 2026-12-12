@@ -344,7 +344,7 @@
           { k: "eaKept", type: "html", show: function (d) { return !!d.eaKept; }, html: eaKeptHtml },
           { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), help: "CGHL is played on console.", refresh: true, show: function (d) { return !d.pfKept; } },
           { k: "tag", label: function (d) { return tagName(d.console); },
-            type: "text", req: true, help: "Shown to your club's management and to league staff, never publicly.", min: 2, show: function (d) { return !d.tagKept; } },
+            type: "text", req: true, help: "Shown to your club's management and to league staff, never publicly. While you are in the draft pool, every club's management may also see it, to look up your EASHL stats (Rule 1.1).", min: 2, show: function (d) { return !d.tagKept; } },
           { k: "consoleKept", type: "html", show: function (d) { return d.pfKept || d.tagKept; }, html: consoleKeptHtml } ] },
         { t: "Position", fields: [
           { k: "pos", label: "Primary position", type: "pills", req: true, opts: POS, value: "C", show: function (d) { return !d.regPos; } },
@@ -597,7 +597,8 @@
     profile: {
       title: "League profile", who: "member",
       steps: [{ t: "Profile", fields: [
-        /* Rule 1.1: the EA ID is public (v2.59 shows it on every profile); the console name is for club management and staff */
+        /* Rule 1.1: the EA ID is public (v2.59 shows it on every profile); the console name is for club management and staff,
+           and (v5.37) for every club's management while the player is in the draft pool, through the draft card's ChelHead link */
         { k: "ea", label: "EA ID", type: "text", req: true, ph: "e.g. YourEAName", help: "Exactly as it shows on your box score. It shows on your public profile so members can find you in game (Rule 1.1).", show: function (d) { return !d.eaKept; } },
         { k: "eaKept", type: "html", show: function (d) { return !!d.eaKept; }, html: eaKeptHtml },
         { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), refresh: true, show: function (d) { return !d.pfKept; } },

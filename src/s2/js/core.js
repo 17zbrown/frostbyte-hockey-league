@@ -144,6 +144,8 @@
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     shield: '<path d="M12 3l7 3v6c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
     link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    /* v5.37: the way out of the site (the draft card's ChelHead link): an arrow up and to the right, as Apple marks a link that opens elsewhere */
+    out: '<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',
     /* S2.empty draws "lock" and "alert" (review 2026-11-23: they lived only in desk.js, so every lock state box drew an empty disc) */
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
     alert: '<path d="M12 4.2l8.6 15H3.4z"/><path d="M12 10v4"/><circle cx="12" cy="16.9" r=".7" fill="currentColor" stroke="none"/>'
