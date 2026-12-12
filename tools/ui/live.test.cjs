@@ -481,9 +481,20 @@ function init(cfg) {
   r = await sb(x, () => window.__rr.length);
   await sb(x, () => { location.hash = "#/standings"; }); await wait(2000);
   A("the rulebook reads no league data: the change is owed to the next page", r === 0 && JSON.stringify(await sb(x, () => window.__rr)) === '[["people",null]]', [r, await sb(x, () => window.__rr)]);
-  await sb(x, () => { window.__rr = []; S2.M.draft = { state: { status: "live" } }; location.hash = "#/draft"; }); await wait(400);
+  await done(x);
+  /* v5.31 (2026-12-11): since v5.23 the draft room is the current season's (draft.js, def.current), so from the Season 1
+     page above the router replaced the address with the bare one (core.js seasonPageMove), a full page load that took the
+     spy with it, and the suite crashed here on main ("reading 'length'"). Draft night is staged where a member meets it:
+     the current season's page, the draft live, the same spy and baseline; the check also proves the room is on screen,
+     since a page that moved away would read nothing for the wrong reason */
+  x = await page("#/standings", { persona: "member", random: 0 });
+  await signedIn(x, MEMBER.profileId); await wait(400);
+  await sb(x, () => { window.__rr = []; const read = S2.load.read;
+    S2.load.read = function (season, s, ids) { window.__rr.push([s.slice().sort().join(), ids || null]); return read.apply(this, arguments); };
+    S2.pulse.baseline({ d: { rosters: { v: 2 }, picks: { v: 1 } } }); S2.M.draft = { state: { status: "live" } }; location.hash = "#/draft"; }); await wait(400);
   await pulse({ d: { rosters: { v: 9 }, picks: { v: 9 } } }); await wait(600);
-  A("draft night: the draft room keeps its own pace, its picks are not re-read here", (await sb(x, () => window.__rr.length)) === 0);
+  r = await sb(x, () => ({ rr: window.__rr.length, room: S2.parse().name === "draft" && !!document.getElementById("drRoom"), q: location.search }));
+  A("draft night: the draft room keeps its own pace, its picks are not re-read here", r.rr === 0 && r.room && r.q === "", r);
   await done(x);
   x = await page("#/standings", { random: 0 });
   await wait(500);

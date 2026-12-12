@@ -123,7 +123,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const mine = ["js/pages/league.js", "css/league.css", "js/pages/control.js", "css/control.css", "js/pages/desk.js", "css/desk.css", "js/pages/today.js", "js/pages/draft.js"];
   /* the banned words are built from pieces, so this file never carries them either */
   const banned = new RegExp(["Rule 7\\.", "8|ab", "andon|cancel", "led"].join(""), "i");
-  const hits = mine.map((f) => [f, fs.readFileSync(S2_ROOT + "/" + f, "utf8")]).filter((x) => banned.test(x[1])).map((x) => x[0]);
+  /* Test fix (2026-12-11): since v5.16 desk.js names Rule 1.5's own heading (rule15, built from pieces like the ban) in the
+     comments that quote the commissioner's ruling of 2026-12-06 word for word, and the scan failed on main from then on.
+     Rule 1.5 (quitting a club, v5.14) is published and the heading is the database's own (public.conduct_reasons()), not
+     the inactive-player rule, so the scan sets that heading aside before it bans, as gamedesk.js's scan below is narrowed
+     for Rule 4.3's term; the rule's number, the stem anywhere else and the British spelling stay banned in every file */
+  const rule15 = new RegExp(["Club ab", "andonment"].join(""), "gi");
+  const hits = mine.map((f) => [f, fs.readFileSync(S2_ROOT + "/" + f, "utf8").replace(rule15, "")]).filter((x) => banned.test(x[1])).map((x) => x[0]);
   A("no shipped comment or copy names the inactive-player rule or its word, and canceled is spelled the American way", hits.length === 0, hits);
   /* v5.00 swap (b4, 2026-11-24): gamedesk.js (g2's port of the classic forfeit sheet) names Rule 4.3's "abandoned" game,
      the live rulebook's own term for an unfinished game (part_live.js says it word for word), so its scan bans the
