@@ -148,5 +148,32 @@ console.log("\n— the quiet cases stay quiet");
   A("registration closed = no ping", posts.length === 0 && /registration closed/.test(String(body.signups)));
 }
 
+console.log("\n— v5.42: the notice ends at the draft cutoff, while registration stays open");
+{
+  /* commissioner, 2026-12-12: "you can end the not signed up notifications now that the sign up deadline for the draft
+     has ended". Season 2's notice tagged the role again the evening after its cutoff, because registration stays open
+     for late sign-ups (Rule 1.1) and nothing else stopped it. The season is still found here; only the notice stops. */
+  const past = new Date(Date.now() - 60000).toISOString();
+  const mine = () => claims.filter((c) => c.kind === "signup_reminder");
+  for (const [label, season] of [["signup_deadline_at", { signup_deadline_at: past }], ["registration_deadline alone", { signup_deadline_at: null, registration_deadline: past }]]) {
+    reset({ season });
+    const body = await (await call()).json();
+    A(`a passed cutoff (${label}) posts nothing`, posts.length === 0, String(body.signups));
+    A("...takes no window claim, so no window is used up", mine().length === 0, JSON.stringify(mine()));
+    A("...and says why, as no error", /^draft sign-up cutoff passed/.test(String(body.signups)) && !body.error && !(body.errors || []).length,
+      `${body.signups} ${JSON.stringify(body.errors)}`);
+  }
+  reset({ season: { signup_deadline_at: past } });
+  const dry = await (await run(new Request("https://x/.netlify/functions/discord-scheduler?run=signups&dry=1"))).json();
+  A("a dry run shows the same answer and nothing to post", posts.length === 0 && /^draft sign-up cutoff passed/.test(String(dry.signups)), JSON.stringify(dry.signups));
+  reset({ season: { signup_deadline_at: past } });
+  const door = await mod.runSignupReminder({});
+  A("the ?post=signup-reminder door stops too", posts.length === 0 && mine().length === 0 && /^draft sign-up cutoff passed/.test(String(door.signups)), JSON.stringify(door));
+  reset({ season: { signup_deadline_at: new Date(Date.now() + 60000).toISOString() } });
+  const before = await (await call()).json();
+  const role = cfgRows.find((r) => r.key === "discord_not_signed_up_role_id").value;   /* the fixture's id, not a second copy */
+  A("a minute before the cutoff it still posts, tagging the role", posts.length === 1 && posts[0].content.startsWith(`<@&${role}> `), String(before.signups));
+}
+
 console.log(`\n${ok ? "PASS" : "FAIL"}`);
 process.exit(ok ? 0 : 1);

@@ -359,7 +359,8 @@ export default async (req) => {
     // (C) team reminders — ~30 min before a club's first game of the night
     sum.reminders = await gameReminders(games, teamById, now, sum.errors);
     // (D) casework nudge — daily 12pm ET: @ reviewers who still owe an application vote, and staff
-    //     sitting on a claimed case. (E) sign-up reminder — unpinged, and pausable from app_config.
+    //     sitting on a claimed case. (E) sign-up reminder: tags the season's sign-up role (v4.39) until the draft
+    //     cutoff (v5.42), and pausable from app_config.
     if (forceRun === "casework" || (et.hr === 12 && et.mi < 30)) sum.casework = await caseworkNudge(cfg, teamById, et, dry, sum.errors, sum.unconfigured);
     if (forceRun === "signups"  || (et.hr === 18 && et.mi < 30)) sum.signups  = await signupReminder(cfg, et, dry, sum.errors, sum.unconfigured);
     // (F) availability + lineup reminder — self-gating on the week's own deadline minus 24 hours,
@@ -732,6 +733,8 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
 // v4.39 (commissioner, 2026-10-31): "ensure you tag the not signed up role in the season signup reminders." The ping is
 // back, for that ONE role only: allowed_mentions names its id ({parse:[], roles:[id]}), so nothing else in the copy can
 // fire. The role is the stored one, named for the season (S2 Not Signed Up, v4.38).
+// v5.42 (commissioner, 2026-12-12): "you can end the not signed up notifications now that the sign up deadline for the
+// draft has ended". The notice stops at the draft cutoff (signupReminder); registration stays open for late sign-ups.
 /* ---------- (G) tonight's lineups, due when the night's first game locks ----------
    Commissioner's ruling (2026-09-22): a club sets its lines the DAY OF, not for the whole week at
    once. Each game day the office asks for that night's sheets by the moment the night's FIRST game
@@ -1095,6 +1098,19 @@ async function signupReminder(cfg, et, dry, errors, unconfigured) {
   if (!url) { unconfigured.push("sign-up reminder (discord_signup_webhook)"); return "no signup webhook"; }
   const s = (await sbGet("seasons?select=id,name,registration_open,signup_deadline_at,registration_deadline&registration_open=is.true&order=number.desc&limit=1"))[0];
   if (!s) return "registration closed";   /* Rule 1.1 (v2.8): open until the next season's opens */
+  /* The deadline no longer CLOSES registration (Rule 1.1 v2.8): it is the draft-eligibility
+     cutoff. Losing this binding when that rule shipped is what silently killed this reminder for
+     four days: the template below still referenced it, so every run threw ReferenceError before
+     reaching the post. Keep the date in the copy, but say what it actually means. */
+  const deadline = s.signup_deadline_at || s.registration_deadline || null;
+  /* v5.42 (commissioner, 2026-12-12): "you can end the not signed up notifications now that the sign up deadline for the
+     draft has ended". The notice ends at the draft cutoff, as it did when it was built (2026-07-21: only while now was
+     before signup_deadline_at). v2.8 dropped that test along with the deadline-as-a-close wording, so Season 2's notice
+     tagged S2 Not Signed Up again on Dec 12 at 6 PM ET, the evening after the Dec 11 cutoff. Late sign-ups stay open
+     (Rule 1.1) and the role stays; only the notice stops, every season, with no switch to flip. It sits above the member
+     count and the window claim, so a forced ?run=signups or ?post=signup-reminder stops too. A season with no cutoff set
+     yet still gets the notice. */
+  if (deadline && Date.parse(deadline) <= Date.now()) return `draft sign-up cutoff passed (${fmtDay(deadline)}): no notice until the next season's sign-ups`;
   const [members, regs] = await Promise.all([
     sbGet("profiles?select=id&role=eq.member&banned=eq.false&in_guild=eq.true"),
     sbGet(`season_registrations?season_id=eq.${s.id}&select=profile_id`),
@@ -1102,11 +1118,6 @@ async function signupReminder(cfg, et, dry, errors, unconfigured) {
   const reg = new Set(regs.map((r) => r.profile_id));
   const remaining = members.filter((m) => !reg.has(m.id)).length;
   if (remaining === 0) return "everyone signed up";
-  /* The deadline no longer CLOSES registration (Rule 1.1 v2.8) — it is the draft-eligibility
-     cutoff. Losing this binding when that rule shipped is what silently killed this reminder for
-     four days: the template below still referenced it, so every run threw ReferenceError before
-     reaching the post. Keep the date in the copy, but say what it actually means. */
-  const deadline = s.signup_deadline_at || s.registration_deadline || null;
   /* v4.38: the reminder came back on (commissioner, 2026-10-31: "every 3 days starting today ... in the new channel")
      in the house style for anything posted: no em dashes */
   /* v4.39: the sign-up role is tagged (the (E) note above); a missing or malformed id posts untagged and says so */
