@@ -2,10 +2,13 @@
    dashboard: a statement hero, then On waivers, Tonight, Road to six, The whole pool, How the pool works and one "About
    this data".
    The commissioner, 2026-11-02: "2. I would like that" (a training camp pool board), and the ruling: "Only training camp
-   players with at least 6 games played can be bid on at the saturday bidding events. Rostered players can be sent down
+   players with at least 6 games played can be bid on at the saturday bidding events. (v5.34 (commissioner, 2026-12-12): 3 games, mk.bid_gp) Rostered players can be sent down
    to the league training camps only after being placed on waivers. Any team can pick up a player placed on waivers up to
    24 hours after they have been waived, like real life. Their salary cap and roster space needs to comply to be able to
    be waived. Teams must not waive inactive players but should report them to league staff".
+   v5.34 (commissioner, 2026-12-11): waivers go one club at a time, "beginning with the team with the lowest points
+   percentage", for "24 hours but the clock does not run between 10PM ET and 8AM ET"; On waivers shows whose turn it is,
+   until when, the clubs still to come, Claim and Pass for the club on turn, and the season's waiver order.
    Everything it prints comes from S2.market (js/market.js), the league's own market (sql v4.58 and v4.59), the one
    definition of the pool, waivers, requests and bid boards; this page computes no rule of its own. Doors (each the
    database's, through S2.write): a front office, or a commissioner once they choose the club they act for, requests a
@@ -22,15 +25,18 @@
   "use strict";
   var S2 = window.S2, M = S2 && S2.M, K = S2 && S2.market, esc = S2 && S2.esc;
   var UNITS = [["all", "All"], ["F", "Forwards"], ["D", "Defense"], ["G", "Goaltenders"]];
-  var ELIG = [["all", "Everyone"], ["yes", "Six or more"], ["no", "Under six"]];
+  /* v5.34: the eligibility labels read the season's games to be bid on (mk.bid_gp), so they are built at render */
+  function elig() { return [["all", "Everyone"], ["yes", cap(sixW()) + " or more"], ["no", "Under " + sixW()]]; }
   var SORTS = { tag: "player", pos: "position", ovr: "rating", gp: "games", club: "last club" };
   var FEW = { tn: 8, road: 10, pool: 30 };
   /* the page's own view state: filters, sort, what is expanded, the refusal said in place and the row just acted on */
   var CP = { unit: "all", elig: "all", sort: "ovr", dir: -1, more: { tn: false, road: false, pool: false }, say: null, just: null, sig: "", door: null };
 
   /* ---------- small helpers ---------- */
-  var NUMW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  var NUMW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
   function word(n) { return NUMW[n] || String(n); }
+  var ORD = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth"];
+  function ordinal(n) { return ORD[n] || n + "th"; }
   function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s"); }
   function iso(ms) { return new Date(ms).toISOString(); }
@@ -74,6 +80,8 @@
   }
   /* games to be bid on: the season's own figure (season_rules mk.bid_gp), read with the market */
   function six() { return K.SIX; }
+  /* the number in words for the labels that name it ("Road to three"); "enough" until the market is read */
+  function sixW() { return K.SIX != null ? word(K.SIX) : "enough"; }
   /* the club doors: a front office, or a commissioner once they have chosen the club they act for (review 2026-11-24:
      until then they only watch, so no Claim or Request can write for a club nobody chose) */
   function office() { return S2.has("office") && !!K.club(); }
@@ -133,9 +141,9 @@
     var lh = liveHero(); if (lh) return lh;
     var pool = K.pool(), el = pool.filter(function (x) { return x.eligible; }).length, nb = K.nextBidNight(), w = K.waivers().length;
     var title = nb ? plural(pool.length, "player") + ", " + (el ? el + " ready for Saturday" : "none ready for Saturday yet") : plural(pool.length, "player") + " in the pool";
-    var lede = "The training camp pool is every player signed up for the season who holds no club roster spot. Clubs request them for game nights, and a pool player with six games can be bid on at Saturday bidding" +
+    var lede = "The training camp pool is every player signed up for the season who holds no club roster spot. Clubs request them for game nights, and a pool player with " + K.bidGames() + " can be bid on at Saturday bidding" +
       (liveRoom() ? ". Bidding is open now, until 10:00 PM ET." : nb ? ", next on " + esc(nb.label) + " from 9:00 PM ET." : noBidLeft()) +
-      (w ? " " + cap(word(w)) + (w === 1 ? " player is" : " players are") + " on waivers." : "");
+      (w ? " " + cap(word(w)) + (w === 1 ? " player is" : " players are") + " on waivers, offered one club at a time." : "");
     /* QA 2026-11-25: a public page's hero wears the website button (.btn.site, the rule recorded at js/core.js S2.footer),
        never the app's pill */
     var cta = '<a class="btn site" href="#/bidding">Open the bid room</a>' + (office() ? '<a class="btn site outline" href="#/hq?tab=bidding">Your bid board</a>'
@@ -145,24 +153,41 @@
       '<div class="cp-hero-side" id="cpHeroSide">' + heroSide() + "</div></div>";
   }
 
-  /* ---------- On waivers: the 24-hour clock, the salary, the club that waived them, the Claim door ---------- */
+  /* ---------- On waivers: whose turn it is and until when, the clubs still to come, Claim and Pass, the waiver order ---------- */
   /* every waiver of the season, newest first, latest per player */
   function wireLog() {
     var seen = {};
     return K.waivers().concat(M.players.map(function (p) { return K.waiver(p.id); }).filter(function (w) { return w && !w.claimable; }))
       .filter(function (w) { if (seen[w.pid]) return false; seen[w.pid] = 1; return true; }).sort(function (a, b) { return b.at - a.at; });
   }
-  function barFrac(left) { return K.WAIVER_MS ? Math.max(0, Math.min(1, left / K.WAIVER_MS)) : 0; }
+  /* the turn's hairline: the time left of the turn over the turn's running clock (a turn that spans the quiet hours runs
+     longer on the wall clock, so the line waits full until the clock runs again) */
+  function barFrac(left, span) { return span > 0 ? Math.max(0, Math.min(1, left / span)) : 0; }
+  function leftWords(ms) { return ms > 0 ? dur(ms) + " left" : "Moving to the next club"; }
+  /* v5.34: the viewer's club's place in this waiver's line, in words */
+  function placeWords(w, c) {
+    var at = w.order.indexOf(c) + 1;
+    if (!at) return "Your club is not in this waiver's order";
+    if (w.turnIdx && at < w.turnIdx) return "Your club's turn has passed";
+    var ahead = at - Math.max(w.turnIdx, 0) - (w.onTurn ? 1 : 0);
+    return "Your club is " + ordinal(at) + " in line" + (ahead > 0 ? ", after " + plural(ahead, "more club") : ", next");
+  }
   function wvRow(w) {
-    var p = w.player, mine = w.from === club(), frac = barFrac(w.left);
+    var p = w.player, c = club(), mine = w.from === c, frac = barFrac(w.turnLeft, w.turnMs);
     var act = !office() ? "" : mine ? '<span class="cp-note">Your club placed them</span>' :
-      '<button type="button" class="btn sm" data-cp="claim" data-pid="' + esc(w.pid) + '" data-k="wv:' + esc(w.pid) + '">Claim at ' + esc(M.money(w.salary)) + "</button>";
+      w.onTurn === c ? '<button type="button" class="btn sm" data-cp="claim" data-pid="' + esc(w.pid) + '" data-k="wv:' + esc(w.pid) + '">Claim at ' + esc(M.money(w.salary)) + "</button>" +
+        '<button type="button" class="btn sm secondary" data-cp="pass" data-pid="' + esc(w.pid) + '" data-k="wvp:' + esc(w.pid) + '">Pass</button>'
+      : '<span class="cp-note">' + esc(placeWords(w, c)) + "</span>";
+    var after = w.after ? "Then " + plural(w.after, "more club") : "The last club in line";
+    var clock = w.onTurn
+      ? '<span class="cp-left" data-cp-until="' + w.turnEnds + '">' + esc(leftWords(w.turnLeft)) + "</span>" +
+        '<span class="cp-bar" aria-hidden="true"><i data-cp-bar="' + w.turnEnds + '" data-cp-span="' + (w.turnMs || 0) + '" style="transform:scaleX(' + frac.toFixed(4) + ')"></i></span>' +
+        '<span class="cp-until">Turn ends ' + esc(M.etDateTime(iso(w.turnEnds))) + ". " + esc(after) + ", by " + esc(M.etDateTime(iso(w.until))) + " at the latest</span>"
+      : '<span class="cp-left">The first turn opens in a few seconds</span><span class="cp-until">' + esc(cap(plural(w.order.length, "club"))) + " in line, by " + esc(M.etDateTime(iso(w.until))) + " at the latest</span>";
     return '<li class="cp-row cp-wv' + just(w.pid) + '" data-row="' + esc(w.pid) + '">' +
-      '<div class="cp-who">' + tagLink(p, w.tag) + '<span class="cp-meta">' + meta(p) + " · " + esc(M.money(w.salary)) + "</span></div>" +
-      '<div class="cp-from">' + crest(w.from) + "<span>Waived by " + esc(city(w.from)) + "</span></div>" +
-      '<div class="cp-clock"><span class="cp-left" data-cp-until="' + w.until + '">' + esc(dur(w.left)) + " left</span>" +
-        '<span class="cp-bar" aria-hidden="true"><i data-cp-bar="' + w.until + '" style="transform:scaleX(' + frac.toFixed(4) + ')"></i></span>' +
-        '<span class="cp-until">Claims close ' + esc(M.etDateTime(iso(w.until))) + "</span></div>" +
+      '<div class="cp-who">' + tagLink(p, w.tag) + '<span class="cp-meta">' + meta(p) + " · " + esc(M.money(w.salary)) + " · waived by " + esc(city(w.from)) + "</span></div>" +
+      '<div class="cp-from cp-turn">' + (w.onTurn ? crest(w.onTurn) + "<span>" + esc(city(w.onTurn)) + "'s turn</span>" : "<span>Waiting for the first turn</span>") + "</div>" +
+      '<div class="cp-clock">' + clock + "</div>" +
       '<div class="cp-act">' + act + "</div>" + say("wv:" + w.pid) + "</li>";
   }
   /* a voided waiver in plain words (review wf_74093353-9c3). The database's reason (market_waivers.void_why) is the
@@ -175,21 +200,33 @@
   }
   function pastRow(w) {
     var how = w.claimedBy ? crest(w.claimedBy) + "<span>Claimed by " + esc(city(w.claimedBy)) + ", " + esc(M.etDateTime(iso(w.claimedAt))) + "</span>"
-      : w.voided ? "<span>" + esc(voidWords(w)) + "</span>" : '<span>Joined the pool, ' + esc(M.etDateTime(iso(w.until))) + "</span>";
+      : w.voided ? "<span>" + esc(voidWords(w)) + "</span>" : '<span>Every club passed or let its turn run out; joined the pool</span>';
     /* a claim refused because another club got there first is said here, where the player now is */
     return '<li class="cp-row cp-past' + just(w.pid) + '" data-row="' + esc(w.pid) + '"><div class="cp-who">' + tagLink(w.player, w.tag) + '<span class="cp-meta">Waived by ' + esc(city(w.from)) + " · " + esc(M.money(w.salary)) + "</span></div>" +
       '<div class="cp-from">' + how + "</div>" + say("wv:" + w.pid) + "</li>";
+  }
+  /* v5.34: the season's waiver order (public.waiver_priority), the line every new waiver is offered down. P% as the
+     standings print it (".625"); a club that has claimed sits at the back, earliest claim first */
+  function pct(x) { return x.gp ? x.pct.toFixed(3).replace(/^0/, "") : "–"; }
+  function orderIn() {
+    var o = K.order(), c = club(); if (!o.length) return "";
+    return '<h3 class="kicker cp-subh" id="cpOrderH">Waiver order</h3><ol class="cp-order" aria-labelledby="cpOrderH">' + o.map(function (x) {
+      return '<li class="cp-ord' + (office() && x.code === c ? " is-me" : "") + '"><span class="cp-ord-n num">' + x.place + "</span>" + crest(x.code) + '<span class="cp-ord-c">' + esc(city(x.code)) + "</span>" +
+        '<span class="cp-ord-p num"><abbr title="Points percentage">P%</abbr> ' + pct(x) + "</span>" + (x.claimed ? '<span class="cp-ord-x">Claimed ' + esc(M.etDate(iso(x.lastClaim))) + "</span>" : "") + "</li>";
+    }).join("") + '</ol><p class="t-foot">Clubs that have not claimed come first, lowest points percentage first; a club that claims a player goes to the back of the line for the next waiver, all season.</p>';
   }
   function waiversIn() {
     var now = K.waivers(), past = wireLog().filter(function (w) { return !w.claimable; }).slice(0, 6);
     var title = now.length ? (now.length === 1 ? "One player on waivers" : cap(word(now.length)) + " players on waivers") : "Nobody is on waivers";
     var list = now.length ? '<ul class="cp-list" aria-labelledby="cpWvH">' + now.map(wvRow).join("") + "</ul>" :
-      '<p class="cp-empty">Nobody is on waivers right now. A club places a player on waivers from its roster in Team HQ, and they show here for twenty-four hours.</p>';
+      '<p class="cp-empty">Nobody is on waivers right now. A club places a player on waivers from its roster in Team HQ, and they show here while the other clubs take their turns.</p>';
     return head({ kicker: "On waivers", id: "cpWvH", title: title,
-        text: "Any other club with an open roster spot and room under the cap may claim a waived player at the salary they carried. The first claim wins, and a player nobody claims within twenty-four hours joins the pool (" + rule("S2.5") + ")." }) +
-      '<div class="cp-split solo"><div class="cp-main">' + list +
+        text: "A waived player is offered to the other clubs one at a time in waiver order, for up to " + hours() + " hours of waiver clock, which stops from " + esc(K.WAIVER_QUIET) + ", split evenly into one turn per club. Only the club on turn may claim, at the salary the player carried, with an open roster spot and room under the cap; a claim wins at once, and the club may pass to hand the turn on. A player no club claims joins the pool (" + rule("S2.5") + ")." }) +
+      '<div class="cp-split solo"><div class="cp-main">' + list + orderIn() +
         (past.length ? '<h3 class="kicker cp-subh" id="cpPastH">Earlier waivers</h3><ul class="cp-list cp-quiet" aria-labelledby="cpPastH">' + past.map(pastRow).join("") + "</ul>" : "") + "</div></div>";
   }
+  /* the waiver's hours of running clock (season_rules mk.waiver_hours), the ruled 24 until the market is read */
+  function hours() { return K.WAIVER_MS ? K.WAIVER_MS / 3600000 : 24; }
 
   /* ---------- Tonight: who is available, who is requested; requests and withdrawals close at the night's lock, 30 minutes
      before the first puck drop (S2.market's requestsCloseAt, 8:30 PM for a 9:00 first game) ---------- */
@@ -332,8 +369,8 @@
       : tn.state === "done" ? "Tonight's games are done" : "Requests closed at the night's lock";
     var text = tn.state === "before" ? cap(plural(nAv, "pool player")) + " can be asked, and " + (nAsk ? word(nAsk) + (nAsk === 1 ? " has" : " have") + " been requested" : "no club has requested one yet") +
         '. A club requests a camp player for one of its games, and the player accepts or declines that game on the site; the first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close at the night\'s lock, ' + lockTime(tn) + ', when the server picks freeze; an unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
-      : tn.state === "live" ? cap(plural(nAsk, "camp player")) + (nAsk === 1 ? " is" : " are") + " filling in for the clubs whose games they accepted. Each game counts toward six once the night ends."
-      : cap(plural(nAsk, "camp player")) + " filled in tonight, one game toward six for each game played. Requests for the next game night open at midnight.";
+      : tn.state === "live" ? cap(plural(nAsk, "camp player")) + (nAsk === 1 ? " is" : " are") + " filling in for the clubs whose games they accepted. Each game counts toward " + sixW() + " once the night ends."
+      : cap(plural(nAsk, "camp player")) + " filled in tonight, one game toward " + sixW() + " for each game played. Requests for the next game night open at midnight.";
     var waits = office() ? K.asks(c).filter(function (a) { return a.state === "pending"; }) : [];
     var you = office() && reqOpen(tn) ? '<p class="cp-you">' + (mine.length || waits.length ? esc(city(c)) + (mine.length ? " has " + mine.map(function (q) { var p = M.player(q.pid); return esc(p ? p.tag : "a player") + " for " + gameWord(q.games); }).join(", ") + " (" + mine.length + " of " + M.RULES.s2.poolNight + " camp players for the night)" : " has no camp player yet") +
         (waits.length ? "; " + plural(waits.length, "request") + " " + (waits.length === 1 ? "waits" : "wait") + " for an answer" : "") + "."
@@ -363,10 +400,10 @@
       .sort(function (a, b) { return a.needs - b.needs || (b.ovr || 0) - (a.ovr || 0) || String(a.tag).localeCompare(String(b.tag)); });
     var shown = CP.more.road ? short : short.slice(0, FEW.road), one = short.filter(function (x) { return x.needs <= 3; }).length;
     /* an empty pool is nobody, never "everyone has six" (QA 2026-11-25, worst case) */
-    return head({ kicker: "Road to six", id: "cpRoadH", title: short.length ? plural(short.length, "player") + " short of six" : K.pool().length ? "Everyone in the pool has six" : "Nobody in the pool yet",
-        text: "Six games played makes a pool player eligible for Saturday bidding (" + rule("S2.6") + "). Every game of the season counts, at any club, and each game a pool player accepts and plays adds one. " +
+    return head({ kicker: "Road to " + sixW(), id: "cpRoadH", title: short.length ? plural(short.length, "player") + " short of " + sixW() : K.pool().length ? "Everyone in the pool has " + sixW() : "Nobody in the pool yet",
+        text: cap(K.bidGames()) + " played makes a pool player eligible for Saturday bidding (" + rule("S2.6") + "). Every game of the season counts, at any club, and each game a pool player accepts and plays adds one. " +
           (short.length ? cap(word(one)) + " of them " + (one === 1 ? "is" : "are") + " three games or fewer away." : "") }) +
-      (short.length ? '<ul class="cp-list cp-roads" aria-labelledby="cpRoadH">' + shown.map(function (x) { return roadRow(x, tn); }).join("") + "</ul>" + more("road", shown.length, short.length, "short of six") : "");
+      (short.length ? '<ul class="cp-list cp-roads" aria-labelledby="cpRoadH">' + shown.map(function (x) { return roadRow(x, tn); }).join("") + "</ul>" + more("road", shown.length, short.length, "short of " + sixW()) : "");
   }
 
   /* ---------- The whole pool: sortable, filtered by position and eligibility, with the bid board door ---------- */
@@ -396,7 +433,7 @@
     var act = !office() ? "" : '<td class="cp-c-act">' + (ob ? '<a class="cp-onb" href="#/hq?tab=bidding" data-k="pl:' + esc(x.pid) + '">' + S2.ic("check", "cp-onb-i") + '<span class="cp-wide">On board </span>#' + ob.rank + "</a>" :
       '<button type="button" class="btn sm secondary" data-cp="board" data-pid="' + esc(x.pid) + '" data-k="pl:' + esc(x.pid) + '"><span>Add<span class="cp-wide"> to bid board</span></span></button>') + say("pl:" + x.pid) + "</td>";
     return '<tr class="' + just(x.pid).trim() + '" data-row="' + esc(x.pid) + '"><td class="cp-c-who">' + tagLink(x.player, x.tag) +
-        '<span class="cp-sub">' + esc(x.pos || "") + " · " + (x.eligible ? "Eligible" : x.needs + " to six") + (x.lastClub ? " · " + esc(x.lastClub) : "") + "</span></td>" +
+        '<span class="cp-sub">' + esc(x.pos || "") + " · " + (x.eligible ? "Eligible" : x.needs + " to " + sixW()) + (x.lastClub ? " · " + esc(x.lastClub) : "") + "</span></td>" +
       '<td class="cp-c-pos">' + pos(x.player) + '</td><td class="num">' + (x.ovr == null ? "–" : x.ovr) + '</td><td class="num">' + x.gp + "</td>" +
       '<td class="cp-c-six">' + six + '</td><td class="cp-c-club"><span class="cp-clubc">' + from + '</span></td><td class="cp-c-tn">' + tn + "</td>" + act + "</tr>";
   }
@@ -408,7 +445,7 @@
     if (!list.length) return '<p class="cp-count" aria-live="polite">No pool player matches these filters.</p>';
     return '<p class="cp-count" aria-live="polite">Showing ' + (shown.length < list.length ? shown.length + " of " : "") + plural(list.length, "player") + (list.length < all ? ", of " + all + " in the pool" : "") + ", by " + SORTS[CP.sort] + ".</p>" +
       '<div class="tbl-wrap cp-tblw"><table class="tbl cp-tbl"><caption class="sr">The training camp pool</caption><thead><tr>' + th("tag", "Player") + th("pos", "Pos", "cp-c-pos") + th("ovr", "OVR") + th("gp", "GP") +
-        '<th scope="col" class="cp-c-six">To six</th>' + th("club", "Last club", "cp-c-club") + '<th scope="col" class="cp-c-tn">Tonight</th>' + (office() ? '<th scope="col" class="cp-c-act"><span class="sr">Bid board</span></th>' : "") +
+        '<th scope="col" class="cp-c-six">To ' + esc(sixW()) + '</th>' + th("club", "Last club", "cp-c-club") + '<th scope="col" class="cp-c-tn">Tonight</th>' + (office() ? '<th scope="col" class="cp-c-act"><span class="sr">Bid board</span></th>' : "") +
       "</tr></thead><tbody>" + shown.map(poolRow).join("") + "</tbody></table></div>" + more("pool", shown.length, list.length, "players");
   }
   function seg(id, items, cur, label) {
@@ -419,14 +456,14 @@
   function howHtml() {
     var off = K.bidNights().filter(function (b) { return b.skipped; }).map(function (b) { return b.label; });
     var blocks = [
-      ["Who is in it", "S2.5", "Every player signed up for the season who holds no club roster spot, the players not drafted included. A rostered player joins only through waivers: for twenty-four hours any other club with an open roster spot and cap room may claim them at their salary, and the first claim wins. A club never waives a player for being inactive; it reports them to the league office instead.",
+      ["Who is in it", "S2.5", "Every player signed up for the season who holds no club roster spot, the players not drafted included. A rostered player joins only through waivers: they are offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to " + hours() + " hours of waiver clock (stopped from " + K.WAIVER_QUIET + "). The club on turn may claim them at their salary with an open roster spot and cap room, and a claim wins at once; a club that claims goes to the back of the line. A player must play one game for a club before it may waive or trade them. A club never waives a player for being inactive; it reports them to the league office instead.",
         '<button type="button" class="cp-link" data-flow="case" data-type="complaint">Report an inactive player</button>'],
-      ["Game nights", "S2.5", "A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night, and the same club may ask for more of its games. A club uses up to three different camp players a night and three in any one game, so at least half of every lineup, three of its six, comes from its own roster. Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock. An accepted request is a one-game permission slip, with no roster spot, contract or cap figure; the player's stats count in full and toward six. A club cannot ask again for a game the player declined. Requests and withdrawals both close at the night's lock, when the server picks freeze, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 PM first game), while each game's lineup locks 30 minutes before its own puck drop; until the night's lock only the requesting club and the staff see who asked, and after it everyone does. The pool's Discord channel, #training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts. It gets one automatic post at the movement deadline.", ""],
-      ["Saturday bidding", "S2.6", "Once a pool player has six games, clubs may bid on them on Saturdays from 9 to 10 PM ET before the movement deadline. Bids open at " + (K.MIN != null ? M.money(K.MIN) + " and rise by exactly " + M.money(K.STEP) : "the season's opening price and rise by exactly one step") + "; a club holding the top bid waits for another club to raise it. A player nobody bids on stays in the pool, still eligible." +
+      ["Game nights", "S2.5", "A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night, and the same club may ask for more of its games. A club uses up to three different camp players a night and three in any one game, so at least half of every lineup, three of its six, comes from its own roster. Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock. An accepted request is a one-game permission slip, with no roster spot, contract or cap figure; the player's stats count in full and toward " + sixW() + ". A club cannot ask again for a game the player declined. Requests and withdrawals both close at the night's lock, when the server picks freeze, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 PM first game), while each game's lineup locks 30 minutes before its own puck drop; until the night's lock only the requesting club and the staff see who asked, and after it everyone does. The pool's Discord channel, #training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts. It gets one automatic post at the movement deadline.", ""],
+      ["Saturday bidding", "S2.6", "Once a pool player has " + K.bidGames() + ", clubs may bid on them on Saturdays from 9 to 10 PM ET before the movement deadline. Bids open at " + (K.MIN != null ? M.money(K.MIN) + " and rise by exactly " + M.money(K.STEP) : "the season's opening price and rise by exactly one step") + "; a club holding the top bid waits for another club to raise it. A player nobody bids on stays in the pool, still eligible." +
         (off.length ? " No bidding on " + off.join(" or ") + ": holiday weeks." : ""), '<a class="cp-link" href="#/bidding">The bid room</a>'],
-      ["Roster and cap", "S2.4", "A club carries up to " + word(M.RULES.s2.limit) + " active players all season and keeps at least " + word(M.RULES.s2.min.F) + " forwards, " + word(M.RULES.s2.min.D) + " defense and " + word(M.RULES.s2.min.G) + " goaltender. Season 2 cap room is the " + M.money(M.RULES.s2.cap) + " cap less the active roster, and no claim or bid may take a club past " + word(M.RULES.s2.limit) + " or over the cap, counting every bid it leads.", ""]
+      ["Roster and cap", "S2.4", "A club carries up to " + word(M.RULES.s2.limit) + " active players all season and keeps at least " + word(M.RULES.s2.min.F) + " forwards, " + word(M.RULES.s2.min.D) + " defense and " + word(M.RULES.s2.min.G) + (M.RULES.s2.min.G === 1 ? " goaltender" : " goaltenders") + ". Season 2 cap room is the " + M.money(M.RULES.s2.cap) + " cap less the active roster, and no claim or bid may take a club past " + word(M.RULES.s2.limit) + " or over the cap, counting every bid it leads.", ""]
     ];
-    return head({ kicker: "How the pool works", id: "cpHowH", title: "Six games, then Saturday", text: "The pool in plain words. The rulebook holds the formal text." }) +
+    return head({ kicker: "How the pool works", id: "cpHowH", title: cap(K.bidGames()) + ", then Saturday", text: "The pool in plain words. The rulebook holds the formal text." }) +
       '<div class="cp-how">' + blocks.map(function (b) {
         return '<div class="cp-how-b"><h3 class="d-3">' + esc(b[0]) + "</h3><p>" + esc(b[2]) + '</p><p class="cp-how-l">' + rule(b[1]) + (b[3] ? '<span aria-hidden="true">·</span>' + b[3] : "") + "</p></div>";
       }).join("") + "</div>";
@@ -435,7 +472,7 @@
   /* ---------- painting in place ---------- */
   function sig() {
     var tn = K.tonight(), nb = K.nextBidNight(), lr = liveRoom();
-    return [tn ? tn.key + tn.state + (reqOpen(tn) ? "" : "L") : "-", nb ? nb.key : "-", lr ? lr.key + lr.state : "-", K.waivers().length].join("|");   /* the lock is a boundary too */
+    return [tn ? tn.key + tn.state + (reqOpen(tn) ? "" : "L") : "-", nb ? nb.key : "-", lr ? lr.key + lr.state : "-", K.waivers().map(function (w) { return w.pid + ":" + (w.onTurn || "-"); }).join(",")].join("|");   /* the lock is a boundary too; v5.34: so is a turn moving */
   }
   /* replace a host's html, and give focus back to the same control (data-k) if it was inside; a control that is gone
      hands focus to the section's headline, never to the top of the page */
@@ -454,6 +491,13 @@
     paint("#cpHeroIn", heroIn()); paint("#cpWv", waiversIn()); paint("#cpTn", tonightIn()); paint("#cpRoad", roadIn());
     paint("#cpPoolHead", poolHead()); paint("#cpPoolList", poolList());
     paint("#cpHow", howHtml());   /* its bid ladder is the season's own figures, known once the market is read */
+    /* v5.34: the eligibility filter's labels name the season's games to be bid on, known once the market is read; the
+       buttons keep their nodes (and focus), only their words change */
+    var eg = S2.$("#cpElig");
+    if (eg) {
+      eg.setAttribute("aria-label", "Games toward " + sixW());
+      S2.$$("button", eg).forEach(function (b) { var l = elig().filter(function (x) { return x[0] === b.getAttribute("data-v"); })[0]; if (l && b.textContent !== l[1]) b.textContent = l[1]; });
+    }
     var pre = preDraft(); AFTER_DRAFT.forEach(function (sel) { var e = document.querySelector(sel); if (e && e.hidden !== pre) e.hidden = pre; });
     CP.sig = sig(); CP.just = null;
   }
@@ -466,8 +510,8 @@
   function tick() {
     if (sig() !== CP.sig) return later();
     var t = K.now();
-    S2.$$("#cpRoot [data-cp-until]").forEach(function (e) { e.textContent = dur(+e.getAttribute("data-cp-until") - t) + " left"; });
-    S2.$$("#cpRoot [data-cp-bar]").forEach(function (e) { e.style.transform = "scaleX(" + barFrac(+e.getAttribute("data-cp-bar") - t).toFixed(4) + ")"; });
+    S2.$$("#cpRoot [data-cp-until]").forEach(function (e) { e.textContent = leftWords(+e.getAttribute("data-cp-until") - t); });
+    S2.$$("#cpRoot [data-cp-bar]").forEach(function (e) { e.style.transform = "scaleX(" + barFrac(+e.getAttribute("data-cp-bar") - t, +e.getAttribute("data-cp-span")).toFixed(4) + ")"; });
     var hs = S2.$("#cpHeroSide"), tl = S2.$("#cpTnLeft");
     if (hs) hs.innerHTML = heroSide();
     if (tl) tl.innerHTML = tnLeft(K.tonight());
@@ -489,6 +533,17 @@
       sayIn("wv:" + pid, r);
     });
   }
+  /* v5.34: the club on turn passes; the turn moves to the next club at once (the last club passing clears the player to
+     the pool). A refusal (not this club's turn any more) is said under the row */
+  function pass(pid, b) {
+    busy(b, true);
+    K.pass(pid, { club: club() }).then(function (r) {
+      busy(b, false);
+      if (!r.ok) return sayIn("wv:" + pid, r);
+      var next = r.data && r.data.next;
+      CP.say = null; S2.toast(city(club()) + " passed on " + tagOf(pid) + (next ? "; it is now " + city(next) + "'s turn." : "; no club is left in line, so they join the training camp pool."), "ok");
+    });
+  }
   function board(pid, b) {
     var c = club();
     busy(b, true);
@@ -504,7 +559,7 @@
   }
   function officeOnly() {
     S2.locked({ title: "Claims, requests and bid boards", who: "A club's Owner, GM or AGM",
-      why: "A front office requests pool players for game nights, claims players off waivers and keeps a private bid board for Saturday bidding (Rules S2.5 and S2.6)." });
+      why: "A front office requests pool players for game nights, claims players off waivers on its turn and keeps a private bid board for Saturday bidding (Rules S2.5 and S2.6)." });
   }
   function onClick(e) {
     var b = e.target.closest("[data-cp]"); if (!b) return;
@@ -518,6 +573,7 @@
     if (k === "games") return gamesSheet(pid);
     if (b.disabled) return;
     if (k === "claim") return claim(pid, b);
+    if (k === "pass") return pass(pid, b);
     if (k === "board") return board(pid, b);
   }
 
@@ -533,7 +589,7 @@
     render: function (r) {
       if (!M || !K) return '<header class="hero"><span class="kicker">Season 2</span><h1 class="d-1">Training camp</h1><p class="lede-l" role="alert">The Season 2 market did not load, so the pool cannot be shown. Reload the page.</p></header>';
       CP.unit = UNITS.some(function (u) { return u[0] === r.q.pos; }) ? r.q.pos : "all";
-      CP.elig = ELIG.some(function (u) { return u[0] === r.q.elig; }) ? r.q.elig : "all";
+      CP.elig = elig().some(function (u) { return u[0] === r.q.elig; }) ? r.q.elig : "all";
       CP.say = null; CP.just = null; CP.more = { tn: false, road: false, pool: false };
       K.ensure();   /* the market is read when a page asks; each answer repaints every section in place */
       var hide = preDraft() ? " hidden" : "";
@@ -543,12 +599,12 @@
         '<section class="band ink cp-band reveal" id="cpTn" aria-labelledby="cpTnH" data-theme="dark" data-look-scope data-finish="' + esc(S2.state.finish) + '"' + hide + ">" + tonightIn() + "</section>" +
         '<section class="cp-sec reveal" id="cpRoad" aria-labelledby="cpRoadH"' + hide + ">" + roadIn() + "</section>" +
         '<section class="band tint cp-band reveal" id="cpPool" aria-labelledby="cpPoolH"' + hide + '><div id="cpPoolHead">' + poolHead() + "</div>" +
-          '<div class="cp-tools">' + seg("cpUnit", UNITS, CP.unit, "Position") + seg("cpElig", ELIG, CP.elig, "Games toward six") + "</div>" +
+          '<div class="cp-tools">' + seg("cpUnit", UNITS, CP.unit, "Position") + seg("cpElig", elig(), CP.elig, "Games toward " + sixW()) + "</div>" +
           '<div id="cpPoolList">' + poolList() + "</div></section>" +
         '<section class="cp-sec reveal" id="cpHow" aria-labelledby="cpHowH">' + howHtml() + "</section>" +
         S2.about([
-          "The pool, the games toward six, the waivers and the requests come from the league's own market, the same one the bid room and Team HQ read, and they follow it as it changes.",
-          "Games toward six count box scores of the season's regular-season games at any club. Which club asked a player stays between that club, the player and the staff until the night's lock, and is open to everyone after it."
+          "The pool, the games toward " + sixW() + ", the waivers and the requests come from the league's own market, the same one the bid room and Team HQ read, and they follow it as it changes.",
+          "Games toward " + sixW() + " count box scores of the season's regular-season games at any club. Which club asked a player stays between that club, the player and the staff until the night's lock, and is open to everyone after it."
         ]) + "</div>";
     },
     after: function (root) {

@@ -41,7 +41,8 @@ function setup(o) {
   M.view = { season: 2 };
   M.teams.forEach((t) => { t.id = "team-" + t.code; });
   const row = M.control.season(2).settings;
-  Object.assign(row, { id: "season-2", signup_deadline_at: "2026-12-12T04:59:00Z", roster_max: 12, draft_rounds: 10 });
+  /* v5.34 re-pin (commissioner, 2026-12-11): the Season 2 row as it stands now, roster 15 and thirteen rounds (minimums 6 F / 4 D / 2 G) */
+  Object.assign(row, { id: "season-2", signup_deadline_at: "2026-12-12T04:59:00Z", roster_max: 15, draft_rounds: 13 });
   /* every club keeps only its Owner and GM; Detroit's are a forward and a defenseman */
   M.players.forEach((p) => { if (p.rostered && p.seat !== "Owner" && p.seat !== "GM") { p.rostered = false; p.seat = null; } });
   ["Owner", "GM"].forEach((seat, i) => { if (!M.players.some((p) => p.rostered && p.club === "DET" && p.seat === seat)) {
@@ -56,7 +57,7 @@ function setup(o) {
   if (late) { late.tenures = []; M.signups.push({ pid: late.id, tag: late.tag, pos: late.pos, status: "pending", at: "2026-12-12T12:00:00Z", player: late }); window.__late = late.id; }
   window.__pool = { F: take("F", 40).map((p) => p.id), D: take("D", 20).map((p) => p.id), G: o.noGoalies ? [] : take("G", 6).map((p) => p.id) };
   const order = ["DET"].concat(M.teams.map((t) => t.code).filter((c) => c !== "DET")), nC = order.length, picks = [];
-  for (let r = 1; r <= 10; r++) for (let s = 1; s <= nC; s++) {
+  for (let r = 1; r <= 13; r++) for (let s = 1; s <= nC; s++) {
     const c = r % 2 ? order[s - 1] : order[nC - s], ov = (r - 1) * nC + s;
     picks.push({ id: "pk-" + ov, round: r, overall_pick: ov, original_team: c, current_team: c, original_team_id: "team-" + c, current_team_id: "team-" + c, player_id: null, used: false, skipped: false, picked_at: null });
   }
@@ -216,12 +217,13 @@ function setup(o) {
   await p.evaluate(() => { window.__pickMode = "confirm"; });
   await p.click('#drPoolList [data-draft="' + pid + '"]'); await wait(300);
   r = await p.evaluate(() => ({ sum: document.querySelector(".lg-dr-sum").textContent, roster: [...document.querySelectorAll(".lg-dr-roster li")].map((x) => x.textContent) }));
-  A("confirmed: the pick shows as made, the player leaves the pool, the club card counts them", /made/.test(await cell(p, 1)) && (await poolIds(p)).indexOf(pid) < 0 && /^3 of 12 spots filled/.test(r.sum), r.sum);
-  A("the club card lists the seated Owner and GM, then the pick at round one's pay", /^SeatedOwner/.test(r.roster[0]) && /^SeatedGeneral Manager/.test(r.roster[1]) && /R1.+\$3M$/.test(r.roster[2]), r.roster.slice(0, 3));
+  A("confirmed: the pick shows as made, the player leaves the pool, the club card counts them", /made/.test(await cell(p, 1)) && (await poolIds(p)).indexOf(pid) < 0 && /^3 of 15 spots filled/.test(r.sum), r.sum);
+  /* v5.34 re-pin: thirteen rounds pay $3.75M in round one, down to $750K */
+  A("the club card lists the seated Owner and GM, then the pick at round one's pay", /^SeatedOwner/.test(r.roster[0]) && /^SeatedGeneral Manager/.test(r.roster[1]) && /R1.+\$3\.75M$/.test(r.roster[2]), r.roster.slice(0, 3));
   A("the success toast names the player and the club", /to the Detroit Red Wings$/.test(await toast(p)), await toast(p));
   pid = (await poolIds(p))[0];
   await p.click('#drPoolList [data-draft="' + pid + '"]'); await wait(80);
-  A("off the clock, Draft says whose turn it is and sends nothing", /are on the clock \(round 1, pick 2\)\. Your next selection is round 2, pick \d+, \d+th overall\./.test(await toast(p)) && (await calls(p)).length === 4, await toast(p));
+  A("off the clock, Draft says whose turn it is and sends nothing", /are on the clock \(round 1, pick 2\)\. Your next selection is round 2, pick \d+, \d+th overall\./.test(await toast(p)) && (await calls(p)).length === 4, [await toast(p), (await calls(p)).map((x) => x.rpc)]);
   await p.click('#drPoolList [data-star="' + pid + '"]'); await wait(250);
   c = (await calls(p)).slice(-1)[0];
   A("a star saves the club's board whole: save_draft_board with the club and the ranked ids, Owner approval", c.rpc === "save_draft_board" && c.args.p_team === "team-DET" && JSON.stringify(c.args.p_players) === JSON.stringify([pid]) && c.approval === "owner" && c.action === "save_draft_board", c);
@@ -233,16 +235,16 @@ function setup(o) {
   A("no demo door was opened", (await p.evaluate(() => window.__demo)).length === 0, await p.evaluate(() => window.__demo));
   await done(p);
 
-  console.log("## the 3/2/1 mirror of draft_fits (Rule S2.4)");
+  console.log("## the minimums mirror of draft_fits (Rule S2.4; 6/4/2 since v5.34)");
   p = await room({ persona: "gm", detForwards: 8, atDetPick: true });
   await p.evaluate(() => { let m, i = 0; while ((m = document.querySelector('[data-dr="more"]')) && i++ < 10) m.click(); }); await wait(80);
   r = await p.evaluate(() => {
     const row = (pid) => { const a = document.querySelector('#drPoolList a[href="#/player/' + pid + '"]'); if (!a) return null; const li = a.closest("li"), b = li.querySelector("[data-draft]"); return { text: li.textContent, cls: b.className, title: b.title }; };
     return { f: row(window.__pool.F[12]), g: row(window.__pool.G[0]), d: row(window.__pool.D[0]), sum: document.querySelector(".lg-dr-sum").textContent };
   });
-  A("ten of twelve after eight forward picks; needs a defenseman and a goaltender", /^10 of 12 spots filled/.test(r.sum) && /Still needs one more defenseman and a goaltender/.test(r.sum), r.sum);
+  A("ten of fifteen after eight forward picks; needs three defensemen and two goaltenders (v5.34 minimums)", /^10 of 15 spots filled/.test(r.sum) && /Still needs 3 defensemen and 2 goaltenders/.test(r.sum), r.sum);
   A("a forward would leave Detroit short: the row says so and the button names the database's question",
-    r.f && /would leave the club short of the minimums/.test(r.f.text) && /secondary/.test(r.f.cls) && r.f.title === "After this pick the Detroit Red Wings would still need one more defenseman and a goaltender to reach the minimums, with 1 pick left (Rule S2.4).", r.f);
+    r.f && /would leave the club short of the minimums/.test(r.f.text) && /secondary/.test(r.f.cls) && r.f.title === "After this pick the Detroit Red Wings would still need 3 defensemen and 2 goaltenders to reach the minimums, with 4 picks left (Rule S2.4).", r.f);
   A("a goaltender and a defenseman fit", r.g && !/short/.test(r.g.text) && !/secondary/.test(r.g.cls) && r.d && !/short/.test(r.d.text), [r.g, r.d]);
   await done(p);
   p = await room({ persona: "gm", detForwards: 8, atDetPick: true, noGoalies: true });
@@ -266,7 +268,7 @@ function setup(o) {
   A("start_draft with the season and the chosen seconds", c.rpc === "start_draft" && c.args.p_season_number === 2 && c.args.p_pick_seconds === 60 && c.sections.join() === "draft", c);
   await p.click('[data-dr="redraw"]'); await wait(300); await p.click('.sheet [data-cf="ok"]'); await wait(300);
   c = (await calls(p)).slice(-1)[0];
-  A("Redraw is generate_draft_board: ten rounds, random, no manual order (Season 2: fully random)", c.rpc === "generate_draft_board" && JSON.stringify(c.args) === '{"p_season_number":2,"p_rounds":10,"p_style":"random","p_manual":null}', c);
+  A("Redraw is generate_draft_board: the season's thirteen rounds, random, no manual order (Season 2: fully random)", c.rpc === "generate_draft_board" && JSON.stringify(c.args) === '{"p_season_number":2,"p_rounds":13,"p_style":"random","p_manual":null}', c);
   await done(p);
   p = await room({ persona: "commish", status: "live", detForwards: 1, current: 2 });
   r = await p.evaluate(() => [...document.querySelectorAll("[data-dr]")].map((x) => x.dataset.dr).filter((d) => d !== "more"));

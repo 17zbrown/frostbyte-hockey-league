@@ -798,7 +798,7 @@
   .lg-dr-clockbox { justify-items: end; text-align: right; }
 }
 
-/* the pool beside your club; on a phone your club comes first, so the twelve and the minimums sit above the list */
+/* the pool beside your club; on a phone your club comes first, so the roster limit and the minimums sit above the list */
 .lg-dr-main { display: grid; gap: 44px; }
 .lg-dr-side { order: -1; display: grid; gap: 28px; align-content: start; }
 @media (min-width: 1000px) {

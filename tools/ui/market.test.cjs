@@ -62,7 +62,7 @@ async function realMarket(b) {
   let { ctx, p } = await open("gm", "#/camp");
   let r = await p.evaluate(() => {
     const K = S2.market, t = (s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; };
-    return { club: K.club(), names: ["on", "now", "pool", "poolPlayer", "inPool", "poolMe", "waivers", "waiver", "claim", "request", "release", "accept", "decline", "asks", "asksFor",
+    return { club: K.club(), names: ["on", "now", "pool", "poolPlayer", "inPool", "poolMe", "waivers", "waiver", "order", "claim", "pass", "request", "release", "accept", "decline", "asks", "asksFor",
       "requests", "gamePlayers", "fillIns", "board", "boardAdd", "boardSet", "boardRemove", "boardMove", "onBoard", "clubState", "room", "onLot", "bid", "recap", "bidNights", "nextBidNight",
       "tonight", "gameNights", "pauseBidding", "resumeBidding", "bidPause", "lineupProblems", "waive", "waiveDoor", "voidLot", "clubGames", "ensure", "reload", "watchRoom", "status", "club", "setClub"].filter((n) => typeof K[n] !== "function"),
       gone: ["clock", "setClock", "skip", "available", "setAvailable", "setPoolMe", "discordFor", "live"].filter((n) => n in K), discord: "discord" in S2,
@@ -137,6 +137,9 @@ async function realMarket(b) {
   r = await p.evaluate(() => ({ text: S2.$(".cf").innerText, title: S2.$$(".sheet h2, .sheet [role=heading], .sheet .sh-title").map((x) => x.textContent).join("|") }));
   A("the popup says the ruled words: the club cannot reclaim them until they clear waivers and become available during the Saturday bidding",
     /cannot reclaim .+ until they have cleared waivers and become available during the Saturday bidding\./.test(r.text) && /not being waived for being inactive/.test(r.text), r.text);
+  /* v5.34 re-pin (commissioner, 2026-12-11): one club at a time, in waiver order, for up to 24 hours of waiver clock */
+  A("...and the v5.34 waiver rule: offered one club at a time in waiver order for up to 24 hours of waiver clock, stopped 10 PM to 8 AM ET; the club on turn claims, and a claim wins at once",
+    /offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to 24 hours of waiver clock, which stops from 10 PM to 8 AM ET\. The club on turn may claim them .+ and a claim wins at once\. If no club does, they join the training camp pool/.test(r.text) && !/first valid claim/.test(r.text), r.text);
   await p.click('.cf [data-cf="ok"]'); await p.waitForTimeout(100);
   r = await p.evaluate(() => ({ err: S2.$("[data-mk-err]").textContent, open: !!S2.$(".cf") }));
   A("without the box ticked nothing is sent and the popup asks for it", /not being waived for being inactive/.test(r.err) && r.open && calls(ctx, "waive_player").length === 0, r);
@@ -278,10 +281,11 @@ async function realMarket(b) {
   A("watching: no Claim, Request or board door, and Acting for opens on Watching", r.club === null && r.doors === 0 && r.sel === "" && !r.fo, r);
   await p.focus("#cpHeroIn [data-cp-club]"); await p.selectOption("#cpHeroIn [data-cp-club]", CB); await p.waitForTimeout(500);   /* a person's click focuses the select first */
   r = await p.evaluate((s) => ({ club: S2.market.club(), claims: S2.$$('#cpWv [data-cp="claim"]').length, doors: S2.$$(s).length, sel: S2.$("#cpHeroIn [data-cp-club]").value, focus: document.activeElement && document.activeElement.matches("[data-cp-club]") }), doorsSel);
-  A("choosing a club opens its doors in place (both waivers claimable, neither is that club's), the picker keeps focus", r.club === CB && r.claims === 2 && r.doors > 2 && r.sel === CB && r.focus, r);
-  await p.click('#cpWv [data-cp="claim"][data-pid="' + W1 + '"]'); await settled(p);
+  /* v5.34 re-pin (one club at a time): the chosen club claims only the waiver on its turn (W2), never W1 (the GM's club's turn) */
+  A("choosing a club opens its doors in place (Claim only on the waiver on that club's turn), the picker keeps focus", r.club === CB && r.claims === 1 && r.doors > 2 && r.sel === CB && r.focus, r);
+  await p.click('#cpWv [data-cp="claim"][data-pid="' + W2 + '"]'); await settled(p);
   c = calls(ctx, "market_claim");
-  A("...and a claim then goes for the chosen club", c.length === 1 && c[0].args.p_team === ID(CB) && c[0].args.p_waiver === uuid(701), c);
+  A("...and a claim then goes for the chosen club", c.length === 1 && c[0].args.p_team === ID(CB) && c[0].args.p_waiver === uuid(702), c);
   await ctx.close();
 
   console.log("## a visitor: the room and the pool, no doors, no hidden bids");

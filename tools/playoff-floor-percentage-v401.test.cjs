@@ -30,8 +30,8 @@ A("Season 1 stays 16 and Season 2 becomes 16, checked as it applies",
   /where number = 1\) <> 16 then raise exception 'v4\.01: Season 1 moved'/.test(sql) && /where number = 2\) <> 16 then raise exception 'v4\.01: Season 2 is not 16'/.test(sql));
 
 console.log("— the site");
-A("CG.fmt reads the season's floor, else the format's six (v4.52)",
-  /if \(sp && sp\.playoff_min_gp != null\) return sp\.playoff_min_gp; \}/.test(live) && /series_cap:4, playoff_min_gp:6,/.test(live));
+A("CG.fmt reads the season's floor, else the format's twelve (v5.34, was six under v4.52)",
+  /if \(sp && sp\.playoff_min_gp != null\) return sp\.playoff_min_gp; \}/.test(live) && /series_cap:4, playoff_min_gp:12,/.test(live));
 A("the editor shows no floor for the full format", /document\.getElementById\("ssPoMin"\)\.value = f==="basic" \? /.test(live) && /: CG\.fmt\("playoff_min_gp", s\)\) : 0;/.test(live));
 A("the Seasons editor shows it read-only and never sends it",
   /<input id="ssPoMin" type="number" value="'\+CG\.fmt\("playoff_min_gp", s\)\+'" readonly/.test(live) && !/playoff_min_gp:\(poRaw/.test(live));
@@ -41,13 +41,13 @@ global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = (id) => { const x = rb.chapters.flatMap((c) => c.sections || []).find((s) => s.id === id); return x.paragraphs.join(" "); };
 /* v4.52: the same five places now state six, and none of them the thirty percent */
 const thirty = /thirty percent \(30%\) of (a club's|the season's) regular-season/;
-A("Rule 8.3 fixes the floor at six whatever the length", /\(the playoff eligibility floor\) is six \(6\)/.test(sec("8.3")) &&
+A("Rule 8.3 fixes the floor at twelve whatever the length (v5.34)", /\(the playoff eligibility floor\) is twelve \(12\)/.test(sec("8.3")) &&
   /The figure applies regardless of the length of a season\./.test(sec("8.3")) && !thirty.test(sec("8.3")) && !/The commissioner shall determine, for each season, the number of regular-season games/.test(sec("8.3"))); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Rules 0.1 and 10.1 still do not call it a season setting", /\(Rule 2\.8\) are season settings rather than fixed provisions/.test(sec("0.1")) && /is not a setting: it is six \(6\) regular-season games/.test(sec("0.1")) &&
-  /The playoff eligibility floor is not a season setting: Rule 8\.3 fixes it at six \(6\) regular-season games/.test(sec("10.1")));
-A("Rule 0.8 and Rule 2.8 say what it is", /at least six \(6\) regular-season games, the playoff eligibility floor \(Rule 8\.3\)/.test(sec("0.8")) &&
-  /the playoff eligibility floor of six \(6\) regular-season games that Rule 8\.3 sets/.test(sec("2.8")) && !thirty.test(sec("0.8")));
-A("Chapter S2.7 says six, not sixteen or seventeen", /the playoff eligibility floor of Rule 8\.3: six \(6\) regular-season games/.test(sec("S2.7")) && !/sixteen|seventeen/.test(sec("S2.7"))); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+A("Rules 0.1 and 10.1 still do not call it a season setting", /\(Rule 2\.8\) are season settings rather than fixed provisions/.test(sec("0.1")) && /is not a setting: it is twelve \(12\) regular-season games/.test(sec("0.1")) &&
+  /The playoff eligibility floor is not a season setting: Rule 8\.3 fixes it at twelve \(12\) regular-season games/.test(sec("10.1")));
+A("Rule 0.8 and Rule 2.8 say what it is", /at least twelve \(12\) regular-season games, the playoff eligibility floor \(Rule 8\.3\)/.test(sec("0.8")) &&
+  /the playoff eligibility floor of twelve \(12\) regular-season games that Rule 8\.3 sets/.test(sec("2.8")) && !thirty.test(sec("0.8")));
+A("Chapter S2.7 says twelve (v5.34), not sixteen or seventeen", /the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games/.test(sec("S2.7")) && !/sixteen|seventeen/.test(sec("S2.7"))); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 const cl = rb.changelog.find((c) => c.version === "4.01");
 A("changelog 4.01 is in the book", !!cl);
 A("no em dash in what v4.01 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql));

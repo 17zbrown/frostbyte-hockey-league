@@ -434,10 +434,10 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   await done(p);
   p = await open("#/club/BOS", { phase: "draft" });
   r = await p.evaluate(clubRead);
-  A("Season 2 club About, read live: twelve all season, the minimums, no camps, no Oct 19 and no sample", r.about.indexOf("Season 2 roster shape: 12 players all season") >= 0 && /at least 3 forwards, 2 defense and 1 goaltender and no maximums \(Rule S2\.4\); clubs keep no training camp/.test(r.about) &&
+  A("Season 2 club About, read live: twelve all season, the minimums, no camps, no Oct 19 and no sample", r.about.indexOf("Season 2 roster shape: 12 players all season") >= 0 && /at least 6 forwards, 4 defense and 2 goaltenders and no maximums \(Rule S2\.4\); clubs keep no training camp/   /* v5.34 (commissioner, 2026-12-11): minimums 6/4/2, were 3/2/1 */.test(r.about) &&
     !/Oct 19|sample|preview|Season 1 roster shape|\(active roster and camp\)/i.test(r.about), r.about);
   A("Season 2 club roster, read live: the seated players against Season 2's minimums, no camp and nothing sample", r.cols === 2 && r.rosH.indexOf("2 players on the active roster") === 0 && !r.campH && r.pay === "Season 2 payroll" &&
-    /against Season 2 minimums of 3, 2 and 1 \(Rule S2\.4\)/.test(r.ros) && !/sample|preview|stand in|camp/i.test(r.ros) &&
+    /against Season 2 minimums of 6, 4 and 2 \(Rule S2\.4\)/   /* v5.34: 6/4/2 */.test(r.ros) && !/sample|preview|stand in|camp/i.test(r.ros) &&
     /* the twelve and the cap room, as hq-market pinned them on the demo's Season 2 (review 2026-11-25) */
     r.ros.indexOf("2 of 12 active spots") >= 0 && /leaving \$[\d.]+M \(Season 2 cap room: \$30M less the active roster\)/.test(r.ros), r);
   /* review 2026-11-24: before the season's first final the club hero said "holds a playoff spot, with 0 points" and a

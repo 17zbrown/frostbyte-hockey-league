@@ -217,7 +217,7 @@
     var c = ev.clubs[code], b = c.before, a = c.after, lim = c.limits, min = c.min;
     var cell = function (now, then, bad) { return '<td class="num">' + now + '</td><td class="num' + (then !== now ? " ch" : "") + (bad ? " bad" : "") + '">' + then + "</td>"; };
     var row = function (label, now, then, rule, bad) { return '<tr><th scope="row">' + esc(label) + "</th>" + cell(now, then, bad) + '<td class="tr-rule">' + esc(rule) + "</td></tr>"; };
-    /* Season 2 (Rule S2.4, audit 2026-11-09, v4.52): a minimum by position and twelve in all, no group maximum, no camp */
+    /* Season 2 (Rule S2.4, audit 2026-11-09, v4.52): a minimum by position and the season's limit in all (fifteen since v5.34), no group maximum, no camp */
     var unit = function (u, label) { var n = a.active[u]; return row(label, b.active[u], n, "Min " + min[u], n < min[u]); };
     var room = function (r) { return r < 0 ? cash(r) + " over" : cash(r); };
     var items = c.flags.map(function (t) { return '<li class="bad">' + esc(t) + "</li>"; }).concat(c.needs.map(function (t) { return "<li>" + esc(t) + "</li>"; }));
@@ -305,7 +305,7 @@
   function tag(pid) { var p = P(pid); return p ? p.tag : "a player"; }
   function poss(code) { var t = club(code), f = t ? t.full : String(code || "a club"); return "the " + f + (/s$/.test(f) ? "'" : "'s"); }
   /* the placement under the Season 2 rules (Rule S2.4): no club camps and no group limits, every arrival joins the active
-     roster, a club carries up to its limit and keeps the minimums (M.RULES.s2.min: 3 F / 2 D / 1 G), and cap room is the
+     roster, a club carries up to its limit and keeps the minimums (M.RULES.s2.min: 6 F / 4 D / 2 G since v5.34), and cap room is the
      season's cap less the ACTIVE payroll. moves: [{ pid, from, to }]; room is judged after every player has moved */
   function count(ps) { return ps.reduce(function (a, p) { if (p.unit) a[p.unit]++; a.total++; return a; }, { F: 0, D: 0, G: 0, total: 0 }); }
   function plan(moves) {
@@ -487,7 +487,7 @@
   var UNIT_WORD = { F: ["forward", "forwards"], D: ["defenseman", "defensemen"], G: ["goaltender", "goaltenders"] };
   function unitWord(u, n) { return UNIT_WORD[u][n === 1 ? 0 : 1]; }
   /* a club before and after under the Season 2 rules (Rule S2.4, audit 2026-11-09): the active roster by unit against
-     the Season 2 minimums and the limit of twelve, the active payroll and the room under the season's cap. After is
+     the Season 2 minimums and the season's roster limit, the active payroll and the room under the season's cap. After is
      the plan's (check.after), so the reading and the check can never disagree */
   function clubState(code, out, inn, c) {
     var r = M().roster(code); if (!r) return null;

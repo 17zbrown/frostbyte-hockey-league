@@ -192,26 +192,26 @@ const rendered = CG.rulebookForFormat(rb, "basic");
 const inForce = JSON.stringify(rendered.chapters.filter((c) => !c.shelved)), shelved = JSON.stringify(rendered.chapters.filter((c) => c.shelved));
 const sec = (id) => (rb.chapters.flatMap((c) => c.sections || []).find((s) => s.id === id) || { paragraphs: [] }).paragraphs.join(" ");
 [
-  ["S2.3: ten rounds", "The draft is ten (10) rounds."],
+  ["S2.3: thirteen rounds (v5.34; ten under v4.58)", "The draft is thirteen (13) rounds."],
   ["S2.3: the Owner and GM before the draft", "Every club must have its Owner and its General Manager seated before the draft begins"],
   ["S2.3: the AGM after the draft from the own roster", "An Owner may nominate their Assistant General Manager only after the draft is complete, from the players then on the club's roster, never from another club's roster or the training camp pool (Rule 2.6)."],
   ["S2.3: the in-season GM from the own roster", "From the start of the draft, a General Manager is likewise nominated only from the players on the club's own roster."],
   ["S2.3: skipped picks at random, $750K", "is drawn at random from those who keep the club able to meet the minimums of Rule S2.4, and is signed at the league minimum salary, $750,000"], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   ["S2.3: a pick that cannot be filled then lapses (D-FILL)", "A selection the assignment cannot fill, because the club's roster is full or no player who was not selected keeps the club able to meet the minimums, lapses: the selection is not filled later, the commissioners are notified"], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   ["S2.3: no depth or late placement", "there is no placement as depth, and a player who registers after the cutoff joins the training camp pool (Rule S2.5)"],
-  ["S2.3: the $30M cap", "The salary cap for Season 2 is $30,000,000 (Rule 2.5)."],
-  ["S2.3: the ten-round scale", "a selection is paid $3,000,000 in the first round and $250,000 less in each later round than in the round before it, down to $750,000 in the tenth (10th) round"], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  ["S2.3: the $32M cap (v5.34; $30M before)", "The salary cap for Season 2 is $32,000,000 (Rule 2.5)."],
+  ["S2.3: the thirteen-round scale (v5.34)", "a selection is paid $3,750,000 in the first round and $250,000 less in each later round than in the round before it, down to $750,000 in the thirteenth (13th) round"], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   ["S2.3: seat salaries, the AGM's in place of the drafted salary", "a player named Assistant General Manager is paid the seat's $2,000,000 in place of their drafted salary while they hold the seat."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  ["S2.4: 3/2/1, no maximum", "at least three (3) forwards, two (2) defensemen and one (1) goaltender from the draft onward, through the end of the playoffs, and no position group has a maximum"],
+  ["S2.4: 6/4/2 (v5.34; 3/2/1 under v4.58), no maximum", "at least six (6) forwards, four (4) defensemen and two (2) goaltenders from the draft onward, through the end of the playoffs, and no position group has a maximum"],
   ["S2.4: an empty group never holds back a pick (D-SUPPLY)", "except that a position group with no player left to select does not prevent a selection in another position group."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   ["S2.4: the involuntary shortfall draw, refined (D-INVOLUNTARY): only a player leaving by an act the club did not make", "A club that falls below a minimum because a player leaves its roster by an act that is not the club's own (a ban, a removal for a suspension that runs for the rest of the season, the player leaving the league Discord, a sign-up the league office withdraws, or the player's removal by the league office or a commissioner) is restored by a random draw"], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   ["S2.4: a trade or a position change never owes a draw", "A trade, whoever accepts or processes it, and a change of a player's position never give rise to a draw."],
-  ["S2.5: 24-hour waivers, first valid claim", "A waived player stays on waivers for twenty-four (24) hours, during which any other club may claim them at the salary they carried, if the claiming club has an open roster spot and room under the salary cap for that salary; the first valid claim is accepted at once."],
+  ["S2.5: waivers one club at a time in waiver order (v5.34; first valid claim under v4.58)", "A waived player is offered to the other clubs one at a time, in the waiver order, at the salary they carried, and the club that claims the player assumes that contract in full."],
   ["S2.5: the waiving club cannot claim", "The club that placed the player on waivers may not claim them"],
   ["S2.5: no free agency", "Season 2 has no free agency and no signings"],
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the "so that a claim never takes a spot" reason went; the rule sentence is pinned whole */
   ["S2.5: claims open after the skipped-pick assignment (main-session decision, 2026-11-23)", "Waivers open when the draft is complete, and claims open once the assignment for skipped selections under Rule S2.3 has been made; both close at the movement deadline (Rule 2.4)."],
-  ["2.1: minimums, no maximums, no club camps", "with minimums of three (3) forwards, two (2) defensemen and one (1) goaltender, no maximum in any position group and no club training camps (Rules S2.4 and S2.5)"],
+  ["2.1: minimums, no maximums, no club camps", "with minimums of six (6) forwards, four (4) defensemen and two (2) goaltenders, no maximum in any position group and no club training camps (Rules S2.4 and S2.5)"],
   ["2.2: no free agency or depth placement", "Season 2 has no free agency, no signings and no placement as depth"],
   ["2.6: the Season 2 windows", "For Season 2, Rule S2.3 governs the windows"],
   /* v5.00 swap, the staffing flip: "No staff role" (Season 2 has no departments) */

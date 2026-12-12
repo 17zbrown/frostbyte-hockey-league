@@ -45,14 +45,14 @@ A("no later record brings back the old guard or the thirty percent trigger",
   fs.readdirSync(path.join(ROOT, "sql")).filter((f) => f.endsWith(".sql") && f > "2026-11-17-season2-rulings-v452.sql").every((f) => { const t = R("sql/" + f); return t.indexOf(row(1).a) < 0 && t.indexOf(row(6).a) < 0; }));
 
 console.log("\n# the site");
-A("the format table's floor is six", /cap_camp:3, series_cap:4, playoff_min_gp:6, min_service_gp:0,/.test(live));
+A("the format table's floor is twelve (v5.34; six under v4.52)", /cap_camp:3, series_cap:4, playoff_min_gp:12, min_service_gp:0,/.test(live));
 {
   const ctx = { console, Math, Object, Array, String, Number, Boolean, JSON, Infinity, parseInt, parseFloat };
   ctx.window = ctx; ctx.CG = {}; vm.createContext(ctx);
   vm.runInContext(live.slice(live.indexOf("CG.FORMAT_RULES = {"), live.indexOf("CG.GROUP_NAME = {")), ctx);
   const CG = ctx.CG;
   A("CG.fmt reads a season's own roster limit, else the format's fifteen", CG.fmt("roster_max", { format: "basic", roster_max: 12 }) === 12 && CG.fmt("roster_max", { format: "basic" }) === 15 && CG.fmt("roster_max", { format: "full" }) === 17);
-  A("the floor: the season's figure, else six; none in the full format", CG.playoffMinGp({ format: "basic", playoff_min_gp: 14 }) === 14 && CG.playoffMinGp({ format: "basic" }) === 6 && CG.playoffMinGp({ format: "full" }) === 0);
+  A("the floor: the season's figure, else twelve (v5.34); none in the full format", CG.playoffMinGp({ format: "basic", playoff_min_gp: 14 }) === 14 && CG.playoffMinGp({ format: "basic" }) === 12 && CG.playoffMinGp({ format: "full" }) === 0);
   A("the draft rounds stay the season's own", CG.fmt("draft_rounds", { format: "basic", draft_rounds: 9 }) === 9);
 }
 A("the thirty percent is worked out nowhere on the site", !/PLAYOFF_FLOOR_PCT|playoffFloorOfLength|floor of 30%|30% of the season/.test(R("src/live/part_live.js") + R("src/live/part6_hub.js") + R("src/live/part5a_public.js") + R("src/live/part5b_public2.js")));
@@ -69,23 +69,26 @@ const book = JSON.stringify(CG.rulebookForFormat(rb, "basic").chapters);
 const sec = (id) => (rb.chapters.flatMap((c) => c.sections || []).find((s) => s.id === id) || { paragraphs: [] }).paragraphs.join(" ");
 /* v4.58 re-pin (commissioner rulings, 2026-11-23: "10 round draft", the AGM nominated only after the draft from the club's own
    roster, minimums of 3 F / 2 D / 1 G): S2.3, S2.4 and 2.1 below now pin the newer rulings in place of v4.52's nine rounds,
-   GM and AGM before the draft and 5/3/1. The rest of v4.52 (twelve all season, a floor of six) stands. */
-A("S2.3: ten rounds, the Owner and GM before the draft, the AGM after it (v4.58, superseding v4.52's nine)", /^The draft is ten \(10\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: .*so that the Owner, the General Manager and the club's ten \(10\) selections make up its twelve \(12\) players \(Rule S2\.4\)\. An Owner may nominate their Assistant General Manager only after the draft is complete/.test(sec("S2.3")), sec("S2.3"));
-A("S2.4: twelve for the whole of Season 2, the minimums 3/2/1 (v4.58)", /^A club's roster limit is twelve \(12\) players for the whole of Season 2, from the draft through the end of the playoffs\./.test(sec("S2.4")) &&
-  /at least three \(3\) forwards, two \(2\) defensemen and one \(1\) goaltender/.test(sec("S2.4")));
+   GM and AGM before the draft and 5/3/1. The rest of v4.52 (twelve all season, a floor of six) stands.
+   v5.34 re-pin (commissioner, 2026-12-11: "Increase the roster sizes to 15 players", "13 rounds", minimums "6 forwards, 4
+   defensemen, 2 goalies", the playoff floor "12 games"): the pins below carry the v5.34 figures; tools/season2-rules-v534.test.cjs
+   holds the full v5.34 checks. */
+A("S2.3: thirteen rounds (v5.34), the Owner and GM before the draft, the AGM after it (v4.58, superseding v4.52's nine)", /^The draft is thirteen \(13\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: .*so that the Owner, the General Manager and the club's thirteen \(13\) selections make up its fifteen \(15\) players \(Rule S2\.4\)\..*An Owner may nominate their Assistant General Manager only after the draft is complete/.test(sec("S2.3")), sec("S2.3"));
+A("S2.4: fifteen for the whole of Season 2, the minimums 6/4/2 (v5.34)", /^A club's roster limit is fifteen \(15\) players for the whole of Season 2, from the draft through the end of the playoffs\./.test(sec("S2.4")) &&
+  /at least six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders/.test(sec("S2.4")));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("S2.7: six games, prorated", /the playoff eligibility floor of Rule 8\.3: six \(6\) regular-season games, prorated for a player first placed after opening night/.test(sec("S2.7")));
-A("8.3: six, why, and the rounding worked on six", /\(the playoff eligibility floor\) is six \(6\), the number of league games at a position after which a player's rating is no longer held toward the middle \(Rule 6\.1\)/.test(sec("8.3")) &&
-  /forty-five \(45\) of the club's fifty-four \(54\) games left needs five \(5\)/.test(sec("8.3")) && /For Season 1 the commissioner set the floor at fourteen \(14\) games in place of that figure/.test(sec("8.3")));
-A("...and 6 x 45 / 54 is 5", 6 * 45 / 54 === 5);
+A("S2.7: twelve games, prorated (v5.34)", /the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games, prorated for a player first placed after opening night/.test(sec("S2.7")));
+A("8.3: twelve (v5.34), and the rounding worked on twelve", /\(the playoff eligibility floor\) is twelve \(12\), as set by the commissioner on December 11, 2026/.test(sec("8.3")) &&
+  /forty-five \(45\) of the club's fifty-four \(54\) games left needs ten \(10\)/.test(sec("8.3")) && /For Season 1 the commissioner set the floor at fourteen \(14\) games in place of that figure/.test(sec("8.3")));
+A("...and 12 x 45 / 54 is 10", 12 * 45 / 54 === 10);
 A("Rule 6.1 says what the six stands on", /A rating is held toward the middle until a player's sixth league game at that position/.test(sec("6.1")));
-A("2.1 names Season 2's twelve (and, since v4.58, its minimums)", /For Season 2 the commissioner has set the roster at twelve \(12\) players for the whole season, with minimums of three \(3\) forwards, two \(2\) defensemen and one \(1\) goaltender, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")));
-A("2.8, 0.1, 0.8 and 10.1 say six", /floor of six \(6\) regular-season games that Rule 8\.3 sets/.test(sec("2.8")) && /is not a setting: it is six \(6\) regular-season games/.test(sec("0.1")) &&
-  /at least six \(6\) regular-season games, the playoff eligibility floor \(Rule 8\.3\)/.test(sec("0.8")) && /Rule 8\.3 fixes it at six \(6\) regular-season games/.test(sec("10.1")));
+A("2.1 names Season 2's twelve (and, since v4.58, its minimums)", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")));
+A("2.8, 0.1, 0.8 and 10.1 say twelve (v5.34)", /floor of twelve \(12\) regular-season games that Rule 8\.3 sets/.test(sec("2.8")) && /is not a setting: it is twelve \(12\) regular-season games/.test(sec("0.1")) &&
+  /at least twelve \(12\) regular-season games, the playoff eligibility floor \(Rule 8\.3\)/.test(sec("0.8")) && /Rule 8\.3 fixes it at twelve \(12\) regular-season games/.test(sec("10.1")));
 /* v4.58: "ten (10) rounds" is the newer ruling's wording again, so the old-wording check looks for v4.52's nine instead */
 A("the rendered book has none of the old wording", book.indexOf("The draft is nine (9) rounds") < 0 && book.indexOf("fifteen (15) after it") < 0 && book.indexOf("may be selected only after the draft concludes") < 0 &&
   book.indexOf("thirty percent (30%) of a club's regular-season schedule") < 0 && book.indexOf("sixteen (16) games while Season 2") < 0 && book.indexOf("sets from the season's length") < 0);
-A("the rendered book carries the new wording", book.indexOf("twelve (12) players for the whole of Season 2") > -1 && book.indexOf("The draft is ten (10) rounds") > -1);
+A("the rendered book carries the new wording (v5.34 figures)", book.indexOf("fifteen (15) players for the whole of Season 2") > -1 && book.indexOf("The draft is thirteen (13) rounds") > -1);
 
 console.log("\n# the changelog");
 {

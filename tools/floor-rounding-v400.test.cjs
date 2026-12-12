@@ -40,8 +40,8 @@ const rb = CG.CONTENT.rulebook, r83 = rb.chapters.flatMap((c) => c.sections || [
    rounds up to 5 and 6 x 30 / 54 = 3.33 rounds down to 3 (the examples on sixteen, 13.33 and 14.81, went with it) */
 /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Rule 8.3 states the rounding (to a whole game) with both examples", /The result is rounded to a whole game, with a fraction of four tenths or less rounded down and any greater fraction rounded up\./.test(r83) &&
-  /left also needs five \(5\), since 4\.44 rounds up/.test(r83) && /needs three \(3\), since the share is 3\.33/.test(r83) && !/rounded up:/.test(r83) &&
-  Math.round(6 * 40 / 54 * 100) / 100 === 4.44 && Math.round(6 * 30 / 54 * 100) / 100 === 3.33);
+  /needs nine \(9\), since 8\.89 rounds up/.test(r83) && /needs seven \(7\), since 6\.67 rounds up/.test(r83) /* v5.34: the examples are worked on twelve */ && !/rounded up:/.test(r83) &&
+  Math.round(12 * 40 / 54 * 100) / 100 === 8.89 && Math.round(12 * 30 / 54 * 100) / 100 === 6.67);
 const cl = rb.changelog.find((c) => c.version === "4.00");
 A("changelog 4.00 is in the book", !!cl);
 A("no em dash in what v4.00 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql));

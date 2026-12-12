@@ -54,13 +54,13 @@ console.log("\n— 2. a trade no longer waits on three games; a waiver still doe
      and the service gate, inside the Waive button's own function; the Trade button is still outside both */
   A("...and the Trade button is outside that gate",
     /: '<button class="btn btn-ghost btn-sm" data-trade="'\+p\.id\+'">Trade<\/button>'\)\+\s*\n\s*\(function\(\)\{ if \(CG\.faMovesClosedForMe && CG\.faMovesClosedForMe\(\)\) return [^\n]*\n(?:\s*\/\*[^]*?\*\/\n\s*if \(susp && CG\.role\(\)!=="commish"\) return [^\n]*\n)?\s*var mv = \(CG\.role\(\)!=="commish" && CG\.canMovePlayer\)/.test(hub));
-  A("2.3 drops the proviso", /A traded player needs no minimum service: a club may trade a player on the day it acquires them/.test(sec("2.3")));
+  A("2.3 drops the proviso", /Outside Season 2, a traded player needs no minimum service: a club may trade a player on the day it acquires them/.test(sec("2.3")));   /* v5.34: Season 2 requires one game for the club (Rule S2.5) */
   A("...and the old proviso is gone", !/provided every player in the trade has appeared in three/.test(sec("2.3")));
   /* v3.41, hours later: the commissioner lifted the WAIVE minimum too, so 2.4 now restricts neither
      and survives only as a season setting sitting at zero. The trade half of this change stands. */
   A("2.4 restricts neither move now", /neither a trade nor a waiver requires a minimum number of appearances/.test(sec("2.4")));
   A("...and records both liftings and their order", /the trade first and the waiver the same day/.test(sec("2.4")));
-  A("...while keeping the setting for a later season", /Minimum service remains a season setting/.test(sec("2.4")) && /The figure in force for the current season is zero/.test(sec("2.4")));
+  A("...while keeping the setting for a later season", /Minimum service remains a season setting/.test(sec("2.4")) && /The figure in force under this paragraph is zero/.test(sec("2.4")));   /* v5.34: Season 2's one game for the club is Rule S2.5's own */
   A("10.1 redefines minimum service (v3.41: a setting at zero)",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     /it is a season setting and the figure in force is zero\./.test(sec("10.1")) && !/so it restricts nothing at present/.test(sec("10.1")));

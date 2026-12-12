@@ -980,13 +980,15 @@ window.S2.fillModel = function (D) {
        two bids in a row on the same player" and "a team cannot place a bid on a player that would take them over their
        salary cap" */
     /* limit: one roster limit for the whole season, the draft included (Rule S2.4, v4.52); it replaced the 12 until the
-       draft and 15 after it. The Owner's and GM's seats count in it, so 2 seats + 10 rounds fill it (Rule S2.3,
-       commissioner 2026-11-23); the AGM is named from those twelve after the draft (Rule 2.6).
+       draft and 15 after it. The Owner's and GM's seats count in it, so 2 seats + the rounds fill it (Rule S2.3,
+       commissioner 2026-11-23: 12 = 2 + 10; v5.34: 15 = 2 + 13); the AGM is named from them after the draft (Rule 2.6).
        min: commissioner, 2026-11-23, "do 3 forwards, 2 defensemen, and 1 goalie": one full lineup, minimums only, no
-       maximums (it replaced 5 F / 3 D / 1 G). Every reader goes through M.RULES.s2.min or S2.market.clubState().mins. */
+       maximums (it replaced 5 F / 3 D / 1 G). v5.34 (commissioner rulings 2026-12-11): 6 forwards, 4 defense and 2
+       goaltenders, with the limit 15, 13 rounds and the $32M cap (those three read from the seasons row). Every reader
+       goes through M.RULES.s2.min or S2.market.clubState().mins. */
     /* poolNight, ownMin: commissioner, 2026-11-23 (late, PROPOSED): "A team is allowed to play with up to 3 training camp
        players per night. The requirement is that at least half the game lineup should consist of players on the club." */
-    s2: (S2_SET = { min: { F: 3, D: 2, G: 1 }, poolNight: 3, ownMin: 3,
+    s2: (S2_SET = { min: { F: 6, D: 4, G: 2 }, poolNight: 3, ownMin: 3,
       source: "Rulebook Chapter S2 (commissioner rulings 2026-10-12 and 13, 2026-11-02, 2026-11-17)",
       bidding: "Live every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except in holiday weeks: every bid starts a five-minute countdown, and no bidding opens on a new player after 10 PM" })
   };
@@ -1266,7 +1268,7 @@ window.S2.fillModel = function (D) {
       ["Clubs", "#/clubs", "clubs", "teams"], ["Season", "#/season", "calendar", "dates draft playoffs season 2"], ["Rulebook", "#/rulebook", "doc", "rules"],
       ["Draft room", "#/draft", "trophy", "mock draft picks board"],
       /* the Season 2 player market (commissioner, 2026-11-02): the Saturday bid room and the league-wide training camp pool */
-      ["Bid room", "#/bidding", "bolt", "saturday bidding auction bids lots live room season 2"], ["Training camp", "#/camp", "people", "camp pool requests waivers six games eligible"],
+      ["Bid room", "#/bidding", "bolt", "saturday bidding auction bids lots live room season 2"], ["Training camp", "#/camp", "people", "camp pool requests waivers games eligible bidding"],
       /* brought back 2026-11-23 (the cutover list's live features) */
       ["News", "#/news", "doc", "stories recaps night recap power rankings articles"], ["Terms of play", "#/terms", "doc", "terms legal rules of play"],
       /* v4.72: no "Import a pickup game" here: the page is linked only from the LFG bot's lobby rooms

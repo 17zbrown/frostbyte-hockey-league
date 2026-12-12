@@ -330,7 +330,7 @@ async function liveSuite(b, errors) {
     A("Put on waivers hands the player to the market's one waive door (its own ruled popup), and Team HQ writes nothing itself", JSON.stringify(r.w) === JSON.stringify([["waive", pid]]) && r.n === 0 && r.ok === 0, r);
     await wait(400);
     r = await x.p.evaluate(() => window.__toasts.slice());
-    A("the waiver is said only once the market's door has answered that it was made", r.some((t) => /^ok:.+ is on waivers\. Any other club with an open spot and the cap room may claim them for 24 hours \(Rule S2\.5\)\.$/.test(t)), r);
+    A("the waiver is said only once the market's door has answered that it was made", r.some((t) => /^ok:.+ is on waivers, offered to the other clubs one at a time in waiver order for up to 24 hours of waiver clock \(Rule S2\.5\)\.$/.test(t)), r);
     await x.p.evaluate(() => { window.__waiveAns = { ok: true, queued: true, problems: [] }; window.__toasts = []; });
     await x.p.click('[data-act="player"][data-pid="' + pid + '"]'); await wait(400); await x.p.click('.sheet [data-x="waive"]'); await wait(500);
     A("a waiver the database sends to the Owner is said as sent, not as made", (await toasts(x)).some((t) => /^ok:Sent to the Owner for approval: put .+ on waivers\.$/.test(t)), await toasts(x));
@@ -614,11 +614,14 @@ async function liveSuite(b, errors) {
     console.log("## live: a claim is the market's (S2.market.claim), said only once the database confirms it");
     x = await open("owner", "#/hq?tab=bidding", { draft: "complete" });
     const cl = await x.p.evaluate(() => { const p = S2.M.roster("BOS").active.filter((q) => !q.seat)[0];
-      window.__wire = { [p.id]: { pid: p.id, tag: p.tag, player: p, from: "BOS", salary: 1000000, until: Date.now() + 36e5, left: 36e5, claimable: true } };
+      /* v5.34 re-pin: a waiver carries its turn (S2.market's view); DET, the club on screen, is on turn */
+      window.__wire = { [p.id]: { pid: p.id, tag: p.tag, player: p, from: "BOS", salary: 1000000, until: Date.now() + 36e5, left: 36e5, claimable: true, order: ["DET", "NYI"], turnIdx: 1, onTurn: "DET", turnEnds: Date.now() + 18e5, turnLeft: 18e5, after: 1, log: [] } };
       window.__claimAns = { ok: false, queued: false, problems: [{ text: "The New York Islanders claimed them first (Rule S2.5).", hard: true }] }; S2.claimDoor(p.id); return p.id; });
     await wait(400);
     r = await x.p.evaluate(() => ({ t: (document.querySelector(".sheet") || {}).textContent || "", anyway: /anyway/i.test((document.querySelector(".sheet") || {}).textContent || "") }));
     A("the claim sheet names the waiver on the league's clock, with no sample mark", /on waivers from the Boston Bruins/.test(r.t) && !/\(sample\)/.test(r.t), r.t);
+    A("v5.34: the sheet says the waiver goes one club at a time, whose turn it is and that one more club comes after, with Claim and Pass for the club on turn",
+      /one at a time in waiver order\. It is the Detroit Red Wings' turn until .+ ET; 1 more club after it/.test(r.t) && await x.p.evaluate(() => !!document.querySelector('.sheet [data-x="pass"]')), r.t);
     await x.p.click('.sheet [data-x="claim"]'); await wait(50);
     r = await x.p.evaluate(() => ({ dis: document.querySelector('.sheet [data-x="claim"]').disabled, w: window.__waive.slice() }));
     A("Claim calls the market's claim for the club on screen and waits for its answer", r.dis && JSON.stringify(r.w) === JSON.stringify([["claim", cl, "DET"]]), r);

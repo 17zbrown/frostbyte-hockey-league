@@ -105,7 +105,7 @@
   /* the borrowed line off every roster: Season 2 has no free agents (commissioner, 2026-11-02: "Any team can pick up a
      player placed on waivers up to 24 hours after they have been waived"), so a waived player is on waivers, then in the
      training camp pool (review 2026-11-02: this read "Free agent (Rule 2.2)", which Season 2 does not have) */
-  /* shortcut: a member in their 24 hours on waivers reads the pool line too (the model carries no waiver row); read b4's
+  /* shortcut: a member on waivers reads the pool line too (the model carries no waiver row); read b4's
      live market (S2.market.waiver) here when a member is to see it */
   /* QA function 29 (2026-11-25): from Season 2 on a member off every roster is not idle. Before the draft no club has a
      roster yet; after it, a signed-up member is in the training camp pool, where a club requests them one game at a time

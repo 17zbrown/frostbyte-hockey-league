@@ -25,7 +25,7 @@
    The Season 2 player market (commissioner, 2026-11-02; spec data/market-spec.md, engine S2.market in js/market.js):
    Team HQ has a Bidding tab beside Trades ("I do want it to have its own tab similar to the trades where teams can set
    bid boards throughout the season on the different camp players before the upcoming Saturday bid nights"), the player
-   sheet's Waive is the Season 2 waiver (24 hours, claims, the inactive confirmation), and the Overview counts the club's
+   sheet's Waive is the Season 2 waiver (one club at a time since v5.34, the inactive confirmation), and the Overview counts the club's
    no-show forfeits ("I would like the team management to know how many of their own club games have been no-show
    forfeits.").
    The series limit (live v4.47; commissioner, 2026-11-06: "only base scheduling off box scores", "remove them from the
@@ -1004,7 +1004,7 @@
     mkAnswer(K.waiveDoor(p.id), function (r) {
       if (!r.ok) return;   /* closed: the popup itself said any refusal while it was open */
       refreshAll();
-      S2.toast(r.queued ? "Sent to the Owner for approval: put " + p.tag + " on waivers." : p.tag + " is on waivers. Any other club with an open spot and the cap room may claim them for 24 hours (Rule S2.5).", "ok");
+      S2.toast(r.queued ? "Sent to the Owner for approval: put " + p.tag + " on waivers." : p.tag + " is on waivers, offered to the other clubs one at a time in waiver order for up to 24 hours of waiver clock (Rule S2.5).", "ok");   /* v5.34 */
     });
   }
   /* ---- Game nights: the club's server picks for the night (Rule 4.2), frozen with the code release; S2.lobby is the
@@ -1239,7 +1239,7 @@
       '<div class="hqx-legend"><span><i class="a"></i>Active roster <b class="num">' + money(act) + '</b></span><span><i class="c"></i>Room <b class="num' + (room < 0 ? " hqx-bad" : "") + '">' + money(room) + "</b></span></div></section>";
   }
 
-  /* ---- Roster & cap: the cap, the ledger in rink order, the S2 twelve-player gauge with the S2.4 minimums (3 F / 2 D / 1 G since 2026-11-23), the rules in force ---- */
+  /* ---- Roster & cap: the cap, the ledger in rink order, the S2 gauge (the season's roster limit) with the S2.4 minimums (6 F / 4 D / 2 G since v5.34, 2026-12-11; 3 F / 2 D / 1 G before), the rules in force ---- */
   /* Season 2 view (2026-11-02): the Season 1 Rule 2.1 composition card and its squad freeze went with the club camps.
      Its 7 F / 5 D / 3 G maximums flagged legal claims and bid signings as violations (review: "8 of 7 Forwards" in red),
      so the Season 1 figures now sit in About this data, labeled with their date, and nothing live is measured by them */
@@ -1252,7 +1252,7 @@
   function gaugeCard(code) {
     var s2 = M.RULES.s2;
     return '<section class="hqx-block hqx-gaugecard">' + head({ k: "Rule S2.4", h: s2.limit + " players all season",
-        p: "At least " + s2.min.F + " forwards, " + s2.min.D + " defense and " + s2.min.G + " goaltender from the draft on, measured against the active roster. Season 2 rosters are built at the draft, " + esc(calText(M.currentSeason, "draft_at")) +
+        p: "At least " + s2.min.F + " forwards, " + s2.min.D + " defense and " + s2.min.G + (s2.min.G === 1 ? " goaltender" : " goaltenders") + " from the draft on, measured against the active roster. Season 2 rosters are built at the draft, " + esc(calText(M.currentSeason, "draft_at")) +
           ": the Owner and GM are seated before it and " + s2.draftRounds + " rounds follow (Rule S2.3); the AGM is then named from the club's own roster (Rule 2.6)." }) +
       '<div data-w="gauge">' + gaugeInner(code) + "</div>" +
       /* the Season 2 moves that fill these limits: the trade page and the club's bid board (Bidding) */
@@ -1324,7 +1324,7 @@
       '<div class="list hqx-list"><a class="row" href="' + esc(p.href) + '"><span class="grow title">Open profile</span>' + S2.chev() + "</a>" +
         (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? "; taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "Only front offices and the league office see a listing (Rule 2.3)") +
         row("trade", "Trade", seat ? "Holds the " + seat + " seat: a manager can't be traded (Rule 2.6)" : tradeUntil()) +
-        row("waive", "Put on waivers", seat ? "Holds the " + seat + " seat: a manager can't be waived (Rule 2.6)" : "Season 2: 24 hours of claims, then the training camp pool (Rule S2.5)")) + "</div>" +
+        row("waive", "Put on waivers", seat ? "Holds the " + seat + " seat: a manager can't be waived (Rule 2.6)" : "Offered to the other clubs one at a time in waiver order, then the training camp pool (Rule S2.5)")) + "</div>" +
       (ro() ? '<p class="hqx-fine">' + esc(archErr().message) + "</p>" : "");
     var sh = sheet({ title: (p.num != null ? "#" + p.num + " " : "") + p.tag, back: ['[data-act="player"][data-pid="' + pid + '"]'], html: '<div class="hqx-ps">' + body + '<p class="hqx-err" role="alert"></p></div>' });
     closeOnLinks(sh);
@@ -1353,37 +1353,50 @@
      own; the database refuses a trade past the movement deadline in its own words) */
   function tradeFrom(code, p) { S2.flow("trade", { club: code, player: p.id }); }
   /* the one claim door (Team HQ's board and the waiver list; the profile calls it as S2.claimDoor): the claiming club is
-     the acting club. First come, first served; the claiming club needs an open spot and the cap room (the lead's
-     readings 1 and 2); a claim of the club's own waiver is refused, and a commissioner (full control, v3.76) may claim for
+     the acting club. v5.34 (commissioner, 2026-12-11): one club at a time, "beginning with the team with the lowest points
+     percentage"; only the club on turn may claim or pass, and a claim wins at once (it replaced first come, first
+     served); the claiming club needs an open spot and the cap room (the lead's readings 1 and 2); a claim of the club's own waiver is refused, and a commissioner (full control, v3.76) may claim for
      another club instead. market_claim through b4's S2.market.claim: nothing reads as claimed until the database
      confirms it, and every refusal is said in the sheet in the league's words */
   function claimDoor(pid, asClub) {
     var K = S2.market, w = K && K.waiver(pid), p = M.player(pid), ae = archErr();
     if (ae) return S2.toast(ae.message, "err");
     if (!S2.has("office")) return S2.locked({ title: "Claim " + (p ? p.tag : "a player") + " off waivers", who: "A club's front office: its Owner, GM and AGM",
-      why: "Any club other than the one that placed a player on waivers may claim them within 24 hours, at the salary they carried, if it has an open roster spot and room under the cap (Rule S2.5)." });
-    if (!w || !w.claimable) return S2.toast(!w ? (p ? p.tag : "That player") + " is not on waivers." : w.claimedBy ? "The " + team(w.claimedBy).full + " claimed " + w.tag + " first. The first claim wins (Rule S2.5)." : w.tag + "'s 24 hours on waivers ran out, so they joined the training camp pool (Rule S2.5).", "err");
+      why: "A waived player is offered to the other clubs one at a time in waiver order. The club on turn may claim them at the salary they carried, if it has an open roster spot and room under the cap, or pass (Rule S2.5)." });
+    if (!w || !w.claimable) return S2.toast(!w ? (p ? p.tag : "That player") + " is not on waivers." : w.claimedBy ? "The " + team(w.claimedBy).full + " claimed " + w.tag + " on its turn (Rule S2.5)." : w.tag + " cleared waivers: every club in line passed or let its turn run out, so they joined the training camp pool (Rule S2.5).", "err");
     var code = asClub || club(), own = w.from === code, cs = K.clubState(code), fits = cs.freeSpots > 0 && cs.freeRoom >= w.salary;
+    /* v5.34: whose turn it is, and this club's place in the line (the database's turn_order and turn_idx) */
+    var onTurn = w.onTurn === code, at = w.order.indexOf(code) + 1;
+    var turnLine = w.onTurn ? "It is the " + team(w.onTurn).full + (/s$/.test(team(w.onTurn).full) ? "'" : "'s") + " turn until " + stamp(w.turnEnds) + "; " + (w.after ? plural(w.after, "more club") + " after it" : "it is the last club in line") + ", and the waiver ends by " + stamp(w.until) + " at the latest."
+      : "The first turn opens within a few seconds; the waiver ends by " + stamp(w.until) + " at the latest.";
+    var placeLine = own || onTurn ? "" : !at ? "The " + team(code).full + " is not in this waiver's order." : w.turnIdx && at < w.turnIdx ? "The " + team(code).full + (/s$/.test(team(code).full) ? "'" : "'s") + " turn has passed." :
+      "The " + team(code).full + " is number " + at + " in line, so it may claim only when its turn comes.";
     /* another club's figures are its spots and Season 2 cap room BEFORE the bids it leads: net of leads, the gap named the
        leader of a running lot (review 2026-11-02), and the bidding clubs stay hidden until a lot is over (Rule S2.6). The
        claim itself still counts the leads, and its refusal says so */
-    var others = M.clubsNow.filter(function (t) { return t.code !== w.from; }).map(function (t) { var s = K.clubState(t.code); return { t: t, s: s, ok: s.spots > 0 && s.room >= w.salary }; });
+    /* the commissioner may claim for any club in this waiver's order (market_claim lets the office act out of turn) */
+    var others = M.clubsNow.filter(function (t) { return t.code !== w.from && w.order.indexOf(t.code) >= 0; }).map(function (t) { var s = K.clubState(t.code); return { t: t, s: s, ok: s.spots > 0 && s.room >= w.salary }; });
     var sh = sheet({ title: "Claim " + w.tag, back: ['[data-act="claim"][data-pid="' + pid + '"]'], html: '<div class="hqx-offer hqx-cl">' +
-      '<p class="t-body">' + esc(w.tag) + " is on waivers from the " + esc(team(w.from).full) + " until " + esc(stamp(w.until)) + ". The first club to claim them takes them at once, at their " + esc(money(w.salary)) + " salary, onto its active roster (Rule S2.5).</p>" +
+      '<p class="t-body">' + esc(w.tag) + " is on waivers from the " + esc(team(w.from).full) + ", offered to the other clubs one at a time in waiver order. " + esc(turnLine) + " The club on turn may claim them at once, at their " + esc(money(w.salary)) + " salary, onto its active roster, or pass (Rule S2.5).</p>" +
+      (placeLine ? '<p class="t-body hqx-ink">' + esc(placeLine) + "</p>" : "") +
       (own ? '<p class="t-body hqx-ink">The ' + esc(team(code).full) + " placed " + esc(w.tag) + " on waivers, so it cannot claim them back; it may bid on them once they clear waivers and become available in Saturday bidding (Rules S2.5 and S2.6).</p>" +
           (S2.has("commish") ? '<h4 class="hqx-group-h">Claim for another club</h4><div class="list hqx-list">' + others.map(function (o) {
             return '<button class="row" data-x="as" data-v="' + o.t.code + '">' + M.crest(o.t.code) + '<span class="grow"><span class="title">' + esc(o.t.full) + '</span><span class="sub">' + esc(plural(o.s.spots, "open spot") + " · " + money(o.s.room) + " of cap room") + "</span></span>" + (o.ok ? "" : tag("warn", "Short")) + S2.chev() + "</button>"; }).join("") + "</div>" : "") :
-        '<dl class="spec hqx-spec4">' + [["Salary", money(w.salary)], ["Your open spots", cs.freeSpots + " of " + cs.limit], ["Your cap room", money(cs.freeRoom)], ["Time left", left(w.left)]].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
+        '<dl class="spec hqx-spec4">' + [["Salary", money(w.salary)], ["Your open spots", cs.freeSpots + " of " + cs.limit], ["Your cap room", money(cs.freeRoom)], onTurn ? ["Turn left", left(w.turnLeft)] : ["Your place", at ? "Number " + at : "Not in line"]].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
           (fits ? "" : '<p class="t-sub">' + esc(cs.freeSpots < 1 ? "The " + team(code).full + (/s$/.test(team(code).full) ? "'" : "'s") + " active roster has no open spot. A claim needs one, so it waits on a waiver of your own." : "The salary is more than your Season 2 cap room, the " + M.money(M.RULES.s2.cap) + " cap less the active roster.") + "</p>")) +
-      '<p class="hqx-err" role="alert"></p><div class="hqx-actions">' + (own ? "" : '<button class="btn" data-x="claim" data-autofocus>Claim at ' + esc(money(w.salary)) + "</button>") + '<button class="btn secondary" data-x="keep">' + (own ? "Close" : "Not now") + "</button></div></div>" });
+      '<p class="hqx-err" role="alert"></p><div class="hqx-actions">' + (onTurn ? '<button class="btn" data-x="claim" data-autofocus>Claim at ' + esc(money(w.salary)) + '</button><button class="btn secondary" data-x="pass">Pass</button>' : "") + '<button class="btn secondary" data-x="keep">' + (onTurn ? "Not now" : "Close") + "</button></div></div>" });
     pinFoot(sh);
     var say = function (t) { S2.$(".hqx-err", sh.el).textContent = t; };
+    /* v5.34: the turn refusals in plain words beside the league's own sentence */
+    var TURN = { not_open: "The first turn opens within a few seconds; try again then.", not_in_order: "Only the clubs in this waiver's order may claim, every club but the one that waived the player.",
+      turn_passed: "Each club gets one turn, and the player is now offered to the clubs after it.", not_your_turn: "Only the club on turn may claim or pass; the player is offered to each club in waiver order.", closed: "" };
+    var refusal = function (r) { var c0 = r.problems[0] && r.problems[0].code; return texts(r.problems).concat(TURN[c0] ? [TURN[c0]] : []).join(" "); };
     var run = function (c, btn) {
       if (btn.disabled) return;
       btn.disabled = true; say("");
       mkAnswer(K.claim(pid, { club: c }), function (r) {
         btn.disabled = false;
-        if (!r.ok) return say(texts(r.problems).join(" "));
+        if (!r.ok) return say(refusal(r));
         sh.close(); refreshAll();
         S2.toast(w.tag + " is claimed for the " + team(c).full + " at " + money(w.salary) + ", onto the active roster (Rule S2.5).", "ok");   /* a claim is never queued for the Owner (client-api.md) */
       });
@@ -1394,6 +1407,17 @@
       if (x === "keep") return sh.close();
       if (x === "claim") return run(code, b);
       if (x === "as") return run(b.dataset.v, b);
+      if (x === "pass") {
+        if (b.disabled) return;
+        b.disabled = true; say("");
+        return mkAnswer(K.pass(pid, { club: code }), function (r) {
+          b.disabled = false;
+          if (!r.ok) return say(refusal(r));
+          sh.close(); refreshAll();
+          var nx = r.data && r.data.next;
+          S2.toast("The " + team(code).full + " passed on " + w.tag + (nx ? "; it is now the " + team(nx).full + (/s$/.test(team(nx).full) ? "'" : "'s") + " turn (Rule S2.5)." : "; no club is left in line, so they join the training camp pool (Rule S2.5)."), "ok");
+        });
+      }
     });
   }
   S2.claimDoor = claimDoor;
@@ -1520,8 +1544,8 @@
     var ms = target - mkNow();
     return '<span class="' + (big ? "d-num" : "num") + '" data-mkcd="' + target + '" data-cd-done="' + esc(done) + '"' + (big ? ' data-big="1"' : "") + ">" + (ms > 0 ? (big ? bigLeft(ms) : left(ms)) : esc(done)) + "</span>";
   }
-  function gamesWords(x) { return x.eligible ? "Eligible, " + plural(x.gp, "game") : x.gp + " of 6, " + (["", "one", "two", "three", "four", "five", "six"][x.needs] || x.needs) + " more"; }
-  /* the tab's line and count: targets on the board that the next bid night could open on (in the pool with six games) */
+  function gamesWords(x) { return x.eligible ? "Eligible, " + plural(x.gp, "game") : x.gp + " played, " + S2.words(x.needs) + " more"; }   /* v5.34 (commissioner, 2026-12-12): 3 games, mk.bid_gp */
+  /* the tab's line and count: targets on the board that the next bid night could open on (in the pool with the games to be bid on, mk.bid_gp) */
   function bidMeta(code) {
     var K = S2.market; if (!K) return { sub: "" };
     /* on an archive the tab says where bidding runs, as its pane does, never the current market's line (QA round 2 nit,
@@ -1571,7 +1595,7 @@
     var st = r.state, b = r.night, onBoard = K.board(code).filter(function (x) { return x.state === "pool" && x.eligible; }).length;
     var off = nights.filter(function (x) { return x.skipped; }).map(function (x) { return x.short; });
     var h = st === "live" ? "Bidding is live" : st === "closing" ? "The last countdowns are running" : st === "closed" ? "Bidding is over for the season" : b.label, early = t < K.deadline;
-    var p = st === "before" ? plural(r.lots.length, "pool player") + (r.lots.length === 1 ? " has" : " have") + " six games and would open for bidding at 9:00 PM" + (onBoard ? ", " + onBoard + " of them on your board" : "") + "." :
+    var p = st === "before" ? plural(r.lots.length, "pool player") + (r.lots.length === 1 ? " has" : " have") + " " + S2.market.bidGames() + " and would open for bidding at 9:00 PM" + (onBoard ? ", " + onBoard + " of them on your board" : "") + "." :
       st === "live" ? plural(r.running, "countdown") + " running and " + r.sold + " sold so far. Every bid starts five minutes again; no new player opens after 10:00 PM." :
       st === "closing" ? "No new player opens after 10:00 PM. The countdowns already running finish, and the room closes when the last one does." :
       /* a closed room is the last bid night; the movement deadline can still be days off, and waivers and claims run until
@@ -1617,7 +1641,7 @@
     var K = S2.market, b = K.board(code), n = b.length, room = K.room(null, { as: code }), lots = {};
     /* while a room is live the board says where each target's lot stands; who is bidding stays hidden (Rule S2.6) */
     if (room && (room.state === "live" || room.state === "closing")) room.lots.forEach(function (l) { lots[l.pid] = l; });
-    if (!n) return '<div class="hqx-bd-none"><p class="t-sub">Add players from the training camp pool to plan Saturday. A player needs six games before clubs can bid on them, so the pool shows who is close.</p>' +
+    if (!n) return '<div class="hqx-bd-none"><p class="t-sub">Add players from the training camp pool to plan Saturday. A player needs " + S2.market.bidGames() + " before clubs can bid on them, so the pool shows who is close.</p>' +
       '<div class="hqx-actions"><a class="btn plain sm" href="#/camp">See the training camp pool</a></div></div>';
     return '<div class="list hqx-list hqx-board" role="list" aria-label="Bid board, in rank order">' + b.map(function (x) {
       var p = x.player || {}, w = x.state === "waivers" && K.waiver(x.pid), s = BSTATE[x.state] || BSTATE.gone, c = x.ceiling, top = c != null && c >= (M.RULES.s2.cap || 5e7);
@@ -1651,22 +1675,22 @@
   }
   function plannerInner(code) {
     var pl = plannerOf(code), cs = pl.cs, t = team(code), nm = function (l) { var a = l.map(function (x) { return x.tag; }); return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
-    var line = !pl.take.length && !pl.wait.length ? "No target on the board can be bid on yet: a pool player needs six games first." :
+    var line = !pl.take.length && !pl.wait.length ? "No target on the board can be bid on yet: a pool player needs " + S2.market.bidGames() + " first." :
       cs.freeSpots < 1 ? "With no open spot, " + t.city + " could win none of its " + plural(pl.wait.length, "eligible target") + " on Saturday. Open a spot first." :
       "At your ceilings, " + t.city + " could win " + nm(pl.take) + " for up to " + money(pl.total) + ", inside " + plural(cs.freeSpots, "open spot") + " and " + money(cs.freeRoom) + " of cap room." +
         (pl.wait.length ? " " + nm(pl.wait) + (pl.wait.length === 1 ? " does" : " do") + " not fit in what is left." : "");
     return '<p class="hqx-plan-line" data-planned="' + pl.total + '" data-take="' + pl.take.length + '"><b class="d-num">' + esc(money(pl.total)) + "</b><span>" + esc(line) + "</span></p>";
   }
-  /* everyone on waivers now, league-wide: any club but the one that waived them may claim within the 24 hours */
+  /* everyone on waivers now, league-wide: v5.34, offered one club at a time; the row says whose turn it is */
   function wireInner(code) {
     var w = S2.market.waivers();
     return head({ k: "Waivers · Rule S2.5", size: "d-2 sec-h-sm", h: w.length ? plural(w.length, "player") + " on waivers" : "No one on waivers",
-        p: "A waived player can be claimed by any other club for 24 hours, at the salary they carried, by a club with an open spot and the cap room. The first claim wins; after 24 hours they join the pool." }) +
+        p: "A waived player is offered to the other clubs one at a time in waiver order, for up to 24 hours of waiver clock (stopped from " + S2.market.WAIVER_QUIET + "). The club on turn may claim them at the salary they carried, with an open spot and the cap room, and a claim wins at once; if no club does, they join the pool." }) +
       (w.length ? '<div class="list hqx-list">' + w.map(function (x) {
-        var own = x.from === code;
+        var own = x.from === code, mineT = x.onTurn === code;
         return '<div class="row hqx-ap hqx-wr">' + M.crest(x.from) + '<a class="grow hqx-bl-main" href="' + esc(x.player ? x.player.href : "#/camp") + '"><span class="title">' + esc(x.tag) + "</span>" +
-          '<span class="sub">' + esc([x.player && x.player.pos, money(x.salary), "waived by " + team(x.from).city].filter(Boolean).join(" · ")) + '</span><span class="t-foot">' + esc(left(x.left) + " left, until " + stamp(x.until)) + "</span></a>" +
-          '<span class="hqx-ap-b"><button class="btn ' + (own ? "secondary " : "") + 'sm" data-act="claim" data-pid="' + x.pid + '">' + (own ? "Yours" : "Claim") + "</button></span></div>";
+          '<span class="sub">' + esc([x.player && x.player.pos, money(x.salary), "waived by " + team(x.from).city].filter(Boolean).join(" · ")) + '</span><span class="t-foot">' + esc(x.onTurn ? team(x.onTurn).city + "'s turn, " + left(x.turnLeft) + " left, until " + stamp(x.turnEnds) : "The first turn opens in a few seconds") + "</span></a>" +
+          '<span class="hqx-ap-b"><button class="btn ' + (mineT ? "" : "secondary ") + 'sm" data-act="claim" data-pid="' + x.pid + '">' + (own ? "Yours" : mineT ? "Your turn" : "View") + "</button></span></div>";
       }).join("") + "</div>" : "");
   }
   /* the club's own results, night by night: who it signed, and the players it bid on and lost (bidders are shown once a
@@ -1740,7 +1764,7 @@
   }
   function poolSheet(code) {
     var seg = function (id, opts, cur) { return '<div class="seg" id="' + id + '" aria-label="' + (id === "hqxBpos" ? "Position" : "Eligibility") + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>"; };
-    var sh = sheet({ title: "Add players to your board", back: ['[data-w="bboardh"] [data-act="badd"]', '[data-act="badd"]'], html: '<div class="hqx-pool"><p class="t-sub">Only a pool player with six games may be bid on (Rule S2.6). A player on waivers is claimed, not bid on, but you can plan for them too.</p>' +
+    var sh = sheet({ title: "Add players to your board", back: ['[data-w="bboardh"] [data-act="badd"]', '[data-act="badd"]'], html: '<div class="hqx-pool"><p class="t-sub">Only a pool player with ' + esc(S2.market.bidGames()) + ' may be bid on (Rule S2.6). A player on waivers is claimed, not bid on, but you can plan for them too.</p>' +
       '<div class="hqx-tools">' + seg("hqxBpos", BPOS, ST.bpos) + seg("hqxBel", BEL, ST.belig) + "</div>" + '<div data-w="bpool">' + poolInner(code) + "</div></div>" });
     S2.segmented(S2.$("#hqxBpos", sh.el), function (v) { ST.bpos = v; repaint("bpool", function () { return poolInner(code); }); });
     S2.segmented(S2.$("#hqxBel", sh.el), function (v) { ST.belig = v; repaint("bpool", function () { return poolInner(code); }); });

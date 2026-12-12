@@ -337,6 +337,8 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
     const pid = cur.people.filter((x) => x.id !== gm.profileId && !(cur.rosters.spots || []).some((s) => s.profile_id === x.id))[0].id;
     const sid = cur.seasons.filter((x) => x.number === cur.season)[0].id, at = (ms) => new Date(Date.now() + ms).toISOString();
     const wv = { id: "00000000-0000-4000-8000-000000000701", season_id: sid, profile_id: pid, from_team_id: from.id, position: "C", salary: 1000000, waived_at: at(-3600e3), expires_at: at(20 * 3600e3), status: "open", claimed_team_id: null, claimed_at: null, cleared_at: null };
+    /* v5.34 re-pin: a waiver carries its turn (one club at a time); the GM's club is on turn */
+    Object.assign(wv, { turn_order: [mineT.id], turn_idx: 1, turn_minutes: 1440, turn_ends_at: at(3600e3), turn_log: [] });
     const cs = { team_id: mineT.id, season_id: sid, counts: { F: 0, D: 0, G: 0 }, active: 0, limit: 12, mins: { F: 3, D: 2, G: 1 }, cap: 30000000, payroll: 0, room: 30000000, spots: 12, owed: 0, draft_done: true, moves_locked: false, leading: [], committed: 0, free_spots: 12, free_room: 30000000 };
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-01" })); } catch (e) { /* storage blocked */ } });

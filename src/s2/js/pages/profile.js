@@ -359,7 +359,7 @@
   function boardDoor(p, repaint) {
     var K = S2.market;
     if (!S2.has("office")) return S2.locked({ title: "Add " + p.tag + " to a bid board", who: "A club's front office: its Owner, GM and AGM",
-      why: "A bid board is a club's private plan for Saturday bidding: the pool players it wants, in order, and the most it would pay. Only a pool player with six games may be bid on, at the Saturday bid room (Rule S2.6)." });
+      why: "A bid board is a club's private plan for Saturday bidding: the pool players it wants, in order, and the most it would pay. Only a pool player with " + S2.market.bidGames() + " may be bid on, at the Saturday bid room (Rule S2.6)." });
     Promise.resolve(K.boardAdd(acting(), p.id, { ceiling: K.MIN })).then(function (r) {
       mkSaid(r, p.tag + " is on your bid board. Rank them and set a ceiling in Team HQ, Bidding."); repaint();
     });
@@ -385,7 +385,7 @@
   function heroP(p) {
     var t = p.team, rts = M.ratings(p.id), hr = rts[0] || null, cur = p.tenures.filter(function (x) { return !x.to && x.club === p.club; })[0];
     var kick = [p.posName ? p.posName + (p.posSource === "played" ? " (most played)" : "") : null, p.num != null && p.rostered ? "#" + p.num : null].filter(Boolean).join("  ");
-    /* Season 2 has no free agents: a waived player is on waivers for 24 hours, then in the training camp pool */
+    /* Season 2 has no free agents: a waived player is on waivers (one club at a time since v5.34), then in the training camp pool */
     var mk = market(p), poolOnly = mk.pool && !p.rostered;
     var flags = honorFlag(p) + (p.former ? '<span class="pfx-flag">Former player</span>' : "") + (mk.wire ? '<span class="pfx-flag">On waivers</span>' : poolOnly ? '<span class="pfx-flag">Training camp pool</span>' : "") +
       (p.onBlock && seesBlock() ? '<span class="pfx-flag">On the trade block</span>' : "");
@@ -706,12 +706,12 @@
   }
 
   /* ---- the clubs a training camp player filled in for (per-game requests they accepted, PROPOSED 2026-11-24). Every
-     game counts in full and toward six; the player is never flagged as unrostered for one (Rule S2.5) ---- */
+     game counts in full and toward the games to be bid on (mk.bid_gp); the player is never flagged as unrostered for one (Rule S2.5) ---- */
   function fillSec(p) {
     var f = S2.market && S2.market.fillIns ? S2.market.fillIns(p.id) : []; if (!f.length) return "";
     var clubs = f.map(function (x) { return x.club; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
     return sec("pfFillH", head({ kicker: "Training camp", id: "pfFillH", h: "Filled in for " + (clubs.length === 1 ? "one club" : clubs.length + " clubs"),
-      p: "Games a club requested and the player accepted, one game at a time. Each counts in full, and toward the six games for Saturday bidding (Rule S2.5)." }) +
+      p: "Games a club requested and the player accepted, one game at a time. Each counts in full, and toward the " + S2.market.bidGames() + " for Saturday bidding (Rule S2.5)." }) +
       '<div class="list pf-fill">' + f.map(function (x) { var t = M.team(x.club) || { full: x.club };
         return '<div class="row">' + M.crest(x.club) + '<span class="grow"><span class="title">' + esc(t.full) + '</span><span class="sub">' + esc(x.label + " · " + (x.games.length === 1 ? "game " + x.games[0] : "games " + x.games.join(", "))) + "</span></span></div>"; }).join("") + "</div>");
   }
@@ -983,7 +983,7 @@
         if (act === "compare") openCompare(p, st.role);
         else if (act === "block") blockToggle(now, heroAgain);
         else if (act === "board") boardDoor(now, heroAgain);
-        /* the one claim door lives with Team HQ's (js/pages/hq.js S2.claimDoor): the role, the club's fit, the first claim */
+        /* the one claim door lives with Team HQ's (js/pages/hq.js S2.claimDoor): the role, the club's fit, the turn (v5.34) */
         else if (act === "claim") { if (S2.claimDoor) S2.claimDoor(p.id); else console.error("[profile] S2.claimDoor is missing: load js/pages/hq.js"); }
         else if (act === "cell") selectCell(+a.dataset.i, false);
         else if (act === "sort") { var s = SORT[a.dataset.tbl], k = a.dataset.k; s.dir = s.k === k && s.dir === "desc" ? "asc" : s.k === k ? "desc" : (k === "at" || k === "opp" ? "asc" : "desc"); s.k = k;

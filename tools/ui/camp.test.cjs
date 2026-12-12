@@ -171,35 +171,73 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("and the bid ladder in the season's own figures", /Bids open at \$750K and rise by exactly \$250K/.test(r), r.length);
   await ctx.close();
 
-  console.log("## waivers: the claim door, the database's refusals in place, the waiving club, a claim, the 24 hours run out");
+  /* v5.34 re-pin (commissioner, 2026-12-11): waivers go one club at a time in waiver order, so the row says whose turn it
+     is and until when, Claim and Pass are the club on turn's alone, and the season's waiver order is listed */
+  console.log("## waivers: one club at a time, the claim and pass doors, the database's refusals in place, the waiving club, a claim, a clear");
   W = X.reset();
   ({ ctx, p } = await open("gm"));
-  r = await p.evaluate((pid) => ({ h: document.getElementById("cpWvH").textContent, row: document.querySelector('#cpWv li[data-row="' + pid + '"]').textContent.replace(/\s+/g, " "),
-    btn: (document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"]') || {}).textContent, lede: document.querySelector("#cpHeroIn .lede-l").textContent, until: S2.M.etDateTime(new Date(S2.market.waiver(pid).until).toISOString()) }), W1);
-  A("a waived player shows with the club that waived them, the salary and the time left of the 24 hours", r.h === "Two players on waivers" && r.row.indexOf("Waived by " + cityA) >= 0 && /(19 h 59|20 h 0) min left/.test(r.row) && r.row.indexOf("Claims close " + r.until) >= 0, r.h);
-  A("the Claim door names the salary; the hero counts the waivers", r.btn === "Claim at $1M" && /Two players are on waivers\./.test(r.lede), r.btn);
-  r = await p.evaluate((pid) => ({ btn: !!document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"]'), note: (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-note') || {}).textContent }), W2);
-  A("the club that waived a player is offered no Claim, and says it placed them", !r.btn && r.note === "Your club placed them", r);
+  r = await p.evaluate((pid) => { const w = S2.market.waiver(pid); return { h: document.getElementById("cpWvH").textContent, head: document.getElementById("cpWv").textContent.replace(/\s+/g, " "), row: document.querySelector('#cpWv li[data-row="' + pid + '"]').textContent.replace(/\s+/g, " "),
+    btn: (document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"]') || {}).textContent, pass: (document.querySelector('#cpWv [data-cp="pass"][data-pid="' + pid + '"]') || {}).textContent, lede: document.querySelector("#cpHeroIn .lede-l").textContent,
+    ends: S2.M.etDateTime(new Date(w.turnEnds).toISOString()), until: S2.M.etDateTime(new Date(w.until).toISOString()), onTurn: w.onTurn, after: w.after, n: w.order.length }; }, W1);
+  A("a waived player shows with the club that waived them, the salary, whose turn it is, the time left of the turn and when it ends (ET)",
+    r.h === "Two players on waivers" && r.row.indexOf("waived by " + cityA) >= 0 && r.row.indexOf(myCity + "'s turn") >= 0 && /(1 h 59|2 h 0) min left/.test(r.row) && r.row.indexOf("Turn ends " + r.ends) >= 0 && / ET\./.test(r.row) && r.onTurn === MINE, r.row);
+  A("...how many clubs come after and the latest the waiver can run", r.row.indexOf("Then " + r.after + " more clubs, by " + r.until + " at the latest") >= 0 && r.after === r.n - 1, r.row);
+  A("the club on turn gets Claim (naming the salary) and Pass; the hero counts the waivers, one club at a time", r.btn === "Claim at $1M" && r.pass === "Pass" && /Two players are on waivers, offered one club at a time\./.test(r.lede), [r.btn, r.pass]);
+  A("the section says the rule: one club at a time in waiver order, 24 hours of waiver clock stopped 10 PM to 8 AM ET, a claim wins at once",
+    /one at a time in waiver order, for up to 24 hours of waiver clock, which stops from 10 PM to 8 AM ET/.test(r.head) && /a claim wins at once/.test(r.head), r.head.slice(0, 400));
+  r = await p.evaluate(() => ({ h: (document.getElementById("cpOrderH") || {}).textContent, rows: S2.$$("#cpWv .cp-ord").map((e) => e.textContent.replace(/\s+/g, " ").trim()), me: S2.$$("#cpWv .cp-ord.is-me").length, n: S2.market.order().length }));
+  A("the Waiver order list: every club by place, its points percentage, the club that claimed marked at the back, the viewer's club marked",
+    r.h === "Waiver order" && r.rows.length === r.n && r.n > 3 && /^1\D/.test(r.rows[0]) && r.rows[0].indexOf(myCity) >= 0 && /P% \.\d{3}/.test(r.rows[0]) && /Claimed /.test(r.rows[r.rows.length - 1]) && !/Claimed /.test(r.rows[0]) && r.me === 1, r.rows);
+  r = await p.evaluate((pid) => ({ btn: !!document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"]'), pass: !!document.querySelector('#cpWv [data-cp="pass"][data-pid="' + pid + '"]'), note: (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-note') || {}).textContent }), W2);
+  A("the club that waived a player is offered no Claim or Pass, and says it placed them", !r.btn && !r.pass && r.note === "Your club placed them", r);
   mock.respond(ctx, "market_claim", mock.fail("23514", "Your club's active roster has no open spot: 12 of 12 active (Rule S2.4).", "no_spot"));
   await p.click('#cpWv [data-cp="claim"][data-pid="' + W1 + '"]'); await settled(p);
   r = await p.evaluate((pid) => ({ say: (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-say') || {}).textContent, sheet: !!document.querySelector(".sheet"), btn: !!document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"]') }), W1);
   A("a claim the database refuses (no open spot) is said under the row in its words, with no override sheet, the door still there", /no open spot: 12 of 12 active \(Rule S2\.4\)/.test(r.say || "") && !r.sheet && r.btn, r);
-  mock.respond(ctx, "market_claim", mock.fail("23514", "The " + "other club claimed that player first. The first claim wins (Rule S2.5).", "claimed"));
+  /* v5.34 re-pin: the out-of-turn refusal in market_claim's own words (v5.34c) */
+  mock.respond(ctx, "market_claim", mock.fail("23514", "It is the " + "Islanders' turn on that player. Your club is next in the waiver order, unless that club claims first.", "not_your_turn"));
   await p.click('#cpWv [data-cp="claim"][data-pid="' + W1 + '"]'); await settled(p);
   r = await p.evaluate((pid) => (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-say') || {}).textContent, W1);
-  A("the first claim wins: a later claim is the database's refusal, said in place", /claimed that player first\. The first claim wins/.test(r || ""), r);
+  A("a claim out of turn is the database's refusal, said in place", /Islanders' turn on that player\. Your club is next in the waiver order/.test(r || ""), r);
   mock.respond(ctx, "market_claim", X.writes().market_claim);
   await p.click('#cpWv [data-cp="claim"][data-pid="' + W1 + '"]'); await settled(p);
   r = await p.evaluate(() => ({ h: document.getElementById("cpWvH").textContent, past: [].map.call(document.querySelectorAll("#cpWv .cp-past"), (e) => e.textContent.replace(/\s+/g, " ")).join(" | "),
     toast: S2.$$(".toast").some((x) => /claimed .* off waivers/.test(x.textContent)) }));
   A("a claim the database takes: the waiver leaves the list and Earlier waivers says who claimed them", r.h === "One player on waivers" && r.past.indexOf("Claimed by " + myCity) >= 0 && r.toast, r.h);
-  /* the 24 hours run out with no claim: the waiver clears and the player joins the pool, off waivers */
+  await ctx.close();
+  /* v5.34: the club on turn passes (market_waiver_pass) and the turn moves to the next club in place; a club not yet on
+     turn sees its place in the line and no door */
+  console.log("## waivers: the club on turn passes, a club not on turn sees its place in line");
+  W = X.reset();
+  ({ ctx, p } = await open("gm"));
+  await p.click('#cpWv [data-cp="pass"][data-pid="' + W1 + '"]'); await settled(p);
+  c = calls(ctx, "market_waiver_pass");
+  r = await p.evaluate((pid) => ({ row: document.querySelector('#cpWv li[data-row="' + pid + '"]').textContent.replace(/\s+/g, " "), btn: !!document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"]'), note: (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-note') || {}).textContent,
+    toast: S2.$$(".toast").map((x) => x.textContent).join(" | "), same: !!document.getElementById("cpRoot") }), W1);
+  A("Pass goes to market_waiver_pass with the waiver and the club, never through the Owner's queue", c.length === 1 && c[0].args.p_waiver === uuid(701) && c[0].args.p_team === X.ID(MINE) && c[0].approval === null, c);
+  A("...the turn moves to the next club in place: its name on the row, the toast says whose turn it is, no Claim left for the club that passed",
+    r.row.indexOf(cityB + "'s turn") >= 0 && r.toast.indexOf("passed on") >= 0 && r.toast.indexOf(cityB + "'s turn") >= 0 && !r.btn && r.note === "Your club's turn has passed" && r.same, r);
+  /* the GM's club is behind CB and CA on another waiver: its place in the line, no door */
+  W.wire.push(Object.assign({ id: uuid(703), season_id: X.S, profile_id: F1, from_team_id: X.ID(CC), position: X.posOf(F1), salary: 750000, waived_at: iso(Date.now() - 600e3), expires_at: iso(Date.now() + 23 * 3600e3), status: "open", claimed_team_id: null, claimed_at: null, cleared_at: null }, X.turns(CC, [CB, CA, MINE], Date.now() + 3 * 3600e3)));
+  await pulse(p);
+  r = await p.evaluate((pid) => ({ btn: !!document.querySelector('#cpWv [data-cp="claim"][data-pid="' + pid + '"], #cpWv [data-cp="pass"][data-pid="' + pid + '"]'), note: (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-note') || {}).textContent }), F1);
+  A("a club not yet on turn sees its place in the line, how many clubs come first, and no Claim or Pass", !r.btn && r.note === "Your club is third in line, after 1 more club", r);
+  /* the turn the server refuses: the page's refusal under the row */
+  mock.respond(ctx, "market_waiver_pass", mock.fail("23514", "It is not your club's turn on that player.", "not_your_turn"));
+  W.wire.find((x) => x.id === uuid(703)).turn_idx = 3; await pulse(p);
+  await p.click('#cpWv [data-cp="pass"][data-pid="' + F1 + '"]'); await settled(p);
+  r = await p.evaluate((pid) => (document.querySelector('#cpWv li[data-row="' + pid + '"] .cp-say') || {}).textContent, F1);
+  A("a pass the database refuses is said under the row in its words", /not your club's turn/.test(r || ""), r);
+  await ctx.close();
+  W = X.reset();
+  ({ ctx, p } = await open("gm"));
+  /* every club passes or lets its turn run out: the waiver clears and the player joins the pool, off waivers */
   const w2 = W.wire.find((x) => x.profile_id === W2); Object.assign(w2, { status: "cleared", cleared_at: iso(Date.now()), expires_at: iso(Date.now() - 1000) });
   W.pool.push({ profile_id: W2, position: X.posOf(W2), pos_group: X.grp(X.posOf(W2)), gp: 4, needs: 2, eligible: false, suspended: false, source: "waivers", last_team_id: X.ID(MINE), available_next: null });
   await pulse(p);
   if (await p.$('#cpPoolList [data-cp="more"][aria-expanded="false"]')) await p.click('#cpPoolList [data-cp="more"]');
   r = await p.evaluate((pid) => ({ h: document.getElementById("cpWvH").textContent, past: (document.querySelector('#cpWv .cp-past[data-row="' + pid + '"]') || {}).textContent || "", tr: (document.querySelector('#cpPoolList tr[data-row="' + pid + '"]') || {}).textContent || "" }), W2);
-  A("when the 24 hours run out the player leaves waivers and joins the pool, listed off waivers", r.h === "Nobody is on waivers" && /Joined the pool, /.test(r.past) && r.tr.indexOf(MINE + ", off waivers") >= 0, r.h);
+  A("when every turn has passed the player leaves waivers and joins the pool, listed off waivers", r.h === "One player on waivers" && /joined the pool/.test(r.past) && r.tr.indexOf(MINE + ", off waivers") >= 0, r.h);
   await ctx.close();
 
   console.log("## the whole pool: bid board door, filters, sort");
@@ -272,6 +310,18 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   r = await p.evaluate(() => ({ road: document.querySelector("#cpRoadH").textContent, count: document.querySelector("#cpPoolList .cp-count").textContent }));
   A("an empty pool after the draft: Road to six says nobody is in it yet, and the list says so instead of blaming the filters",
     r.road === "Nobody in the pool yet" && r.count === "Nobody is in the pool right now.", r);
+  await ctx.close();
+  /* v5.34 (commissioner, 2026-12-12): "TC players need 3 games played to be eligible for Saturday bidding". The copy reads
+     the season's mk.bid_gp, so with bid_gp 3 the camp page and the bid room say three games and never six */
+  console.log("## the games to be bid on are the season's (mk.bid_gp): three since v5.34");
+  W = X.reset(); W.rules = Object.assign({}, X.MK, { bid_gp: 3 }); X.before();
+  ({ ctx, p } = await open("gm"));
+  r = await p.evaluate(() => ({ t: document.getElementById("cpRoot").textContent.replace(/\s+/g, " "), road: document.querySelector("#cpRoadH").textContent, how: document.querySelector("#cpHowH").textContent, seg: S2.$$("#cpElig button").map((b) => b.textContent) }));
+  A("camp: the copy says three games and never six games; Road to three; the filters say Three or more and Under three",
+    /three games/i.test(r.t) && !/six games/i.test(r.t) && !/toward six|to six\b|short of six/i.test(r.t) && /^Three games, then Saturday$/.test(r.how) && r.seg.join("|") === "Everyone|Three or more|Under three", r.seg.concat([r.how, r.road]));
+  await p.evaluate(() => { location.hash = "#/bidding"; }); await p.waitForTimeout(600);
+  r = await p.evaluate(() => document.getElementById("page").textContent.replace(/\s+/g, " "));
+  A("the bid room says three games and never six games", /three games/i.test(r) && !/six games|six \(6\) games/i.test(r), r.slice(0, 300));
   await ctx.close();
 
   console.log("## a visitor, and the phone");

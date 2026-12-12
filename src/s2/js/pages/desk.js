@@ -222,11 +222,12 @@
   /* every pane opens with a sentence that carries its number (league website v2: "numbers in sentences first") */
   /* Season 2 is what the desk checks (review 2026-11-03: the Season 1 group limits, 7 F, 5 D and 3 G, flagged legal
      waiver claims and Saturday bidding signings in red, and the camp-inclusive payroll gave a third cap-room figure).
-     S2.market.clubState (js/market.js) is the one definition: 12 active, at least 3 F, 2 D and 1 G (2026-11-23), payroll is the active
-     roster, cap room is the season's cap less that ($30M in Season 2, commissioner 2026-11-09). Room and spots are read BEFORE the bids a club leads in a live room, never
+     S2.market.clubState (js/market.js) is the one definition: the season's limit active (15 since v5.34), at least 6 F, 4 D and 2 G
+     (v5.34, 2026-12-11; 3 F, 2 D and 1 G from 2026-11-23), payroll is the active roster, cap room is the season's cap less
+     that ($32M in Season 2 since v5.34; $30M by the commissioner, 2026-11-09). Room and spots are read BEFORE the bids a club leads in a live room, never
      freeSpots or freeRoom: the bidding clubs stay hidden until a lot is over, from staff too (Rule S2.6). Without the
      market there is nothing true to show, so the pane says so instead of falling back to Season 1 figures */
-  /* qa (visual 19, function 15): the 3/2/1 minimums run "from the draft onward" (Rule S2.4), so before the season's draft
+  /* qa (visual 19, function 15): the minimums (6/4/2 since v5.34) run "from the draft onward" (Rule S2.4), so before the season's draft
      is complete an empty group is the expected state, never a club outside a limit. Complete is draft_state.status, the
      test the market itself opens on (public._market_draft_done, v4.58) and Team HQ's draftPhase reads: the league read's
      draft section (S2.M.draft, kept current by the pulse), or the market's own draft_done once a page has read the market.
@@ -1119,8 +1120,8 @@
     var pre = !!(t && t.pre);   /* before the draft the group counts are read quietly: no minimum applies yet */
     return '<section class="' + R + '" aria-labelledby="dkTxH">' + secHead({ id: "dkTxH", k: comName("transactions"), h: "Roster limits and the cap", p: !cs0 ? TX_NONE :
         /* before the draft the minimums are said as what starts at the draft; the pane's lede names the day */
-        (pre ? "Season 2 limits: " + cs0.limit + " active under a " + esc(M.money(cs0.cap)) + " cap, and from the draft at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + " goaltender (Rule S2.4). "
-          : "Season 2 limits in force: " + cs0.limit + " active, with at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + " goaltender, under a " + esc(M.money(cs0.cap)) + " cap (Rule S2.4). ") +
+        (pre ? "Season 2 limits: " + cs0.limit + " active under a " + esc(M.money(cs0.cap)) + " cap, and from the draft at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + (cs0.mins.G === 1 ? " goaltender" : " goaltenders") + " (Rule S2.4). "
+          : "Season 2 limits in force: " + cs0.limit + " active, with at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + (cs0.mins.G === 1 ? " goaltender" : " goaltenders") + ", under a " + esc(M.money(cs0.cap)) + " cap (Rule S2.4). ") +
         "Season 2 cap room: " + esc(M.money(cs0.cap)) + " less the active roster; Season 2 has no club camps. Bids a club leads in a live room stay hidden until the lot ends (Rule S2.6), so they are not counted here." +
         (over.length ? " " + (over.length === 1 ? "One club is" : over.length + " clubs are") + " outside a limit, marked in red." : "") }) +
       (!cs0 ? stateBox("err", "Couldn't read the Season 2 figures", esc(TX_NONE) + " Reload the page; if it stays, check that js/market.js loads.") :

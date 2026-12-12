@@ -1,6 +1,7 @@
 /* CGHL Season 2: S2.market, the Season 2 player market (the league-wide training camp pool, waivers, bid boards, per-game
    pool requests and the Saturday bid room), read from the league's own market (sql v4.58 waivers, v4.59 bid nights and
    pool requests) and written only through its database doors. Spec: briefs/market-spec.md (lead, 2026-11-02).
+   v5.34 (commissioner, 2026-12-12): 3 games, mk.bid_gp.
    The commissioner, 2026-11-02 (binding): "Only training camp players with at least 6 games played can be bid on at the
    saturday bidding events. Rostered players can be sent down to the league training camps only after being placed on
    waivers. Any team can pick up a player placed on waivers up to 24 hours after they have been waived, like real life.
@@ -10,8 +11,13 @@
    own bid on a player.", "a team cannot place a bid on a player that would take them over their salary cap." and "I do
    want it to have its own tab similar to the trades where teams can set bid boards throughout the season on the
    different camp players before the upcoming Saturday bid nights."
-   The lead's readings (spec, "my call"): a waiver claim is first come, first served; the CLAIMING club needs the spot and
-   the cap room; the cap and the spots count every bid a club leads; every eligible pool player is open from 9:00 PM;
+   v5.34 (commissioner, 2026-12-11) replaced first come, first served on waivers: "Whoever claims them gets them instantly
+   however the league should only offer the player to teams one at a time beginning with the team with the lowest points
+   percentage", "The team who claimed the lastest waiver player goes to the back of the line for the next player placed on
+   waivers" and "24 hours but the clock does not run between 10PM ET and 8AM ET". The database keeps the order
+   (waiver_priority), snapshots it on each waiver (turn_order) and runs the turns (turn_idx, turn_ends_at); this file reads
+   them and never computes a turn.
+   The lead's readings (spec, "my call"): the CLAIMING club needs the spot and the cap room; the cap and the spots count every bid a club leads; every eligible pool player is open from 9:00 PM;
    no auto-bidding (a board is a plan, never a proxy bidder); Season 2 payroll is the ACTIVE roster (Season 2 has no club
    camps). The database enforces every one of them; this file computes no rule a door relies on.
    v5.00 swap (i3e, 2026-11-25): the market's demo engine, its sample clock, rival bidders, availability marks and
@@ -32,8 +38,9 @@
      S2.market.on(fn) -> off()        fn({ type, detail }); also a "s2:market" CustomEvent on document, same detail.
        types: load ({ ok }: a read finished; pages repaint in place), tick (once a second; { now }: countdown text only)
    The season's rules (season_rules(season).mk, read with the market; null until the first read lands)
-     MIN (mk.bid_open, the opening bid), STEP (mk.bid_step, every raise), SIX (mk.bid_gp, games to be bid on), LOT_MS
-     (mk.lot_seconds), WAIVER_MS (mk.waiver_hours), deadline (the movement deadline, market_calendar)
+     MIN (mk.bid_open, the opening bid), STEP (mk.bid_step, every raise), SIX (mk.bid_gp, games to be bid on; bidGames() says it in words), LOT_MS
+     (mk.lot_seconds), WAIVER_MS (mk.waiver_hours, hours of running waiver clock), WAIVER_QUIET (the
+     hours that clock stops, "10 PM to 8 AM ET"), deadline (the movement deadline, market_calendar)
    Calendar (market_calendar: the schedule and movement_deadline_at, never a date written here)
      gameNights() -> [Night]  { key "2026-12-16", label "Wednesday, December 16", short, week, at (first puck drop), ends
                               (11:30 PM), lockAt (night_lock_at), games }
@@ -58,9 +65,14 @@
        half rule; set_game_lineup is the door that enforces it)
    Waivers
      waivers() -> open ones, soonest to run out first;  waiver(pid) -> the player's latest | null
-       { id, pid, player, tag, from, salary, at, until, left, claimable, claimedBy, claimedAt, expired, voided }
-     claim(pid, { club }), waive(pid, { notInactive }) (Owner approval routed by mgmt_gate), waiveDoor(pid): the ruled
-       confirm popup every page uses to waive
+       { id, pid, player, tag, from, salary, at, until (the latest it can run), left, claimable (open), claimedBy, claimedAt,
+         expired, voided, order (club codes in waiver order, the waiving club left out), turnIdx (1-based; 0 before the
+         first turn opens), onTurn (code | null), turnEnds (ms | null), turnLeft, turnMs (a turn's running clock), after
+         (clubs still to come after the one on turn), log: [{ club, how: lapsed | passed | claimed | skipped, at }] }
+     order() -> the season's waiver order (waiver_priority): [{ place, code, gp, pts, pct, claimed, lastClaim }]
+     claim(pid, { club }) (only the club on turn), pass(pid, { club }) (the club on turn hands the turn on),
+       waive(pid, { notInactive }) (Owner approval routed by mgmt_gate), waiveDoor(pid): the ruled confirm popup every
+       page uses to waive
    Bid boards (a club's private plan: its front office and the league office only; never a proxy bidder)
      board(club) -> [{ pid, player, tag, rank, ceiling, note, at, state: pool | waivers | signed | gone, signedBy,
        eligible, needs, gp }];  onBoard(club, pid);  boardAdd(club, pid, { ceiling, note }), boardSet, boardRemove,
@@ -144,7 +156,7 @@
      'signups') and, in the bid room, Realtime on the lots, the bids and the nights read it again. Every action is a
      database door through S2.write (contracts/client-api.md): nothing shows as done before the database confirms it,
      and a refusal is the database's own sentence, with its hint as the problem's code. ---------- */
-  var LV = { at: 0, err: null, season: null, cal: null, mk: null, pool: [], wire: [], nights: [], lots: [], bids: [], reqs: [], cs: null, board: [], who: null };
+  var LV = { at: 0, err: null, season: null, cal: null, mk: null, pool: [], wire: [], order: [], nights: [], lots: [], bids: [], reqs: [], cs: null, board: [], who: null };
   /* the club a commissioner acts for, null (watching) until they choose one (review 2026-11-24: the first club by default
      let one misclick claim, request or bid for a club nobody chose, and a claim wins at once); a seat holder always acts
      for their own club */
@@ -224,12 +236,15 @@
           /* the price ladder and the clocks are the season's own (season_rules mk), the one definition market_bid reads */
           rest("rpc/season_rules", { p_season: S }),
           rest("rpc/market_pool", { p_season: S }),
-          rest("market_waivers?select=id,profile_id,from_team_id,position,salary,waived_at,expires_at,status,claimed_team_id,claimed_at,cleared_at&" + q + "&order=waived_at.desc"),
+          rest("market_waivers?select=id,profile_id,from_team_id,position,salary,waived_at,expires_at,status,claimed_team_id,claimed_at,cleared_at,turn_order,turn_idx,turn_minutes,turn_ends_at,turn_log&" + q + "&order=waived_at.desc"),
           /* the season's visible requests, every page, oldest first */
           restAll("market_pool_requests?select=id,game_id,team_id,profile_id,game_at,created_at,status,answered_at,ended_at,note&" + q).then(function (rows) {
             return rows.sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)); });
           }),
-          team && S2.session.user ? rest("market_boards?select=profile_id,rank,ceiling,note,updated_at&" + q + "&team_id=eq." + team + "&order=rank") : Promise.resolve([])
+          team && S2.session.user ? rest("market_boards?select=profile_id,rank,ceiling,note,updated_at&" + q + "&team_id=eq." + team + "&order=rank") : Promise.resolve([]),
+          /* v5.34: the season's waiver order, public like the standings it comes from; a claim moves it, so it is read
+             with the waivers */
+          rest("rpc/waiver_priority", { p_season: S })
         ]),
         readRoom(S, team)
       ]);
@@ -238,7 +253,7 @@
         /* a season with a market (market_calendar says so) and no price ladder is an error said on the page, never a guess */
         var mk = x[0][1] && x[0][1].mk;
         if ((x[0][0] || {}).market !== false && (!mk || !(mk.bid_open > 0) || !(mk.bid_step > 0))) throw new Error("The season's market rules (its opening bid and raise) could not be read.");
-        LV.cal = x[0][0] || {}; LV.mk = mk; LV.pool = x[0][2] || []; LV.wire = x[0][3] || []; LV.reqs = x[0][4] || []; LV.board = x[0][5] || [];
+        LV.cal = x[0][0] || {}; LV.mk = mk; LV.pool = x[0][2] || []; LV.wire = x[0][3] || []; LV.reqs = x[0][4] || []; LV.board = x[0][5] || []; LV.order = x[0][6] || [];
       }
       LV.nights = x[1].nights; LV.lots = x[1].lots; LV.bids = x[1].bids; LV.cs = x[1].cs;
       LV.at = Date.now(); LV.err = null; LV.who = who;
@@ -364,11 +379,25 @@
   function lPoolMe() { var me = S2.session && S2.session.profileId; return me && (rowOf(me) || LV.reqs.some(function (q) { return q.profile_id === me; })) ? me : null; }
 
   /* ---------- waivers ---------- */
+  /* v5.34: one club at a time. The turn is the database's (turn_order[turn_idx], until turn_ends_at); the page never moves
+     it. turn_idx 0 is the first turn opening within seconds (market_tick), so nobody is on turn yet */
   function lWireView(w) {
     var t = Date.now(), p = P(w.profile_id), open = w.status === "open" && ms(w.expires_at) > t;
+    var order = (w.turn_order || []).map(codeOf), idx = +w.turn_idx || 0, ends = ms(w.turn_ends_at);
+    var onTurn = open && idx > 0 && idx <= order.length ? order[idx - 1] : null;
     return { id: w.id, pid: w.profile_id, player: p, tag: p ? p.tag : "A player", from: codeOf(w.from_team_id), salary: +w.salary, at: ms(w.waived_at), until: ms(w.expires_at),
       left: open ? ms(w.expires_at) - t : 0, claimable: open, claimedBy: w.status === "claimed" ? codeOf(w.claimed_team_id) : null, claimedAt: ms(w.claimed_at),
-      expired: w.status === "cleared" || (w.status === "open" && !open), voided: w.status === "void" };
+      expired: w.status === "cleared" || (w.status === "open" && !open), voided: w.status === "void",
+      order: order, turnIdx: idx, onTurn: onTurn, turnEnds: onTurn ? ends : null, turnLeft: onTurn && ends != null ? Math.max(0, ends - t) : null,
+      turnMs: w.turn_minutes != null ? +w.turn_minutes * MIN_MS : null,
+      after: open ? Math.max(0, order.length - Math.max(idx, 0)) : 0,
+      log: (w.turn_log || []).map(function (x) { return { club: codeOf(x.team), how: x.how, at: ms(x.at) }; }) };
+  }
+  /* the season's waiver order (waiver_priority): clubs that have not claimed, lowest points percentage first, then the
+     clubs that have, earliest claim first */
+  function lOrder() {
+    return LV.order.map(function (r) { return { place: +r.place, code: r.code || codeOf(r.team_id), gp: +r.gp || 0, pts: +r.pts || 0, pct: r.pct == null ? 0 : +r.pct, claimed: !!r.last_claim, lastClaim: ms(r.last_claim) }; })
+      .sort(function (a, b) { return a.place - b.place; });
   }
   function lWaivers() { return LV.wire.map(lWireView).filter(function (w) { return w.claimable; }).sort(function (a, b) { return a.until - b.until; }); }
   /* the player's latest waiver (LV.wire is newest first) */
@@ -487,6 +516,14 @@
     if (!w) return no("not_on_waivers", "That player is not on waivers.");
     return dbAct("market_claim", { p_waiver: w.id, p_team: idOf(code) }, ROSTER);
   }
+  /* v5.34: the club on turn passes, and the turn moves to the next club at once (the last club passing clears the player
+     to the pool). market_waiver_pass refuses any club not on turn (hint not_your_turn); nothing on the roster changes */
+  function lPass(pid, o) {
+    o = o || {}; var code = mineOr(o.club), w = lWaiver(pid);
+    if (!idOf(code)) return no("missing", "Choose the club that is passing.");
+    if (!w || !w.claimable) return no("closed", "That player is not on waivers.");
+    return dbAct("market_waiver_pass", { p_waiver: w.id, p_team: idOf(code) });
+  }
   /* the waiver itself: a GM or AGM whose Owner approves roster moves sends it to the Owner (mgmt_gate decides; Rule 2.6),
      so the result may be { queued: true } */
   function lWaive(pid, o) { return dbAct("waive_player", { p_profile: pid, p_not_inactive: o && o.notInactive === true ? true : null }, ROSTER, "owner"); }
@@ -551,7 +588,8 @@
       var settled = false, fin = function (r) { if (!settled) { settled = true; resolve(r); } };
       var sh = S2.confirm({ title: "Waive " + tag + "?", danger: true, ok: "Put on waivers", cancel: "Keep " + tag,
         why: ["The " + club + " cannot reclaim " + tag + " until they have cleared waivers and become available during the Saturday bidding.",
-          "For the next 24 hours any other club with an open roster spot and cap room may claim them at their salary, and the first valid claim wins at once. If no club does, they join the training camp pool (Rules S2.5 and S2.6)."],
+          /* v5.34 (commissioner, 2026-12-11): one club at a time, in waiver order, for up to 24 hours of waiver clock */
+          "They are offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to " + (mkOf("waiver_hours") || 24) + " hours of waiver clock, which stops from " + quietWords() + ". The club on turn may claim them at their salary if it has an open roster spot and cap room, and a claim wins at once. If no club does, they join the training camp pool (Rules S2.5 and S2.6)."],
         html: '<label class="mk-confirm"><input type="checkbox" data-mk-ok> <span>This player is not being waived for being inactive. An inactive player is reported to the league office instead.</span></label>' +
           '<p class="mk-err" role="alert" data-mk-err></p>',
         onClose: function () { fin({ ok: false, canceled: true, problems: [] }); },
@@ -573,10 +611,19 @@
 
   /* the season's rule figures (season_rules mk), null until the first read lands */
   function mkOf(k) { return LV.mk && LV.mk[k] != null ? +LV.mk[k] : null; }
+  /* v5.34: the hours the waiver clock stands still (mk.waiver_quiet_from and _to, "22:00" and "08:00") in words, "10 PM to
+     8 AM ET"; the ruled hours until the season's rules have been read */
+  function hm12(x) { var m = /^(\d{1,2}):(\d{2})/.exec(String(x || "")); if (!m) return null; var h = +m[1]; return (h % 12 || 12) + (m[2] !== "00" ? ":" + m[2] : "") + (h < 12 ? " AM" : " PM"); }
+  /* v5.34 (commissioner, 2026-12-12): "TC players need 3 games played to be eligible for Saturday bidding". The games
+     to be bid on in words ("three games"), read from mk.bid_gp so no page writes the number; "enough games" until the
+     season's rules are read */
+  function bidGames() { var n = mkOf("bid_gp"); return n == null ? "enough games" : S2.words(n) + (n === 1 ? " game" : " games"); }
+  function quietWords() { var a = hm12(LV.mk && LV.mk.waiver_quiet_from), b = hm12(LV.mk && LV.mk.waiver_quiet_to); return a && b ? a + " to " + b + " ET" : "10 PM to 8 AM ET"; }
   S2.market = {
     get MIN() { return mkOf("bid_open"); }, get STEP() { return mkOf("bid_step"); }, get SIX() { return mkOf("bid_gp"); },
     get LOT_MS() { var x = mkOf("lot_seconds"); return x == null ? null : x * 1000; },
     get WAIVER_MS() { var x = mkOf("waiver_hours"); return x == null ? null : x * 3600000; },
+    get WAIVER_QUIET() { return quietWords(); }, bidGames: bidGames,
     get deadline() { var d = cal().deadline; return d ? ms(d) : null; },
     on: on, now: function () { return Date.now(); },
     pauseBidding: lPause, resumeBidding: lResume, bidPause: lBidPause, voidLot: lVoidLot,
@@ -584,7 +631,7 @@
     pool: lPool, poolPlayer: lPoolPlayer, inPool: function (pid) { return !!rowOf(pid); }, poolMe: lPoolMe,
     request: lRequest, release: lRelease, requests: lRequests, accept: function (pid, o) { return lAnswer(pid, o || {}, true); }, decline: function (pid, o) { return lAnswer(pid, o || {}, false); },
     asks: lAsks, asksFor: function (pid) { return lAsks().filter(function (a) { return a.pid === pid; }); }, gamePlayers: lGamePlayers, fillIns: lFillIns, lineupProblems: lineupProblems,
-    waivers: lWaivers, waiver: lWaiver, claim: lClaim, waive: lWaive, waiveDoor: waiveDoor,
+    waivers: lWaivers, waiver: lWaiver, order: lOrder, claim: lClaim, pass: lPass, waive: lWaive, waiveDoor: waiveDoor,
     board: lBoard, boardAdd: lBoardAdd, boardSet: lBoardSet, boardRemove: lBoardRemove, boardMove: lBoardMove, onBoard: lOnBoard,
     clubState: lClubState, room: lRoom, onLot: lOnLot, bid: lBid, recap: lRecap,
     /* a commissioner chooses the club they act for, or none ("" or null: back to watching) */

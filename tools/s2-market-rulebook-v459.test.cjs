@@ -40,14 +40,14 @@ const NEW = {
     "Requests and answers close at the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop, when the server picks of Rule 4.2 freeze, and a request not answered by then lapses.",
     "Until that lock, the club may withdraw a request or release a player who has accepted, and the player may withdraw their acceptance;",
     "A pool player who has accepted plays only in the game accepted, may play any position in it, and receives that game's lobby code by direct message, with no access to the club's room.",
-    "A pool player's statistics count in full, including toward the six (6) games of Rule S2.6, and a pool player in a game they accepted is never treated as a non-rostered player (Rules 4.2 and 5.3).", /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+    "A pool player's statistics count in full, including toward the three (3) games of Rule S2.6, and a pool player in a game they accepted is never treated as a non-rostered player (Rules 4.2 and 5.3).", /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     "No pool player plays in the playoffs (Rule S2.7).",
     /* v5.30 (commissioner, 2026-12-11): the Season 2 deadline is the night's lock for every game of the night; the new wording
        is pinned here and in tools/night-lineup-deadline-v530.test.cjs */
     "A club that has not set a full lineup of six (6) for a game by the night's lineup lock forfeits the game (Rule 3.2).",
   ],
   "S2.6": [
-    "Only a pool player who has played at least six (6) games may be bid on.",
+    "Only a pool player who has played at least three (3) games may be bid on.",   /* v5.34d (commissioner, 2026-12-12): three games, mk.bid_gp */
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     "Any club may open the bidding on an eligible player at $750,000, and every bid after the opening bid raises the preceding bid by exactly $250,000.",
     "A club may not bid twice in succession on the same player: once it holds the top bid on a player, it may bid on that player again only after another club has raised that bid.",

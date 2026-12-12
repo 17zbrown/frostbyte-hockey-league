@@ -106,7 +106,7 @@ A("the pages show Season 1, writes act on Season 2, Season 2 takes sign-ups and 
 A("each season has its own calendar: Season 2's draft and sign-up close from its row", M.cal(2).draft === "2026-12-13T02:00:00.000Z" && M.cal(2).signupsClose === "2026-12-12T04:59:00.000Z" && M.cal(1).draft === "2026-09-20T01:00:00.000Z");
 A("...one object per season, and none for a season the read does not hold", M.cal(2) === M.cal(2) && M.cal(9) === null);
 A("Season 2's owner decision date is its ruling; Season 1 has none", M.cal(2).ownersDecided === "2026-12-06T04:59:00.000Z" && M.cal(1).ownersDecided === null, [M.cal(2).ownersDecided]);
-A("the rule set the tools act on is the current season's numbers", M.RULES.s2.season === 2 && M.RULES.s2.limit === 12 && M.RULES.s2.draftRounds === 10 && M.RULES.s2.min.F === 3);
+A("the rule set the tools act on is the current season's numbers", M.RULES.s2.season === 2 && M.RULES.s2.limit === 12 && M.RULES.s2.draftRounds === 10 && M.RULES.s2.min.F === 6);   /* v5.34 (commissioner, 2026-12-11: "6 forwards, 4 defensemen, 2 goalies"): limit and rounds are the recorded row's */
 A("each season keeps its own rules: Season 1's groups, Season 2's twelve", M.rulesFor(1) === M.RULES.s1 && M.rulesFor(2) === M.RULES.s2 && M.control.season(1).rules === M.RULES.s1 && M.control.season(2).rules.limit === 12);
 A("the owner decision row appears on Season 2's calendar only", M.control.season(2).calendar.some((c) => c.key === "owners_decided_by") && !M.control.season(1).calendar.some((c) => c.key === "owners_decided_by"));
 A("the setup stepper names Season 2 and its rounds", M.control.setup.filter((s) => s.key === "draft")[0].detail.indexOf("10 rounds") > 0, M.control.setup.filter((s) => s.key === "draft")[0].detail);
@@ -123,7 +123,7 @@ A("the model builds (a season with no draft or puck drop used to throw and stop 
 A("Season 2 is still on screen and written to; Season 3 takes sign-ups and is set up", M.siteSeason === 2 && M.currentSeason === 2 && M.regSeason === 3 && M.setupSeason === 3, [M.siteSeason, M.currentSeason, M.regSeason, M.setupSeason]);
 const c3 = M.cal(3);
 A("Season 3's calendar is empty where its row is: every date null, no nights, no bid nights", c3.draft === null && c3.puckDrop === null && c3.signupsClose === null && c3.ownersClose === null && c3.ownersDecided === null && c3.deadline === null && c3.nights.length === 0 && c3.bidNights.length === 0, c3);
-A("Season 3's rules carry its own limit and cap, and no rounds or floor until they are set", M.rulesFor(3).limit === 12 && M.rulesFor(3).cap === 30000000 && M.rulesFor(3).draftRounds == null && M.rulesFor(3).floor == null && M.rulesFor(3).min.F === 3);
+A("Season 3's rules carry its own limit and cap, and no rounds or floor until they are set", M.rulesFor(3).limit === 12 && M.rulesFor(3).cap === 30000000 && M.rulesFor(3).draftRounds == null && M.rulesFor(3).floor == null && M.rulesFor(3).min.F === 6);   /* v5.34: the minimums are S2_SET.min, 6/4/2 */
 A("...while the tools keep Season 2's (the season they act on)", M.RULES.s2.season === 2 && M.RULES.s2.draftRounds === 10);
 const st3 = M.control.setup;
 A("the setup stepper says a date is still to be set, never a crash or \"Invalid Date\"", st3.filter((s) => s.key === "draft")[0].detail === "Date to be set, rounds to be set" && !/Invalid|undefined|null|NaN/.test(JSON.stringify(st3.map((s) => s.detail))), st3.map((s) => s.detail));

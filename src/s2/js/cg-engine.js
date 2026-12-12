@@ -443,11 +443,13 @@ CG.FORMAT_RULES = {
      6-game regular-season floor for the playoffs. v4.52 (commissioner, 2026-11-17): "The playoff eligibility game number
      should be 6 games since that is how many games it takes to generate a more accurate player rating"; it replaces
      v4.01's thirty percent of the season's length (Season 2 was 16). A ruled floor still wins (Season 1: 14, v4.43). The 15 is the
-     format's most; a season may carry fewer (Season 2: 12 all season, v4.52), read from the season's own roster_max.
+     format's most; a season may carry fewer (Season 2 carried 12 under v4.52, and 15 again from v5.34), read from the
+     season's own roster_max. v5.34 (commissioner, 2026-12-11): "increase the minimum games played count for playoff
+     eligibility to 12 games in the regular season", prorated for a late placement as before.
      v3.64 (commissioner, 2026-09-28, Q29): at most 7 forwards, 5 defensemen and 3 goaltenders, which sum
      to the fifteen, so "two full lines plus three of any position" (lines 2, flex 3) is gone. Mirrors
      public.format_rules('basic'). */
-  basic: { format:"basic", roster_max:15, quota:{ F:7, D:5, G:3 }, lines:null, flex:null, camp_max:10, cap_skater:6, cap_goalie:6, cap_camp:3, series_cap:4, playoff_min_gp:6, min_service_gp:0,
+  basic: { format:"basic", roster_max:15, quota:{ F:7, D:5, G:3 }, lines:null, flex:null, camp_max:10, cap_skater:6, cap_goalie:6, cap_camp:3, series_cap:4, playoff_min_gp:12, min_service_gp:0,
            salary_cap:50000000, weeks:6, trade_deadline_week:4, draft_rounds:15, draft_snake:true, max_contract_years:1,
            extensions:false, rights:false, pick_trades:false, preseason:false, fa_window:false, playoff_per_div:3, playoff_best_of:7 },
   full:  { format:"full",  roster_max:17, quota:{ F:9, D:6, G:2 }, lines:null, flex:null, camp_max:3, cap_skater:3, cap_goalie:6, cap_camp:3, series_cap:null, playoff_min_gp:0, min_service_gp:0,

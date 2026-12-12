@@ -1139,14 +1139,16 @@
         " The basic format draws every order at random (ruling 2026-09-28: \"Season 2 draft: fully random\").</p>" +
       '<div class="cc-sh-acts"><a class="btn" href="#/draft">Open the draft room</a></div>';
     else if (s.key === "pool") { var bn = bidNightsAll(), held = bn.filter(function (b) { return !b.skipped; }), off = bn.filter(function (b) { return b.skipped; });
+      /* v5.34 (commissioner, 2026-12-12): 3 games, mk.bid_gp */
       /* the rulings of 2026-11-02 (Rules S2.5 and S2.6 as proposed): six games to be bid on, $750K then exactly $250K, never
-         two bids in a row by one club, never over the cap or the roster limit; waivers for 24 hours, first claim wins */
+         two bids in a row by one club, never over the cap or the roster limit; waivers one club at a time in waiver order, up to 24 hours of waiver clock,
+         then the pool (v5.34, commissioner 2026-12-11; it replaced 24 hours, first claim wins) */
       h += '<p class="t-sub">The training camp pool, waivers and the Saturday bid room run from their own pages, with each club&rsquo;s bid board in Team HQ.</p>' +
         kv([["Bid nights", (held.length ? "Saturdays " + bidDays(held) : "Saturdays after the draft") + ", 9 to 10\u00a0PM\u00a0ET"]].concat(off.length ? [["No bidding", bidDays(off) + ", holiday weeks"]] : [])
           /* six games this season at any club, a waived player's earlier roster games included (Rule S2.5 tracks each
              pool player's games across every club; review 2026-11-03), never only the games played from the pool */
-          .concat([["To be bid on", "Six games played this season, at any club"],["First bid", "$750K"], ["Each raise", "Exactly $250K"], ["Two bids in a row", "Never, by one club on one player"], ["Each bid", "Starts a five-minute countdown"],
-            ["Every bid", "Within the cap and the roster limit, counting bids the club leads"], ["Waivers", "Twenty-four hours, the first claim wins, then the pool"]])) +
+          .concat([["To be bid on", S2.market.bidGames().replace(/^./, function (c) { return c.toUpperCase(); }) + " played this season, at any club"],["First bid", "$750K"], ["Each raise", "Exactly $250K"], ["Two bids in a row", "Never, by one club on one player"], ["Each bid", "Starts a five-minute countdown"],
+            ["Every bid", "Within the cap and the roster limit, counting bids the club leads"], ["Waivers", "One club at a time in waiver order, up to 24 hours of waiver clock, then the pool"]])) +
         /* a short read of S2.market.room (js/pages/bidding.js draws it and repaints it in place on "s2:market"), bidders
            hidden while bidding runs */
         '<div data-w="ccbids">' + (S2.bidding ? S2.bidding.ccBids() : "") + "</div>" +
@@ -2544,7 +2546,7 @@
      seasons.update of what changed (or seasons.insert for a new season), shown only once the league returns the row. Every
      season is the basic format (standing order, 2026-09-15), so the format is not offered and the full format's dates
      (off-season, pre-season, free agency) are not here. Times are Eastern, as the classic form's. The playoff floor is
-     six games in every basic season (Rule 8.3), so it is shown, never typed. A schedule that exists is not moved by a
+     the season row's (Rule 8.3; twelve for Season 2 since v5.34, six before), so it is shown, never typed. A schedule that exists is not moved by a
      change of puck drop, weeks, nights or slots: the sheet says so, and the generator builds from the row as saved. */
   var SEASON_DATES = [["owner_app_deadline", "Owner applications close"], ["registration_deadline", "Sign-ups close"], ["draft_at", "Draft"], ["starts_at", "Puck drop"],
     ["ends_at", "Regular season ends"], ["playoffs_start_at", "Playoffs begin"]];
@@ -2572,7 +2574,7 @@
         inp("roster_max", "Roster limit", s.roster_max, "number", ' min="9" max="' + FR.roster_max + '"') + inp("trade_deadline_week", "Trade deadline (week)", s.trade_deadline_week, "number", ' min="1" max="20"') +
         '<div class="field"><label for="ccSs_registration_open">Sign-ups</label><select class="input" id="ccSs_registration_open" data-k="registration_open"><option value="1"' + (s.registration_open ? " selected" : "") + '>Open</option><option value="0"' + (!s.registration_open ? " selected" : "") + ">Closed</option></select></div>" +
         '<div class="field"><label for="ccSs_moves_lock_override">Roster moves</label><select class="input" id="ccSs_moves_lock_override" data-k="moves_lock_override">' + ["auto", "locked", "open"].map(function (x) { return '<option value="' + x + '"' + ((s.moves_lock_override || "auto") === x ? " selected" : "") + ">" + (x === "auto" ? "By the calendar" : x === "locked" ? "Locked" : "Open") + "</option>"; }).join("") + "</select></div>" +
-      "</div>" + kv([["Playoff games-played floor", (s.playoff_floor_ruled != null ? s.playoff_floor_ruled + " games, your ruling for this season" : "6 games (Rule 8.3)")], ["Format", "Basic"]]) +
+      "</div>" + kv([["Playoff games-played floor", (s.playoff_floor_ruled != null ? s.playoff_floor_ruled + " games, your ruling for this season" : s.playoff_min_gp != null ? s.playoff_min_gp + " games (Rule 8.3)" : "Not set yet (Rule 8.3)")], ["Format", "Basic"]]) +
       (hasSched ? '<p class="cc-callout-s">' + WARN + "<span>This season has a schedule. Changing the puck drop, the weeks, the nights or the puck drops does not move its games: clear it and generate again to match.</span></p>" : "") +
       '<p class="fl-err cc-ed-err" role="alert" hidden></p><div class="cc-sh-acts"><button class="btn" data-cc-ssave>' + (isNew ? "Create season" : "Save settings") + '</button><button class="btn secondary" data-cc-cancel>Cancel</button></div>' },
       function () { return S2.$('[data-cc-step="1"]', root); });

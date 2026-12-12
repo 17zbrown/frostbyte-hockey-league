@@ -88,7 +88,7 @@
     return lo === hi ? plural(hi, "game", "games") + " left" + (each ? " each" : "") : lo + " to " + hi + " games left";
   }
   function ord(n) { return S2.ord(n); }
-  function word(n) { return ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][n] || String(n); }
+  function word(n) { return ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"][n] || String(n); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function cal(n, key) { var s = M.control.season(n); return s ? s.calendar.filter(function (c) { return c.key === key; })[0] || null : null; }
   function md(c) { return c ? c.date.replace(/, \d{4}$/, "") : "to be set"; }
@@ -1668,11 +1668,11 @@
       ["Game nights", sv(a, "Nights per week") + " a week, Wednesday to Friday", sv(b, "Nights per week") + " a week, Wednesday to Friday"],
       ["Puck drops (ET)", sv(a, "Game slots (ET)"), sv(b, "Game slots (ET)")],
       ["Roster limit"].concat(pair(function (r) { return String(r.composition.total); }, function (r) { return r.limit == null ? "To be set" : r.limit + " all season, the Owner, GM and AGM included"; })),
-      ["Roster shape"].concat(pair(function (r) { return "At most " + r.composition.F + " forwards, " + r.composition.D + " defense, " + r.composition.G + " goaltenders"; }, function (r) { return "At least " + r.min.F + " forwards, " + r.min.D + " defense, " + r.min.G + " goaltender, from the draft"; })),
+      ["Roster shape"].concat(pair(function (r) { return "At most " + r.composition.F + " forwards, " + r.composition.D + " defense, " + r.composition.G + " goaltenders"; }, function (r) { return "At least " + r.min.F + " forwards, " + r.min.D + " defense, " + r.min.G + (r.min.G === 1 ? " goaltender" : " goaltenders") + ", from the draft"; })),
       ["Draft", sv(a, "Draft rounds") + " rounds", sv(b, "Draft rounds") + " rounds"],
       ["Training camp"].concat(pair(function () { return "Each club keeps its own"; }, function () { return "One league-wide pool, requested game by game (Rule S2.5)"; })),   /* QA function 11: per game since 2026-11-24 (Rule S2.5), never "night by night" */
-      ["Adding players"].concat(pair(function () { return "Free agency"; }, function () { return "Saturday bidding, 9 to 10 PM ET, for pool players with six games (Rule S2.6)"; })),
-      ["Waivers"].concat(pair(function () { return "A waived player is a free agent (Rule 2.2)"; }, function () { return "Twenty-four hours for any other club to claim, then the pool (Rule S2.5)"; })),
+      ["Adding players"].concat(pair(function () { return "Free agency"; }, function () { return "Saturday bidding, 9 to 10 PM ET, for pool players with " + S2.market.bidGames() + " (Rule S2.6)"; })),
+      ["Waivers"].concat(pair(function () { return "A waived player is a free agent (Rule 2.2)"; }, function () { return "One club at a time in waiver order, up to 24 hours of waiver clock, then the pool (Rule S2.5)"; })),
       ["Weekly game limit"].concat(pair(function () { return "Yes (Rule 5.2)"; }, function () { return "None (Rule S2.7)"; })),
       ["Salary cap", sv(a, "Salary cap"), sv(b, "Salary cap")],
       ["AGM salary", sv(a, "AGM salary"), sv(b, "AGM salary")],
@@ -1754,6 +1754,7 @@
       { k: "draft", state: drState, open: drLive, opens: drLive || drDone || !ahead(draft) ? "" : "The draft room opens " + (draft ? "on " + M.etLong(draft.at) : "on a date still to be set"), t: "Draft room", line: (R.draftRounds ? cap(word(R.draftRounds)) + " rounds, live, " : "Live, ") + (draft ? draft.time : "9:00 PM") + " ET. Anyone can watch.",
         spec: [R.draftRounds ? ["Rounds", String(R.draftRounds)] : null, ["Seated first", "Owner and GM, required"], R.limit ? ["Roster", R.limit + " all season"] : null,
           R.min ? ["Minimums", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"] : null, ["Not drafted", "Joins the camp pool"]].filter(Boolean) },
+      /* v5.34 (commissioner, 2026-12-12): 3 games, mk.bid_gp */
       /* commissioner, 2026-11-02: "Only training camp players with at least 6 games played can be bid on at the saturday
          bidding events." and "bids always start at 750k and can only be raised by 250k at a time" */
       (function () {
@@ -1763,7 +1764,7 @@
         var state = on ? "Live now" : !held.length ? (soonDraft ? "After the draft" : "Dates to come") : next ? (next === held[0] ? "From " : "Next ") + next.short : "Over for the season";
         var opens = on || (held.length && !next) ? "" : !held.length ? (soonDraft ? "Saturday bidding opens after the draft" : "Saturday bidding's nights are still to be set") :
           "Saturday bidding " + (next === held[0] ? "opens on " : "is next on ") + next.label;
-        return { k: "bidding", state: state, open: !!on, opens: opens, t: "Saturday bidding", line: "Live every Saturday, 9 to 10 PM ET, for training camp players with six games played.",
+        return { k: "bidding", state: state, open: !!on, opens: opens, t: "Saturday bidding", line: "Live every Saturday, 9 to 10 PM ET, for training camp players with " + S2.market.bidGames() + " played.",
           spec: [["First bid", "$750K"], ["Each raise", "Exactly $250K"], ["Back-to-back bids", "Never by one club"], ["Bid nights", held.length ? list(held.map(function (b) { return dayOnly(b.short); })) : "Before the movement deadline"]] };
       })()
     ].filter(Boolean);
@@ -1790,10 +1791,10 @@
     var regNm = M.regSeason ? S2.seasonName(M.regSeason) : "the next season", prevNm = S2.seasonName((M.regSeason || M.view.season + 1) - 1), Rv = M.rulesFor(M.view.season);
     var door = (DOORS || doorList()).filter(function (d) { return d.k === k; })[0], shut = !!door && !door.open && (k === "register" || k === "owner");
     var T = { register: ["Register for " + regNm, ["Every player signs up again for " + regNm + ", including everyone who played in " + prevNm + ". Signing up changes nothing about a " + prevNm + " club (Rule S2.2).", "Sign-ups " + (shut ? "closed " : "close ") + regWhen(false, true) + ", before the draft on " + md(draft) + "."]],
-      /* AGM after the draft and the 3 F / 2 D / 1 G minimums: commissioner, 2026-11-23 */
+      /* AGM after the draft: commissioner, 2026-11-23; the minimums are M.RULES.s2.min (6 F / 4 D / 2 G since v5.34) */
       /* v5.31 (2026-12-11): the first paragraph states the season's rounds and limit, so it is left out unless the season on
          screen's rules set both (Season 1's group maximums set neither, as on the door, and it read "undefined" there) */
-      draft: ["Draft room", (Rv.draftRounds && Rv.limit ? ["The draft is " + word(Rv.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(Rv.draftRounds) + " picks make a club's " + word(Rv.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(DR_MIN.F) + " forwards, " + word(DR_MIN.D) + " defense and " + word(DR_MIN.G) + " goaltender inside its " + word(M.RULES.s2.limit) + " (Rule S2.4)."] : []).concat(["Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."])],
+      draft: ["Draft room", (Rv.draftRounds && Rv.limit ? ["The draft is " + word(Rv.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(Rv.draftRounds) + " picks make a club's " + word(Rv.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(DR_MIN.F) + " forwards, " + word(DR_MIN.D) + " defense and " + word(DR_MIN.G) + (DR_MIN.G === 1 ? " goaltender" : " goaltenders") + " inside its " + word(M.RULES.s2.limit) + " (Rule S2.4)."] : []).concat(["Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."])],
       bidding: ["Saturday bidding", biddingCopy()],
       owner: ["Own a club", ["Every club's ownership is decided again for " + regNm + ", and a sitting Owner applies like anyone else (Rule S2.2).", "An applicant may name any three of the thirty-two NHL franchises. No application is decided before applications close on " + md(own) + "." + (shut ? " Applications are now closed." : "")]],
       staff: ["Join the staff", ["In Season 2 the staff is one group: every staffer can work the whole Staff Desk, and each of the six committees has a manager who sets its priorities. A staff application is decided by a vote of all staff and commissioners, and it passes when more than half of them approve (Rule S2.8).", "League staff and club front offices are kept separate (Rule 2.7), and an official never rules on a game they play in or manage (Rule 3.2)."]] }[k];
@@ -1818,9 +1819,10 @@
   function biddingCopy() {
     var bn = bidNights(), held = bn.filter(function (b) { return !b.skipped; }), off = bn.filter(function (b) { return b.skipped; });
     return ["Players without a club roster spot form one league-wide training camp pool. A club requests an available pool player for one of its games and the player accepts or declines it; the first acceptance wins, a pool player plays for one club a night, and at least half of every lineup comes from the club's own roster (Rule S2.5).",
-      "A rostered player joins the pool only through waivers. For twenty-four hours any other club with an open roster spot and room under the cap may claim them at their salary, and the first claim wins. A club never waives a player for being inactive; it reports them to the league office instead (Rule S2.5).",
+      /* v5.34 (commissioner, 2026-12-11): one club at a time in waiver order, 24 hours of waiver clock stopped 10 PM to 8 AM ET */
+      "A rostered player joins the pool only through waivers. They are offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to 24 hours of waiver clock (stopped from " + (S2.market ? S2.market.WAIVER_QUIET : "10 PM to 8 AM ET") + "). The club on turn may claim them at their salary with an open roster spot and room under the cap, and a claim wins at once; a club that claims goes to the back of the line. A player must play one game for a club before it may waive or trade them. A club never waives a player for being inactive; it reports them to the league office instead (Rule S2.5).",
       String(M.RULES.s2.bidding).replace(/\.?$/, "."),
-      "Only a pool player with six games played may be bid on. Bids open at $750K and rise by exactly $250K. A club holding the top bid on a player waits for another club to raise it before bidding on that player again, and no bid may take a club over its roster limit or the salary cap, counting every bid it leads (Rule S2.6).",
+      "Only a pool player with " + S2.market.bidGames() + " played may be bid on. Bids open at $750K and rise by exactly $250K. A club holding the top bid on a player waits for another club to raise it before bidding on that player again, and no bid may take a club over its roster limit or the salary cap, counting every bid it leads (Rule S2.6).",
       held.length ? "Bid nights: " + list(held.map(function (b) { return b.label; })) + ", 9 to 10 PM ET." + (off.length ? " None on " + list(off.map(function (b) { return dayOnly(b.short); })) + ", which fall in holiday weeks (Rule S2.6)." : "")
         : "After the movement deadline, clubs add players only through single-game requests from the training camp pool (Rule S2.5)."];
   }
@@ -1907,7 +1909,7 @@
       if (dates) dates.addEventListener("click", function () { var c = S2.$("#snCal", root); if (c) c.scrollIntoView({ block: "start", behavior: S2.reduce.matches ? "auto" : "smooth" }); });
     }
   });
-  var DR_MIN = M ? M.RULES.s2.min : { F: 3, D: 2, G: 1 }, DR_LIMIT = M ? M.RULES.s2.limit : 12;
+  var DR_MIN = M ? M.RULES.s2.min : { F: 6, D: 4, G: 2 }, DR_LIMIT = M ? M.RULES.s2.limit : 15;   /* v5.34 fallbacks; the model is the one definition */
 
   /* =====================================================================================================
      RULEBOOK: the published book, with sticky contents and find-in-page that never re-routes

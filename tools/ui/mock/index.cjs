@@ -234,7 +234,7 @@ function liveDefaults(s) {
       /* the Awards tab's ballot for a signed-in voter: no vote on file (awards.test.cjs answers its own) */
       award_ballots: [] },
     rpcs: { is_staff: ok(!!s.isStaff), is_commissioner: ok(!!s.isCommissioner), current_season_id: ok(cur.id), season_club_ids: seasonClubIds,
-      market_calendar: ok({}), market_pool: ok([]), market_club_state: ok(null),
+      market_calendar: ok({}), market_pool: ok([]), market_club_state: ok(null), waiver_priority: ok([]),
       season_rules: ok({ format: cur.format, roster_max: cur.roster_max, salary_cap: cur.salary_cap, mk: clone(MARKET_RULES) }),
       /* the survey's once-per-member read at sign-in: answered as done, so its pop-up never lands over a page under test
          (flows.test.cjs and the survey's own checks answer it themselves) */
@@ -267,7 +267,8 @@ function notYet(kind, name) {
 }
 /* the season's market rules as season_rules(Season 2).mk answers on production (read 2026-11-25; market-world.cjs reads
    the same figures from here) */
-const MARKET_RULES = { opens: "21:00", bid_gp: 6, bid_open: 750000, bid_step: 250000, new_until: "22:00", lot_seconds: 300, waiver_hours: 24 };
+/* v5.34 (2026-12-11): the waiver clock's quiet hours and the one game a player plays for a club before it may move them */
+const MARKET_RULES = { opens: "21:00", bid_gp: 6, bid_open: 750000, bid_step: 250000, new_until: "22:00", lot_seconds: 300, waiver_hours: 24, waiver_quiet_from: "22:00", waiver_quiet_to: "08:00", move_club_gp: 1 };
 /* the build's own tags for supabase-js and the mode, read from tools/site-build.cjs (one definition) */
 let buildTags = null;
 function liveTags() {

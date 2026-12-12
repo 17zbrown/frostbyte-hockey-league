@@ -10,12 +10,12 @@
                 by default, a commissioner sets it); a clock that runs out skips the pick; pay is by round, the last round
                 $750,000 and each round above it one $250,000 step (CG.draftRoundSalary); the commissioner pauses, resets the
                 clock, skips, reverses a pick, picks for a club or concludes the draft.
-     Rule S2.3  ten rounds (the board's own), the Owner and GM seated before the night; the AGM is nominated only after the
+     Rule S2.3  the season's rounds (the board's own; thirteen for Season 2 since v5.34, ten before), the Owner and GM seated before the night; the AGM is nominated only after the
                 draft, from the club's own roster (commissioner, 2026-11-23); every selection a club never used is replaced
                 after the draft by a random registered player who fits, at $750,000 (RULED 2026-11-23), and a pick with no
                 fill that fits lapses.
-     Rule S2.4  twelve players for the whole season, and the database refuses a pick that would leave a club unable to reach
-                three forwards, two defensemen and one goaltender inside its twelve (draft_fits).
+     Rule S2.4  the season's roster limit for the whole season (fifteen since v5.34), and the database refuses a pick that
+                would leave a club unable to reach the minimums inside it (draft_fits; 6 F / 4 D / 2 G since v5.34, 2026-12-11).
      Rule S2.5  everyone not drafted joins the league-wide training camp pool. */
 (function () {
   "use strict";
@@ -233,8 +233,9 @@
                 draft-night-api-stall-2026-09-19: that night 25 tabs stalled the API, so nothing here re-reads per pick
                 for spectators, and when the draft completes every open room re-reads once, spread over two minutes.
      The rules the room mirrors (the database is the gate; the room only explains): Rule 2.8 (the order, the clock, a
-     skipped pick, pay by round, the commissioner's controls), Rule S2.3 (ten rounds; a skipped pick filled at random
-     after the draft at $750K, or lapsing) and Rule S2.4 (twelve players; 3 F / 2 D / 1 G reachable after every pick,
+     skipped pick, pay by round, the commissioner's controls), Rule S2.3 (the season's rounds; a skipped pick filled at
+     random after the draft at $750K, or lapsing) and Rule S2.4 (the season's limit; the minimums, 6 F / 4 D / 2 G since
+     v5.34, reachable after every pick,
      draft_fits with roster_min_gap and _undrafted_left, D-SUPPLY 2026-11-23).
      ===================================================================================================== */
   /* knobs the room's suite turns down (tools/ui/draftroom.test.cjs); the numbers are the current site's (v2.71) */
@@ -368,7 +369,7 @@
     return drPoolLive().some(function (p) { return p.id !== except && drUnitOf(p.id) === g && !susp[p.id] && !(p.tenures || []).length; });
   }
   /* draft_fits for a market season (Rule S2.4), the same question in the same order: null when the pick fits, else the
-     shortfall in words. After the pick the club must still reach 3 F / 2 D / 1 G with the spots and the picks it has
+     shortfall in words. After the pick the club must still reach the minimums (M.RULES.s2.min) with the spots and the picks it has
      left (its unused picks, less the fills already made for them, less this one); a pick in a short group always fits,
      and a group nobody is left to draft never blocks another (D-SUPPLY). The room never refuses on this: the pick goes to
      the database, which is the gate, and its own words come back if it refuses */
@@ -843,7 +844,7 @@
         text: "The draft rebuilds every roster. A club drafts to " + word(lim) + " with its Owner and GM seated first, names its AGM from them after, and the room holds it to the minimums." }) +
       '<dl class="spec lg-spec">' +
         fact("Order", "Drawn at random before the night" + (DR.snake ? ", reversed every other round" : ", the same every round")) + fact("Clock", "Set by a commissioner or the Draft and Bidding manager; 120 seconds a pick by default") +
-        fact("Roster", cap(word(lim)) + " all season, Owner, GM and AGM included") + fact("Minimums", cap(word(mn.F)) + " forwards, " + word(mn.D) + " defense, " + word(mn.G) + " goaltender") +
+        fact("Roster", cap(word(lim)) + " all season, Owner, GM and AGM included") + fact("Minimums", cap(word(mn.F)) + " forwards, " + word(mn.D) + " defense, " + word(mn.G) + (mn.G === 1 ? " goaltender" : " goaltenders")) +
         fact("A missed pick", "Goes empty; a random player who fits is placed right after the draft at $750K, and if none fits, the pick lapses") + fact("Not drafted", "Joins the league-wide training camp pool") +
       '</dl><h3 class="kicker lg-dr-sch">Salary by round</h3><ol class="lg-dr-scale">' + scale.join("") + "</ol></section>";
     if (!DR.picks.length) return drEmptyHtml() + how;

@@ -119,31 +119,32 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("dark mode keeps Glacier's dark accent", r.dark === "dark" && r.accent.toLowerCase() === "#3b94ff", r);
   await done(p);
 
-  console.log("## 12. minimums of 3 F, 2 D and 1 G");
+  /* v5.34 re-pin (commissioner, 2026-12-11): the minimums are 6 F / 4 D / 2 G (they replaced 3 / 2 / 1) */
+  console.log("## 12. minimums of 6 F, 4 D and 2 G");
   p = await page("#/hq?tab=roster", { role: "office" });
   r = await p.evaluate(() => ({ min: S2.M.RULES.s2.min, cs: S2.market.clubState(S2.session.teamCode).mins, gauge: (document.querySelector(".hqx-gaugecard .sec-head p") || {}).textContent || "",
     page: document.getElementById("page").textContent }));
-  A("one definition: M.RULES.s2.min and the market's club state say 3, 2 and 1", JSON.stringify(r.min) === '{"F":3,"D":2,"G":1}' && JSON.stringify(r.cs) === '{"F":3,"D":2,"G":1}', r);
-  A("the Season 2 gauge says at least 3 forwards, 2 defense and 1 goaltender", /At least 3 forwards, 2 defense and 1 goaltender from the draft on/.test(r.gauge), r.gauge);
+  A("one definition: M.RULES.s2.min and the market's club state say 6, 4 and 2", JSON.stringify(r.min) === '{"F":6,"D":4,"G":2}' && JSON.stringify(r.cs) === '{"F":6,"D":4,"G":2}', r);
+  A("the Season 2 gauge says at least 6 forwards, 4 defense and 2 goaltenders", /At least 6 forwards, 4 defense and 2 goaltenders from the draft on/.test(r.gauge), r.gauge);
   A("the gauge says the AGM is named from the roster after the draft", /the Owner and GM are seated before it and 10 rounds follow \(Rule S2\.3\); the AGM is then named from the club's own roster \(Rule 2\.6\)/.test(r.gauge), r.gauge);
   A("no five-forward minimum is left on Roster & cap", !/at least 5 forwards|five forwards/i.test(r.page));
   await done(p);
   p = await page("#/camp");
-  A("the training camp page says three forwards, two defense and one goaltender", await p.evaluate(() => /keeps at least three forwards, two defense and one goaltender/.test(document.getElementById("page").textContent)));
+  A("the training camp page says six forwards, four defense and two goaltenders", await p.evaluate(() => /keeps at least six forwards, four defense and two goaltenders/.test(document.getElementById("page").textContent)));
   await done(p);
   p = await page("#/season");
   await p.click('[data-door="draft"]'); await wait(450);
   r = await p.evaluate(() => document.querySelector(".sheet").textContent);
-  A("the draft room's door: ten rounds, the GM before it, the AGM after it from the twelve, the 3/2/1 minimums", /The draft is ten rounds\. Every club must have its General Manager seated before it, so the Owner, the General Manager and the ten picks make a club's twelve; the Assistant General Manager is named after it, from those players/.test(r) && /three forwards, two defense and one goaltender inside its twelve/.test(r), r);
+  A("the draft room's door: ten rounds, the GM before it, the AGM after it from the twelve, the 3/2/1 minimums", /The draft is ten rounds\. Every club must have its General Manager seated before it, so the Owner, the General Manager and the ten picks make a club's twelve; the Assistant General Manager is named after it, from those players/.test(r) && /six forwards, four defense and two goaltenders inside its twelve/.test(r), r);
   await done(p);
   p = await page("#/rulebook?rule=S2.4");
   r = await p.evaluate(() => ({ s24: document.querySelector('#rb-S2\\.4 .lg-rb-p').textContent, s23: document.querySelector('#rb-S2\\.3 .lg-rb-p').textContent }));
-  A("S2.4 says three (3) forwards, two (2) defensemen and one (1) goaltender, and no maximum", /Every roster must include at least three \(3\) forwards, two \(2\) defensemen and one \(1\) goaltender from the draft onward, through the end of the playoffs, and no position group has a maximum/.test(r.s24), r);
+  A("S2.4 says six (6) forwards, four (4) defensemen and two (2) goaltenders, and no maximum (v5.34)", /Every roster must include at least six \(6\) forwards, four \(4\) defensemen and two \(2\) goaltenders from the draft onward, through the end of the playoffs, and no position group has a maximum/.test(r.s24), r);
 
   console.log("## 13. the AGM after the draft, from the club's own roster");
   /* coordinator, 2026-11-23: the commissioner set the draft at ten rounds the same day (Owner + GM + ten picks = 12) */
-  A("S2.3: ten rounds, the GM before the draft, the Owner, GM and ten picks make twelve, the AGM after it from the roster, and the GM from the roster once the draft starts",
-    /^1The draft is ten \(10\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: the Owner must nominate a General Manager in time for the nomination to be decided before the draft \(Rule 2\.6\), so that the Owner, the General Manager and the club's ten \(10\) selections make up its twelve \(12\) players \(Rule S2\.4\)\. An Owner may nominate their Assistant General Manager only after the draft is complete, from the players then on the club's roster, never from another club's roster or the training camp pool \(Rule 2\.6\)\. From the start of the draft, a General Manager is likewise nominated only from the players on the club's own roster\.$/.test(r.s23), r);
+  A("S2.3: thirteen rounds (v5.34), the GM before the draft, the Owner, GM and thirteen picks make fifteen, the AGM after it from the roster, and the GM from the roster once the draft starts",
+    /^1The draft is thirteen \(13\) rounds\. Every club must have its Owner and its General Manager seated before the draft begins: the Owner must nominate a General Manager in time for the nomination to be decided before the draft \(Rule 2\.6\), so that the Owner, the General Manager and the club's thirteen \(13\) selections make up its fifteen \(15\) players \(Rule S2\.4\)\. Draft selections may not be traded \(Rule 2\.3\)\. An Owner may nominate their Assistant General Manager only after the draft is complete, from the players then on the club's roster, never from another club's roster or the training camp pool \(Rule 2\.6\)\. From the start of the draft, a General Manager is likewise nominated only from the players on the club's own roster\.$/.test(r.s23), r);
   r = await p.evaluate(() => document.querySelector('#rb-2\\.6 .lg-rb-p').textContent);
   /* the published 2.6 keeps the standing windows and hands Season 2's to Rule S2.3 in its last sentence (v4.58) */
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
@@ -156,7 +157,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   p = await page("#/rulebook?rule=S2.5");
   r = await p.evaluate(() => ({ t: document.querySelectorAll('#rb-S2\\.5 .lg-rb-p')[1].textContent }));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("S2.5: 24 hours, the first valid claim, and the waiving club may not claim, only bid once eligible", /A waived player stays on waivers for twenty-four \(24\) hours, during which any other club may claim them at the salary they carried, if the claiming club has an open roster spot and room under the salary cap for that salary; the first valid claim is accepted at once\. The club that placed the player on waivers may not claim them: it may reacquire the player only by bidding, once the player has cleared waivers and is eligible in a bidding event \(Rule S2\.6\)/.test(r.t), r);
+  A("S2.5: one club at a time in waiver order (v5.34), and the waiving club may not claim, only bid once eligible", /A waived player is offered to the other clubs one at a time, in the waiver order, at the salary they carried, and the club that claims the player assumes that contract in full\.[\s\S]*The club that placed the player on waivers may not claim them: it may reacquire the player only by bidding, once the player has cleared waivers and is eligible in a bidding event \(Rule S2\.6\)/.test(r.t), r);
   await done(p);
 
   console.log("## ten rounds: the Owner and GM before the draft, the AGM from the twelve after it (2026-11-23)");
@@ -223,11 +224,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /No player, whether a skater, a goaltender or a training-camp player, may play in more than four \(4\) games of a single series\./.test(r.r83.p[2]) &&
     /Once the box scores show that a player has played four \(4\) games of a series, that player is removed automatically from every lineup filed for the remaining games of that series/.test(r.r83.p[2]) &&
     /From Season 2, a player may also play in no more than two \(2\) of the first four \(4\) games of a series \(Rule S2\.7\)\.$/.test(r.r83.p[2]), r.r83 && r.r83.p[2].slice(-300));
-  A("8.3: the floor is six, prorated by share, and from Season 2 only games at the signed-up group count",
-    /\(the playoff eligibility floor\) is six \(6\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /From Season 2, only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
+  A("8.3: the floor is twelve (v5.34), prorated by share, and from Season 2 only games at the signed-up group count",
+    /\(the playoff eligibility floor\) is twelve \(12\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /From Season 2, only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("S2.7: six games at the signed-up group, any position any night, two of the first four and four of a series",
-    /a player must have appeared, at the position group they signed up for that season \(forward, defense or goaltender\), in at least the playoff eligibility floor of Rule 8\.3: six \(6\) regular-season games, prorated for a player first placed after opening night\./.test(r.s27.p[0]) &&
+  A("S2.7: twelve games at the signed-up group (v5.34), any position any night, two of the first four and four of a series",
+    /a player must have appeared, at the position group they signed up for that season \(forward, defense or goaltender\), in at least the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games, prorated for a player first placed after opening night\./.test(r.s27.p[0]) &&
     /may play any position on a given night, but only games at their signed-up position group count toward the floor/.test(r.s27.p[0]) &&
     /^No player, goaltenders included, may play in more than four \(4\) games of a playoff series, nor in more than two \(2\) of its first four \(4\) games\./.test(r.s27.p[1]), r.s27);
   await done(p);

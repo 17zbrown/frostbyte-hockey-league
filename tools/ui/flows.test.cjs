@@ -58,11 +58,14 @@ function answers(o, reads, base) {
   /* test fix, 2026-11-30: the recorded league closes Season 2's owner applications at 11:59 PM ET on Nov 28, and the owner
      form's notes read the real clock, so from Nov 29 every run met "Owner applications closed" and failed the signed-up
      member's check. Every page now sets that deadline itself, a week ahead unless a check says otherwise (o.close), as
-     awards.test.cjs does, so no check depends on the day the suite runs */
+     awards.test.cjs does, so no check depends on the day the suite runs.
+     test fix, 2026-12-12 (v5.34): the same trap met the survey, whose door reads Season 2's registration_deadline against
+     the real clock (survey.js signupOpen), so from the Dec 12 draft the survey check timed out waiting for the sheet. The
+     sign-up deadline is set a week ahead the same way. */
   const WEEK = 7 * 864e5;
   const s2League = (closeAt) => (a) => {
     let body; try { body = mock.league(a); } catch (e) { return mock.fail("MOCK0", e.message); }
-    (body.seasons || []).forEach((x) => { if (x.number === 2) x.owner_app_deadline = closeAt; });
+    (body.seasons || []).forEach((x) => { if (x.number === 2) { x.owner_app_deadline = closeAt; x.registration_deadline = new Date(Date.now() + WEEK).toISOString(); } });
     return mock.ok(body);
   };
   async function open(o) {

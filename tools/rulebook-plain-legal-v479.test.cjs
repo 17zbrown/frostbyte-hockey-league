@@ -38,7 +38,7 @@ A("the offices are written out", hits(/\b(GM|AGM)\b/).length === 0, hits(/\b(GM|
 
 console.log("\n# rules the revision was checked against stay stated");
 const sec = (id) => { for (const c of rb.chapters) for (const s of c.sections) if (s.id === id) return s; };
-A("the playoff floor and series cap of Chapter 0", /at least six \(6\) regular-season games, the playoff eligibility floor \(Rule 8\.3\), to be dressed in the playoffs\./.test(sec("0.8").paragraphs[1]) && /A playoff appearance cap of four \(4\) games per player per series applies to every player \(Rule 8\.3\)\./.test(sec("0.8").paragraphs[1]));
+A("the playoff floor and series cap of Chapter 0", /at least twelve \(12\) regular-season games, the playoff eligibility floor \(Rule 8\.3\), to be dressed in the playoffs\./ /* v5.34: twelve */.test(sec("0.8").paragraphs[1]) && /A playoff appearance cap of four \(4\) games per player per series applies to every player \(Rule 8\.3\)\./.test(sec("0.8").paragraphs[1]));
 A("the catch-all loadout ban of Rule 4.5 (an edit that cut it was rejected)", /no pre-built loadout, no special class, no special character and none of its cosmetics may be dressed in any CGHL game, at any position\./.test(sec("4.5").paragraphs[2]));
 A("a manager's protection ends with the role (an edit that cut it was rejected)", /The protection from waiver and trade ends with the role/.test(sec("2.6").paragraphs[2]));
 A("the ruling's own words for a skipped selection are kept", /the selection is skipped and goes empty/.test(sec("0.5").paragraphs[1]) && /the selection is skipped and goes empty/.test(sec("2.8").paragraphs[5]));

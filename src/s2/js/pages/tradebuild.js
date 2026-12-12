@@ -278,7 +278,7 @@
     var UNIT_WORD = { F: ["forward", "forwards"], D: ["defenseman", "defensemen"], G: ["goaltender", "goaltenders"] };
     function unitWord(u, n) { return UNIT_WORD[u][n === 1 ? 0 : 1]; }
     /* a club before and after under the Season 2 rules (Rule S2.4, audit 2026-11-09): the active roster by unit against
-       the Season 2 minimums and the limit of twelve, the active payroll and the room under the season's cap. After is
+       the Season 2 minimums and the season's roster limit, the active payroll and the room under the season's cap. After is
        the plan's (check.after), so the reading and the check can never disagree */
     function clubState(code, out, inn, c) {
       var r = M.roster(code); if (!r) return null;
@@ -502,7 +502,7 @@
      ===================================================================================================================== */
   /* a club's room in plain words: below the Season 2 minimum at a unit first (Rule S2.4), then open active spots */
   /* the club's Season 2 standing, read where Roster & cap and Bidding read it (S2.market.clubState: the active roster
-     against twelve and the cap), so the trade page never shows a second cap room (audit 2026-11-09) */
+     against the season's limit and the cap), so the trade page never shows a second cap room (audit 2026-11-09) */
   function cs(code) { return S2.market.clubState(code); }
   function roomText(code) {
     var c = cs(code); if (!c) return "";

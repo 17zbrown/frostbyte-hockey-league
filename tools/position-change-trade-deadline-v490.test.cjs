@@ -32,7 +32,7 @@ const p = secs["2.9"].paragraphs;
 A("requests are open until the trade deadline", /A position-change request may be filed at any time until the movement deadline of Rule 2\.4 \(the trade deadline\)\./.test(p[1]));
 A("after it the position is fixed", /After the movement deadline a member's position is fixed for the season: no request may be filed and none may be approved\./.test(p[1]));
 A("an approved change moves the sign-up position and the roster position", /changes both the member's signed-up position and, where the member is rostered, the position at which the club carries them\./.test(p[1]));
-A("six games at the assigned position group", /a player must have played at least six \(6\) regular-season games at their assigned position group \(Rules 8\.3 and S2\.7\)\./.test(p[2]));
+A("twelve games at the assigned position group (v5.34)", /a player must have played at least twelve \(12\) regular-season games at their assigned position group \(Rules 8\.3 and S2\.7\)\./.test(p[2]));
 A("after a change only the new group counts", /only games played at the new position group count toward that figure, whether played before or after the change\./.test(p[2]));
 A("the explanation paragraph is gone", !/Closing position changes at the cutoff ensures/.test(p.join(" ")));
 A("Rule 0.3 follows", /filed before the movement deadline \(Rule 2\.9\); after the deadline it is fixed for the season\./.test(secs["0.3"].paragraphs[3]));

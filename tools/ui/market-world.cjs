@@ -46,6 +46,14 @@ module.exports = function marketWorld(mock) {
     created_at: iso(at), status, answered_at: status === "pending" ? null : iso(at + 100e3), ended_at: null, note: null }, more || {});
   /* a Season 2 roster spot as s2_league serves it */
   const spot = (n, code, pid) => ({ id: uuid(n), team: code, squad: "pro", origin: "assigned", salary: 750000, status: "active", team_id: ID(code), on_block: false, position: posOf(pid), created_at: iso(NOW), profile_id: pid, jersey_number: 99 });
+  /* v5.34: waivers go one club at a time. A waiver's order is the season's waiver order with the waiving club left out
+     (first: the clubs to put at the front, in that order); turn_idx 1 is the first club on turn until turnEnds */
+  const turns = (from, first, turnEnds) => { const order = first.concat(others.concat([MINE]).filter((c) => c !== from && first.indexOf(c) < 0));
+    return { turn_order: order.map(ID), turn_idx: 1, turn_minutes: Math.round(24 * 60 / order.length * 10) / 10, turn_ends_at: iso(turnEnds), turn_log: [] }; };
+  /* the season's waiver order as public.waiver_priority answers it: the clubs that have not claimed, lowest P% first, then
+     the clubs that have, earliest claim first (CD claimed a player two days ago, so it sits at the back) */
+  const priority = () => { const codes = [MINE, CB, CC].concat(others.filter((c) => [CB, CC, CD].indexOf(c) < 0), [CD]);
+    return codes.map((c, i) => ({ place: i + 1, team_id: ID(c), code: c, gp: 8, pts: 2 + 2 * i, pct: Math.round((2 + 2 * i) / 16 * 1000) / 1000, last_claim: c === CD ? iso(NOW - 2 * 86400e3) : null })); };
   const boardRow = (pid, rank, ceiling, note, at) => ({ season_id: S, team_id: null, profile_id: pid, rank, ceiling: ceiling == null ? null : ceiling, note: note || null, updated_at: iso(at || NOW) });
   /* the world the reads answer from and the writes change */
   /* every reset counts its clocks from its own now, so a countdown set at the start of a long suite is still running at its end */
@@ -54,8 +62,10 @@ module.exports = function marketWorld(mock) {
     const pool = (id, gp, src, last) => ({ profile_id: id, position: posOf(id), pos_group: grp(posOf(id)), gp, needs: Math.max(0, 6 - gp), eligible: gp >= 6, suspended: false, source: src, last_team_id: last ? ID(last) : null, available_next: null });
     return {
       pool: [pool(L1, 9, "undrafted"), pool(L2, 7, "undrafted"), pool(S1, 2, "late"), pool(S2P, 1, "undrafted"), pool(MEMBER, 3, "undrafted")],
-      wire: [{ id: uuid(701), season_id: S, profile_id: W1, from_team_id: ID(CA), position: posOf(W1), salary: 1000000, waived_at: iso(NOW - 3600e3), expires_at: iso(NOW + 20 * 3600e3), status: "open", claimed_team_id: null, claimed_at: null, cleared_at: null },
-        { id: uuid(702), season_id: S, profile_id: W2, from_team_id: ID(MINE), position: posOf(W2), salary: 2000000, waived_at: iso(NOW - 7200e3), expires_at: iso(NOW + 19 * 3600e3), status: "open", claimed_team_id: null, claimed_at: null, cleared_at: null }],
+      /* v5.34: W1 (waived by CA) is on the gm's club's turn; W2 (waived by the gm's club) is on CB's turn, CA next */
+      wire: [Object.assign({ id: uuid(701), season_id: S, profile_id: W1, from_team_id: ID(CA), position: posOf(W1), salary: 1000000, waived_at: iso(NOW - 3600e3), expires_at: iso(NOW + 20 * 3600e3), status: "open", claimed_team_id: null, claimed_at: null, cleared_at: null }, turns(CA, [MINE, CB], NOW + 2 * 3600e3)),
+        Object.assign({ id: uuid(702), season_id: S, profile_id: W2, from_team_id: ID(MINE), position: posOf(W2), salary: 2000000, waived_at: iso(NOW - 7200e3), expires_at: iso(NOW + 19 * 3600e3), status: "open", claimed_team_id: null, claimed_at: null, cleared_at: null }, turns(MINE, [CB, CA], NOW + 3 * 3600e3))],
+      order: priority(),
       nights: [{ id: NIGHT, season_id: S, night: BK, opens_at: iso(NOW - 600e3), new_until: iso(NOW + 3000e3), state: "live", paused_at: null, closed_at: null }],
       lots: [lot(uuid(601), L1, 1, 9, "open"),
         lot(uuid(602), L2, 2, 7, "running", { price: 1000000, bids: 2, last_bid_at: iso(NOW - 60e3), ends_at: iso(NOW + 240e3) }),
@@ -109,7 +119,7 @@ module.exports = function marketWorld(mock) {
       /* Season 2 with tonight's games, any roster spot a check adds (W.spots), and the Season 2 row as production holds it
          on 2026-11-25 (v4.58: cap $30M, roster 12, 10 rounds; the recording was made before it) */
       s2_league: r("s2_league", (a) => (a.p_season === 1 ? cut(S1B, a) : cut(Object.assign({}, S2B, { games: GAMES,
-        seasons: S2B.seasons.map((x) => (x.number === 2 ? Object.assign({}, x, { salary_cap: 30000000, roster_max: 12, draft_rounds: 10 }) : x)),
+        seasons: S2B.seasons.map((x) => (x.number === 2 ? Object.assign({}, x, { salary_cap: 30000000, roster_max: 12, draft_rounds: 10 }, X.w.s2 || {}) : x)),
         rosters: Object.assign({}, S2B.rosters, { spots: (S2B.rosters.spots || []).concat(X.w.spots || []) }),
         /* QA round 2 (2026-11-25): ONE world. After the draft (the calendar's draft_done) the league read's draft is complete
            too, as production's draft_state would be; the recorded draft (none yet) only while the calendar says before it.
@@ -117,8 +127,10 @@ module.exports = function marketWorld(mock) {
         draft: calendar().draft_done ? { state: { status: "complete", season_number: 2 }, picks: [] } : S2B.draft }), a))),
       current_season_id: r("current_season_id", () => S),
       market_calendar: r("market_calendar", () => calendar()),
-      season_rules: r("season_rules", () => Object.assign({ format: "basic", roster_max: 12, salary_cap: 30000000 }, X.w.rules ? { mk: X.w.rules } : {})),
+      /* v5.34: X.w.s2 overrides the Season 2 row for one check (ports: production's roster 15, where eight forwards fit) */
+      season_rules: r("season_rules", () => Object.assign({ format: "basic", roster_max: 12, salary_cap: 30000000 }, X.w.s2 || {}, X.w.rules ? { mk: X.w.rules } : {})),
       market_pool: r("market_pool", () => X.w.pool),
+      waiver_priority: r("waiver_priority", () => X.w.order),
       market_club_state: r("market_club_state", (a) => (persona === "gm" || office ? Object.assign(cs(CODE(a.p_team)), mine && a.p_team !== mine && !office ? { leading: undefined } : {}) : null))
     };
   }
@@ -143,7 +155,15 @@ module.exports = function marketWorld(mock) {
   function writes() {
     const W = () => X.w;
     return {
-      market_claim: (a) => { const w = W().wire.find((x) => x.id === a.p_waiver); w.status = "claimed"; w.claimed_team_id = a.p_team; w.claimed_at = iso(Date.now()); return later(mock.ok({ ok: true })); },
+      market_claim: (a) => { const w = W().wire.find((x) => x.id === a.p_waiver); w.status = "claimed"; w.claimed_team_id = a.p_team; w.claimed_at = iso(Date.now()); w.turn_ends_at = null; return later(mock.ok({ ok: true })); },
+      /* v5.34: as market_waiver_pass does: only the club on turn; the turn moves on at once, and past the last club the
+         player clears to the pool */
+      market_waiver_pass: (a) => { const w = W().wire.find((x) => x.id === a.p_waiver);
+        if (!w || w.status !== "open") return mock.fail("23514", "That player is no longer on waivers.", "closed");
+        if (w.turn_order[w.turn_idx - 1] !== a.p_team) return mock.fail("23514", "It is not your club's turn on that player.", "not_your_turn");
+        w.turn_log = w.turn_log.concat([{ team: a.p_team, how: "passed", at: iso(Date.now()) }]); w.turn_idx += 1;
+        if (w.turn_idx > w.turn_order.length) { w.status = "cleared"; w.cleared_at = iso(Date.now()); w.turn_ends_at = null; return later(mock.ok({ ok: true, waiver_id: w.id, next: null })); }
+        w.turn_ends_at = iso(Date.now() + w.turn_minutes * 60e3); return later(mock.ok({ ok: true, waiver_id: w.id, next: CODE(w.turn_order[w.turn_idx - 1]) })); },
       market_bid: (a) => {
         const l = W().lots.find((x) => x.id === a.p_lot), next = l.price == null ? MK.bid_open : l.price + MK.bid_step;
         if (a.p_expect !== next) return mock.fail("23514", "The price moved to $" + (next / 1e6).toFixed(2) + "M. Check it and bid again.", "price_moved");
@@ -184,7 +204,8 @@ module.exports = function marketWorld(mock) {
     (X.w.signed[code] = X.w.signed[code] || []).push({ pid: l.profile_id, amt });
   }
   /* every club a Season 2 roster for the desk checks: f forwards, d defense and g goaltenders each, from the sign-ups the
-     market does not use, with a count per club where a check needs one ({ CODE: { F, D, G } }) */
+     market does not use, with a count per club where a check needs one ({ CODE: { F, D, G } }).
+     v5.34: the recording's spare sign-ups (18 D, 11 G) fill at most four clubs to the 6/4/2 minimums, never all eight */
   function fill(f, d, g, over) {
     const used = new Set([L1, L2, L3, S1, S2P, W1, W2, F1].concat(X.w.pool.map((x) => x.profile_id))), by = { F: [], D: [], G: [] };
     ids.filter((id) => !used.has(id)).forEach((id) => by[grp(posOf(id))].push(id));
@@ -245,7 +266,7 @@ module.exports = function marketWorld(mock) {
   }
   return Object.assign(X, {
     BOOK, S1B, S2B, S, ID, CODE, MINE, CA, CB, CC, CD, MEMBER, STAFF, uuid, iso, NOW, TK, BK, BK2, BK3, L1, L2, L3, S1, S2P, W1, W2, F1, G, NIGHT, GAMES, MK, EMPTY_CAL,
-    posOf, grp, boardRow, req, bid, spot, fresh, before, closing, closed, sell, crowd, fill, topOf, ids, reset: () => { X.w = fresh(); return X.w; }, reads, hold, writes, rpcs, tables, open, pulse, errs,
+    posOf, grp, boardRow, turns, priority, req, bid, spot, fresh, before, closing, closed, sell, crowd, fill, topOf, ids, reset: () => { X.w = fresh(); return X.w; }, reads, hold, writes, rpcs, tables, open, pulse, errs,
     calls: (ctx, rpc) => mock.calls(ctx).filter((c) => !rpc || c.rpc === rpc),
     txt: (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; }, sel),
     settled: (p) => p.waitForFunction(() => !document.querySelector("[aria-busy=true]"), null, { timeout: 5000 }).then(() => p.waitForTimeout(150))

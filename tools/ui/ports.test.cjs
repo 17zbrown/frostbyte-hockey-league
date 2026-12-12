@@ -21,7 +21,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
   const X = require("./market-world.cjs")(mock);
-  const { MINE, CA, CD, L2 } = X;
+  const { MINE, CA, CB, CD, L2 } = X;
   /* the Staff Desk's own reads (the staff gates and its panes), answered empty: these checks read its transactions pane */
   const DESK = { rpcs: { has_department: mock.ok(false), is_app_reviewer: mock.ok(false), is_any_committee_manager: mock.ok(false), staff_voter_count: mock.ok(11) },
     tables: { action_requests: [], owner_applications: [], staff_applications: [], management_applications: [], committee_applications: [], application_ballots: [], suspension_requests: [],
@@ -38,20 +38,25 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   console.log("## the Staff Desk measures Season 2 (findings 18 and 19, desk part)");
   /* every club a legal Season 2 roster (four forwards, two defense, a goaltender); one club carries eight forwards, over
-     Season 1's seven, which Season 2 allows (no group maximums) */
-  X.reset(); X.fill(4, 2, 1, { [CA]: { F: 8 } });
+     Season 1's seven, which Season 2 allows (no group maximums).
+     v5.34 (commissioner, 2026-12-11): minimums 6 F / 4 D / 2 G and roster 15. The recording has defense and goaltenders
+     enough for four clubs at the minimums, so four clubs carry six, four and two (CA eight forwards), the other four
+     carry four forwards only and are short, and the check runs on production's Season 2 row (roster 15, $32M) where eight
+     forwards still fit (8 + 4 + 2 = 14). The lede counts the four short clubs instead of "All 8 clubs sit inside" */
+  const LEGAL = [MINE, CA, CB, CD], legal = (o) => { const r = {}; LEGAL.forEach((c) => { r[c] = Object.assign({ F: 6, D: 4, G: 2 }, (o || {})[c] || {}); }); return r; };
+  X.reset(); X.w.s2 = { roster_max: 15, salary_cap: 32000000 }; X.fill(4, 0, 0, legal({ [CA]: { F: 8 } }));
   let { ctx, p } = await desk();
   let r = await p.evaluate(() => ({ sub: S2.$("#dkSub").innerText, sec: S2.$("#dkTx section").innerText,
     heads: [...document.querySelectorAll("#dkTx table.dk-tx thead th")].map((th) => th.innerText.trim()) }));
-  A("the table is headed by the Season 2 limits and says how cap room is counted", /Season 2 limits in force: 12 active, with at least 3 forwards, 2 defense and 1 goaltender/.test(r.sec)   /* minimums 3/2/1 since 2026-11-23 */ && /Season 2 cap room: \$30M less the active roster/.test(r.sec)   /* commissioner, 2026-11-09: "For now, set it at 30 Million for season 2" */, r.sec.slice(0, 400));
+  A("the table is headed by the Season 2 limits and says how cap room is counted", /Season 2 limits in force: 15 active, with at least 6 forwards, 4 defense and 2 goaltenders/.test(r.sec)   /* minimums 3/2/1 since 2026-11-23; v5.34: 6/4/2 and roster 15 (2026-12-11) */ && /Season 2 cap room: \$32M less the active roster/.test(r.sec)   /* commissioner, 2026-11-09: "For now, set it at 30 Million for season 2" */, r.sec.slice(0, 400));
   A("no Season 1 group limit and no camp-inclusive payroll on the desk", !/Season 1 limit|7 forwards, 5 defense|camp contracts/i.test(r.sec + r.sub) && r.heads.indexOf("Camp") < 0, r.heads);
-  A("the lede is a Season 2 sentence: every club inside the roster limit", /^All 8 clubs sit inside the Season 2 roster limit of 12/.test(r.sub), r.sub);
+  A("the lede is a Season 2 sentence: the four short clubs counted against the Season 2 limits", /^4 clubs are outside a Season 2 limit: over 15 active, short of a minimum or over the cap/.test(r.sub), r.sub);
   let rows = await deskRows(p);
   const states = await p.evaluate(() => { const o = {}; S2.M.teams.forEach((t) => { const s = S2.market.clubState(t.code); o[t.code] = { F: s.active.F, D: s.active.D, G: s.active.G, total: s.active.total, pay: S2.M.money(s.payroll), room: S2.M.money(s.room) }; }); return o; });
-  const match = rows.length === 8 && rows.every((x) => { const s = states[x.club]; return s && x.cells[0] === String(s.F) && x.cells[1] === String(s.D) && x.cells[2] === String(s.G) && x.cells[3] === s.total + " of 12" && x.cells[4] === s.pay && x.cells[5] === s.room; });
-  A("every row matches S2.market.clubState (active F, D, G, total, payroll, room)", match, { rows: rows.length });
+  const match = rows.length === 8 && rows.every((x) => { const s = states[x.club]; const n = (i) => x.cells[i].split("\n")[0];   /* v5.34: short clubs' cells carry "(short)" for screen readers */ return s && n(0) === String(s.F) && n(1) === String(s.D) && n(2) === String(s.G) && x.cells[3] === s.total + " of 15" && x.cells[4] === s.pay && x.cells[5] === s.room; });
+  A("every row matches S2.market.clubState (active F, D, G, total, payroll, room)", match, { rows: rows.length, first: rows[0], state: rows[0] && states[rows[0].club] });
   const ca = rows.filter((x) => x.club === CA)[0];
-  A("a club at eight forwards (over Season 1's seven) is not flagged: Season 2 has no group maximums", ca && ca.cells[0] === "8" && ca.over.length === 0 && rows.every((x) => x.over.length === 0), ca);
+  A("a club at eight forwards (over Season 1's seven) is not flagged: Season 2 has no group maximums", ca && ca.cells[0] === "8" && ca.over.length === 0 && rows.every((x) => (LEGAL.indexOf(x.club) >= 0) === (x.over.length === 0)), ca);
   /* a commissioner acting for a club that leads a lot: the desk reads room BEFORE leads, never freeRoom (Rule S2.6) */
   X.w.bids.push(X.bid(598, X.w.lots.find((l) => l.profile_id === L2).id, MINE, 3, 1250000, Date.now() - 30e3)); Object.assign(X.w.lots.find((l) => l.profile_id === L2), { price: 1250000, bids: 3 });
   await go(p, "#/camp"); await p.waitForFunction(() => S2.market.status().loaded);
@@ -63,13 +68,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("while the club acted for leads a lot, its cap room on the desk is the room before leads", det && det.cells[5] === r.room && det.cells[5] !== r.free, [r, det && det.cells[5]]);
   await ctx.close();
   /* one club with no goaltender: flagged in red and in words */
-  X.reset(); X.fill(4, 2, 1, { [CD]: { G: 0 } });
+  X.reset(); X.fill(4, 0, 0, legal({ [CD]: { G: 0 } }));   /* v5.34: the 6/4/2 minimums, four clubs filled (see above) */
   ({ ctx, p } = await desk());
   rows = await deskRows(p);
   const shortRow = rows.filter((x) => x.club === CD)[0];
   const sr = await p.evaluate((code) => { const tr = [...document.querySelectorAll("#dkTx table.dk-tx tbody tr")].filter((t) => t.querySelector("th").innerText.trim() === code)[0]; return tr ? [...tr.querySelectorAll("td.dk-over .sr")].map((x) => x.textContent) : []; }, CD);
   const sub = await p.evaluate(() => S2.$("#dkSub").innerText);
-  A("a club short of the goaltender minimum is flagged on its G cell, with \"short\" for a screen reader, and counted in the lede", shortRow && shortRow.over.length === 1 && /^0/.test(shortRow.over[0]) && sr.join() === " (short)" && /^One club is outside a Season 2 limit/.test(sub), [shortRow, sr, sub]);
+  A("a club short of the goaltender minimum is flagged on its G cell, with \"short\" for a screen reader, and counted in the lede", shortRow && shortRow.over.length === 1 && /^0/.test(shortRow.over[0]) && sr.join() === " (short)" && /^5 clubs are outside a Season 2 limit/.test(sub)   /* v5.34: CD plus the four unfilled clubs; was "One club" */, [shortRow, sr, sub]);
   /* fail loud: without the market there is nothing true to show, so the pane says so (never Season 1 figures) */
   await go(p, "#/desk?tab=today");
   await p.evaluate(() => { window.__K = S2.market; S2.market = null; });

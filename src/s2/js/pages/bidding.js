@@ -109,7 +109,7 @@
     if (!r) { var st = K.status(); if (st.error) return "The bid room could not be read"; if (!st.loaded) return "Reading the bid room"; if (noNights()) return "No bid nights yet"; }
     if (!r) return "No bid night left";
     if (pausedRoom(R)) return "Bidding is paused";
-    if (r.state === "before") return r.lots.length ? cap(word(r.lots.length)) + (r.lots.length === 1 ? " player can" : " players can") + " be bid on" : "No player has six games yet";
+    if (r.state === "before") return r.lots.length ? cap(word(r.lots.length)) + (r.lots.length === 1 ? " player can" : " players can") + " be bid on" : "No player has " + S2.market.bidGames() + " yet";
     if (r.state === "live") return r.sold ? cap(word(r.sold)) + " signed" + (r.running ? ", " + word(r.running) + " running" : " so far") : r.running ? cap(word(r.running)) + (r.running === 1 ? " player" : " players") + " in play" : "Bidding is open";
     /* review 2026-11-03: the state label beside it already says LAST CLOCKS RUNNING, so the headline names who is still
        in play (BRIEF: "Headlines that say something") */
@@ -140,7 +140,7 @@
     if (!r) return "Saturday bidding runs only before the movement deadline. After it, clubs use single-game requests from the training camp pool (Rule S2.5).";
     var nb = K.nextBidNight(), bp = pausedRoom(R);
     if (bp) return bp.by + " paused the room at " + M.etTime(new Date(bp.at).toISOString()) + " ET. No bid is taken and every countdown waits where it stopped until the bidding resumes; waivers and the rest of the market carry on (Rules S2.6 and S2.8).";
-    if (r.state === "before") return "Bidding opens at 9:00 PM ET on " + n.label + " and runs one hour. Every pool player with six games is open at once, in rating order" +
+    if (r.state === "before") return "Bidding opens at 9:00 PM ET on " + n.label + " and runs one hour. Every pool player with " + S2.market.bidGames() + " is open at once, in rating order" +
       (nb && nb.key === r.key ? "; the list is fixed at 9:00 PM." : ". This is a preview from today's pool: the list is fixed when that night opens.");
     if (r.state === "live") return "New bidding closes at 10:00 PM. Each bid starts a five-minute countdown and a raise starts it again; the clubs bidding stay hidden until the bidding on a player is over (Rule S2.6).";
     if (r.state === "closing") return (r.sold ? cap(word(r.sold)) + (r.sold === 1 ? " player has" : " players have") + " signed so far. " : "") +
@@ -243,10 +243,10 @@
     var role = S2.state.role, commish = S2.has("commish");
     /* review 2026-11-03: every game of the season counts toward the six, at any club (Rule S2.5 "tracks each pool
        player's games across every club"), not only games played from the pool; being bid on is Rule S2.6 */
-    var how = role === "guest" ? "Join with Discord and register for Season 2. A player who goes undrafted joins the training camp pool, and six games this season make them eligible here (Rule S2.6)."
+    var how = role === "guest" ? "Join with Discord and register for Season 2. A player who goes undrafted joins the training camp pool, and " + S2.market.bidGames() + " this season make them eligible here (Rule S2.6)."
       : commish ? "A commissioner watches the room until they choose the club they act for under Acting for; only then do a bid or a board save go through, for that club."
       : S2.has("staff") ? "The league office watches the room; staff never bid. A club bids through its Owner, GM or AGM."
-      : "Clubs bid through their front office: the Owner, GM or AGM. A player in the training camp pool can be requested for a club's games (Rule S2.5), and six games this season, at any club, make them eligible here (Rule S2.6).";
+      : "Clubs bid through their front office: the Owner, GM or AGM. A player in the training camp pool can be requested for a club's games (Rule S2.5), and " + S2.market.bidGames() + " this season, at any club, make them eligible here (Rule S2.6).";
     return '<div class="bd-rail-in"><div class="bd-rail-h"><span class="kicker">' + (commish ? "Commissioner" : "Watching") + "</span>" + (commish ? pickHtml(null) : "") + '</div><p class="d-3 bd-watch-h">You are watching the room</p>' +
       '<p class="bd-note">' + esc(how) + "</p><p class=\"bd-note\">Bids are open to see, but the clubs bidding stay hidden until the bidding on a player is over.</p>" +
       /* QA 2026-11-25: the website button, as the footer's Join the Discord on the same page (js/core.js S2.footer) */
@@ -333,14 +333,14 @@
       return '<div class="bd-empty"><p>No lots this Saturday: the league takes the holiday weeks off.</p>' +
         (nx ? '<button type="button" class="btn secondary" data-bd-night="' + esc(nx.key) + '" data-key="go-' + esc(nx.key) + '">See ' + esc(nx.label) + "</button>" : "") + "</div>";
     }
-    var r = R.room; if (!r) return '<p class="bd-empty">' + (noNights() ? "No lots yet. Each bid night lists every pool player with six games or more, best rated first." : "There is no bid night left before the movement deadline.") + "</p>";
-    if (!r.lots.length) return '<p class="bd-empty">No pool player has six games yet, so there is nobody to bid on. Clubs request pool players on game nights, three games a night (Rule S2.5).</p>';
+    var r = R.room; if (!r) return '<p class="bd-empty">' + (noNights() ? "No lots yet. Each bid night lists every pool player with " + S2.market.bidGames() + " or more, best rated first." : "There is no bid night left before the movement deadline.") + "</p>";
+    if (!r.lots.length) return '<p class="bd-empty">No pool player has ' + esc(S2.market.bidGames()) + ' yet, so there is nobody to bid on. Clubs request pool players on game nights, three games a night (Rule S2.5).</p>';
     var ls = filtered(R);
     return ls.length ? ls.map(function (l) { return lotHtml(l, R); }).join("") : '<p class="bd-empty">' + esc(VIEW.unit !== "all" && VIEW.filter === "all" ? EMPTY.all : EMPTY[VIEW.filter] || EMPTY.all) + "</p>";
   }
   function countText(R) {
     var r = R.room; if (!r || !r.lots.length) return "";
-    if (r.state === "before") return plural(r.lots.length, "player") + " with six games or more, best rating first. The order never changes during the night.";
+    if (r.state === "before") return plural(r.lots.length, "player") + " with " + S2.market.bidGames() + " or more, best rating first. The order never changes during the night.";
     var vd = r.lots.filter(function (l) { return l.state === "void"; }).length, vs = vd ? ", " + vd + " voided (left the pool)" : "";
     if (r.state === "closed") return r.sold + " signed, " + r.unsold + " back to the pool" + vs + ".";
     return r.running + " running, " + r.sold + " sold, " + (r.open + r.unsold) + " without a bid" + vs + ".";
@@ -688,7 +688,7 @@
   function factsInner() {
     var known = K.MIN != null;
     return [
-      ["Who may be bid on", "A training camp pool player with six (6) games or more, every one of them from 9:00 PM. The list is fixed then."],
+      ["Who may be bid on", "A training camp pool player with " + S2.market.bidGames() + " or more, every one of them from 9:00 PM. The list is fixed then."],
       ["First bid", known ? money(K.MIN) + ", from any club" : "The season's opening price, from any club"], ["Each raise", known ? "Exactly " + money(K.STEP) + " more than the last bid" : "Exactly one step more than the last bid"],
       ["Two in a row", "Never. A club holding the top bid waits until another club raises it."],
       ["The countdown", "Five minutes from each bid; a raise starts it again. When it runs out, the top bid signs the player to the end of the season."],

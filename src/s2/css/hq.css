@@ -388,7 +388,7 @@
 .hqx-legend i.a { background: var(--accent); }
 .hqx-legend i.c { background: var(--fill); box-shadow: inset 0 0 0 1px var(--hairline); }
 
-/* the Season 2 gauge: twelve places (more only for a club over the limit), the limit marker, three minimums (v4.52: one
+/* the Season 2 gauge: one place per roster spot, fifteen since v5.34 (more only for a club over the limit), the limit marker, three minimums (v4.52: one
    limit all season, so the Before/After the draft switch and the marker's spring are gone) */
 .hqx-gauge { position: relative; padding-top: 24px; }
 .hqx-cells { display: grid; grid-template-columns: repeat(var(--n, 15), minmax(0, 1fr)); gap: 3px; }
