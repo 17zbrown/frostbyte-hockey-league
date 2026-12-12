@@ -29,20 +29,51 @@ select 'ban-grounds-readable', r.role || ' profiles.' || c.col, '', r.role = 'an
 from unnest(array['anon','authenticated']) r(role), unnest(array['ban_reason','banned_by']) c(col)
 where has_column_privilege(r.role, 'public.profiles', c.col, 'SELECT')
 union all
--- 11b) (v5.03, review of v4.93 column-revoke-blast 2) the same grounds through a side door: a view the API roles can read
---      that depends on profiles.ban_reason or banned_by (pg_depend through pg_rewrite catches a `select *` too), or an
---      API-executable SECURITY DEFINER function other than ban_grounds, ban_player and unban_player whose source names them.
-select 'ban-grounds-readable', 'view ' || v.relname, '', has_table_privilege('anon', v.oid, 'SELECT')
-from pg_depend d join pg_rewrite rw on rw.oid = d.objid join pg_class v on v.oid = rw.ev_class
-join pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
-where d.classid = 'pg_rewrite'::regclass and d.refobjid = 'public.profiles'::regclass and a.attname in ('ban_reason', 'banned_by')
-  and v.oid <> 'public.profiles'::regclass and (has_table_privilege('anon', v.oid, 'SELECT') or has_table_privilege('authenticated', v.oid, 'SELECT'))
+-- 11b) (v5.03, review of v4.93 column-revoke-blast 2; v5.49 reads it the way 11d does) the same grounds through a side
+--      door. A row for each of:
+--      * a view the API roles can read by any column whose query names ban_reason or banned_by (a `select *` is stored
+--        with its columns spelled out, so it names them), or that runs with its owner's rights (not security_invoker; a
+--        materialized view always does) and reaches profiles, directly or through other views, since a whole-row
+--        reference names no column;
+--      * an API-executable SECURITY DEFINER function that names them (in any case: an unquoted identifier reads the
+--        column whatever its case), returns a whole profiles row, or turns a row into JSON beside profiles (11d's
+--        spellings), other than the door, ban_grounds (the member's own grounds, or league staff), the office's
+--        ban_player and unban_player, and the five read on 2026-12-12 that turn a row into JSON behind a league staff or
+--        commissioner gate, and league staff may read the grounds (Rule 7.2): abandonment_rule, office_delete_member (its
+--        whole profile goes to member_deletions, which no API role reads), office_withdraw_registration, staff_vote_board
+--        and sweep_roster_departures. A new one is a row until it is read and joins the list.
+--      v5.49 (review of v5.48): the view half read has_table_privilege, which is false for a view granted by column as
+--      profiles is, and saw only the views right on top of profiles; the function half matched the names in lowercase
+--      only, and no whole row. 11d caught the same shapes for the console name, but it passes the functions it lists,
+--      and club management may call two of them, so 11b keeps its own. Nothing was exposed: on 2026-12-12 every view the
+--      API roles read was granted table-wide, the two that run with their owner's rights (games_public,
+--      suspension_record) do not reach profiles, and the new clauses found only the functions listed here.
+-- shortcut: the row shapes 11d's shortcut names (a row inside jsonb_build_object or json_object_agg, array_agg of rows, a
+-- record variable returned) are not seen here either, when a definer function starts returning profiles rows in a new
+-- shape: read its body before granting it.
+select 'ban-grounds-readable', 'view ' || v.relname, '', has_any_column_privilege('anon', v.oid, 'SELECT')
+from pg_class v
+where v.relnamespace = 'public'::regnamespace and v.relkind in ('v', 'm')
+  and (has_any_column_privilege('anon', v.oid, 'SELECT') or has_any_column_privilege('authenticated', v.oid, 'SELECT'))
+  and (pg_get_viewdef(v.oid) ~* '(ban_reason|banned_by)'
+       or (not coalesce((select o.option_value::boolean from pg_options_to_table(v.reloptions) o where o.option_name = 'security_invoker'), false)
+           and v.oid in (with recursive up(oid) as (
+                           select rw.ev_class from pg_rewrite rw join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = rw.oid
+                            where d.refclassid = 'pg_class'::regclass and d.refobjid = 'public.profiles'::regclass
+                           union
+                           select rw.ev_class from up join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.refclassid = 'pg_class'::regclass and d.refobjid = up.oid
+                             join pg_rewrite rw on rw.oid = d.objid)
+                         select up.oid from up)))
 union all
 select 'ban-grounds-readable', 'function ' || p.proname, pg_get_function_identity_arguments(p.oid), has_function_privilege('anon', p.oid, 'EXECUTE')
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef and p.prorettype <> 'trigger'::regtype
   and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-  and p.prosrc ~ '(ban_reason|banned_by)' and p.proname not in ('ban_grounds', 'ban_player', 'unban_player')
+  and (p.prosrc ~* '(ban_reason|banned_by)' or p.prorettype = 'public.profiles'::regtype
+       or (p.prosrc ~* '(to_jsonb|row_to_json|to_json|jsonb_agg|json_agg)\s*\(\s*(distinct\s+)?[a-z_][a-z0-9_]*(\.\*)?\s*([),]|order\s+by\M)'
+           and p.prosrc ~* '(^|[^a-z0-9_])profiles\M'))
+  and p.proname not in ('ban_grounds', 'ban_player', 'unban_player', 'abandonment_rule', 'office_delete_member', 'office_withdraw_registration',
+      'staff_vote_board', 'sweep_roster_departures')
 union all
 -- 11c) (v5.48) a member's console name readable by an API role. Rule 1.1 shows it to the member, their club's management
 --      and league staff, not publicly; until v5.48 authenticated held SELECT on it, so every signed-in member read all of
@@ -202,12 +233,18 @@ union all
 -- 8) (2026-10-02) an updatable view that runs with its owner's privileges (security_invoker = false) and that an API
 --    role can write: every write through it skips RLS and every RPC check. suspension_record was one; games_public is
 --    the model (SELECT only). sql/2026-10-02-suspension-record-read-only.sql.
-select 'definer-view-writable', c.relname, '', has_table_privilege('anon', c.oid, 'UPDATE')
-from pg_class c join pg_namespace n on n.oid = c.relnamespace
+--    v5.49 (review of v5.48): INSERT and UPDATE are read by column too, as in check 13: a grant on one column passes
+--    has_any_column_privilege but not has_table_privilege (DELETE has no column form, and a view cannot be truncated).
+--    One row per role and privilege, so the anon flag covers all three (it read UPDATE alone), and security_invoker is
+--    read the way 11b and 11d read it, in any spelling of true. Nothing was exposed: on 2026-12-12 no API role held any
+--    of the three on discord_links, games_public or suspension_record, by table or by column.
+select 'definer-view-writable', c.relname, r.role || ' ' || pv.priv, r.role = 'anon'
+from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+     unnest(array['anon','authenticated']) r(role), unnest(array['INSERT','UPDATE','DELETE']) pv(priv)
 where n.nspname = 'public' and c.relkind = 'v'
-  and not coalesce('security_invoker=true' = any(c.reloptions) or 'security_invoker=on' = any(c.reloptions), false)
-  and (has_table_privilege('anon', c.oid, 'INSERT') or has_table_privilege('anon', c.oid, 'UPDATE') or has_table_privilege('anon', c.oid, 'DELETE')
-    or has_table_privilege('authenticated', c.oid, 'INSERT') or has_table_privilege('authenticated', c.oid, 'UPDATE') or has_table_privilege('authenticated', c.oid, 'DELETE'))
+  and not coalesce((select o.option_value::boolean from pg_options_to_table(c.reloptions) o where o.option_name = 'security_invoker'), false)
+  and case when pv.priv in ('INSERT','UPDATE') then has_any_column_privilege(r.role, c.oid, pv.priv)
+           else has_table_privilege(r.role, c.oid, pv.priv) end
 union all
 -- 9) (v4.26) a club release that skips the waiver. Audit F-2-18: the policy "gm deletes own team roster" let a seat holder
 --    delete a roster row through the API, so the release reached neither the transaction log nor the waived_at stamp

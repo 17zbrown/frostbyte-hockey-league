@@ -76,7 +76,10 @@ console.log("\n3. The grant audit keeps the door shut");
   A("...and for DELETE or TRUNCATE held by anon or authenticated",
     /unnest\(array\['anon','authenticated'\]\) r\(role\), unnest\(array\['DELETE','TRUNCATE'\]\) pv\(priv\)/.test(c9) &&
     /where has_table_privilege\(r\.role, 'public\.roster_spots', pv\.priv\)\s*(;\s*$|\nunion all\n-- 10\))/.test(c9)); /* v4.88: check 10 follows it */
-  A("check 9 is joined to the checks above it with union all", /\)\)\s*\nunion all\s*\n-- 9\) \(v4\.26\)/.test(audit));
+  /* v5.49: check 8's last line ends its case expression now (grants read by column, one row per role and privilege), not
+     in "))", so the joint is read as a code line, then union all, then check 9; tools/grant-audit-column-grants-v549.test.cjs
+     pins check 8 whole, its closing union all included */
+  A("check 9 is joined to the checks above it with union all", /\n(?![ \t]*--)[^\n]*\S[ \t]*\nunion all[ \t]*\n-- 9\) \(v4\.26\)/.test(audit));
 }
 
 console.log("\n4. The client asks only for what the grants allow");
