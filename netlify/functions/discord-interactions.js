@@ -15,6 +15,8 @@ import crypto from "node:crypto";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../../shared/discord-links.cjs";
 /* v4.78: the drop-in room's name and the lobby rooms' prefix, declared once with the server layout */
 import { DROP_IN_CHANNEL, DROP_IN_ROOM_PREFIX } from "../../shared/discord-layout.cjs";
+/* v5.50: the name beside each player on a Drop-In card (EA ID, else site name, never the console name), one definition */
+import { DROP_IN_NAME_COLUMNS, dropInTag, DROP_IN_NAMES_FOOTER } from "../../shared/drop-in-names.cjs";
 
 const PUBLIC_KEY = "4a2af92fd2cdfa5fdad8d2f1e3fd2eb9e8e17f76dc2c82a154491ebabac3d369";
 const SB_URL = process.env.SUPABASE_URL;
@@ -310,22 +312,24 @@ const remainingPool = (s) => (s.signups || []).filter((x) => x.id !== s.captains
 
 /* ---------- EA gamertags beside names ----------
    Once teams are set, players have to FIND each other in EA's client, where the site gamertag is
-   useless — so every roster line carries the EA name. The map is discordId -> ea name; anything
-   unresolved simply renders without one rather than blocking the view. */
+   useless, so every roster line carries the EA name. The map is discordId -> the tag to print after
+   the mention; anything unresolved simply renders without one rather than blocking the view.
+   v5.50: the tag comes from shared/drop-in-names.cjs: the EA ID, else the site name marked "(site name)".
+   It once fell back to the console name, which these public cards may never show (Rule 1.1). */
 function nameWithEa(entry, ea) {
   const id = typeof entry === "string" ? entry : entry.id;
   const tag = ea && ea[id];
-  return `<@${id}>${tag ? ` \`${tag}\`` : ""}`;
+  return `<@${id}>${tag ? ` ${tag}` : ""}`;
 }
 async function sbEaIds(discordIds) {
   const ids = [...new Set((discordIds || []).map(String).filter(Boolean))];
   if (!ids.length) return {};
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/profiles?discord_id=in.(${ids.map(encodeURIComponent).join(",")})&select=discord_id,ea_id,platform_gamertag,gamertag`, withTimeout({ headers: sbHead() }));
+    const r = await fetch(`${SB_URL}/rest/v1/profiles?discord_id=in.(${ids.map(encodeURIComponent).join(",")})&select=${DROP_IN_NAME_COLUMNS}`, withTimeout({ headers: sbHead() }));
     const rows = await r.json().catch(() => []);
     const map = {};
     (Array.isArray(rows) ? rows : []).forEach((p) => {
-      const tag = p.ea_id || p.platform_gamertag || null;   // gamertag is the SITE name, not EA's
+      const tag = dropInTag(p);
       if (tag) map[String(p.discord_id)] = tag;
     });
     return map;
@@ -436,7 +440,7 @@ function doneView(lobby, ea) {
       title: "✅ Lobby ready — good luck out there",
       description: `**Home** (<@${s.captains[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${s.captains[1]}>): ${teamNames(s, "B", ea)}\n\n**Server:** ${s.server}${s.vetoed != null ? ` (Away vetoed ${vetoName(s)})` : ""}\n**Private lobby code:** \`${s.code}\`\n\n${STATS_HOWTO}`,
       color: BRAND,
-      footer: { text: "Names in `code` are EA gamertags — search those in NHL, not the Discord names." },
+      footer: { text: DROP_IN_NAMES_FOOTER },
     }],
     components: [],
   };
@@ -1005,4 +1009,4 @@ export const handler = async (event) => {
 export const _internals = { verifySignature, applyJoin, applyLeave, applyCaptain, applyPick, applyServer,
   applyKickPropose, applyKickApprove, applyKickDecline, applyDeleteVote, applyVeto, handleJoin, pickerView, handleComponent,
   startDraft, pickerView, summaryView, draftView, serverView, doneView, remainingPool, draftOrder, POS, FULL, SERVERS,
-  readyToForm, selectTwelve, nameWithEa, PER_POS, sbIsStatsStaff };
+  readyToForm, selectTwelve, nameWithEa, sbEaIds, PER_POS, sbIsStatsStaff };

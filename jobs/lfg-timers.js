@@ -21,6 +21,8 @@
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DISCORD_BOT_TOKEN. Node 18+.
 
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+/* v5.50: the name beside each player on a Drop-In card (EA ID, else site name, never the console name), one definition */
+import { DROP_IN_NAME_COLUMNS, dropInTag, DROP_IN_NAMES_FOOTER } from "../shared/drop-in-names.cjs";
 
 /* v4.06: no schedule here. The database decides which host runs this job (public.job_hosts) and pg_cron's edge-lfg-timers fires it every 2 minutes (edge/serve-job.mjs). */
 
@@ -116,19 +118,21 @@ function summaryEmbed(s, ea) {
       `\nThe first two at each position (**bold**) play; everyone else keeps their place in line for the next lobby.\n\nEach spot is held for **30 minutes**. You'll get a ping here before yours lapses — run **/join** again to renew it (renewing keeps your place in line).`,
     color: BRAND, fields };
 }
-/* KEEP IN SYNC with discord-interactions.js — EA gamertags beside names so players can find each
-   other in NHL, where the Discord name is useless. */
+/* KEEP IN SYNC with discord-interactions.js: EA gamertags beside names so players can find each
+   other in NHL, where the Discord name is useless. v5.50: the map holds the tag to print after the
+   mention, from shared/drop-in-names.cjs (the EA ID, else the site name marked "(site name)"); it
+   once fell back to the console name, which these public cards may never show (Rule 1.1). */
 function nameWithEa(id, ea) {
   const tag = ea && ea[id];
-  return `<@${id}>${tag ? ` \`${tag}\`` : ""}`;
+  return `<@${id}>${tag ? ` ${tag}` : ""}`;
 }
 async function eaIdsFor(discordIds) {
   const ids = [...new Set((discordIds || []).map(String).filter(Boolean))];
   if (!ids.length) return {};
   try {
-    const rows = await sbGet(`profiles?discord_id=in.(${ids.map(encodeURIComponent).join(",")})&select=discord_id,ea_id,platform_gamertag`);
+    const rows = await sbGet(`profiles?discord_id=in.(${ids.map(encodeURIComponent).join(",")})&select=${DROP_IN_NAME_COLUMNS}`);
     const map = {};
-    (rows || []).forEach((p) => { const t = p.ea_id || p.platform_gamertag; if (t) map[String(p.discord_id)] = t; });
+    (rows || []).forEach((p) => { const t = dropInTag(p); if (t) map[String(p.discord_id)] = t; });
     return map;
   } catch (e) { return {}; }
 }
@@ -299,16 +303,16 @@ function roomCardEmbed(s, ea) {
   if (stage === "captains") {
     return { title: "🏒 This lobby — waiting on captains", color: BRAND,
       description: `Two of you run **/captain** to start the draft.\n\n**In this lobby**\n${roster}`,
-      footer: { text: "Names in `code` are EA gamertags — search those in NHL." } };
+      footer: { text: DROP_IN_NAMES_FOOTER } };
   }
   if (stage === "done") {
     return { title: "✅ This lobby — ready to play", color: BRAND,
       description: `${teams}\n\n**Server:** ${s.server}\n**Private lobby code:** \`${s.code}\`\n\n${STATS_HOWTO}`,
-      footer: { text: "Names in `code` are EA gamertags — search those in NHL." } };
+      footer: { text: DROP_IN_NAMES_FOOTER } };
   }
   return { title: stage === "server" ? "🌐 This lobby — picking the server" : "🧢 This lobby — drafting", color: BRAND,
     description: `${teams}\n\n**In this lobby**\n${roster}`,
-    footer: { text: "Names in `code` are EA gamertags — search those in NHL." } };
+    footer: { text: DROP_IN_NAMES_FOOTER } };
 }
 const STATS_HOWTO =
   "📊 **After the game**: import at chelgamingleague.com/#/drop-in-import. Search your EASHL club, pick the game. " +

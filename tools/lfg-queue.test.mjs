@@ -7,6 +7,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY ||= "k";
 process.env.DISCORD_PUBLIC_KEY ||= "0".repeat(64);
 
 const { _internals: I } = await import(new URL("../netlify/functions/discord-interactions.js", import.meta.url).pathname);
+const { dropInTag } = await import(new URL("../shared/drop-in-names.cjs", import.meta.url).pathname);
 
 let ok = true;
 const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"} ${l}${x ? "  — " + x : ""}`); };
@@ -119,7 +120,8 @@ console.log("\n— the kick refill pulls the next player in line");
 
 console.log("\n— EA gamertags beside names");
 {
-  const ea = { u1: "IceWizard99", u2: "NetMinderEA" };
+  /* v5.50: the map holds the tag to print after the mention, made by the shared rule (EA ID, else site name) */
+  const ea = { u1: dropInTag({ ea_id: "IceWizard99" }), u2: dropInTag({ ea_id: "NetMinderEA" }) };
   A("a known player shows their EA name", I.nameWithEa({ id: "u1" }, ea) === "<@u1> `IceWizard99`");
   A("a plain id works too", I.nameWithEa("u2", ea) === "<@u2> `NetMinderEA`");
   A("an unknown player still renders", I.nameWithEa({ id: "u3" }, ea) === "<@u3>");

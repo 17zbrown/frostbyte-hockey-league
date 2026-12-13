@@ -47,7 +47,8 @@
         "edge/lfg-timers.entry.mjs",
         "edge/serve-job.mjs",
         "jobs/lfg-timers.js",
-        "shared/discord-links.cjs"
+        "shared/discord-links.cjs",
+        "shared/drop-in-names.cjs"
       ]
     },
     "discord-scheduler": {

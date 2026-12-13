@@ -40,8 +40,8 @@
 -- Service-role readers (ingest-stats, pickup-import, discord-interactions, lfg-timers) skip grants: unaffected. Two of them,
 -- the Drop-In queue card (discord-interactions) and its timer (lfg-timers), show a member who has no EA ID by their console
 -- name in a public channel: NOT changed here, reported to the commissioner.
--- shortcut: the Drop-In card names a member with no EA ID by their console name in a public channel, when the
--- commissioner rules on what the card shows (lfg-timers then needs the Edge redeploy).
+-- Closed in v5.50 (2026-12-13): both now show such a member by their site name, marked "(site name)", and never read
+-- the console name (shared/drop-in-names.cjs; tools/dropin-card-name-v550.test.cjs). No database change was needed.
 -- Also NOT closed here: EA files a player's box-score line under their console name, and game_stats.skater_name and
 -- pickup_stats.skater_name, readable by anyone beside profile_id, carry it for most members who have played. What a public
 -- box score shows is the commissioner's to decide; reported as an open question.
