@@ -134,7 +134,11 @@ console.log("\n# 5. The rulebook as it renders, and the changelog (5.51)");
     !!e && e.dateIso === "2026-12-13" && /availability/i.test(e.summary || "") && /Discord room/.test(e.summary || "") && Array.isArray(e.items) && e.items.length >= 2, e);
   A("...and that the 24 hour reminder and the line after the deadline stay (Rule 5.1)", /24 hours before/.test(ej) && /deadline passes/.test(ej) && /Rule 5\.1/.test(ej));
   A("...in plain words: no dashes, no gendered pronouns, no code names", !DASHES.test(ej) && !GENDERED.test(ej) && !/(notify_|club_notices|trigger|_tick|app_config)/.test(ej));
-  A("the Season 2 site's rulebook is rebuilt at 5.51", /^S2\.RB = \{"version":"5\.51"/m.test(R("src/s2/js/rulebook.js")));
+  /* v5.52: read by version in the Season 2 copy, not by its header, which every later release moves (the v5.51 check
+     pinned the header and failed the suite at v5.52) */
+  const s2c = { window: {} }; vm.createContext(s2c); vm.runInContext(R("src/s2/js/rulebook.js"), s2c);
+  const s2e = ((s2c.window.S2 && s2c.window.S2.RB && s2c.window.S2.RB.changelog) || []).find((x) => x.version === "5.51");
+  A("the Season 2 site's rulebook carries the 5.51 entry as the live book has it", !!e && !!s2e && s2e.dateIso === e.dateIso && s2e.summary === e.summary, s2e);
 }
 
 console.log("\n" + (n - fail) + "/" + n + " passed");
