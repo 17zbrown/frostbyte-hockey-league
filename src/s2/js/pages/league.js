@@ -1799,10 +1799,12 @@
     var regNm = M.regSeason ? S2.seasonName(M.regSeason) : "the next season", prevNm = S2.seasonName((M.regSeason || M.view.season + 1) - 1), Rv = M.rulesFor(M.view.season);
     var door = (DOORS || doorList()).filter(function (d) { return d.k === k; })[0], shut = !!door && !door.open && (k === "register" || k === "owner");
     var T = { register: ["Register for " + regNm, ["Every player signs up again for " + regNm + ", including everyone who played in " + prevNm + ". Signing up changes nothing about a " + prevNm + " club (Rule S2.2).", "Sign-ups " + (shut ? "closed " : "close ") + regWhen(false, true) + ", before the draft on " + md(draft) + "."]],
-      /* AGM after the draft: commissioner, 2026-11-23; the minimums are M.RULES.s2.min (6 F / 4 D / 1 G since v5.43; 2 G under v5.34) */
+      /* AGM after the draft: commissioner, 2026-11-23; the minimums are M.RULES.s2.min (6 F / 4 D / 1 G since v5.43; 2 G under v5.34),
+         read when the sheet draws since v5.45 (the season row's quota_min, from public.season_rules), where the draft room
+         reads them too (draft.js drMin); it was DR_MIN, a copy taken when this file loaded */
       /* v5.31 (2026-12-11): the first paragraph states the season's rounds and limit, so it is left out unless the season on
          screen's rules set both (Season 1's group maximums set neither, as on the door, and it read "undefined" there) */
-      draft: ["Draft room", (Rv.draftRounds && Rv.limit ? ["The draft is " + word(Rv.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(Rv.draftRounds) + " picks make a club's " + word(Rv.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(DR_MIN.F) + " forwards, " + word(DR_MIN.D) + " defense and " + word(DR_MIN.G) + (DR_MIN.G === 1 ? " goaltender" : " goaltenders") + " inside its " + word(M.RULES.s2.limit) + " (Rule S2.4)."] : []).concat(["Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."])],
+      draft: ["Draft room", (Rv.draftRounds && Rv.limit ? ["The draft is " + word(Rv.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(Rv.draftRounds) + " picks make a club's " + word(Rv.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(M.RULES.s2.min.F) + " forwards, " + word(M.RULES.s2.min.D) + " defense and " + word(M.RULES.s2.min.G) + (M.RULES.s2.min.G === 1 ? " goaltender" : " goaltenders") + " inside its " + word(M.RULES.s2.limit) + " (Rule S2.4)."] : []).concat(["Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."])],
       bidding: ["Saturday bidding", biddingCopy()],
       owner: ["Own a club", ["Every club's ownership is decided again for " + regNm + ", and a sitting Owner applies like anyone else (Rule S2.2).", "An applicant may name any three of the thirty-two NHL franchises. No application is decided before applications close on " + md(own) + "." + (shut ? " Applications are now closed." : "")]],
       staff: ["Join the staff", ["In Season 2 the staff is one group: every staffer can work the whole Staff Desk, and each of the six committees has a manager who sets its priorities. A staff application is decided by a vote of all staff and commissioners, and it passes when more than half of them approve (Rule S2.8).", "League staff and club front offices are kept separate (Rule 2.7), and an official never rules on a game they play in or manage (Rule 3.2)."]] }[k];
@@ -1917,7 +1919,10 @@
       if (dates) dates.addEventListener("click", function () { var c = S2.$("#snCal", root); if (c) c.scrollIntoView({ block: "start", behavior: S2.reduce.matches ? "auto" : "smooth" }); });
     }
   });
-  var DR_MIN = M ? M.RULES.s2.min : { F: 6, D: 4, G: 1 }, DR_LIMIT = M ? M.RULES.s2.limit : 15;   /* v5.34 fallbacks (one goaltender since v5.43); the model is the one definition */
+  /* v5.34 fallback (one goaltender since v5.43); the model is the one definition. v5.45: DR_MIN, the draft room's copy of
+     the minimums ({ F: 6, D: 4, G: 1 } when the model was missing), is gone: the draft door above reads M.RULES.s2.min
+     (the season row's quota_min, from public.season_rules) when it draws, as the draft room does (draft.js drMin) */
+  var DR_LIMIT = M ? M.RULES.s2.limit : 15;
 
   /* =====================================================================================================
      RULEBOOK: the published book, with sticky contents and find-in-page that never re-routes
@@ -2116,7 +2121,7 @@
   };
   /* e0 split (2026-11-24): the draft room moved to js/pages/draft.js, which loads after this file and reads the
      league pieces it shares with these pages from S2._league (one definition each, never a copy) */
-  S2._league = { DR_LIMIT: DR_LIMIT, DR_MIN: DR_MIN, M: M, about: about, arrow: arrow, cal: cal, cap: cap, cr: cr,
+  S2._league = { DR_LIMIT: DR_LIMIT, M: M, about: about, arrow: arrow, cal: cal, cap: cap, cr: cr,
     esc: esc, fact: fact, fail: fail, hero: hero, inkBand: inkBand, intoRow: intoRow, list: list, md: md, ord: ord,
     paras: paras, plural: plural, rbText: rbText, rule: rule, searchBox: searchBox, secHead: secHead, swap: swap,
     teamName: teamName, utabs: utabs, word: word };

@@ -9,6 +9,11 @@
    ports.test.cjs and today.test.cjs.
    Numbering: written and applied as v5.40 (migration v540_goalie_minimum_one, whose body says v5.40); v5.42 shipped
    first, so it ships as v5.43.
+   v5.45 re-pin: the site no longer keeps its own copy (S2_SET.min and the draft room's DR_MIN fallback are gone).
+   M.RULES.s2.min is the season row's quota_min, which s2_league reads from season_rules
+   (sql/2026-12-12-s2-league-quota-min-v545.sql), so "one figure on the Season 2 site" is pinned at the read: the model
+   takes the row's figure, s2_league sends season_rules', and season_rules says six, four and one (above). The pages
+   still show 6/4/1 in the browser suites, whose recordings get production's answer (tools/ui/mock v511).
    Run: node tools/goalie-minimum-one-v543.test.cjs */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 let fail = 0, n = 0;
@@ -41,9 +46,15 @@ A("the v5.34 record is left as it was (its 6/4/2 patch is history)", /'quota_min
 
 console.log("\n# one figure on the Season 2 site");
 const model = R("src/s2/js/model.js"), league = R("src/s2/js/pages/league.js");
-A("M.RULES.s2.min is six, four and one", /s2: \(S2_SET = \{ min: \{ F: 6, D: 4, G: 1 \}, poolNight: 3, ownMin: 3,/.test(model));
+/* v5.45 re-pin: the figure is read, not written: the rule set holds no minimums, s2Rules takes the row's quota_min, the
+   league read sends season_rules' quota_min, and the recordings' upgrade gives production's 6/4/1 */
+A("M.RULES.s2.min is the season row's quota_min (season_rules: six, four and one), with no copy in the rule set",
+  /s2: \(S2_SET = \{ poolNight: 3, ownMin: 3,/.test(model) && /const q = row\.quota_min, whole = /.test(model) && /draftRounds: row\.draft_rounds, min: whole \? q : null \}\);/.test(model)
+  && R("sql/2026-12-12-s2-league-quota-min-v545.sql").includes("'quota_min', public.season_rules(s.id)->'quota_min',")
+  && /const QUOTA_MIN = \{ F: 6, D: 4, G: 1 \};/.test(R("tools/ui/mock/index.cjs")));
 A("...with the ruling in its comment", model.includes('v5.43\n       (commissioner, 2026-12-12): "' + RULING + '", so 6 F / 4 D / 1 G.'));
-A("the draft room's fallback agrees", /var DR_MIN = M \? M\.RULES\.s2\.min : \{ F: 6, D: 4, G: 1 \}/.test(league));
+A("the draft room keeps no fallback copy (v5.45: DR_MIN is gone; the Season page's draft door reads M.RULES.s2.min when it draws)",
+  !/var DR_MIN\b/.test(league) && !/DR_MIN[.:,]/.test(league.replace(/\/\*[\s\S]*?\*\//g, "")) && (league.match(/word\(M\.RULES\.s2\.min\.[FDG]\)/g) || []).length === 3);
 {
   /* no copy of the two-goaltender minimum is left in the site's code (the full format's 9/6/2 quota is a maximum and stays) */
   const files = [];
@@ -59,7 +70,7 @@ A("the captions that print the figure say \"goaltender\" at one: Team HQ, the ca
   /s2\.min\.G \+ \(s2\.min\.G === 1 \? " goaltender" : " goaltenders"\)/.test(R("src/s2/js/pages/hq.js"))
   && /M\.RULES\.s2\.min\.G\) \+ \(M\.RULES\.s2\.min\.G === 1 \? " goaltender" : " goaltenders"\)/.test(R("src/s2/js/pages/camp.js"))
   && (R("src/s2/js/pages/desk.js").match(/cs0\.mins\.G \+ \(cs0\.mins\.G === 1 \? " goaltender" : " goaltenders"\)/g) || []).length === 2
-  && /DR_MIN\.G === 1 \? " goaltender" : " goaltenders"/.test(league) && /r\.min\.G === 1 \? " goaltender" : " goaltenders"/.test(league)
+  && /\(M\.RULES\.s2\.min\.G === 1 \? " goaltender" : " goaltenders"\) \+ " inside its "/.test(league) && /r\.min\.G === 1 \? " goaltender" : " goaltenders"/.test(league)
   && /mn\.G === 1 \? " goaltender" : " goaltenders"/.test(R("src/s2/js/pages/draft.js")) && /g === "G" \? "a goaltender"/.test(R("src/s2/js/pages/draft.js")));
 A("the classic site reads the figure from season_rules and words it by count", /CG\.ROSTER_MIN = _sr\.quota_min \|\| null;/.test(R("src/live/part_live.js")) && /n\+" "\+\(n === 1 \? one : many\)/.test(R("src/live/part_live.js")));
 

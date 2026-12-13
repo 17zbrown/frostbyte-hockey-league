@@ -131,6 +131,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("the gauge says the AGM is named from the roster after the draft", /the Owner and GM are seated before it and 10 rounds follow \(Rule S2\.3\); the AGM is then named from the club's own roster \(Rule 2\.6\)/.test(r.gauge), r.gauge);
   A("no five-forward minimum is left on Roster & cap", !/at least 5 forwards|five forwards/i.test(r.page));
   await done(p);
+  /* v5.45: the figure is the database's. s2_league's Season 2 row carries quota_min from public.season_rules, and the site
+     keeps no copy: a read whose row says 5 F / 3 D / 2 G puts 5/3/2 in the model, the club state and the gauge */
+  const otherMins = (a) => { const body = v458(mock.league({ p_season: a.p_season })); body.seasons.forEach((s) => { if (s.number === 2) s.quota_min = { F: 5, D: 3, G: 2 }; }); return mock.ok(body); };
+  p = await page("#/hq?tab=roster", { role: "office", rpcs: { s2_league: otherMins } });
+  r = await p.evaluate(() => ({ min: S2.M.RULES.s2.min, cs: S2.market.clubState(S2.session.teamCode).mins, gauge: (document.querySelector(".hqx-gaugecard .sec-head p") || {}).textContent || "" }));
+  A("v5.45: the page shows the database's figure (a Season 2 row saying 5/3/2 puts 5 forwards, 3 defense and 2 goaltenders on the gauge)",
+    JSON.stringify(r.min) === '{"F":5,"D":3,"G":2}' && JSON.stringify(r.cs) === '{"F":5,"D":3,"G":2}' && /At least 5 forwards, 3 defense and 2 goaltenders from the draft on/.test(r.gauge), r);
+  await done(p);
   p = await page("#/camp");
   A("the training camp page says six forwards, four defense and one goaltender", await p.evaluate(() => /keeps at least six forwards, four defense and one goaltender\. /.test(document.getElementById("page").textContent)));
   await done(p);

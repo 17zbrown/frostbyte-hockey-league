@@ -26,6 +26,8 @@ const teams = S1C.map((x, i) => ({ id: id(100 + i), code: x[0], city: x[0] + " C
   .concat(NEW.map((c, i) => ({ id: id(200 + i), code: c, city: c + " City", name: c + "s", division: null, color: "#abcdef", color2: "#fedcba", logo_url: null, founded_season: 2, seasons: [{ n: 2, division: null }] })));
 const row = (num, status, field, extra) => Object.assign({ id: id(num), number: num, name: "Season " + num, status: status, format: "basic", weeks: 6, nights_per_week: 3, night_slots: "21:00,21:35,22:10",
   trade_deadline_week: 4, roster_max: num === 1 ? 15 : 12, salary_cap: 30000000, draft_rounds: 9, playoff_min_gp: num === 1 ? 14 : 6, skip_holidays: ["christmas-day"], playoff_field: field,
+  /* v5.45: s2_league's season rows carry quota_min from public.season_rules, as production answers it (null for Season 1) */
+  quota_min: num === 1 ? null : { F: 6, D: 4, G: 1 },
   starts_at: num === 1 ? "2026-09-24T01:00:00+00:00" : "2026-12-17T02:00:00+00:00", draft_at: num === 1 ? "2026-09-20T01:00:00+00:00" : "2026-12-13T02:00:00+00:00",
   owner_app_deadline: num === 1 ? null : "2026-11-29T04:59:00+00:00", registration_deadline: num === 1 ? null : "2026-12-12T04:59:00+00:00" }, extra || {});
 const SEASONS = [row(1, "complete", null), row(2, "upcoming", 4)];

@@ -111,13 +111,19 @@ function recorded(rel) {
    v5.25 (the site season, commissioner 2026-12-10): s2_league also sends site_season, the season a read naming no season
    opens on (public.site_season_number()). The recordings predate it too; the recorded bare read opened on its own season
    (shared.s2_league.current), which is what a bare read opens on now, so every recording is given that season here, the
-   one upgrade every suite already runs a recording through. A recording that carries it is left as recorded */
+   one upgrade every suite already runs a recording through. A recording that carries it is left as recorded
+   v5.45 (sql/2026-12-12-s2-league-quota-min-v545.sql): every season row carries quota_min, the roster minimums from
+   public.season_rules, which the site now reads instead of a copy of its own. The recordings predate it, so a recorded
+   row is given what production answers: { F: 6, D: 4, G: 1 } (v5.43) for a basic season from Season 2 on, null for
+   Season 1 and the full format. A row that carries it is left as recorded */
+const QUOTA_MIN = { F: 6, D: 4, G: 1 };
 function v511(body) {
   if (!body || !Array.isArray(body.teams) || !Array.isArray(body.seasons) || !Array.isArray(body.sections)) return body;
   if (!("site_season" in body)) body.site_season = +personas().shared.s2_league.current;
   const ns = body.seasons.map((s) => s.number).sort((a, b) => a - b);
   body.teams.forEach((t) => { if (!Array.isArray(t.seasons)) t.seasons = ns.filter((n) => t.founded_season == null || t.founded_season <= n).map((n) => ({ n, division: t.division || null })); });
   body.seasons.forEach((s) => { if (!("playoff_field" in s)) s.playoff_field = null; });
+  body.seasons.forEach((s) => { if (!("quota_min" in s)) s.quota_min = s.number >= 2 && s.format !== "full" ? Object.assign({}, QUOTA_MIN) : null; });
   return body;
 }
 /* public.season_club_ids(p_season) as production answers it: the ids of the clubs in that season (by id; null, the

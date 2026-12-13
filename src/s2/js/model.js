@@ -979,7 +979,18 @@ window.S2.fillModel = function (D) {
      since v5.26 the rounds and the floor too; a row made another way may still lack them). M.RULES.s2 is the current season's, the season the tools act on; M.rulesFor(n) any season's, so
      an archive keeps its own */
   let S2_SET = null;   /* the rule set's rulings, below */
-  const s2Rules = (row) => Object.assign({}, S2_SET, { season: row.number || null, limit: row.roster_max, cap: row.salary_cap || null, floor: row.playoff_min_gp, draftRounds: row.draft_rounds });
+  /* v5.45: min, the roster minimums { F, D, G }, is the row's quota_min, which s2_league reads from public.season_rules,
+     the one figure every database check enforces (draft_fits, waivers, claims, bids, trades, the shortfall draw), so
+     the site keeps no copy of its own: v5.34 and v5.43 each had to change two places. A row of the rule set (Season 2
+     on, basic format) that carries no whole-number minimums is an error: it is logged and min stays null, so a page that
+     prints the figure fails loud instead of showing a stale one */
+  const s2Rules = (row) => {
+    const q = row.quota_min, whole = !!q && ["F", "D", "G"].every((g) => Number.isInteger(q[g]) && q[g] >= 0);
+    if (row.number >= 2 && row.format !== "full" && !whole) {
+      console.error("M.RULES: " + (row.name || "Season " + row.number) + "'s row carries no roster minimums (s2_league seasons quota_min, from public.season_rules): " + JSON.stringify(q));
+    }
+    return Object.assign({}, S2_SET, { season: row.number || null, limit: row.roster_max, cap: row.salary_cap || null, floor: row.playoff_min_gp, draftRounds: row.draft_rounds, min: whole ? q : null });
+  };
   M.RULES = {
     /* floor: 14 by the v4.43 ruling (SEASONS above), prorated per player by M.playoffFloor */
     s1: { composition: { F: 7, D: 5, G: 3, total: 15 }, source: "Rule 2.1 (set September 28, 2026)", cap: S1.salary_cap || null, floor: S1.playoff_min_gp || 16 },
@@ -994,10 +1005,11 @@ window.S2.fillModel = function (D) {
        maximums (it replaced 5 F / 3 D / 1 G). v5.34 (commissioner rulings 2026-12-11): 6 forwards, 4 defense and 2
        goaltenders, with the limit 15, 13 rounds and the $32M cap (those three read from the seasons row). v5.43
        (commissioner, 2026-12-12): "allow teams to only have 1 goalie minimum instead of 2", so 6 F / 4 D / 1 G. Every
-       reader goes through M.RULES.s2.min or S2.market.clubState().mins. */
+       reader goes through M.RULES.s2.min or S2.market.clubState().mins. v5.45: the figure is no longer written here;
+       s2Rules (above) takes it from the season row's quota_min (public.season_rules). */
     /* poolNight, ownMin: commissioner, 2026-11-23 (late, PROPOSED): "A team is allowed to play with up to 3 training camp
        players per night. The requirement is that at least half the game lineup should consist of players on the club." */
-    s2: (S2_SET = { min: { F: 6, D: 4, G: 1 }, poolNight: 3, ownMin: 3,
+    s2: (S2_SET = { poolNight: 3, ownMin: 3,
       source: "Rulebook Chapter S2 (commissioner rulings 2026-10-12 and 13, 2026-11-02, 2026-11-17)",
       bidding: "Live every Saturday after the draft and before the movement deadline, 9 to 10 PM ET, except in holiday weeks: every bid starts a five-minute countdown, and no bidding opens on a new player after 10 PM" })
   };

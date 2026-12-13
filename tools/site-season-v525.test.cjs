@@ -76,6 +76,8 @@ const teams = CODES.map((c, i) => ({ id: id(100 + i), code: c, city: c + " City"
   seasons: [{ n: 1, division: null }, { n: 2, division: null }, { n: 3, division: null }] }));
 const row = (num, status, extra) => Object.assign({ id: id(num), number: num, name: "Season " + num, status: status, format: "basic", weeks: 6, nights_per_week: 3, night_slots: "21:00,21:35,22:10",
   trade_deadline_week: 4, roster_max: num === 1 ? 15 : 12, salary_cap: num === 1 ? 25000000 : 30000000, draft_rounds: num === 1 ? 14 : 10, playoff_min_gp: num === 1 ? 14 : 6, skip_holidays: ["christmas-day"], playoff_field: 4,
+  /* v5.45: s2_league's season rows carry quota_min from public.season_rules, as production answers it (null for Season 1) */
+  quota_min: num === 1 ? null : { F: 6, D: 4, G: 1 },
   starts_at: num === 1 ? "2026-09-24T01:00:00+00:00" : "2026-12-17T02:00:00+00:00", draft_at: num === 1 ? "2026-09-20T01:00:00+00:00" : "2026-12-13T02:00:00+00:00",
   owner_app_deadline: num === 1 ? null : "2026-11-29T04:59:00+00:00", registration_deadline: num === 1 ? null : "2026-12-12T04:59:00+00:00", registration_open: false }, extra || {});
 /* Season 3 as flip_season_status inserted it before v5.26: the format, limit, cap and weeks copied, every date and the rounds and
@@ -123,7 +125,7 @@ A("the model builds (a season with no draft or puck drop used to throw and stop 
 A("Season 2 is still on screen and written to; Season 3 takes sign-ups and is set up", M.siteSeason === 2 && M.currentSeason === 2 && M.regSeason === 3 && M.setupSeason === 3, [M.siteSeason, M.currentSeason, M.regSeason, M.setupSeason]);
 const c3 = M.cal(3);
 A("Season 3's calendar is empty where its row is: every date null, no nights, no bid nights", c3.draft === null && c3.puckDrop === null && c3.signupsClose === null && c3.ownersClose === null && c3.ownersDecided === null && c3.deadline === null && c3.nights.length === 0 && c3.bidNights.length === 0, c3);
-A("Season 3's rules carry its own limit and cap, and no rounds or floor until they are set", M.rulesFor(3).limit === 12 && M.rulesFor(3).cap === 30000000 && M.rulesFor(3).draftRounds == null && M.rulesFor(3).floor == null && M.rulesFor(3).min.F === 6);   /* v5.34: the minimums are S2_SET.min, 6/4/2 */
+A("Season 3's rules carry its own limit and cap, and no rounds or floor until they are set", M.rulesFor(3).limit === 12 && M.rulesFor(3).cap === 30000000 && M.rulesFor(3).draftRounds == null && M.rulesFor(3).floor == null && M.rulesFor(3).min.F === 6);   /* v5.34: the minimums are S2_SET.min, 6/4/2; v5.45: Season 3's own row's quota_min */
 A("...while the tools keep Season 2's (the season they act on)", M.RULES.s2.season === 2 && M.RULES.s2.draftRounds === 10);
 const st3 = M.control.setup;
 A("the setup stepper says a date is still to be set, never a crash or \"Invalid Date\"", st3.filter((s) => s.key === "draft")[0].detail === "Date to be set, rounds to be set" && !/Invalid|undefined|null|NaN/.test(JSON.stringify(st3.map((s) => s.detail))), st3.map((s) => s.detail));
