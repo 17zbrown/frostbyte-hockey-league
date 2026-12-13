@@ -138,10 +138,12 @@
 
   /* ---------- the view switcher, website style: uppercase condensed labels with ONE underline that springs between them
      (S2.segmented moves its .thumb with S2.spring). On the long pages it pins under the header like an Apple.com local
-     nav, so the views stay one tap away from anywhere on the page ---------- */
+     nav, so the views stay one tap away from anywhere on the page.
+     v5.47: an item's optional third entry is the full name of a short label (the draft room's position codes), written as the
+     button's title, which the abbreviation popup (abbr.js) honors on a code ---------- */
   function utabs(id, items, cur, label, cls) {
     return '<div class="lg-utabs ' + (cls || "") + '" id="' + id + '" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) {
-      return '<button type="button" data-v="' + it[0] + '" aria-pressed="' + (it[0] === cur) + '">' + it[1] + "</button>"; }).join("") + "</div>";
+      return '<button type="button" data-v="' + it[0] + '"' + (it[2] ? ' title="' + esc(it[2]) + '"' : "") + ' aria-pressed="' + (it[0] === cur) + '">' + it[1] + "</button>"; }).join("") + "</div>";
   }
   function tabsBar(id, items, cur, label) {
     return '<div class="lg-tabs-pin" aria-hidden="true"></div><div class="lg-tabsbar reveal"><div class="lg-hscroll">' + utabs(id, items, cur, label) + "</div></div>";

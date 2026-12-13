@@ -31,7 +31,12 @@
   var DR = null, DR_IV = 0;
   var DR_SECS = [15, 30, 60, 120];
   var DR_UNIT = { F: ["forward", "forwards"], D: ["defenseman", "defensemen"], G: ["goaltender", "goaltenders"] };
-  var DR_UNITS = [["all", "All"], ["F", "Forwards"], ["D", "Defense"], ["G", "Goaltenders"]];
+  /* v5.47: the pool filters by position, in rink order (M.POS, the mirror of CG.POS_RANK), no longer by group. Each tab is
+     the position's code with its full name (M.posName) as its title, as the camp page writes <abbr title="Left Wing">LW</abbr>:
+     the house abbreviation popup reads it (one-letter C and G too) and a screen reader says it. Built when the room draws, from
+     the model's own list. Commissioner, 2026-12-12: "The draft room sorter shows position groups. Can you make it per
+     position? but keep it clean and match the style of the site design?" */
+  function drPosTabs() { return [["all", "All"]].concat(M.POS.map(function (p) { return [p, p, M.posName(p)]; })); }
   var DR_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   /* the rounds are the board's (draft_pick_salary sizes the pay scale from the board that exists) */
   function drRounds() { return DR.rounds; }
@@ -213,11 +218,11 @@
      drawn again; the clicks are the room's, bound once above */
   function drBindParts(room) {
     var q = S2.$("#drQ", room), list = S2.$("#drPoolList", room), count = S2.$("#drPoolCount", room);
-    /* v5.39: a search, a position group or another club to follow is a new list, so its box opens at its top (S2.sbox.top);
+    /* v5.39: a search, a position group (a position since v5.47) or another club to follow is a new list, so its box opens at its top (S2.sbox.top);
        a pick, a star or the pulse keeps the reader's place */
     if (q) q.addEventListener("input", function () { DR.q = q.value; list.innerHTML = drPoolHtml(); count.innerHTML = drPoolCount(); S2.sbox.top(list); });
-    var seg = S2.$("#drUnit", room);
-    if (seg) S2.segmented(seg, function (v, b) { DR.unit = v; intoRow(b); swap(list, drPoolHtml(), true); count.innerHTML = drPoolCount(); S2.sbox.top(list); });
+    var seg = S2.$("#drPos", room);
+    if (seg) S2.segmented(seg, function (v, b) { DR.pos = v; intoRow(b); swap(list, drPoolHtml(), true); count.innerHTML = drPoolCount(); S2.sbox.top(list); });
     var sel = S2.$("#drClubSel", room);
     if (sel) sel.addEventListener("change", function () { DR.watch = sel.value; drPaint(); S2.sbox.top(S2.$("#drMineHost [data-sbox]", room)); });
   }
@@ -346,7 +351,7 @@
       order: order, picks: picks, sign: sign, status: status, cur: cur, secs: secs, chosen: prev.chosen || null,
       endsAt: st && st.clock_ends_at ? Date.parse(st.clock_ends_at) : 0, left: (st && st.paused_remaining != null ? st.paused_remaining : secs) * 1000,
       placed: [], board: prev.board || {}, boardAt: prev.boardAt || 0, boardErr: prev.boardErr || null, busy: prev.busy || {},
-      q: prev.q || "", unit: prev.unit || "all", view: prev.view || 1, follow: prev.follow == null ? true : prev.follow,
+      q: prev.q || "", pos: prev.pos || "all", view: prev.view || 1, follow: prev.follow == null ? true : prev.follow,
       watch: prev.watch || null, away: false, fast: false, reserved: null };
   }
   /* a player's position group in the draft: the sign-up's (draft_make_pick and draft_fits read season_registrations) */
@@ -511,9 +516,10 @@
         '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button></li>";
     }).join("") + "</ol>" });
   }
+  /* v5.47: a tab matches the position the row shows (drPosName), the player's sign-up position */
   function drPoolRowsLive() {
     var q = DR.q.trim().toLowerCase();
-    return drPoolLive().filter(function (p) { return (DR.unit === "all" || drUnitOf(p.id) === DR.unit) && (!q || String(p.tag).toLowerCase().indexOf(q) >= 0); });
+    return drPoolLive().filter(function (p) { return (DR.pos === "all" || (DR.sign[p.id] || {}).pos === DR.pos) && (!q || String(p.tag).toLowerCase().indexOf(q) >= 0); });
   }
   function drPoolCountLive() {
     var rows = drPoolRowsLive(), left = drPoolLive().length, late = DR._late || 0, held = DR._held || 0;
@@ -531,7 +537,7 @@
   function drPoolHtmlLive() {
     var rows = drPoolRowsLive(), me = drMeLive(), done = DR.status === "done", board = me.mine ? DR.board[me.mine] || [] : [];
     var forClub = drForClub(me), fitFor = forClub || me.mine, canDraft = !done && (me.runs || (!!me.mine && !!drClubLive(me.mine).next));
-    if (!rows.length) return '<div class="lg-empty"><p class="d-3">No one matches</p><p>' + (DR.q ? "Nobody available has a gamertag containing “" + esc(DR.q) + "”." : "Nobody in this group is still available.") + " Clear the filter to see everyone.</p></div>";
+    if (!rows.length) return '<div class="lg-empty"><p class="d-3">No one matches</p><p>' + (DR.q ? "Nobody available has a gamertag containing “" + esc(DR.q) + "”." : "Nobody at this position is still available.") + " Clear the filter to see everyone.</p></div>";
     /* v5.35: the whole pool shows at once, no Show more paging. Commissioner, 2026-12-12: "remove the 'Show more' buttons so
        the whole list is shown at once" */
     return '<ul class="lg-dr-pool">' + rows.map(function (p) {
@@ -909,7 +915,7 @@
       '<section class="lg-sec lg-dr-main" aria-label="The pool and your club">' +
         '<div class="lg-dr-pcol">' + secHead({ kicker: "The pool", title: "Best available", size: "d-2",
             text: drafter ? "Tap Draft when your club is on the clock, or star a player to rank them on your board." : "Every player still available, best rating first. Each pick leaves this list the moment the league records it." }) +
-          '<div class="lg-tools">' + searchBox("drQ", "Find a player", DR.q) + '<div class="lg-hscroll lg-hscroll-in">' + utabs("drUnit", DR_UNITS, DR.unit, "Position group", "sm") + "</div></div>" +
+          '<div class="lg-tools">' + searchBox("drQ", "Find a player", DR.q) + '<div class="lg-hscroll lg-hscroll-in">' + utabs("drPos", drPosTabs(), DR.pos, "Position", "sm lg-dr-pos") + "</div></div>" +
           '<p class="lg-count" id="drPoolCount" aria-live="polite">' + drPoolCount() + "</p>" +
           /* v5.39: the pool scrolls in its own box (core.js S2.sbox), so the board under it is a short page scroll away on draft
              night; the box is the host the room repaints, so a pick that lands keeps the reader's row where it was */

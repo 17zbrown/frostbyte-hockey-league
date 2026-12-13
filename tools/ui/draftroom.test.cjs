@@ -490,16 +490,33 @@ function setup(o) {
   await p.keyboard.press("Escape"); await wait(350);
   r = await p.evaluate(() => ({ sheet: !!document.querySelector(".lg-pk-sheet"), hash: location.hash, inert: !!document.getElementById("app").inert }));
   A("v5.24: Escape closes it, and the room is live again where it was", !r.sheet && r.hash === "#/draft" && !r.inert && await kept(p), r);
+  /* v5.47: the pool filters by position (commissioner, 2026-12-12: "Can you make it per position?"): All, then the six codes in
+     rink order, each with its full name as its title; a tab shows only that position, and the six together are the whole pool */
+  {
+    const tabs = await p.evaluate(() => Array.from(document.querySelectorAll("#drPos button")).map((b) => ({ v: b.dataset.v, t: b.textContent.trim(), title: b.getAttribute("title") })));
+    A("v5.47: the pool's tabs are All, LW, C, RW, LD, RD, G, each code with its full name as its title",
+      tabs.map((x) => x.v).join() === "all,LW,C,RW,LD,RD,G" && tabs.map((x) => x.t).join() === "All,LW,C,RW,LD,RD,G" && tabs[0].title === null &&
+      tabs.slice(1).map((x) => x.title).join() === "Left Wing,Center,Right Wing,Left Defense,Right Defense,Goaltender", tabs);
+    const rowsAt = () => p.evaluate(() => Array.from(document.querySelectorAll("#drPoolList .lg-dr-pr .lg-dr-rs")).map((e) => e.textContent.split(",")[0]));
+    const all = (await rowsAt()).length, per = {};
+    for (const x of tabs.slice(1)) { await p.click('#drPos button[data-v="' + x.v + '"]'); await wait(300); const rs = await rowsAt(); per[x.v] = { n: rs.length, only: rs.every((t) => t === x.title) }; }
+    A("v5.47: a position tab shows only that position, and the six together are the whole pool",
+      all > 0 && Object.keys(per).every((k) => per[k].only) && Object.keys(per).reduce((t, k) => t + per[k].n, 0) === all, { all, per });
+    await p.click('#drPos button[data-v="all"]'); await wait(300);
+    A("v5.47: All brings the whole pool back", (await rowsAt()).length === all);
+  }
   /* a goaltender's card reads like a goaltender's line */
-  await p.click('#drUnit button[data-v="G"]'); await wait(250);
+  await p.click('#drPos button[data-v="G"]'); await wait(250);
   await p.click("#drPoolList .lg-dr-pt"); await wait(450);
   r = await card(p);
   A("v5.24: a goaltender's card leads with games in goal and the save percentage", !!r && (r.none || (r.tiles.indexOf("Save percentage") >= 0 && r.tiles.indexOf("Goals against average") >= 0) || r.tiles.indexOf("Points") >= 0), r);
   await p.click(".lg-pk-sheet [data-close]"); await wait(350);
   A("v5.24: the X closes it", !(await p.evaluate(() => !!document.querySelector(".lg-pk-sheet"))));
-  await p.click('#drUnit button[data-v="all"]'); await wait(250);
+  await p.click('#drPos button[data-v="all"]'); await wait(250);
   /* the phone: the bottom sheet, the line three numbers a row */
   await p.setViewportSize({ width: 390, height: 844 }); await wait(200);
+  r = await p.evaluate(() => Array.from(document.querySelectorAll("#drPos button")).map((b) => Math.round(b.getBoundingClientRect().width)));
+  A("v5.47: on a phone every position tab is a 44 px target (C and G are one letter)", r.length === 7 && r.every((w) => w >= 44), r);
   tag = await p.evaluate(() => document.querySelector("#drPoolList .lg-dr-pt").textContent);
   await p.click("#drPoolList .lg-dr-pt"); await wait(650);
   r = await card(p);

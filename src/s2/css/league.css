@@ -871,6 +871,9 @@
 /* the pool: rating, name and Season 1 line, then the star and Draft */
 .lg-dr-pbox { border-top: 2px solid var(--ink); --sb-top: 0px; }
 .lg-dr-pbox > .lg-empty { border-top: 0; }   /* the box's ink rule is already the line over it */
+/* v5.47: the pool's position tabs are codes, C and G one letter wide: on a phone or any touch screen each gets a 44 px target,
+   as the Today page's week numbers do (today.css); the underline follows the button width */
+@media (max-width: 599px), (pointer: coarse) { .lg-utabs.lg-dr-pos { gap: 4px; } .lg-dr-pos button { min-width: 44px; text-align: center; } }
 .lg-dr-pr { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--separator); }
 .lg-dr-pb { display: grid; gap: 3px; min-width: 0; }
 .lg-dr-pt { font: 600 1rem/1.25 var(--font); color: var(--ink); overflow-wrap: anywhere; }
