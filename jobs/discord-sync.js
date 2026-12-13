@@ -2482,6 +2482,47 @@ export async function readChannel({ id, limit = 50, before = null } = {}) {
   };
 }
 
+/* v5.53: the reap's third list, messages by id: {"messages": {"<channel id>": ["<message id>", ...]}}. Commissioner,
+   2026-12-13, asked "Permanently delete the 1,622 old availability notices from the club rooms?": "Yes, delete them".
+   No door deleted a single message before this: the reap took roles and channels, and the bot alone holds the token.
+   Explicit ids only, as for roles and channels: whoever queues them reads the channel first (read=channel) and keeps a
+   record of what goes, because Discord cannot restore a deleted message. Discord deletes 2 to 100 messages under 14 days
+   old in one call (bulk delete: Manage Messages, which the Administrator bot has; it skips an id that is already gone) and
+   an older message only by itself. A gone message or room answers 404, which dApi maps to __notfound, so it counts as
+   done. At most REAP_MESSAGE_CALLS calls a run (a Netlify run has 30 seconds in all); the ids left are returned for the
+   key, so the next sweep carries on. A refused call is reported in sum.errors and not retried, like a dead role or room id.
+   Ids must be strings: a JSON number loses digits in JSON.parse and the wrong id answers 404 (the v4.78b trap). */
+const REAP_MESSAGE_CALLS = 20;
+const BULK_DELETE_MAX_AGE_MS = 13 * 864e5;   /* Discord refuses past 14 days: a day of margin for a slow queue */
+const SNOWFLAKE_ID = /^\d{17,20}$/;   /* a message's age comes from its id (snowflakeMs, below with the census) */
+async function reapMessages(byChannel, sum, now = Date.now()) {
+  const rest = {};
+  let calls = 0;
+  for (const [cid, raw] of Object.entries(byChannel || {})) {
+    const ids = Array.isArray(raw) ? [...new Set(raw)] : [];
+    if (!SNOWFLAKE_ID.test(cid) || !ids.length || ids.some((x) => typeof x !== "string" || !SNOWFLAKE_ID.test(x))) {
+      sum.errors.push({ reapMessages: cid, error: "expected a list of message ids as strings" });
+      continue;
+    }
+    const fresh = ids.filter((x) => now - snowflakeMs(x) < BULK_DELETE_MAX_AGE_MS);
+    const batches = [];
+    for (let i = 0; i < fresh.length; i += 100) batches.push(fresh.slice(i, i + 100));
+    for (const x of ids) if (!fresh.includes(x)) batches.push([x]);
+    const left = [];
+    for (const b of batches) {
+      if (calls >= REAP_MESSAGE_CALLS) { left.push(...b); continue; }
+      calls++;
+      try {
+        if (b.length === 1) await dApi("DELETE", `/channels/${cid}/messages/${b[0]}`);
+        else await dApi("POST", `/channels/${cid}/messages/bulk-delete`, { messages: b });
+        sum.reapedMessages = (sum.reapedMessages || 0) + b.length;
+      } catch (e) { sum.errors.push({ reapMessages: cid, ids: b.length, error: String(e.message || e) }); }
+    }
+    if (left.length) rest[cid] = left;
+  }
+  return rest;
+}
+
 /* ---- v4.68: the server's onboarding, declared here and kept by the sweep ----
    Commissioner, 2026-11-28: "Can you set up the onboarding settings for the discord server?"
    INCIDENT: setup=community turned onboarding on on 2026-07-25 with twelve default channels, exactly five of them
@@ -3444,9 +3485,18 @@ export async function runSweep(opts = {}) {
           const gi = guildChannels.findIndex((c) => c.id === String(cid)); if (gi >= 0) guildChannels.splice(gi, 1); }
         catch (e) { sum.errors.push({ reapChannel: cid, error: String(e.message || e) }); }
       }
+      /* v5.53: messages by id, after the rooms (a message in a reaped room is already gone); see reapMessages */
+      const restMessages = await reapMessages(reap.messages, sum);
+      const left = Object.values(restMessages).reduce((n, a) => n + a.length, 0);
+      if (left) sum.reapMessagesLeft = left;
       /* consumed — errors above are surfaced but do NOT re-run forever on a dead id (dApi maps
-         404 to null, so an already-gone object counts as reaped) */
-      await fetch(`${SB_URL}/rest/v1/app_config?key=eq.discord_reap`, sbOpts({ method: "DELETE", headers: sbHead() }));
+         404 to null, so an already-gone object counts as reaped). v5.53: message ids over this run's call limit go back
+         on the key, alone (the roles and rooms are done), and the write is checked: a key that did not clear would run
+         again on every sweep. */
+      const kr = left
+        ? await fetch(`${SB_URL}/rest/v1/app_config?key=eq.discord_reap`, sbOpts({ method: "PATCH", headers: sbHead(), body: JSON.stringify({ value: JSON.stringify({ roles: [], channels: [], messages: restMessages }) }) }))
+        : await fetch(`${SB_URL}/rest/v1/app_config?key=eq.discord_reap`, sbOpts({ method: "DELETE", headers: sbHead() }));
+      if (!kr.ok) sum.errors.push({ reap: `discord_reap ${left ? "carry-over" : "clear"} -> ${kr.status}` });
     }
   } catch (e) { sum.errors.push({ reap: String(e.message || e) }); }
   const deptRoleByChannel = {};
@@ -3889,7 +3939,7 @@ export const _internals = { keepWelcomeGuideSwitch, PERM_NAMES_OF, ensureLayout,
   ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
   removeDepartedSignups, SIGNUP_REMOVAL_GRACE_HOURS,
-  dApi, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
+  dApi, reapMessages, REAP_MESSAGE_CALLS, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
   TIMEOUT_MAX_MS, TIMEOUT_RENEW_MS, TIMEOUT_OPEN, TIMEOUT_REFUSAL_RETRY_MS, TIMEOUTS_KEY, syncTimeouts, readTimeoutLedger,
   enforceRoleBits, rolePermissionsAtBirth, ROLE_STRIP_BITS, EVERYONE_STRIP_BITS, CREATE_THREAD_BITS, CREATE_EVENTS,
   CREATE_GUILD_EXPRESSIONS, MANAGE_CHANNELS, ROLE_BITS_KEEP,
