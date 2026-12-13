@@ -51,7 +51,8 @@ A("...the training-camp limit", /up to ten \(10\) training-camp players/.test(al
 /* v4.52 (commissioner, 2026-11-17): the floor became six games on purpose (it was thirty percent of the schedule) */
 A("...the playoff floor (twelve since v5.34)", /the playoff eligibility floor\) is twelve \(12\)/.test(all) && !/thirty percent \(30%\) of the season's regular-season schedule/.test(all));
 A("...the forfeit window", /ten \(10\) minutes/.test(all));
-A("Rule 4.5's Red-tier exceptions keep both abilities", /banned at the Red tier only: Stick .Em Up and Big Tipper, both of which may be equipped below that tier\./.test(all));
+/* v5.46 (commissioner, 2026-12-12: "can you also ban Red No Contest?"): the Red-tier list grew to three */
+A("Rule 4.5's Red-tier exceptions keep all three abilities", /banned at the Red tier only: Stick .Em Up, Big Tipper and No Contest, each of which may be equipped below that tier\./.test(all));
 
 console.log("\n4. The changelog and Detroit's arena");
 const e = rb.changelog.find((c) => c.version === "4.15") || {};   /* by version: a later release takes changelog[0] */

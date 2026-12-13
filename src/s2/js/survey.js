@@ -58,8 +58,11 @@
       "Quick Pick", "Quick Release", "Rocket", "Second Wind", "Send It", "Spark Plug", "Stick ’Em Up", "Tape to Tape", "Truculence", "Unstoppable Force", "Warrior", "Wheels"],
     goalies: ["Dialed In", "Post to Post", "Recharge", "Show Stopper", "Sponge"]
   };
-  /* banned today under Rule 4.5 (rulebook v2.53): six at every tier, two more at the Red tier only */
-  var BAN_ALL = ["Truculence", "Spark Plug", "Hipster", "Pressure+", "Unstoppable Force", "Big Rig"], BAN_RED = ["Stick ’Em Up", "Big Tipper"];
+  /* banned today under Rule 4.5 (rulebook v2.53): six at every tier, more at the Red tier only. v5.46 (commissioner,
+     2026-12-12: "can you also ban Red No Contest?"): No Contest joined Stick ’Em Up and Big Tipper at Red.
+     tools/loadout-no-contest-v546.test.cjs holds both lists to the rulebook's own Rule 4.5 text, each way, so a change to
+     the rule fails the tests until this list follows it */
+  var BAN_ALL = ["Truculence", "Spark Plug", "Hipster", "Pressure+", "Unstoppable Force", "Big Rig"], BAN_RED = ["Stick ’Em Up", "Big Tipper", "No Contest"];
   /* EA's tier colors: Specialist is gold, All-Star blue, Elite red */
   var TIERS = { gold: ["Gold", "Specialist"], blue: ["Blue", "All-Star"], red: ["Red", "Elite"] };
   var ALL_XF = XF.skaters.concat(XF.goalies);

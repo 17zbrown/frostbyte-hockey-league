@@ -43,9 +43,11 @@ SV.XF = {
      half-finished answer kept in this browser cannot send it (SV.payload). */
   removed: { "Quick Draw": "not an X-Factor in World of Chel" },
   /* banned today under Rule 4.5. Shown as a quiet "Banned now" tag, never pre-checked: the member is asked,
-     not told. tools/season2-survey-v423.test.cjs holds these to the rulebook's own Rule 4.5 text. */
+     not told. tools/season2-survey-v423.test.cjs holds these to the rulebook's own Rule 4.5 text, and since v5.46
+     tools/loadout-no-contest-v546.test.cjs holds them to it each way. v5.46 (commissioner, 2026-12-12: "can you also ban
+     Red No Contest?"): No Contest joined the Red-tier list. */
   bannedEvery: ["Truculence", "Spark Plug", "Hipster", "Pressure+", "Unstoppable Force", "Big Rig"],
-  bannedRed: ["Stick ’Em Up", "Big Tipper"]
+  bannedRed: ["Stick ’Em Up", "Big Tipper", "No Contest"]
 };
 SV.TIERS = { gold: "Gold", blue: "Blue", red: "Red" };
 SV.bannedNow = function(tier, name){

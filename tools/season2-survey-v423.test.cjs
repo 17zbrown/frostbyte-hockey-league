@@ -133,8 +133,9 @@ console.log("— THE X-Factor list");
   A("ONE list, with the NHL 26 provenance said where it lives", (src.match(/"Ankle Breaker"/g) || []).length === 1 &&
     /NHL 26 names from EA's official X-Factors hub, because no confirmed NHL 27\s+list exists yet/.test(src));
   A("banned now at every tier: the six", ["Truculence", "Spark Plug", "Hipster", "Pressure+", "Unstoppable Force", "Big Rig"].every((x) => ["gold", "blue", "red"].every((t) => SV.bannedNow(t, x))));
-  A("Stick ’Em Up and Big Tipper only at Red", ["Stick ’Em Up", "Big Tipper"].every((x) => SV.bannedNow("red", x) && !SV.bannedNow("gold", x) && !SV.bannedNow("blue", x)));
-  A("nothing else is tagged", [].concat(sk, gk).filter((x) => SV.bannedNow("red", x)).length === 8);
+  /* v5.46 (commissioner, 2026-12-12: "can you also ban Red No Contest?"): No Contest joined the Red-tier list */
+  A("Stick ’Em Up, Big Tipper and No Contest only at Red", ["Stick ’Em Up", "Big Tipper", "No Contest"].every((x) => SV.bannedNow("red", x) && !SV.bannedNow("gold", x) && !SV.bannedNow("blue", x)));
+  A("nothing else is tagged", [].concat(sk, gk).filter((x) => SV.bannedNow("red", x)).length === 9);
   const r45 = (content.match(/The following X-Factor abilities are banned at every tier the game offers them: [^"]*?Red tier only: [^.]*\./) || [""])[0];
   A("the tags match the rulebook's own Rule 4.5", r45 && SV.XF.bannedEvery.concat(SV.XF.bannedRed).every((x) => r45.indexOf(x) >= 0), r45.slice(0, 120));
   for (const qi of [4, 5, 6]){
@@ -143,7 +144,8 @@ console.log("— THE X-Factor list");
     A(q.tier + ": Skaters then Goaltenders", h.indexOf(">Skaters<") > 0 && h.indexOf(">Skaters<") < h.indexOf(">Goaltenders<"));
     A(q.tier + ": nothing pre-checked", !/ checked/.test(h));
     A(q.tier + ": Select all and None", /data-sv="all"[^>]*>Select all</.test(h) && /data-sv="none"[^>]*>None</.test(h));
-    A(q.tier + ": the Banned now tags", (h.match(/sv-tag">Banned now/g) || []).length === (q.tier === "red" ? 8 : 6));
+    /* nine at Red since v5.46 (commissioner, 2026-12-12: "can you also ban Red No Contest?") */
+    A(q.tier + ": the Banned now tags", (h.match(/sv-tag">Banned now/g) || []).length === (q.tier === "red" ? 9 : 6));
   }
   const blue = SV.questionHtml(SV.Q[5], {}), red = SV.questionHtml(SV.Q[6], { xfGold: ["Rocket"] });
   A("Same as Gold waits until Gold has an answer", /data-from="xfGold"[^>]*disabled/.test(blue));
@@ -413,8 +415,8 @@ console.log("The commissioner's results (Control Center > Seasons)");
   A("each tier lists every X-Factor, most votes first", (gold.match(/class="vz-hb"/g) || []).length === 27 &&
     /<em>Truculence<\/em>[\s\S]*<em>Rocket<\/em>[\s\S]*<em>Ankle Breaker<\/em>/.test(gold));
   A("...with its None votes", /2 of 3 answered · 0 voted None/.test(gold) && /2 of 3 answered · 1 voted None/.test(blue));
-  A("...and the Banned now mark from Rule 4.5's list (six, eight at Red)", (gold.match(/vz-hbtag">Banned now</g) || []).length === 6 &&
-    (red.match(/vz-hbtag">Banned now</g) || []).length === 8 && /<em>Truculence<\/em><b class="vz-hbtag">Banned now<\/b>/.test(gold) &&
+  A("...and the Banned now mark from Rule 4.5's list (six, nine at Red since v5.46)", (gold.match(/vz-hbtag">Banned now</g) || []).length === 6 &&
+    (red.match(/vz-hbtag">Banned now</g) || []).length === 9 && /<em>Truculence<\/em><b class="vz-hbtag">Banned now<\/b>/.test(gold) &&
     !/<em>Rocket<\/em><b class="vz-hbtag">/.test(gold));
   A("nights: a column for each day, then nights per week as its own card", (card("Which nights can you usually play?").match(/class="vz-bar( on)?"/g) || []).length === 7 &&
     /<b>How many game nights a week\?<\/b><span>2 of 3 answered<\/span>/.test(h) && /<em>3<\/em><\/span><span class="vz-hbv">1 \(50%\)</.test(card("How many game nights a week?")));

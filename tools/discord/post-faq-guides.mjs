@@ -91,7 +91,9 @@ async function main(argv) {
     if (!ids.length) throw new Error("--retire needs thread ids, comma separated");
     for (const id of ids) {
       const th = await api("PATCH", "/channels/" + id, JSON.stringify({ archived: true, locked: true }),
-        { "Content-Type": "application/json", "X-Audit-Log-Reason": encodeURIComponent("Season 1 guide retired; the Season 2 guide replaces it") });
+        /* v5.46: the audit-log reason names no season; a reissued Season 2 guide is retired the same way (the loadout guide,
+           2026-12-12, commissioner: "archive and lock the two old loadout threads" after the new ones post) */
+        { "Content-Type": "application/json", "X-Audit-Log-Reason": encodeURIComponent("Guide retired; a newer copy of this guide replaces it") });
       console.log("retired " + id + " \"" + th.name + "\" (archived " + th.thread_metadata.archived + ", locked " + th.thread_metadata.locked + ")");
     }
     return;

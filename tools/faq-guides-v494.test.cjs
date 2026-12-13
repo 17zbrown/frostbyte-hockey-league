@@ -111,14 +111,15 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   const rbx = { window: {}, CG: {} }; require("vm").createContext(rbx); require("vm").runInContext(R("src/live/part3_content.js"), rbx);
   const r45 = rbx.CG.CONTENT.rulebook.chapters.flatMap((c) => c.sections).find((x) => x.id === "4.5").paragraphs.join(" ");
   const every = ((r45.match(/banned at every tier the game offers them: ([^.]+)\./) || [])[1] || "").split(/, | and /).filter(Boolean);
-  const redOnly = ((r45.match(/banned at the Red tier only: ([^,]+),/) || [])[1] || "").split(/ and /).filter(Boolean);
-  A("Rule 4.5 names six abilities banned at every tier and two at the Red tier only", every.length === 6 && redOnly.length === 2, every.concat(redOnly));
+  const redOnly = ((r45.match(/banned at the Red tier only: (.+?), each of which may be equipped below that tier/) || [])[1] || "").split(/, | and /).filter(Boolean);
+  /* v5.46 (commissioner, 2026-12-12: "can you also ban Red No Contest?"): three at the Red tier only */
+  A("Rule 4.5 names six abilities banned at every tier and three at the Red tier only", every.length === 6 && redOnly.length === 3, every.concat(redOnly));
   const ld = R("tools/guides/s2/loadout/deck.html");
   const slides = ld.split(/<section class="slide[ "]/).slice(1);
   A("one or two pages: two content slides and no title slide", slides.length === 2 && metas.loadout && metas.loadout.cover === false);
   /* page 1, the X-Factor chart: one row per ability, one column per tier color, EA's icon in that color where the
      ability is banned and Allowed where it is not */
-  const ICON = { "Truculence": "truculence", "Spark Plug": "spark_plug", "Hipster": "hipster", "Pressure+": "pressure_plus", "Unstoppable Force": "unstoppable", "Big Rig": "big_rig", "Stick ’Em Up": "stick_em_up", "Big Tipper": "big_tipper" };
+  const ICON = { "Truculence": "truculence", "Spark Plug": "spark_plug", "Hipster": "hipster", "Pressure+": "pressure_plus", "Unstoppable Force": "unstoppable", "Big Rig": "big_rig", "Stick ’Em Up": "stick_em_up", "Big Tipper": "big_tipper", "No Contest": "no_contest" };
   const COLORS = ["gold", "blue", "red"];
   const cells = (li) => [...li.matchAll(/<span class="c">([\s\S]*?)<\/span>/g)].map((c) => c[1]);
   const icon = (n, c) => '<img data-art="xf/' + ICON[n] + "_" + c + '.png" alt="">';
@@ -126,10 +127,10 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   const head = lis.filter((m) => m[1]);
   const rows = lis.filter((m) => !m[1]).map((m) => ({ name: (m[2].match(/^<span>([^<]+)<\/span>/) || [])[1], cells: cells(m[2]) }));
   A("page 1: the chart's columns are Gold, Blue and Red, in that order", head.length === 1 && JSON.stringify(cells(head[0][2])) === '["Gold","Blue","Red"]');
-  A("page 1: eight rows in the rule's order, each ability once, none the rule does not name", rows.length === 8 && JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(every.concat(redOnly)), rows.map((r) => r.name));
+  A("page 1: a row per banned ability in the rule's order, each once, none the rule does not name", rows.length === every.length + redOnly.length && JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(every.concat(redOnly)), rows.map((r) => r.name));
   A("page 1: each ability banned at every tier shows EA's gold, blue and red icon for it", every.length === 6 &&
     every.every((n) => { const r = rows.find((x) => x.name === n); return !!r && JSON.stringify(r.cells) === JSON.stringify(COLORS.map((c) => icon(n, c))); }));
-  A("page 1: the two Red-tier-only abilities read Allowed in gold and blue and show the red icon", redOnly.length === 2 &&
+  A("page 1: the three Red-tier-only abilities read Allowed in gold and blue and show the red icon", redOnly.length === 3 &&
     redOnly.every((n) => { const r = rows.find((x) => x.name === n); return !!r && JSON.stringify(r.cells) === JSON.stringify(["<em>Allowed</em>", "<em>Allowed</em>", icon(n, "red")]); }));
   const HEX = { gold: "#cca65f", blue: "#5785cd", red: "#f94d19" };
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", ");
