@@ -166,6 +166,7 @@
        the hosts are drawn again (below). None on the first paint */
     var was = DR && DR.picks && DR.picks.length && DR.status !== "done" ? (drOn() || {}).n || null : null;
     DR = drFromLive(DR);
+    drBoardKeep();
     /* a board that appears (generated) or goes (regenerated to nothing) changes the room's shape: the room's body is drawn
        again in place and its fields bound again, never the page (the router) */
     if (!!DR.picks.length !== !!document.getElementById("drNow")) { room.innerHTML = drRoomInner(); drBindParts(room); }
@@ -180,7 +181,13 @@
     /* focus stays on the control that was pressed; if that control is gone (the player was drafted), it goes to the clock.
        A field the repaint did not touch (the search, the club to follow) keeps its focus: a pick that lands while the
        reader types never takes the field from them (picks arrive from other clubs at any moment) */
-    if (had && !act.isConnected) { var n = key && room.querySelector('[data-key="' + key + '"]'); (n || document.getElementById("drHead") || room).focus({ preventScroll: true }); }
+    if (had && !act.isConnected) {
+      var n = key && room.querySelector('[data-key="' + key + '"]');
+      /* v5.54: a move button drawn disabled (its row is now first or last) cannot take focus, which fell to the page: the
+         row's other move button takes it. Any other disabled control hands it to the clock, never to a Draft button */
+      if (n && n.disabled) n = n.getAttribute("data-mv") ? n.parentNode.querySelector("button:not([disabled])") : null;
+      (n || document.getElementById("drHead") || room).focus({ preventScroll: true });
+    }
   }
   /* QA motion 4 (2026-11-25): a pick that lands from Realtime (draft_picks or draft_state) is marked where the eye is, its
      board cell and its row in the round list, with the bid room's 900 ms accent fade (bidding.js) and the same fill as a
@@ -257,7 +264,11 @@
   var DRL = S2._draftRoom = { reconcile: [1500, 9000], beat: [45000, 90000], done: 120000, boardSave: 1200, refire: 15000, resub: 5000 };
   var SYNC = { ch: null, ok: false, tried: false, none: false, subAt: 0, beatAt: 0, beating: false, recon: 0, doneT: 0, told: null, enterAt: 0 };
   var ADV = { busy: false, fails: 0, after: 0, fired: 0, jit: Math.floor(Math.random() * 1500) };
-  var BOARD = { t: 0, pending: null };
+  /* the board's save line (v5.54): t the wait before a save goes, pending the edit still to send, inflight a save on its
+     way, base the board as the league last gave it (a read, or an applied save's answer), which every save sends as
+     p_known; gen counts the club's edits, so a read sent before one is known to be stale when it lands; taken the drafted
+     players at the last paint; reread a read owed once the saves settle */
+  var BOARD = { t: 0, pending: null, inflight: false, base: null, gen: 0, taken: null, reread: false };
   var DR_SEAT = { Owner: "Owner", GM: "General Manager", AGM: "Assistant General Manager" };
   function drSess() { return S2.session || {}; }
   function drCodeOf(id) { var t = M.teamById(id); return t ? t.code : null; }   /* v5.11: every club, by id */
@@ -502,18 +513,25 @@
   function drBoardHtmlLive() {
     var me = drMeLive(), mine = me.mine;
     if (!mine) return '<p class="lg-dr-note">Each club keeps a private board, a ranked list only its management and the league office see (Rule 2.8).</p>';
-    if (DR.boardErr) return '<p class="lg-dr-note" role="alert">' + esc("Your board could not be read: " + DR.boardErr + ". It reads again when you reopen the room.") + "</p>";
-    var ids = DR.board[mine];
-    if (!ids) return '<p class="lg-dr-note">Reading your board.</p>';
-    if (!ids.length) return '<p class="lg-dr-note">Star players in the pool to rank them here, in the order you add them, then move them up or down. Your club&rsquo;s management shares one board. On the clock, draft from it in one tap.</p>';
-    var taken = drTaken(), open = DR.status !== "done";
-    return S2.sbox({ key: "drBoard", cls: "lg-dr-bbox", label: "Your board", html: '<ol class="lg-dr-bl">' + ids.map(function (pid, i) {
-      var p = M.player(pid) || { tag: "A player", href: "#/player/" + pid }, by = taken[pid], gone = by || p.rostered;
+    var ids = DR.board[mine], open = DR.status !== "done";
+    /* v5.54: a read that fails over a board the room already holds (the read after a reversed pick) keeps that board on
+       screen under the note; the note used to replace it */
+    var err = DR.boardErr ? '<p class="lg-dr-note" role="alert">' + esc((ids ? "Your board could not be read again: " : "Your board could not be read: ") + DR.boardErr +
+      (ids ? ". It shows your board as last read, and reads again when you reopen the room." : ". It reads again when you reopen the room.")) + "</p>" : "";
+    if (!ids) return err || '<p class="lg-dr-note">Reading your board.</p>';
+    /* v5.54: the draft over, the board keeps what it held and nothing on it can be changed, so it offers no control (the
+       remove button was dead after the draft: drStarLive refuses every edit then) */
+    if (!ids.length) return err + '<p class="lg-dr-note">' + (open ? "Star players in the pool to rank them here, in the order you add them, then move them up or down. Your club&rsquo;s management shares one board. On the clock, draft from it in one tap. A drafted player leaves every club&rsquo;s board, yours included." : "The draft is complete, and your board is empty.") + "</p>";
+    return err + (open ? "" : '<p class="lg-dr-note">The draft is complete. Your board stays as it stood when the draft ended.</p>') +
+      S2.sbox({ key: "drBoard", cls: "lg-dr-bbox", label: "Your board", html: '<ol class="lg-dr-bl">' + ids.map(function (pid, i) {
+      /* v5.54: a drafted player is never here (drBoardKeep). One rostered another way, a front-office seat, stays struck
+         through with no Draft button: they cannot be drafted, and only the club's management takes them off */
+      var p = M.player(pid) || { tag: "A player", href: "#/player/" + pid }, gone = !!p.rostered;
       var mv = function (d, off) { return '<button type="button" class="icon-btn lg-dr-' + (d === "up" ? "up" : "dn") + '" data-mv="' + d + '" data-pid="' + pid + '" data-key="' + d + "-" + pid + '"' + (off ? " disabled" : "") + ' aria-label="Move ' + esc(p.tag) + (d === "up" ? " up" : " down") + '">' + S2.ic("chev") + "</button>"; };
-      return '<li class="' + (gone ? "gone" : "") + '" data-row="' + esc(pid) + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '" data-peek="' + esc(pid) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (by ? ", drafted by " + esc(by) : "") + "</span></span>" +
+      return '<li class="' + (gone ? "gone" : "") + '" data-row="' + esc(pid) + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '" data-peek="' + esc(pid) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (gone ? ", on a roster" : "") + "</span></span>" +
         (gone || !open ? "" : '<button type="button" class="btn sm" data-draft="' + pid + '" data-key="b-' + pid + '"' + (DR.busy.pick ? " disabled" : "") + ">" + (DR.busy.pick === pid ? "Drafting" : "Draft") + "</button>") +
         (open && ids.length > 1 ? '<span class="lg-dr-mv">' + mv("up", i === 0) + mv("down", i === ids.length - 1) + "</span>" : "") +
-        '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button></li>";
+        (open ? '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button>" : "") + "</li>";
     }).join("") + "</ol>" });
   }
   /* v5.47: a tab matches the position the row shows (drPosName), the player's sign-up position */
@@ -745,28 +763,81 @@
     b[i] = b[j]; b[j] = pid;
     drPaint(); drBoardSave(mine);
   }
-  /* one save once the ranking settles, as CG.saveMyBoard; a refusal says why and reads the board back from the league */
+  /* one save once the ranking settles, as CG.saveMyBoard; a refusal says why and reads the board back from the league.
+     v5.54 (review, 2026-12-13): one save on its way at a time, each sending the board as the league last gave it
+     (p_known), so the database keeps a player the room never showed there (one a reversed pick put back, or another seat
+     added) at the place they hold, where it used to erase them. An applied save answers with the board as saved, which the
+     room shows unless a newer edit waits to go; an Owner who approves a queued save replays the same p_known */
   function drBoardSave(mine) {
     clearTimeout(BOARD.t);
+    BOARD.gen++;
     BOARD.pending = (DR.board[mine] || []).slice();
-    BOARD.t = setTimeout(function () {
-      var ids = BOARD.pending, tid = drSess().teamId || (M.team(mine) || {}).id; BOARD.pending = null;
-      if (!ids) return;
-      S2.write("save_draft_board", { p_team: tid, p_players: ids }, { approval: "owner", action: "save_draft_board", queueArgs: { p_players: ids } })
-        .then(function (res) { if (res && res.queued) S2.toast("Your board went to the Owner for approval: it changes when they approve it"); },
-          function (e) { S2.toast("Your board did not save: " + drErr(e), "err"); drBoardRead(true); });
-    }, DRL.boardSave);
+    BOARD.t = setTimeout(function () { BOARD.t = 0; drBoardSend(mine); }, DRL.boardSave);
   }
-  if (S2.holds && S2.holds.push) S2.holds.push(function () { return !!BOARD.pending; });
+  function drBoardSend(mine) {
+    if (BOARD.inflight || !BOARD.pending) return;   /* the save on its way sends this one when it settles (drBoardNext) */
+    var taken = drTaken(), tid = drSess().teamId || (M.team(mine) || {}).id, keep = function (pid) { return !taken[pid]; };
+    /* a player drafted while the save waited is neither sent nor known (save_draft_board leaves one out as well) */
+    var ids = BOARD.pending.filter(keep), known = (BOARD.base || []).filter(keep);
+    BOARD.pending = null; BOARD.inflight = true;
+    S2.write("save_draft_board", { p_team: tid, p_players: ids, p_known: known }, { approval: "owner", action: "save_draft_board", queueArgs: { p_players: ids, p_known: known } })
+      .then(function (res) {
+        BOARD.inflight = false;
+        if (res && res.queued) S2.toast("Your board went to the Owner for approval: it changes when they approve it");
+        else if (res && Array.isArray(res.data)) {
+          var now = drTaken(), saved = res.data.filter(function (pid) { return !now[pid]; }), cur = DR.board[mine];
+          /* a newer edit waiting keeps the screen, and only what this save sent counts as seen: a player the database kept
+             that the room never showed stays unknown, so the next save keeps them too */
+          if (BOARD.pending) BOARD.base = saved.filter(function (pid) { return ids.indexOf(pid) >= 0; });
+          else { BOARD.base = saved.slice(); if (!cur || cur.join() !== saved.join()) { DR.board[mine] = saved; drPaint(); } }
+        } else BOARD.reread = true;   /* an answer with no board in it: the board is read from the league instead */
+        drBoardNext(mine);
+      }, function (e) {
+        BOARD.inflight = false; clearTimeout(BOARD.t); BOARD.t = 0; BOARD.pending = null; BOARD.reread = false;
+        S2.toast("Your board did not save: " + drErr(e), "err");
+        drBoardRead(true);
+      });
+  }
+  /* after a save settles: the edit that waited for it goes (once its own wait is over), else an owed read runs */
+  function drBoardNext(mine) {
+    if (BOARD.pending) { if (!BOARD.t) drBoardSend(mine); }
+    else if (BOARD.reread) { BOARD.reread = false; drBoardRead(true); }
+  }
+  /* v5.54 (commissioner, 2026-12-13: "automatically remove players from a team's draft board after the player has been
+     selected in the draft either by another team or the team that had the player on their draft board"). The database
+     takes a drafted player off every club's board (draft_pick_clears_boards, sql/2026-12-13-draft-board-drafted-v554.sql)
+     and save_draft_board never writes one back. On every paint the room drops them from its copy the moment the pick lands,
+     and saves nothing for it: the board on record is already right, and a save by a seat whose Owner approves draft moves
+     would go to the Owner on every pick. The board as last read (BOARD.base) drops them too: a save that names a player as
+     known takes them off. A pick the office reverses (draft_reverse_pick) puts its player back on the boards they left, at
+     the place they held, so the room reads its board again; that read waits for a save still to go or on its way, and a
+     save sent before the room has seen the reversal keeps the player there (p_known, drBoardSend) */
+  function drBoardKeep() {
+    var mine = drMeLive().mine, taken = drTaken(), was = BOARD.taken, keep = function (pid) { return !taken[pid]; };
+    BOARD.taken = taken;
+    if (mine && DR.board[mine]) DR.board[mine] = DR.board[mine].filter(keep);
+    if (BOARD.base) BOARD.base = BOARD.base.filter(keep);
+    if (!mine || !was || !Object.keys(was).some(function (pid) { return !taken[pid]; })) return;
+    setTimeout(function () { drBoardRead(true); }, 0);   /* after this paint, never inside it */
+  }
+  if (S2.holds && S2.holds.push) S2.holds.push(function () { return !!BOARD.pending || BOARD.inflight; });
   function drBoardRead(force) {
     var mine = drMeLive().mine; if (!mine || (DR.boardAt && !force)) return;
-    var sb = S2.ensureSb && S2.ensureSb(), sid = drRow().id, tid = drSess().teamId || (M.team(mine) || {}).id;
+    /* v5.54: a read never lands over an edit made after it was sent, nor goes while an edit waits or a save is on its way:
+       it would show the board without the edit, and as the new base it would make the next save take off a player the
+       room never showed. It runs again once the saves settle */
+    if (BOARD.pending || BOARD.inflight) { BOARD.reread = true; return; }
+    var sb = S2.ensureSb && S2.ensureSb(), sid = drRow().id, tid = drSess().teamId || (M.team(mine) || {}).id, gen = BOARD.gen;
+    var held = function () { if (BOARD.gen === gen) return false; BOARD.reread = true; drBoardNext(mine); return true; };
     DR.boardAt = Date.now();
-    if (!sb || !sid || !tid) { DR.boardErr = "the league could not be reached"; drPaint(); return; }
+    /* a failed read clears the stamp, so opening the room again reads again, as the note says */
+    if (!sb || !sid || !tid) { DR.boardAt = 0; DR.boardErr = "the league could not be reached"; drPaint(); return; }
     sb.from("draft_boards").select("profile_id,rank").eq("season_id", sid).eq("team_id", tid).order("rank").then(function (r) {
-      if (r && r.error) DR.boardErr = r.error.message; else { DR.board[mine] = ((r && r.data) || []).map(function (x) { return x.profile_id; }); DR.boardErr = null; }
+      if (held()) return;   /* an edit made while this read was out: it runs again after that edit's save */
+      if (r && r.error) { DR.boardAt = 0; DR.boardErr = r.error.message; }
+      else { DR.board[mine] = ((r && r.data) || []).map(function (x) { return x.profile_id; }); BOARD.base = DR.board[mine].slice(); DR.boardErr = null; }
       drPaint();
-    }, function (e) { DR.boardErr = drErr(e); drPaint(); });
+    }, function (e) { if (held()) return; DR.boardAt = 0; DR.boardErr = drErr(e); drPaint(); });
   }
 
   /* ---------- the live room's clock and its line to the league ---------- */
@@ -937,6 +1008,7 @@
     render: function () {
       if (!M) return fail("Draft room");
       DR = drFromLive(DR);
+      drBoardKeep();   /* v5.54: the first paint drops a drafted player as well, not only the repaints (drPaint) */
       var R = drRounds(), n = DR.order.length || M.clubsNow.length, mine = drMine(), me = drMeLive();
       var total = DR.picks.length ? DR.picks.length : R * n, sn = DR.season || 2;
       var who = mine ? "You pick for the " + teamName(mine) + "." + (me.runs ? " You also run the room." : "") : me.runs ? "You run the room, and may pick for the club on the clock (Rule 2.8)." : "You are watching: every club picks for itself.";

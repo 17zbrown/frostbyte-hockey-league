@@ -56,6 +56,16 @@ function setup(o) {
   const late = free.filter((p) => p.unit === "F")[45];
   if (late) { late.tenures = []; M.signups.push({ pid: late.id, tag: late.tag, pos: late.pos, status: "pending", at: "2026-12-12T12:00:00Z", player: late }); window.__late = late.id; }
   window.__pool = { F: take("F", 40).map((p) => p.id), D: take("D", 20).map((p) => p.id), G: o.noGoalies ? [] : take("G", 6).map((p) => p.id) };
+  /* v5.54: the club's board on record, by place in the pool ([group, index] pairs), for the room's one read of draft_boards */
+  window.__board = (o.board || []).map((x) => window.__pool[x[0]][x[1]]);
+  /* the database's side of that board (draft_pick_clears_boards, save_draft_board): a pick takes its player off, the rows
+     under them moving up, and keeps the place they held; a reversal puts them back there, or at the end of a board now
+     shorter. A save never writes a drafted player, keeps a player its sender did not know (p_known) at their place, and
+     answers with the board as saved */
+  window.__held = {};
+  window.__dbPick = (pid) => { const i = window.__board.indexOf(pid); if (i >= 0) { window.__board.splice(i, 1); window.__held[pid] = i + 1; } };
+  window.__dbUnpick = (pid) => { const at = window.__held[pid]; delete window.__held[pid];
+    if (at != null && window.__board.indexOf(pid) < 0) window.__board.splice(Math.min(at, window.__board.length + 1) - 1, 0, pid); };
   const order = ["DET"].concat(M.teams.map((t) => t.code).filter((c) => c !== "DET")), nC = order.length, picks = [];
   for (let r = 1; r <= 13; r++) for (let s = 1; s <= nC; s++) {
     const c = r % 2 ? order[s - 1] : order[nC - s], ov = (r - 1) * nC + s;
@@ -79,14 +89,23 @@ function setup(o) {
   window.__pickMode = o.pickMode || "confirm";
   const advance = () => { const st = M.draft.state; if (st) { const next = M.draft.picks.filter((k) => !k.used && !k.skipped && k.overall_pick > st.current_overall)[0]; st.current_overall = next ? next.overall_pick : st.current_overall; } };
   if (!o.mock) S2._writeImpl = (rpc, args, opts) => {
-    window.__calls.push({ rpc: rpc, args: JSON.parse(JSON.stringify(args)), approval: opts.approval || null, sections: opts.sections || null, action: opts.action || null });
+    window.__calls.push({ rpc: rpc, args: JSON.parse(JSON.stringify(args)), approval: opts.approval || null, sections: opts.sections || null, action: opts.action || null,
+      queue: opts.queueArgs ? JSON.parse(JSON.stringify(opts.queueArgs)) : null });
     return new Promise((res, rej) => setTimeout(() => {
       const fail = (code, message) => rej(Object.assign(new Error(message), { code: code, hint: null }));
       if (window.__refuse && window.__refuse[rpc]) return fail("P0001", window.__refuse[rpc]);
       if (rpc === "draft_make_pick") {
         if (window.__pickMode === "refuse") return fail("P0001", "That pick does not fit: after this pick the club would still need 1 goaltender to reach the roster minimums, with 1 pick left. Draft a player of another position.");
         if (window.__pickMode === "queue") return res({ data: "move-1", queued: true });
-        if (window.__pickMode === "confirm") { const k = M.draft.picks.filter((x) => x.id === args.p_pick)[0]; k.used = true; k.player_id = args.p_player; k.picked_at = new Date().toISOString(); advance(); }
+        if (window.__pickMode === "confirm") { const k = M.draft.picks.filter((x) => x.id === args.p_pick)[0]; k.used = true; k.player_id = args.p_player; k.picked_at = new Date().toISOString(); advance(); window.__dbPick(args.p_player); }
+      }
+      if (rpc === "save_draft_board") {
+        const gone = {}, list = []; M.draft.picks.forEach((k) => { if (k.used && k.player_id) gone[k.player_id] = true; });
+        args.p_players.forEach((x) => { if (!gone[x] && list.indexOf(x) < 0) list.push(x); });
+        if (args.p_known) window.__board.slice().forEach((x, i) => { if (args.p_known.indexOf(x) < 0 && list.indexOf(x) < 0) list.splice(Math.min(i + 1, list.length + 1) - 1, 0, x); });
+        if (list.length > 60) return fail("P0001", "The board caps at 60 players.");
+        window.__board = list;
+        return res({ data: list.slice() });
       }
       if (opts.repaint) opts.repaint({ data: null });
       res({ data: null });
@@ -112,7 +131,10 @@ function setup(o) {
     /* draft_boards is the room's read; any other table (the real boot's own session reads, js/live.js) answers empty */
     from(t) { const q = { f: [], select(c) { q.sel = c; return q; }, eq(k, v) { q.f.push(k + "=" + v); return q; }, order(k) { q.o = k; return q; }, maybeSingle() { q.one = true; return q; },
       then(ok, bad) { if (t !== "draft_boards") return Promise.resolve({ data: q.one ? null : [], error: null }).then(ok, bad);
-        window.__rt.boardReads.push({ t: t, f: q.f.slice(), sel: q.sel, o: q.o }); return Promise.resolve({ data: (window.__board || []).map((id, i) => ({ profile_id: id, rank: i + 1 })), error: null }).then(ok, bad); } }; return q; }
+        window.__rt.boardReads.push({ t: t, f: q.f.slice(), sel: q.sel, o: q.o });
+        /* v5.54: window.__readErr refuses the read; window.__readDelay answers it late, with the board as it stood when read */
+        const out = window.__readErr ? { data: null, error: { message: window.__readErr } } : { data: (window.__board || []).map((id, i) => ({ profile_id: id, rank: i + 1 })), error: null };
+        return (window.__readDelay ? new Promise((w) => setTimeout(w, window.__readDelay)) : Promise.resolve()).then(() => out).then(ok, bad); } }; return q; }
   });
   /* S2.reread, the one re-read (js/live.js), recorded: the fixture has no s2_league body to read again */
   S2.reread = (sections) => { window.__rereads.push(sections.join(",")); return Promise.resolve(true); };
@@ -245,6 +267,94 @@ function setup(o) {
   r = await p.evaluate(() => window.__rt.boardReads.length);
   A("a refused board save says why and reads the board back from the league", /^Your board did not save: Only this club's management can edit its draft board\.$/.test(await toast(p)) && r === 2, [await toast(p), r]);
   A("no demo door was opened", (await p.evaluate(() => window.__demo)).length === 0, await p.evaluate(() => window.__demo));
+  await done(p);
+
+  console.log("## v5.54: a drafted player leaves the board, whoever drafts them");
+  /* commissioner, 2026-12-13: "automatically remove players from a team's draft board after the player has been selected in
+     the draft either by another team or the team that had the player on their draft board" */
+  p = await room({ persona: "gm", pickMode: "confirm", knobs: { boardSave: 100 }, board: [["F", 0], ["F", 1], ["D", 0]] });
+  const bIds = await p.evaluate(() => window.__board.slice());
+  const boardRows = (p) => p.evaluate(() => [...document.querySelectorAll("#drBoardHost .lg-dr-bl li")].map((li) => li.getAttribute("data-row") + "#" + li.querySelector(".lg-rk").textContent));
+  /* pick 2 as Realtime brings it, made or reversed; the stub database takes its player off the board or puts them back */
+  const pick2 = (p, row) => p.evaluate((row) => { const k = S2.M.draft.picks.filter((q) => q.overall_pick === 2)[0];
+    if (row.used) { window.__dbPick(row.player_id); window.__pick2 = row.player_id; } else if (window.__pick2) { window.__dbUnpick(window.__pick2); window.__pick2 = null; }
+    window.__push("draft_picks", "UPDATE", Object.assign({ id: k.id, season_number: 2, round: 1, overall_pick: 2, current_team_id: k.current_team_id, original_team_id: k.original_team_id, skipped: false }, row)); }, row);
+  A("the board reads its three players, ranked 1 to 3", (await boardRows(p)).join() === bIds.map((x, i) => x + "#" + (i + 1)).join(), await boardRows(p));
+  await p.click('#drBoardHost [data-draft="' + bIds[0] + '"]'); await wait(350);
+  r = { rows: await boardRows(p), rpcs: (await calls(p)).map((x) => x.rpc) };
+  A("the club drafts its own board's first: the player leaves the board at once, the rest rank from 1, and nothing saves the board",
+    r.rows.join() === [bIds[1] + "#1", bIds[2] + "#2"].join() && r.rpcs.join() === "draft_make_pick", r);
+  await pick2(p, { used: true, player_id: bIds[1], picked_at: new Date().toISOString() }); await wait(150);
+  r = { rows: await boardRows(p), rpcs: (await calls(p)).map((x) => x.rpc) };
+  A("another club drafts the next (the pick arrives over Realtime): it leaves the board too, and still nothing saves", r.rows.join() === bIds[2] + "#1" && r.rpcs.join() === "draft_make_pick", r);
+  A("the drafted players are gone from the page's board, not struck through", await p.evaluate(() => !document.querySelector("#drBoardHost li.gone") && !/drafted by/.test(document.getElementById("drBoardHost").textContent)));
+  const add = (await poolIds(p)).filter((x) => bIds.indexOf(x) < 0)[0];
+  await p.click('#drPoolList [data-star="' + add + '"]'); await wait(300);
+  c = (await calls(p)).slice(-1)[0];
+  A("a star after the picks saves the board without the drafted players, and sends the board as last read without them too (p_known), to the Owner's queue as well",
+    c.rpc === "save_draft_board" && JSON.stringify(c.args.p_players) === JSON.stringify([bIds[2], add]) && JSON.stringify(c.args.p_known) === JSON.stringify([bIds[2]])
+    && JSON.stringify(c.queue) === JSON.stringify({ p_players: [bIds[2], add], p_known: [bIds[2]] }), c);
+  /* the office reverses pick 2: the stub database puts the player back at the place they held (draft_pick_clears_boards) */
+  let reads0 = await p.evaluate(() => window.__rt.boardReads.length);
+  await pick2(p, { used: false, player_id: null, picked_at: null }); await wait(200);
+  r = { rows: await boardRows(p), reads: (await p.evaluate(() => window.__rt.boardReads.length)) - reads0, rpcs: (await calls(p)).length };
+  A("a reversed pick reads the board again, once, and its player is back at the place they held, with no save",
+    r.reads === 1 && r.rows.join() === [bIds[1] + "#1", bIds[2] + "#2", add + "#3"].join() && r.rpcs === 2, r);
+  /* the same pick drafted and reversed again while a save of the room's own waits: the save goes first, then the read */
+  await pick2(p, { used: true, player_id: bIds[1], picked_at: new Date().toISOString() }); await wait(150);
+  const add2 = (await poolIds(p)).filter((x) => [add].concat(bIds).indexOf(x) < 0)[0];
+  await p.evaluate(() => { S2._draftRoom.boardSave = 400; });
+  await p.click('#drPoolList [data-star="' + add2 + '"]'); await wait(50);
+  reads0 = await p.evaluate(() => window.__rt.boardReads.length);
+  await pick2(p, { used: false, player_id: null, picked_at: null }); await wait(100);
+  r = { early: (await p.evaluate(() => window.__rt.boardReads.length)) - reads0 };
+  await wait(700);
+  c = (await calls(p)).slice(-1)[0];
+  r.reads = (await p.evaluate(() => window.__rt.boardReads.length)) - reads0; r.sent = c.args.p_players; r.known = c.args.p_known; r.rows = await boardRows(p);
+  A("a reversal while a save waits: no read before the save; the save, sent without the returned player, keeps them at the place they held; then one read",
+    r.early === 0 && c.rpc === "save_draft_board" && JSON.stringify(r.sent) === JSON.stringify([bIds[2], add, add2]) && JSON.stringify(r.known) === JSON.stringify([bIds[2], add])
+    && r.reads === 1 && r.rows.join() === [bIds[1] + "#1", bIds[2] + "#2", add + "#3", add2 + "#4"].join(), r);
+  /* a read still out when the club edits its board: it would show the board without the edit, and the save after it would
+     take off the returned player. It is set aside, and the board is read again once the save settles */
+  await pick2(p, { used: true, player_id: bIds[1], picked_at: new Date().toISOString() }); await wait(150);
+  await p.evaluate(() => { S2._draftRoom.boardSave = 100; window.__readDelay = 600; });
+  reads0 = await p.evaluate(() => window.__rt.boardReads.length);
+  await pick2(p, { used: false, player_id: null, picked_at: null }); await wait(100);
+  await p.click('#drBoardHost [data-star="' + add2 + '"]'); await wait(1700);
+  c = (await calls(p)).slice(-1)[0];
+  r = { sent: c.args.p_players, known: c.args.p_known, db: await p.evaluate(() => window.__board.slice()), rows: await boardRows(p), reads: (await p.evaluate(() => window.__rt.boardReads.length)) - reads0 };
+  A("a read out when the club removes a player is set aside: the removal stands, the returned player keeps the place they held, and the board is read again after the save",
+    JSON.stringify(r.sent) === JSON.stringify([bIds[2], add]) && JSON.stringify(r.known) === JSON.stringify([bIds[2], add, add2]) && r.db.join() === [bIds[1], bIds[2], add].join()
+    && r.rows.join() === [bIds[1] + "#1", bIds[2] + "#2", add + "#3"].join() && r.reads === 2, r);
+  await p.evaluate(() => { window.__readDelay = 0; });
+  /* a row moved to the top: its Up button is drawn disabled, so focus moves to the same row's Down button, never the page */
+  await p.focus('#drBoardHost [data-key="up-' + add + '"]'); await p.keyboard.press("Enter"); await wait(60); await p.keyboard.press("Enter"); await wait(60);
+  r = { rows: await boardRows(p), focus: await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-key")) };
+  A("a row moved up to first keeps the keyboard on its row: focus goes to its Down button", r.rows[0] === add + "#1" && r.focus === "down-" + add, r);
+  await wait(300);
+  /* the draft completes: the board keeps its rows with no control on them, and says why */
+  await p.evaluate(() => { S2._draftRoom.done = 50; window.__push("draft_state", "UPDATE", { season_number: 2, status: "complete", current_overall: 80, pick_seconds: 120, clock_ends_at: null, paused_remaining: null }); });
+  await wait(200);
+  r = await p.evaluate(() => ({ x: document.querySelectorAll("#drBoardHost .lg-dr-x").length, mv: document.querySelectorAll("#drBoardHost [data-mv]").length,
+    dr: document.querySelectorAll("#drBoardHost [data-draft]").length, rows: document.querySelectorAll("#drBoardHost .lg-dr-bl li").length, note: (document.querySelector("#drBoardHost .lg-dr-note") || {}).textContent || "" }));
+  A("the draft complete: the board's rows stay, with no remove, move or Draft control, and a line says the board no longer changes",
+    r.x === 0 && r.mv === 0 && r.dr === 0 && r.rows === 3 && /^The draft is complete\. Your board stays as it stood when the draft ended\.$/.test(r.note), r);
+  A("no demo door was opened", (await p.evaluate(() => window.__demo)).length === 0, await p.evaluate(() => window.__demo));
+  await done(p);
+  /* a read that fails after a reversal keeps the board the room holds, under a note, and the room reads again when reopened */
+  p = await room({ persona: "gm", pickMode: "confirm", knobs: { boardSave: 100 }, board: [["F", 0], ["D", 0]] });
+  const fIds = await p.evaluate(() => window.__board.slice());
+  await pick2(p, { used: true, player_id: fIds[0], picked_at: new Date().toISOString() }); await wait(150);
+  await p.evaluate(() => { window.__readErr = "permission denied for table draft_boards"; });
+  await pick2(p, { used: false, player_id: null, picked_at: null }); await wait(200);
+  r = { rows: await boardRows(p), note: await p.evaluate(() => (document.querySelector('#drBoardHost [role="alert"]') || {}).textContent || "") };
+  A("a failed read keeps the board on screen under a note that says so",
+    r.rows.join() === fIds[1] + "#1" && r.note === "Your board could not be read again: permission denied for table draft_boards. It shows your board as last read, and reads again when you reopen the room.", r);
+  /* away to a page that reads no league data (the season page reads parts of the league this stub does not build) */
+  await p.evaluate(() => { window.__readErr = null; location.hash = "#/terms"; }); await wait(400);
+  await p.evaluate(() => { location.hash = "#/draft"; }); await wait(600);
+  r = { rows: await boardRows(p), note: await p.evaluate(() => !!document.querySelector('#drBoardHost [role="alert"]')) };
+  A("reopened, the room reads its board again: the returned player is back at the place they held, and the note is gone", r.rows.join() === [fIds[0] + "#1", fIds[1] + "#2"].join() && !r.note, r);
   await done(p);
 
   console.log("## the minimums mirror of draft_fits (Rule S2.4; 6/4/1 since v5.43)");

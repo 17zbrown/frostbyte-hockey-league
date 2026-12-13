@@ -6633,7 +6633,9 @@ CG._armDraftTick = function(){
   };
   CG._drIv = setInterval(tick, 500); tick();
 };
-/* the board write: one atomic save; on failure re-sync from the database */
+/* the board write: one atomic save; on failure re-sync from the database.
+   shortcut: v5.54, sends no p_known, so save_draft_board replaces the board and erases a player a reversed pick put back
+   after this page read it (the Season 2 draft room sends p_known and keeps them); revisit if this classic room drafts again */
 CG.saveMyBoard = function(ids){
   var t = CG.myManagedTeam(); if (!t || !CG.sb) return;
   CG.lg._myBoard = ids.slice();
