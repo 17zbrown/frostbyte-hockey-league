@@ -83,14 +83,18 @@ module.exports = function marketWorld(mock) {
   }
   const X = { w: fresh() };
   /* market_club_state as the database computes it from the world: the active roster against twelve and the $30M cap, and
-     the running lots whose newest bid is the club's (the leads the cap and the spots count) */
+     the running lots whose newest bid is the club's (the leads the cap and the spots count).
+     2026-12-12: against the Season 2 row a check lays over the world (X.w.s2: roster_max, salary_cap, quota_min) when it sets
+     one (ports since v5.34; the FAQ guides, which carry production's fifteen, $32M and six, four and one), so the club state,
+     the bid door and the season row agree; twelve, $30M and three, two and one otherwise, as before */
   function topOf(l) { return X.w.bids.filter((b) => b.lot_id === l.id).sort((a, b) => b.seq - a.seq)[0] || null; }
   function cs(code) {
-    const W = X.w, signed = W.signed[code] || [], active = (W.active[code] != null ? W.active[code] : 9) + signed.length;
-    const payroll = 20000000 + signed.reduce((a, x) => a + x.amt, 0), spots = Math.max(0, 12 - active), room = 30000000 - payroll;
+    const W = X.w, s2 = W.s2 || {}, limit = s2.roster_max || 12, cap = s2.salary_cap || 30000000, mins = s2.quota_min || { F: 3, D: 2, G: 1 };
+    const signed = W.signed[code] || [], active = (W.active[code] != null ? W.active[code] : 9) + signed.length;
+    const payroll = 20000000 + signed.reduce((a, x) => a + x.amt, 0), spots = Math.max(0, limit - active), room = cap - payroll;
     const leading = W.lots.filter((l) => l.state === "running" && topOf(l) && topOf(l).team_id === ID(code)).map((l) => ({ lot_id: l.id, amount: topOf(l).amount }));
     const committed = leading.reduce((a, x) => a + x.amount, 0);
-    return { team_id: ID(code), season_id: S, counts: { F: active - 4, D: 3, G: 1 }, active, limit: 12, mins: { F: 3, D: 2, G: 1 }, cap: 30000000, payroll, room, spots,
+    return { team_id: ID(code), season_id: S, counts: { F: active - 4, D: 3, G: 1 }, active, limit, mins: Object.assign({}, mins), cap, payroll, room, spots,
       gap: { F: 0, D: 0, G: 0, short: 0, open: spots }, owed: 0, draft_done: W.draftDone !== false, moves_locked: false, leading, committed, free_spots: spots - leading.length, free_room: room - committed };
   }
   const cut = (bd, a) => { if (!a.p_sections) return bd; const o = { generated: bd.generated, source: bd.source, season: bd.season, sections: a.p_sections, pulse: bd.pulse }; a.p_sections.forEach((s) => { o[s] = bd[s]; }); return o; };
@@ -170,7 +174,7 @@ module.exports = function marketWorld(mock) {
         /* the rules market_bid holds (sql v4.59): no two bids in a row, and a spot and cap room counting the bids led */
         const top = topOf(l), c = cs(CODE(a.p_team));
         if (top && top.team_id === a.p_team) return mock.fail("23514", "You hold the top bid. Another club must bid before you can bid on this player again (Rule S2.6).", "own_top");
-        if (c.free_spots < 1) return mock.fail("23514", "Your club's active roster has no open spot: " + c.active + " of 12 active, counting the bids it leads (Rule S2.4).", "no_spot");
+        if (c.free_spots < 1) return mock.fail("23514", "Your club's active roster has no open spot: " + c.active + " of " + c.limit + " active, counting the bids it leads (Rule S2.4).", "no_spot");
         l.price = next; l.bids += 1; l.state = "running"; l.ends_at = iso(Date.now() + 300e3);
         W().bids.push({ id: uuid(510 + W().bids.length), lot_id: l.id, night_id: NIGHT, team_id: a.p_team, seq: l.bids, amount: next, placed_at: iso(Date.now()) });
         return later(mock.ok({ ok: true, lot_id: l.id, amount: next, seq: l.bids }));

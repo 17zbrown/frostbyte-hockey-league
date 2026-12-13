@@ -33,6 +33,18 @@ const need = (f) => { const p = path.join(FIX, f); if (!fs.existsSync(p)) throw 
 /* the b-current recording: Season 2 as production holds it (ten rounds, $30M); the harness's default Season 2 recording
    is older (nine rounds, $50M), so every read the guides show is answered from this one */
 const CUR = need("s2_league-anon-2026-11-24b-current.json"), S1 = need("s2_league-anon-2026-11-24b-season1.json");
+/* 2026-12-12 (commissioner: "Rebuild any FAQ files that hold old data or rules"): Season 2's rules as production holds them
+   since the rulings of 2026-12-11 (v5.34) and 2026-12-12 (v5.43), read from public.seasons and season_rules(Season 2) that
+   night: a fifteen-player roster (Owner, GM and thirteen picks), thirteen rounds paying $3.75M down to $750K, a $32M cap, a
+   twelve-game playoff floor, and three games before a pool player can be bid on (mk.bid_gp). The b-current recording
+   predates them (twelve, ten rounds, $30M, six games), and the guides showed those numbers until this, so every Season 2
+   body and every market world takes these. The minimums (six forwards, four defensemen, one goaltender) are the mock's
+   QUOTA_MIN, the recordings' one stand-in (v5.45). A change to Season 2's rules changes these two lines and the decks. */
+const S2_NOW = { roster_max: 15, salary_cap: 32000000, draft_rounds: 13, playoff_min_gp: 12 };
+const MK_NOW = Object.assign({}, mock.MARKET_RULES, { bid_gp: 3 });
+/* the roster minimums of Rule S2.4 (season_rules quota_min: six forwards, four defensemen, one goaltender since v5.43) */
+const QUOTA_NOW = { F: 6, D: 4, G: 1 };
+Object.assign(CUR.seasons.find((x) => x.number === CUR.season), S2_NOW);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0, passes = 0;
@@ -138,7 +150,7 @@ const kit = {
     await mock.install(ctx, Object.assign({ live: true, persona, writes: o.writes || {},
       tables: Object.assign(tablesFor(b, s), o.tables || {}),
       rpcs: Object.assign({ s2_league: (a) => mock.ok(+a.p_season === 1 ? fictional(clone(S1)) : clone(b)), statistical_title_board: mock.ok([]),
-        season_rules: mock.ok({ format: cur.format, roster_max: cur.roster_max, salary_cap: cur.salary_cap, mk: clone(mock.MARKET_RULES) }),
+        season_rules: mock.ok({ format: cur.format, roster_max: cur.roster_max, salary_cap: cur.salary_cap, mk: clone(MK_NOW) }),
         my_discord_accounts: mock.ok({ current: null, accounts: [], in_guild: true }) }, o.rpcs || {}) }, o.session ? { session: o.session } : {}));
     await crests(ctx);
     const p = watch(ctx, await ctx.newPage());
@@ -151,7 +163,21 @@ const kit = {
   /* the Season 2 market (tools/ui/market-world.cjs), its people made fictional; returns { ctx, p, W } */
   W: null,
   market() {
-    if (!kit.W) kit.W = require(path.join(REPO, "tools/ui/market-world.cjs"))(mock);
+    if (!kit.W) {
+      /* every fresh market world carries Season 2's rules as production holds them (S2_NOW, MK_NOW above), never the
+         market world's own older defaults (twelve, $30M, six games) */
+      /* 2026-12-12 (commissioner: "Rebuild any FAQ files that hold old data or rules"): w.s2 also carries the minimums,
+         which the world's club state and bid door read with the roster limit and the cap (market-world.cjs cs), and the
+         world counts a pool player's games against six (fresh, shared with the site suites), so every pool row's games
+         still owed are counted against three here. The member persona has played two games (Week 1's three nights), one
+         short of three, so the pool deck's Road to three shows them on it, and bidding (Sat, Dec 19) and pool (Wed, Jan 6,
+         the next game night) agree. */
+      const W = require(path.join(REPO, "tools/ui/market-world.cjs"))(mock), reset = W.reset, bidGp = MK_NOW.bid_gp;
+      W.reset = () => { const w = reset(); w.s2 = Object.assign({ quota_min: Object.assign({}, QUOTA_NOW) }, S2_NOW); w.rules = clone(MK_NOW);
+        w.pool.forEach((x) => { if (x.profile_id === W.MEMBER) x.gp = 2; x.needs = Math.max(0, bidGp - x.gp); x.eligible = x.gp >= bidGp; });
+        return w; };
+      kit.W = W;
+    }
     return kit.W;
   },
   async openMarket(persona, hash, o) {

@@ -1,5 +1,6 @@
 /* The training camp pool guide (#player-faq): the Season 2 market world (tools/ui/market-world.cjs) on Wed, Jan 6, 2027 at
-   6:00 PM ET, the first night of Week 2, with the member persona in the pool (three games played) and clubs' requests
+   6:00 PM ET, the first night of Week 2, with the member persona in the pool (three games played; two since 2026-12-12, one
+   short of the three that make a player bid-eligible, the guide kit sets it) and clubs' requests
    waiting for an answer. The world dates its game night "tomorrow" and its bid nights from "today", so both are moved
    onto the real Season 2 calendar (Rules S2.1, S2.6): tonight's games at 9:00, 9:35 and 10:10 PM ET, requests closing at
    the 8:30 PM lock, and bid nights Sat, Dec 19 (held), Jan 9 and Jan 16, with Dec 26 and Jan 2 skipped for the holidays.
@@ -85,9 +86,9 @@ module.exports = {
     await p.waitForSelector("section.lb-sec", { timeout: 10000 });
     if (await clean(kit, p, W, "game page")) await kit.snap(p, "lobby", { box: await region(p, ["section.lb-sec"], 16, 80) });
 
-    /* 6. Road to six: the member's games so far, and the one tonight adds */
+    /* 6. Road to three (Road to six until 2026-12-12, v5.34): the member's games so far, and the one tonight adds */
     W = world(kit, "accepted");
     ({ p } = await kit.openMarket("member", "#/camp", NARROW));
-    if (await clean(kit, p, W, "Road to six")) await kit.snap(p, "road", { box: await region(p, ["#cpRoad"], 8, 70), marks: { "1": '#cpRoad li[data-row="' + W.MEMBER + '"] .cp-prog' } });   /* mark 1 is the games-so-far meter ("3 of 6 games"): a left puck sits in the row's gap between the gamertag and the pips, inside the picture (on the whole row it hung over the card's left edge) */
+    if (await clean(kit, p, W, "Road to three")) await kit.snap(p, "road", { box: await region(p, ["#cpRoad"], 8, 70), marks: { "1": '#cpRoad li[data-row="' + W.MEMBER + '"] .cp-prog' } });   /* mark 1 is the games-so-far meter ("3 of 6 games"): a left puck sits in the row's gap between the gamertag and the pips, inside the picture (on the whole row it hung over the card's left edge) */
   }
 };

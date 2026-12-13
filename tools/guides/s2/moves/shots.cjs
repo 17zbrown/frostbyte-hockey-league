@@ -14,13 +14,17 @@
    a Center in #12) against gamenight's LateDeke99 in #9 and LateGap36 in #12. league() now seats gamenight's and
    office's Pittsburgh with their jerseys (../bidding/handles.cjs PIT): the waive step shows ColdDeke77, the round-five
    Center whose waiver the claim step lists as Yours; the claim is on Boston's waived WristEdge79, gamenight's twelfth;
-   the piece Pittsburgh sends is LateDeke99, the Center the office deck shows asking for a trade. */
-const { league, clubRpcs, pageClean } = require("../bidding/handles.cjs");
+   the piece Pittsburgh sends is LateDeke99, the Center the office deck shows asking for a trade.
+   2026-12-12 (commissioner: "Rebuild any FAQ files that hold old data or rules"): fifteen-player rosters, the thirteen-round
+   scale and the $32M cap (Rules S2.3, S2.4), and waivers offered one club at a time (Rule S2.5, v5.34): Pittsburgh
+   carries fourteen of fifteen, Boston fourteen, and the claim step shows Pittsburgh's turn on WristEdge79. */
+const { league, clubRpcs, pageClean, WAIVED } = require("../bidding/handles.cjs");
 const clean = (kit, p, where) => pageClean(kit, p, "moves: the " + where);
 const CLOCK = "2026-12-15T23:00:00Z";
 const ago = (min) => new Date(Date.parse(CLOCK) - min * 60000).toISOString();
-/* the Season 2 draft scale (Rule S2.3): $3,000,000 in round 1, $250,000 less each round, $750,000 in round 10 */
-const SCALE = [3000000, 2750000, 2500000, 2250000, 2000000, 1750000, 1500000, 1250000, 1000000, 750000];
+/* the Season 2 draft scale (Rule S2.3): $3,000,000 in round 1, $250,000 less each round, $750,000 in round 10.
+   2026-12-12: thirteen rounds since v5.34, $3,750,000 in round 1 down to $750,000 in round 13 */
+const SCALE = [3750000, 3500000, 3250000, 3000000, 2750000, 2500000, 2250000, 2000000, 1750000, 1500000, 1250000, 1000000, 750000];
 const JERSEY = [9, 17, 22, 4, 31, 12, 44, 8, 27, 19];
 const OWNER = { seat: "owner" };   /* the persona's own club, the Owner's seat (mock withSession merges it) */
 module.exports = {
@@ -44,7 +48,7 @@ module.exports = {
       W.w.spots.forEach((s) => { if (s.team === W.MINE) return; const k = (by[s.team] = (by[s.team] || 0) + 1); s.jersey_number = JERSEY[k - 1] || 50 + k; s.salary = SCALE[k + 1] || 750000; });
       if (waive) {
         const wv = W.w.wire.find((x) => x.from_team_id === W.ID(W.MINE));
-        if (!wv || wv.salary !== 2000000) throw new Error("moves: Pittsburgh's waiver is not the round-five $2M Center");
+        if (!wv || wv.salary !== WAIVED) throw new Error("moves: Pittsburgh's waiver is not the round-five $2.75M Center");
         W.w.wire = W.w.wire.filter((x) => x !== wv);
         W.w.spots.push(Object.assign(W.spot(2950, W.MINE, wv.profile_id), { salary: wv.salary, jersey_number: 27 }));
         W.w.active[W.MINE] += 1;
@@ -133,7 +137,8 @@ module.exports = {
     /* critic pass 2: Pittsburgh's header counts its own eleven and their $16M (handles.cjs PIT), and LateDeke99 is the
        forward ticked (rink order: Centers first, by jersey) */
     const me = await kit.text(r.p, '.tp-panel[data-side="me"] .tp-panel-h');
-    kit.check("moves: Pittsburgh reads 11 of 12 active (6 F, 3 D, 2 G), $14M cap room", /11 of 12 active \(6 F, 3 D, 2 G\) · \$14M cap room/.test(me), me);
+    /* 2026-12-12: fourteen of fifteen (PIT and EXTRA) on $25M under the $32M cap (handles.cjs) */
+    kit.check("moves: Pittsburgh reads 14 of 15 active (8 F, 4 D, 2 G), $7M cap room", /14 of 15 active \(8 F, 4 D, 2 G\) · \$7M cap room/.test(me), me);
     kit.check("moves: LateDeke99 is the Pittsburgh player picked", (await kit.text(r.p, '.tp-panel[data-side="me"] tr.tp-row.is-picked .tp-n')) === "LateDeke99");
     const row3 = await r.p.evaluate(() => document.querySelectorAll('.tp-panel[data-side="them"] tr.tp-row')[2].getBoundingClientRect().bottom);
     if (await clean(kit, r.p, "trade page")) await kit.snap(r.p, "build", { box: Object.assign(b0, { height: row3 - b0.y + 1 }) });

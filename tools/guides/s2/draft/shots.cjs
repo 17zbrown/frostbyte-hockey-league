@@ -23,7 +23,8 @@ const PIT_PICK = "NorthPost59", PIT_PICK_POS = "RW";
 const PIT = "PIT";
 const CLOCK = "2026-12-12T23:00:00Z";   /* Sat, Dec 12, 6:00 PM ET */
 const ORDER = ["DAL", "PIT", "SEA", "BOS", "VAN", "NYI", "DET", "UTA"];   /* the drawn order (Rule 2.8): Pittsburgh picks 2nd */
-const ROUNDS = 10, ON_CLOCK = 15, SKIPPED = 11;   /* live: Pittsburgh on the clock at 15th overall (round 2, pick 7); 11th skipped */
+/* 2026-12-12: thirteen rounds, Season 2's draft since the ruling of 2026-12-11 (v5.34; the suite's S2_NOW carries the row) */
+const ROUNDS = 13, ON_CLOCK = 15, SKIPPED = 11;   /* live: Pittsburgh on the clock at 15th overall (round 2, pick 7); 11th skipped */
 module.exports = {
   clock: CLOCK,
   async shots(kit) {
@@ -33,7 +34,7 @@ module.exports = {
     const now = Date.parse(CLOCK);
     let board = [];   /* Pittsburgh's private board (the draft_boards rows below read it at request time) */
     /* every club holds its Owner and GM (Rule S2.3): two players of its own roster, Pittsburgh's Owner the persona and its
-       GM the club's other player; the board in the drawn order, snaked, ten rounds; o.live puts the room under way */
+       GM the club's other player; the board in the drawn order, snaked, thirteen rounds; o.live puts the room under way */
     const night = (o) => (b) => {
       const me = b.rosters.spots.find((x) => x.id === "mock-me");
       const pitFirst = b.rosters.spots.find((x) => x.team === PIT && x.id !== "mock-me");

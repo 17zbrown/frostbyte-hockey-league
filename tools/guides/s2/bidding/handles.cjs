@@ -42,7 +42,17 @@ const TAKEN = new Map([
   ["FrostShot24", "on Pittsburgh's draft board, Left Wing (draft)"],
   ["PointWall55", "on Pittsburgh's draft board, Left Defense (draft)"],
   ["RinkPass12", "on Pittsburgh's draft board, Center (draft)"],
-  ["BackBar71", "in the draft room's list, Center (draft)"]
+  ["BackBar71", "in the draft room's list, Center (draft)"],
+  /* 2026-12-12: the draft deck recaptured for thirteen rounds (its "Your club" list grew, and the other clubs pick to the
+     6/4/1 minimums), read from final-shots/draft that night. FrostShot24 is now Dallas's first overall pick, QuickPass26
+     on Pittsburgh's board and RinkPass12 Vancouver's second-round pick, all listed above */
+  ["PointPost44", "Seattle's first-round pick, Goaltender (draft)"],
+  ["FarRush30", "Boston's second-round pick, Goaltender (draft)"],
+  ["LowDrift69", "Seattle's second-round pick, Right Defense (draft)"],
+  ["NorthRush98", "first on Pittsburgh's draft board, Left Defense (draft)"],
+  ["RinkGap66", "on Pittsburgh's draft board, Goaltender (draft)"],
+  ["BenchDrift99", "on Pittsburgh's draft board, Center (draft)"],
+  ["PointBar57", "under Best available, Left Wing (draft)"]
 ]);
 /* the signed-in Owner of moves and bidding */
 const PERSONA = "NorthDeke85";
@@ -58,21 +68,32 @@ const PERSONA = "NorthDeke85";
    has waived at $2,000,000 (moves' "Yours"), so Pittsburgh carries eleven. The twelfth of gamenight, WristEdge79 (Right
    Defense, #22, a Boston pick at $1,000,000), is Boston's waived defenseman, the one moves' claim step points at: claimed,
    they make gamenight's twelve on Wednesday. The Owner's #16 is the jersey gamenight's and office's worlds give the
-   persona (kit body: a copy of the first club's first Season 1 spot). [handle, position, jersey, salary] */
+   persona (kit body: a copy of the first club's first Season 1 spot). [handle, position, jersey, salary]
+   2026-12-12 (commissioner: "Rebuild any FAQ files that hold old data or rules"; the Season 2 rulings of 2026-12-11, v5.34,
+   and 2026-12-12, v5.43): a fifteen-player roster, minimums of six forwards, four defensemen and one goaltender, a
+   $32,000,000 cap and the thirteen-round scale of Rule S2.3 ($3,750,000 in round one, $250,000 less each round, $750,000
+   in round thirteen). Pittsburgh's eleven keep their rounds and take that scale; ColdDeke77 keeps round five at $2,750,000
+   (WAIVED, set on the world's waiver row, which carries $2,000,000 for the site suites); rounds eleven to thirteen (EXTRA:
+   a Left Defense, a Left Wing and a Center, sign-ups no record holds and no deck shows, picked at run time) make Pittsburgh
+   fourteen after the waiver: eight forwards, four defensemen and two goaltenders on $25,000,000, so $7,000,000 of room.
+   WristEdge79's $1,000,000 is a round-twelve salary now; claimed, they make Pittsburgh fifteen. */
 const PIT = [
   ["NorthDeke85", "C", 16, 0],          /* Owner */
   ["SteelPost88", "LD", 4, 0],          /* General Manager */
   ["HighDeke69", "RW", 2, 2000000],     /* Assistant General Manager (drafted in round 2) */
-  ["NorthPost59", "RW", 55, 3000000],   /* round 1 */
-  ["LowPost95", "RD", 98, 2500000],     /* round 3 */
-  ["LateDeke99", "C", 9, 2250000],      /* round 4 */
-  ["LateGap36", "G", 12, 1750000],      /* round 6 */
-  ["SplitShot68", "LW", 15, 1500000],   /* round 7 */
-  ["RinkDrift77", "G", 17, 1250000],    /* round 8 */
-  ["ColdDrift25", "RW", 20, 1000000],   /* round 9 */
-  ["LateEdge34", "RD", 8, 750000]       /* round 10 */
+  ["NorthPost59", "RW", 55, 3750000],   /* round 1 */
+  ["LowPost95", "RD", 98, 3250000],     /* round 3 */
+  ["LateDeke99", "C", 9, 3000000],      /* round 4 */
+  ["LateGap36", "G", 12, 2500000],      /* round 6 */
+  ["SplitShot68", "LW", 15, 2250000],   /* round 7 */
+  ["RinkDrift77", "G", 17, 2000000],    /* round 8 */
+  ["ColdDrift25", "RW", 20, 1750000],   /* round 9 */
+  ["LateEdge34", "RD", 8, 1500000]      /* round 10 */
 ];
 const CLAIMED = ["WristEdge79", "RD", 22, 1000000];
+/* rounds 11 to 13: [position, jersey, salary]; and ColdDeke77's round-five salary on Pittsburgh's waiver */
+const EXTRA = [["LD", 5, 1250000], ["LW", 11, 1000000], ["C", 21, 750000]];
+const WAIVED = 2750000;
 
 /* Each world record that names a player another deck shows in another role gets another member of the same position (the
    same group when none is left): first a sign-up the world uses nowhere, then one off a club no capture shows (show: the
@@ -122,7 +143,10 @@ function clear(W, fake, show, own, allow) {
    Cross-deck critic (2026-12-01): moves set Pittsburgh's active count to its eleven, bidding left the world's default
    nine, so the rail read 9 of 12 on Sat, Dec 19 against moves' 11 of 12 on Tue, Dec 15 at the same cap room.
    market_club_state counts W.w.active, so it is set here, once, from the roster this league holds; clubRpcs (below)
-   answers Pittsburgh's group counts and payroll from the same spots. */
+   answers Pittsburgh's group counts and payroll from the same spots.
+   2026-12-12: Pittsburgh fourteen (PIT and EXTRA), Boston fourteen (eight forwards, four defensemen, two goaltenders: the
+   minimum of four defensemen), every other club five (three forwards, one defenseman, one goaltender: the recording's
+   eighteen spare defensemen cannot give every club four, and no page shows those rosters). */
 function league(W, kit) {
   const fake = kit.fakeName;
   const people = [...new Set(kit.CUR.people.concat(kit.S1.people).map((x) => x.id))];
@@ -140,9 +164,23 @@ function league(W, kit) {
   };
   const mine = PIT.map(row), claimed = row(CLAIMED);
   const own = new Set(mine.map((x) => x.id).concat([claimed.id]));
-  W.fill(3, 2, 1, { [W.MINE]: { F: 0, D: 0, G: 0 }, [W.CA]: { F: 7, D: 2, G: 2 } });
+  W.fill(3, 1, 1, { [W.MINE]: { F: 0, D: 0, G: 0 }, [W.CA]: { F: 8, D: 4, G: 2 } });
   const map = clear(W, fake, [W.MINE, W.CA, W.CB], own, new Set([W.MEMBER]));
-  mine.forEach((x, i) => W.w.spots.push(Object.assign(W.spot(2900 + i, W.MINE, x.id), { position: x.pos, jersey_number: x.num, salary: x.salary })));
+  /* rounds eleven to thirteen: the first sign-up of each position (else of its group) that no record holds, no deck shows
+     and no other step reserves; fail loud when none is left */
+  const held = new Set([].concat(W.w.pool, W.w.lots, W.w.wire, W.w.reqs, ...Object.values(W.w.board), W.w.spots).map((r) => r.profile_id)
+    .concat([W.L1, W.L2, W.L3, W.S1, W.S2P, W.W1, W.W2, W.F1, W.MEMBER], [...own]));
+  const extra = EXTRA.map(([pos, num, salary]) => {
+    const ok = (id) => !held.has(id) && !TAKEN.has(fake(id));
+    const id = W.ids.find((x) => ok(x) && W.posOf(x) === pos) || W.ids.find((x) => ok(x) && W.grp(W.posOf(x)) === W.grp(pos));
+    if (!id) throw new Error("handles: no free sign-up for Pittsburgh's " + pos + " pick");
+    held.add(id); own.add(id);
+    return { id, tag: fake(id), pos: W.posOf(id), num, salary };
+  });
+  mine.concat(extra).forEach((x, i) => W.w.spots.push(Object.assign(W.spot(2900 + i, W.MINE, x.id), { position: x.pos, jersey_number: x.num, salary: x.salary })));
+  const pw = W.w.wire.find((x) => x.from_team_id === W.ID(W.MINE));
+  if (!pw) throw new Error("handles: Pittsburgh has no waiver for ColdDeke77's round-five salary");
+  pw.salary = WAIVED;
   const bw = W.w.wire.find((x) => x.from_team_id === W.ID(W.CA));
   if (!bw || bw.salary !== claimed.salary) throw new Error("handles: Boston's waiver is not the $1M one WristEdge79 stands in");
   Object.assign(bw, { profile_id: claimed.id, position: claimed.pos });
@@ -182,4 +220,4 @@ async function pageClean(kit, p, label) {
   const hits = [...new Set((await kit.text(p, "body") || "").match(re) || [])];
   return kit.check(label + ": no handle another deck gives another role", !hits.length, hits.map((h) => h + " is " + TAKEN.get(h)).join("; "));
 }
-module.exports = { TAKEN, PERSONA, PIT, clear, league, clubRpcs, pageClean };
+module.exports = { TAKEN, PERSONA, PIT, EXTRA, WAIVED, clear, league, clubRpcs, pageClean };

@@ -29,9 +29,22 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   const strip = (h) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
   /* Season 1 numbers and mechanics a Season 2 guide must never state (rulebook S2.3, S2.4, S2.5, S2.7; v4.85 2.3) */
   const STALE = [[/\$50(,000,000|M)\b/, "the Season 1 cap"], [/\bnine rounds\b|\b9 rounds\b|\btwelve rounds\b|\b12 rounds\b/i, "a Season 1 or retired draft length"],
-    [/\b15[- ]man\b|\bfifteen\b/i, "the Season 1 roster"], [/\bfree agen/i, "free agency (Season 2 has none)"], [/\bSeptember\b/, "a Season 1 date"],
+    [/\bfree agen/i, "free agency (Season 2 has none)"], [/\bSeptember\b/, "a Season 1 date"],
     [/\bweekly (game )?limit of\b|\bsix games a week\b/i, "the Season 1 weekly limit"], [/trade block is public|public trade block/i, "a public trade block (private since v4.85)"],
-    [/\bwithdraw (your|a) sign-?up\b/i, "a withdraw button the Season 2 site does not have"]];
+    [/\bwithdraw (your|a) sign-?up\b/i, "a withdraw button the Season 2 site does not have"],
+    /* 2026-12-12 (commissioner: "Rebuild any FAQ files that hold old data or rules"): Season 2's own numbers before the
+       rulings of 2026-12-11 (v5.34) and 2026-12-12 (v5.43), which the guides still carried: a fifteen-player roster since
+       (so "fifteen" is no longer the Season 1 roster this list banned), thirteen rounds paying $3.75M down to $750K, a $32M
+       cap, minimums of six forwards, four defensemen and one goaltender, a twelve-game playoff floor, three games before a
+       pool player can be bid on, and waivers offered one club at a time. Also every lineup of a night due at the night's
+       lock (v5.30) and no game-night post in the club room (v5.44). */
+    [/\bten[- ]rounds?\b|\b10 rounds\b|\btenth-round\b/i, "Season 2's old ten-round draft"], [/\$30(,000,000|M)\b/, "Season 2's old $30M cap"],
+    [/\$3M every first-round/i, "the old first-round pay"], [/\b(roster is|rosters hold|hold) twelve\b|\b12 roster spots\b|\btwelve players\b|\b12 less your\b|\bfill your twelve\b/i, "Season 2's old twelve-player roster"],
+    [/\bthree forwards, two defensemen\b|\b3 \/ 2 \/ 1\b|\bThree, two, one\b/i, "the old 3/2/1 minimums"],
+    [/\bsix or more games\b|\bRoad to six\b|\bAt six\b|\bsix games (played )?make\b|\bsix-game playoff floor\b/i, "six games (bidding takes three and the floor is twelve since 2026-12-11)"],
+    [/\bunclaimed for 24 hours\b|\b24 hours of claims\b/i, "first-come waiver claims (one club at a time since v5.34)"],
+    [/\blocks 30 minutes before its (game|puck drop)\b|\bat its lock, 30 minutes before its game\b/i, "a lineup deadline per game (the night's lock since v5.30)"],
+    [/club room on Discord gets it|and in your club room/i, "the club room game-night post (off since v5.44)"]];
   for (const t of G.GUIDES) {
     const f = "tools/guides/s2/" + t + "/deck.html";
     if (!fs.existsSync(path.join(ROOT, f))) { A(t + ": deck.html exists", false); continue; }
@@ -72,7 +85,29 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("every member is renamed and every capture is checked against the private denylist", /function fictional\(/.test(sh) && /nameMatcher\(loadDenylist/.test(sh) && /no real member name on the page/.test(sh));
   A("a hit deletes the capture", /fs\.rmSync\(file, \{ force: true \}\); return null;/.test(sh));
   A("captures are written outside the repo", /cghl-private/.test(sh) && /cghl-private/.test(bd));
-  A("the bodies are the b-current recording (ten rounds, $30M), not the harness's older default", /s2_league-anon-2026-11-24b-current\.json/.test(sh));
+  A("the bodies are the b-current recording, not the harness's older default", /s2_league-anon-2026-11-24b-current\.json/.test(sh));
+  /* 2026-12-12 (commissioner: "Rebuild any FAQ files that hold old data or rules"): the recording's Season 2 row predates
+     the rulings of 2026-12-11 (v5.34) and 2026-12-12 (v5.43), and the market world answers against twelve, $30M, three,
+     two and one, and six games (tools/ui/market-world.cjs, shared with the site suites), so the kit lays production's
+     rules over both, and the one league the market decks stage is Pittsburgh's fourteen on the thirteen-round scale */
+  A("the kit lays Season 2's rules over the recording: fifteen, $32M, thirteen rounds, a twelve-game floor, three games, 6/4/1",
+    /const S2_NOW = \{ roster_max: 15, salary_cap: 32000000, draft_rounds: 13, playoff_min_gp: 12 \};/.test(sh) && /bid_gp: 3 \}/.test(sh) &&
+    /const QUOTA_NOW = \{ F: 6, D: 4, G: 1 \};/.test(sh) && /Object\.assign\(CUR\.seasons\.find\(\(x\) => x\.number === CUR\.season\), S2_NOW\)/.test(sh));
+  A("every market world carries them: the Season 2 row, the market rules, each club's state and each pool row's games owed",
+    /w\.s2 = Object\.assign\(\{ quota_min: Object\.assign\(\{\}, QUOTA_NOW\) \}, S2_NOW\); w\.rules = clone\(MK_NOW\)/.test(sh) && /x\.needs = Math\.max\(0, bidGp - x\.gp\); x\.eligible = x\.gp >= bidGp/.test(sh) &&
+    /limit = s2\.roster_max \|\| 12, cap = s2\.salary_cap \|\| 30000000, mins = s2\.quota_min \|\|/.test(R("tools/ui/market-world.cjs")) && /" of " \+ c\.limit \+ " active/.test(R("tools/ui/market-world.cjs")));
+  const hd = R("tools/guides/s2/bidding/handles.cjs"), H = require(path.join(ROOT, "tools/guides/s2/bidding/handles.cjs"));
+  const pay = (r) => (r === 1 ? 3750000 : 3750000 - 250000 * (r - 1));
+  const rounds = (hd.match(/\["\w+", "\w+", \d+, (\d+)\],?\s*\/\* round (\d+) \*\//g) || []).map((x) => x.match(/, (\d+)\],?\s*\/\* round (\d+)/)).map((m) => [+m[1], +m[2]]);
+  A("Pittsburgh's picks are paid the thirteen-round scale (Rule S2.3), the AGM $2,000,000 and the Owner and GM $0",
+    rounds.length === 8 && rounds.every(([s, r]) => s === pay(r)) && H.PIT.find((x) => x[0] === "HighDeke69")[3] === 2000000 && H.PIT.slice(0, 2).every((x) => x[3] === 0), rounds);
+  A("rounds eleven to thirteen and ColdDeke77's round-five waiver complete it", H.EXTRA.map((x) => x[2]).join() === [pay(11), pay(12), pay(13)].join() && H.WAIVED === pay(5));
+  const grp = (pos) => (pos === "G" ? "G" : /D$/.test(pos) ? "D" : "F"), roster = H.PIT.map((x) => x[1]).concat(H.EXTRA.map((x) => x[0]));
+  const by = roster.reduce((o, pos) => (o[grp(pos)]++, o), { F: 0, D: 0, G: 0 }), total = H.PIT.concat(H.EXTRA.map((x) => [0, 0, 0, x[2]])).reduce((t, x) => t + x[3], 0);
+  A("Pittsburgh carries fourteen of fifteen at the minimums or above (8 F, 4 D, 2 G) on $25M, $7M under the $32M cap",
+    roster.length === 14 && by.F === 8 && by.D === 4 && by.G === 2 && total === 25000000, { by, total });
+  A("the moves and bidding captures check those figures on the page", /14 of 15 active \\\(8 F, 4 D, 2 G\\\) · \\\$7M cap room/.test(R("tools/guides/s2/moves/shots.cjs")) &&
+    /14 of 15 active, 1 held by a bid you lead/.test(R("tools/guides/s2/bidding/shots.cjs")) && /0 spots and \\\$5\\\.75M/.test(R("tools/guides/s2/bidding/shots.cjs")));
 
   console.log("\u2014 the poster");
   const P = await import(path.join(ROOT, "tools/discord/post-faq-guides.mjs"));

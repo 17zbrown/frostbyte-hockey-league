@@ -31,7 +31,7 @@ function world(kit) {
     bid_nights: [bn("2026-12-19", "2026-12-20T02:00:00.000Z", false, "live", W.NIGHT), bn("2026-12-26", "2026-12-27T02:00:00.000Z", true, "skipped"),
       bn("2027-01-02", "2027-01-03T02:00:00.000Z", true, "skipped"), bn("2027-01-09", "2027-01-10T02:00:00.000Z", false, "upcoming"), bn("2027-01-16", "2027-01-17T02:00:00.000Z", false, "upcoming")],
     next_bid_night: "2026-12-19" };
-  w.board[W.MINE] = [W.boardRow(W.L1, 1, 1500000, "Can play either wing"), W.boardRow(W.L2, 2, 1250000, null), W.boardRow(W.S1, 3, null, "Watch for six games")];
+  w.board[W.MINE] = [W.boardRow(W.L1, 1, 1500000, "Can play either wing"), W.boardRow(W.L2, 2, 1250000, null), W.boardRow(W.S1, 3, null, "Watch for three games")];   /* 2026-12-12: three games to be bid on (Rule S2.6, v5.34) */
   const m = league(W, kit);
   ID = (x) => m.get(x) || x;
   return W;
@@ -100,11 +100,13 @@ module.exports = {
        the bid it leads and the rail says no spot is left; the cap room is moves' too. Critic pass 2: those eleven are
        Pittsburgh's own at $16M (handles.cjs PIT), so the room is $14M and $12.75M is free after the $1.25M bid */
     const pay = W.w.spots.filter((s) => s.team === W.MINE).reduce((t, s) => t + s.salary, 0);
-    kit.check("bidding: Pittsburgh's eleven cost $16M, as in moves", pay === 16000000, pay);
+    /* 2026-12-12: Pittsburgh's fourteen on the thirteen-round scale cost $25M (handles.cjs PIT and EXTRA), $7M under the
+       $32M cap, so $5.75M is free after the $1.25M bid */
+    kit.check("bidding: Pittsburgh's fourteen cost $25M, as in moves", pay === 25000000, pay);
     const rail = await kit.text(p, "#bdRail");
-    kit.check("bidding: the rail reads 11 of 12 active, the one spot held by the bid, $14M room, 0 spots and $12.75M left",
-      /Open spots\s*1\s*11 of 12 active, 1 held by a bid you lead/i.test(rail) && /cap room\s*\$14M/i.test(rail) && /No open spot left after the bids you lead/.test(rail) &&
-      /Free to bid after them: 0 spots and \$12\.75M/.test(rail), rail);
+    kit.check("bidding: the rail reads 14 of 15 active, the one spot held by the bid, $7M room, 0 spots and $5.75M left",
+      /Open spots\s*1\s*14 of 15 active, 1 held by a bid you lead/i.test(rail) && /cap room\s*\$7M/i.test(rail) && /No open spot left after the bids you lead/.test(rail) &&
+      /Free to bid after them: 0 spots and \$5\.75M/.test(rail), rail);
     if (await clean(kit, p, "rail")) await kit.snap(p, "rail", { box: rb, marks: { "1": "#bdRail .bd-figs > div:nth-child(1)", "2": "#bdRail .bd-figs > div:nth-child(2)" } });
   }
 };
