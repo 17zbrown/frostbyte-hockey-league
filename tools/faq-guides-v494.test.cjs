@@ -103,31 +103,71 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("dry run is the default and nothing is ever deleted", /const post = flag\("--post"\)/.test(post) && !/"DELETE"/.test(post));
   A("old threads are retired by archive and lock, which is reversible", /archived: true, locked: true/.test(post));
 
-  console.log("\u2014 the banned X-Factors by color (loadout guide, 2026-12-12)");
+  console.log("— the loadout guide: banned X-Factors by color and banned builds, then the rules (2026-12-12)");
   /* commissioner, 2026-12-12: "edit the loadout bans FAQ pdf to be 1 or 2 pages. The first pages should show every single
-     banned trait separated by color and use the specific colors so people do not get confused." The chart is checked
-     against Rule 4.5's own list, so a change to the rule fails here until the guide follows it. */
+     banned trait separated by color and use the specific colors so people do not get confused", then "also list the
+     banned player builds in the first page as well. Page 2 can be used to state the main rules regarding loadouts."
+     Both pages are checked against Rule 4.5's own text, so a change to the rule fails here until the guide follows it. */
   const rbx = { window: {}, CG: {} }; require("vm").createContext(rbx); require("vm").runInContext(R("src/live/part3_content.js"), rbx);
   const r45 = rbx.CG.CONTENT.rulebook.chapters.flatMap((c) => c.sections).find((x) => x.id === "4.5").paragraphs.join(" ");
   const every = ((r45.match(/banned at every tier the game offers them: ([^.]+)\./) || [])[1] || "").split(/, | and /).filter(Boolean);
   const redOnly = ((r45.match(/banned at the Red tier only: ([^,]+),/) || [])[1] || "").split(/ and /).filter(Boolean);
   A("Rule 4.5 names six abilities banned at every tier and two at the Red tier only", every.length === 6 && redOnly.length === 2, every.concat(redOnly));
   const ld = R("tools/guides/s2/loadout/deck.html");
-  A("one or two pages: two content slides and no title slide", (ld.match(/<section class="slide[ "]/g) || []).length === 2 && metas.loadout && metas.loadout.cover === false);
-  const ICON = { "Truculence": "truculence", "Spark Plug": "spark_plug", "Hipster": "hipster", "Pressure+": "pressure_plus", "Unstoppable Force": "unstoppable", "Big Rig": "big_rig", "Stick \u2019Em Up": "stick_em_up", "Big Tipper": "big_tipper" };
-  const cols = {};
-  for (const m of ld.matchAll(/<div class="tier (gold|blue|red)">([\s\S]*?)<\/ul>/g))
-    cols[m[1]] = [...m[2].matchAll(/<li( class="ok")?><img data-art="xf\/([a-z_]+)_(gold|blue|red)\.png" alt="">([^<]+)(<em>Allowed<\/em>)?<\/li>/g)]
-      .map((r) => ({ dim: !!r[1], icon: r[2], color: r[3], name: r[4], allowed: !!r[5] }));
-  for (const c of ["gold", "blue", "red"]) {
-    const rows = cols[c] || [];
-    A(c + ": every ability banned at every tier, with EA's " + c + " icon for it", every.length === 6 && every.every((n) => rows.some((r) => r.name === n && !r.dim && !r.allowed && r.icon === ICON[n] && r.color === c)), rows);
-    A(c + ": the two Red-tier-only abilities " + (c === "red" ? "banned" : "dimmed and marked Allowed"), redOnly.length === 2 &&
-      redOnly.every((n) => rows.some((r) => r.name === n && r.icon === ICON[n] && r.color === c && (c === "red" ? !r.dim && !r.allowed : r.dim && r.allowed))));
-    A(c + ": eight rows, each ability once, none the rule does not name", rows.length === 8 && new Set(rows.map((r) => r.name)).size === 8 && rows.every((r) => every.concat(redOnly).includes(r.name)));
-  }
-  A("the rows run in the same order in every color", ["blue", "red"].every((c) => JSON.stringify((cols[c] || []).map((r) => r.name)) === JSON.stringify((cols.gold || []).map((r) => r.name))));
-  A("each color's band is the color the game shows (sampled from the icons' frames)", /\.tier\.gold \{ --tc: #cca65f; \}/.test(css) && /\.tier\.blue \{ --tc: #5785cd; \}/.test(css) && /\.tier\.red \{ --tc: #f94d19; \}/.test(css));
+  const slides = ld.split(/<section class="slide[ "]/).slice(1);
+  A("one or two pages: two content slides and no title slide", slides.length === 2 && metas.loadout && metas.loadout.cover === false);
+  /* page 1, the X-Factor chart: one row per ability, one column per tier color, EA's icon in that color where the
+     ability is banned and Allowed where it is not */
+  const ICON = { "Truculence": "truculence", "Spark Plug": "spark_plug", "Hipster": "hipster", "Pressure+": "pressure_plus", "Unstoppable Force": "unstoppable", "Big Rig": "big_rig", "Stick ’Em Up": "stick_em_up", "Big Tipper": "big_tipper" };
+  const COLORS = ["gold", "blue", "red"];
+  const cells = (li) => [...li.matchAll(/<span class="c">([\s\S]*?)<\/span>/g)].map((c) => c[1]);
+  const icon = (n, c) => '<img data-art="xf/' + ICON[n] + "_" + c + '.png" alt="">';
+  const lis = [...(((slides[0] || "").match(/<ul class="xf">([\s\S]*?)<\/ul>/) || [])[1] || "").matchAll(/<li( class="head")?>([\s\S]*?)<\/li>/g)];
+  const head = lis.filter((m) => m[1]);
+  const rows = lis.filter((m) => !m[1]).map((m) => ({ name: (m[2].match(/^<span>([^<]+)<\/span>/) || [])[1], cells: cells(m[2]) }));
+  A("page 1: the chart's columns are Gold, Blue and Red, in that order", head.length === 1 && JSON.stringify(cells(head[0][2])) === '["Gold","Blue","Red"]');
+  A("page 1: eight rows in the rule's order, each ability once, none the rule does not name", rows.length === 8 && JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(every.concat(redOnly)), rows.map((r) => r.name));
+  A("page 1: each ability banned at every tier shows EA's gold, blue and red icon for it", every.length === 6 &&
+    every.every((n) => { const r = rows.find((x) => x.name === n); return !!r && JSON.stringify(r.cells) === JSON.stringify(COLORS.map((c) => icon(n, c))); }));
+  A("page 1: the two Red-tier-only abilities read Allowed in gold and blue and show the red icon", redOnly.length === 2 &&
+    redOnly.every((n) => { const r = rows.find((x) => x.name === n); return !!r && JSON.stringify(r.cells) === JSON.stringify(["<em>Allowed</em>", "<em>Allowed</em>", icon(n, "red")]); }));
+  const HEX = { gold: "#cca65f", blue: "#5785cd", red: "#f94d19" };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", ");
+  A("each color's band is the color the game shows (sampled from the icons' frames), over its own column and its tint",
+    /\.xf \{ --gold: #cca65f; --blue: #5785cd; --red: #f94d19; \}/.test(css) && COLORS.every((c, i) =>
+      new RegExp("\\.xf \\.head > \\.c:nth-child\\(" + (i + 2) + "\\) \\{ background: var\\(--" + c + "\\); \\}").test(css) &&
+      new RegExp("\\.xf li > \\.c:nth-child\\(" + (i + 2) + "\\) \\{ background: rgba\\(" + rgb(HEX[c]) + ", ").test(css)));
+  /* page 1, the builds card: Rule 4.5 bans at forward the Enforcer and every defenseman build, on defense the Enforcer
+     Defenseman and every forward build. The card names the two enforcers once (banned at both positions), then the rest
+     by position; "Defensive, Offensive, Two-Way and Puck-Moving Defenseman" shares its last word. */
+  const names = (x) => x.replace(/\s*\([^)]*\)/g, "").split(/,\s*(?:or\s+)?/).map((y) => y.trim()).filter(Boolean);
+  const fm = r45.match(/A forward may not use the (.+?) build, nor any defenseman build: ([^.]+)\./);
+  const dm = r45.match(/A defenseman may not use the (.+?) build, nor any forward build: ([^.]+)\./);
+  const banF = fm ? names(fm[1]).concat(names(fm[2])) : [], banD = dm ? names(dm[1]).concat(names(dm[2])) : [];
+  const both = banF.filter((x) => banD.includes(x));
+  const same = (x, y) => JSON.stringify(x.slice().sort()) === JSON.stringify(y.slice().sort());
+  A("Rule 4.5 bans six builds at forward and eight on defense, the two enforcers at both", banF.length === 6 && banD.length === 8 && same(both, ["Enforcer", "Enforcer Defenseman"]), { banF, banD });
+  const card = ((slides[0] || "").match(/<div class="builds">([\s\S]*?)<\/ul>/) || [])[1] || "";
+  const line = (label) => ((card.match(new RegExp("<li><b>" + label + "</b>(.*?)</li>")) || [])[1] || "").replace(/<[^>]+>/g, "");
+  const items = (x) => x.split(/,\s*|\s+and\s+/).map((y) => y.trim()).filter(Boolean);
+  const fwd = items(line("At forward"));
+  const fwdFull = fwd.length && / Defenseman$/.test(fwd[fwd.length - 1]) ? fwd.map((x) => x.replace(/ Defenseman$/, "") + " Defenseman") : fwd;
+  A("page 1: the builds banned at every position are the two enforcers", same(items(line("Every position")), both), line("Every position"));
+  A("page 1: at forward, every other build the rule bans there (the defenseman builds)", same(fwdFull, banF.filter((x) => !both.includes(x))), fwdFull);
+  A("page 1: on defense, every other build the rule bans there (the forward builds)", same(items(line("On defense")), banD.filter((x) => !both.includes(x))), line("On defense"));
+  /* page 2, the main loadout rules: the special-character classes are the rule's own names, and each line is pinned to
+     the Rule 4.5 sentence it shortens */
+  const classes = ((r45.match(/pre-built classes such as ([^)]+)\)/) || [])[1] || "").split(/,\s*(?:and\s+)?/).filter(Boolean);
+  const p2 = (slides[1] || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  A("Rule 4.5 names seven special-character classes", classes.length === 7, classes);
+  A("page 2: hand-built created players only; pre-built loadouts, every class the rule names, mascots and their cosmetics are out",
+    /Hand-built created players only: no pre-built loadouts, special characters \(/.test(p2) && classes.every((c) => p2.includes(c)) && /mascots or their cosmetics/.test(p2) &&
+    /standard created players only, built by hand/.test(r45) && /Every pre-built loadout the game offers is banned/.test(r45) && /every special or mascot character/.test(r45));
+  A("page 2: a legal build for the position played", /Use a legal build for the position you play\./.test(p2) && /a legal build for their position/.test(r45));
+  A("page 2: anything banned restarts the game with its stats wiped and costs the player a minor; refusing forfeits (Rule 3.2)",
+    /Anything banned: the game restarts with its stats wiped and the player serves a minor\. Refusing to restart forfeits \(Rule 3\.2\)\./.test(p2) &&
+    /the statistics of the stopped sitting are removed/.test(r45) && /serves one \(1\) minor penalty/.test(r45) && /declines to restart forfeits the game under Rule 3\.2/.test(r45));
+  A("page 2: managers check builds before lineups lock", /Managers check builds before lineups lock\./.test(p2) && /before lineups lock under Rule 5\.3/.test(r45));
   A("every picture a deck names is in tools/guides/art", G.GUIDES.every((t) => [...R("tools/guides/s2/" + t + "/deck.html").matchAll(/data-art="([^"]+)"/g)].every((m) => fs.existsSync(path.join(ROOT, "tools/guides/art", m[1])))));
   A("a guide may drop its title slide (\"cover\" true or false only), and every other slide keeps its footer",
     /meta\.cover === false \? "" : title/.test(bd) && /if \(!s\.classList\.contains\("title"\)\) s\.insertAdjacentHTML/.test(bd) && /typeof meta\.cover !== "boolean"/.test(R("tools/guides/s2/guides.cjs")));
