@@ -251,5 +251,51 @@ console.log("\n— if the board cannot be read, nothing is invented");
   A("...and the failure is reported, not swallowed", /night board/i.test(JSON.stringify(body.errors || []) + String(body.reminders)));
 }
 
+console.log("\nv5.44: the off switch stops the post, on the tick and on the ops door");
+/* commissioner, 2026-12-12: "Can you disable the game night info discord messages that are sent to the team channels that
+   show the games and codes and servers?" Paused, not deleted: app_config.game_night_post_enabled. */
+{
+  const withSwitch = (v) => [{ key: "discord_mgmt_room_management_announcements_id", value: "mgmtroom" }, { key: "game_night_post_enabled", value: v }];
+  for (const v of ["off", "OFF", " paused ", "false", "0", "no"]) {
+    reset({ atMin: -30, boardGate: true, cfgRows: withSwitch(v) });
+    const body = await (await tick()).json();
+    A(`"${v}": no club post at the night's lock`, clubPosts().length === 0, String(body.reminders));
+    A(`"${v}": no lobby code reached Discord`, !posts.some((p) => /AAA111|BBB222|CCC333/.test(p.content || "")));
+    A(`"${v}": no claim taken, so turning it back on still posts that night`, ![...claims].some((k) => k.startsWith("game_reminder/")));
+    A(`"${v}": the run says why`, new RegExp(`paused \\(app_config\\.game_night_post_enabled=${v.trim().toLowerCase()}\\)`).test(String(body.reminders)), String(body.reminders));
+    A(`"${v}": and is not an error`, !JSON.stringify(body.errors || []).includes("game") && !body.error, JSON.stringify(body.errors));
+  }
+
+  /* the board still read: public.night_board settles every game's server at the night's lock, and that is not the post */
+  reset({ atMin: -30, boardGate: true, cfgRows: withSwitch("off") });
+  await tick();
+  A("paused, the night board is still read (it settles the night's servers)", boardCalls.length === 1, boardCalls.join(","));
+
+  /* before the lock a paused post says both things */
+  reset({ atMin: -75, cfgRows: withSwitch("off") });
+  const early = await (await tick()).json();
+  A("before the lock it says nothing is due yet, and that it is paused", /nothing to post yet \(paused/.test(String(early.reminders)), String(early.reminders));
+  A("the switch is this post's alone: the management room asks still go out", posts.some((p) => p.channel === "mgmtroom"), posts.map((p) => p.channel).join(","));
+
+  /* the ops door: ?post=game-night, posting and dry */
+  reset({ atMin: -30, boardGate: true, cfgRows: withSwitch("off") });
+  const door = await mod.runGameNight({ dry: false });
+  A("the ops door posts nothing while paused", clubPosts().length === 0 && /paused/.test(String(door.reminders)), JSON.stringify(door).slice(0, 160));
+  A("...and takes no claim", ![...claims].some((k) => k.startsWith("game_reminder/")));
+  const dryRun = await mod.runGameNight({ dry: true });
+  A("its dry run says paused", /paused \(app_config\.game_night_post_enabled=off\)/.test(String(dryRun.paused)), JSON.stringify(dryRun.paused));
+  A("...and posts nothing", posts.length === 0);
+
+  /* on, or anything that is not an off word, posts exactly as before */
+  for (const v of ["on", "yes", ""]) {
+    reset({ atMin: -30, boardGate: true, cfgRows: withSwitch(v) });
+    await tick();
+    A(`"${v}": both roomed clubs are posted to`, clubPosts().length === 2, String(clubPosts().length));
+  }
+  reset({ atMin: -30, boardGate: true, cfgRows: withSwitch("on") });
+  const dryOn = await mod.runGameNight({ dry: true });
+  A("switched on, the dry run reports no pause", dryOn.paused === null, JSON.stringify(dryOn.paused));
+}
+
 console.log(`\n${ok ? "PASS" : "FAIL"}`);
 process.exit(ok ? 0 : 1);

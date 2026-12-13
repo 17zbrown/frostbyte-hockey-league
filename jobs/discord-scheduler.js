@@ -2,7 +2,8 @@
 // de-duped so nothing ever double-posts across the 5-min cadence).
 //   (A) #schedule  — Tuesdays 5:00pm ET: the week's slate + 3 featured matchups.
 //   (B) #standings — Friday nights, once every game that week is final: a standings snapshot.
-//   (C) team private channels — ~30 min before a club's first game of the night: their matchups.
+//   (C) team private channels, at the night's lock (30 min before its first game): their matchups. Paused by
+//       app_config.game_night_post_enabled (v5.44, commissioner 2026-12-12).
 //
 // De-dupe: each one-shot post claims a row in public.discord_post_log (unique kind+ref); only the
 // first claimant posts. Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DISCORD_BOT_TOKEN. Node 18+.
@@ -357,7 +358,7 @@ export default async (req) => {
     // (B) standings — Friday 11pm ET through Saturday 2am ET, once the week's games are all final
     if ((et.wd === 5 && et.hr >= 23) || (et.wd === 6 && et.hr < 2)) sum.standings = await weeklyStandings(season, games, clubById, cfg, sum.errors, sum.unconfigured);
     // (C) team reminders — ~30 min before a club's first game of the night
-    sum.reminders = await gameReminders(games, teamById, now, sum.errors);
+    sum.reminders = await gameReminders(games, teamById, cfg, now, sum.errors);
     // (D) casework nudge — daily 12pm ET: @ reviewers who still owe an application vote, and staff
     //     sitting on a claimed case. (E) sign-up reminder: tags the season's sign-up role (v4.39) until the draft
     //     cutoff (v5.42), and pausable from app_config.
@@ -566,7 +567,22 @@ const DEFAULT_SERVER = "NA Central";
    this number. nightLockAt() below is the same definition and is shared with the lineup reminder. */
 const NIGHT_LOCK_MS = 30 * 60000;
 
-async function gameReminders(games, teamById, now, errors) {
+/* v5.44 OFF SWITCH (commissioner, 2026-12-12: "Can you disable the game night info discord messages that are sent to the
+   team channels that show the games and codes and servers?"): PAUSED, not deleted. app_config.game_night_post_enabled set
+   to off (or false, 0, no, paused, any case) stops the post on the scheduled tick AND on the ops door
+   (?post=game-night, whose dry run says paused), because "stopped" has to mean stopped; "on" or deleting the row turns it back on,
+   with no deploy either way. Unset means ON, as for every switch here, so a fresh environment never loses a job in silence.
+   The gate sits BELOW the night board read on purpose: public.night_board also settles every game's server at the night's
+   lock (resolve_due_servers only reaches each game at its own T-30), and that must not stop with the post. A paused night
+   still reads the board, takes no claim and posts nothing.
+   Clubs read the night (times, servers, lobby codes) on the site's Game nights page and the matchup page (Rule 4.2). */
+function gameNightPaused(cfg) {
+  const sw = String((cfg || {}).game_night_post_enabled ?? "").trim().toLowerCase();
+  return ["off", "0", "false", "no", "paused"].includes(sw) ? `paused (app_config.game_night_post_enabled=${sw})` : null;
+}
+
+async function gameReminders(games, teamById, cfg, now, errors) {
+  const paused = gameNightPaused(cfg);
   const nowMs = now.getTime();
   /* THE night in play: the earliest ET day whose LAST game has not started yet. That is the whole
      window. It opens at the night's lock (the board refuses anything earlier) and closes when the
@@ -595,8 +611,10 @@ async function gameReminders(games, teamById, now, errors) {
     return `night board failed: ${String(e.message || e)}`;
   }
   if (!Array.isArray(board) || !board.length) {
-    return `${ymd}: the night locks at ${fmtTime(new Date(lockMs).toISOString())}, nothing to post yet`;
+    return `${ymd}: the night locks at ${fmtTime(new Date(lockMs).toISOString())}, nothing to post yet${paused ? ` (${paused})` : ""}`;
   }
+  /* v5.44: here, after the board read that settles the night's servers, and before any claim (gameNightPaused) */
+  if (paused) return `${ymd}: ${paused}, no game-night post sent`;
   const byGame = Object.fromEntries(board.map((r) => [r.game_id, r]));
 
   /* every club playing tonight, with its own games */
@@ -1063,9 +1081,10 @@ export async function runGameNight({ dry = false } = {}) {
     if (!ymd) return { gameNight: "no game night ahead" };
     let board = [];
     try { board = await sbRpc("night_board", { p_day: ymd }); } catch (e) { return { gameNight: `night board failed: ${String(e.message || e)}` }; }
-    return { gameNight: { day: ymd, locked: Array.isArray(board) && board.length > 0, games: (board || []).length, board } };
+    /* v5.44: says so when the post is paused; the non-dry door is paused inside gameReminders */
+    return { gameNight: { day: ymd, locked: Array.isArray(board) && board.length > 0, games: (board || []).length, board }, paused: gameNightPaused(w.cfg) };
   }
-  const reminders = await gameReminders(w.games, w.teamById, new Date(), errors);
+  const reminders = await gameReminders(w.games, w.teamById, w.cfg, new Date(), errors);
   return { reminders, errors, ok: errors.length === 0 };
 }
 /* the night's server picks, same door: /api/discord-ops?post=server-reminder */

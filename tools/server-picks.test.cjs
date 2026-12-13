@@ -155,8 +155,14 @@ console.log("\n— the rulebook carries the procedure it is cited for");
   A("10.1 defines the veto", /the one server the Away club declares it/.test(s101.paragraphs.join(" ")));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the moment is named as the picks freeze
      (the same moment the codes are released), and the "because until then" explanation was removed */
-  A("4.2 records the notice the office owes each club", /When the picks freeze, the league office posts in each club's own club room a single notice setting out every game that club plays that night/.test(body));
-  A("...and that none of it goes out early", /No part of that notice is sent before the picks freeze\./.test(body) && !/because until then the codes are not released/.test(body));
+  /* v5.44 (commissioner, 2026-12-12: "Can you disable the game night info discord messages that are sent to the team
+     channels that show the games and codes and servers?"): the club room post is paused (app_config
+     game_night_post_enabled), so the book no longer promises it; the night's codes and servers are on the site, on the
+     matchup page and the schedule desk, from the freeze. Until v5.44 these pins asserted the club room notice. */
+  A("4.2 says where each club reads the night once the picks freeze",
+    /When the picks freeze, each game's lobby code and the server settled for that game are shown on the site: on the game's matchup page, to every member who may see the code under the first paragraph of this rule, and on the schedule desk in Team HQ, to each club's front office\./.test(body));
+  A("...and that none of it shows early", /Neither is shown before the picks freeze\./.test(body) && !/because until then the codes are not released/.test(body));
+  A("...and it no longer promises a club room notice", !/posts in each club's own club room a single notice/.test(body) && !/No part of that notice is sent/.test(body) && !/receives no such notice/.test(body));
 }
 
 console.log("\n" + (fail ? "FAIL " + fail + " of " + n : "PASS " + n));
