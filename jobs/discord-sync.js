@@ -3894,6 +3894,10 @@ export async function runSweep(opts = {}) {
         automodMissing: sum.automodMissing || null, boardsLocked: sum.boardsLocked || 0, infoLocked: sum.infoLocked || 0,
         clubNoticesPosted: sum.clubNoticesPosted || 0,
         reapedRoles: sum.reapedRoles || 0, reapedChannels: sum.reapedChannels || 0,
+        /* v5.55: the reap's messages (v5.53): sent to Discord this run, and carried to the next sweep over the call limit.
+           Until v5.55 the report named neither, so the first message reap (2026-12-14, 511 availability notices in the club
+           rooms) showed only a cleared key and errCount 0, and only reading the rooms again proved it worked */
+        reapedMessages: sum.reapedMessages || 0, reapMessagesLeft: sum.reapMessagesLeft || 0,
         /* v5.20: the buy-out pass (holders, redeemed, and a purchase waiting on a sanction it does not cover), so a waiting
            member shows on the panel instead of only in this run's response */
         buyouts: sum.buyouts || null,
