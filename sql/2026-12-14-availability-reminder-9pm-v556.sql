@@ -29,7 +29,7 @@
 --      night holds no per-game answers, the night's own st). public.availability_missing was the reminder's list until
 --      now: it names only a player with no row at all for the week, and so it missed a player who answered some games
 --      and not others, which Season 2 makes common because it saves each game's answer as its own write. On 2026-12-14
---      at 4:30 PM Eastern, Season 2 week 1 had 38 players with no answer and 4 more with 2 or 3 of their 9 games open.
+--      before 4:35 PM Eastern, Season 2 week 1 had 38 players with no answer and 4 more with 2 or 3 of their 9 games open.
 --
 -- What stays: public.availability_missing and public.availability_nudge_tick. The notice when the deadline passes, the
 -- club's room line naming who is missing, and the referral to the league office after a second week in a row still act
@@ -47,7 +47,7 @@
 -- shortcut: the reminder covers the regular season only, as it always has (the scheduler reads regular weeks; both
 -- functions take any week key); revisit when the commissioner asks for playoff availability reminders.
 --
--- Rehearsal, 2026-12-14 at 4:47 PM Eastern: one transaction on the live database, rolled back by a closing raise. The
+-- Rehearsal, 2026-12-14, just before the apply: one transaction on the live database, rolled back by a closing raise. The
 -- body below, then sql/2026-12-14-availability-reminder-9pm-v556.rehearsal.sql (no exception handler anywhere). The
 -- self-check at the bottom of this file passed inside it, then the probe:
 --   T1 Season 2 week 1's reminder: 2026-12-16 02:00 UTC, Tuesday 2026-12-15 at 9:00 PM Eastern.
@@ -59,7 +59,7 @@
 -- w2 Tue Jan 05 21:00, w3 Tue Jan 12 21:00, w4 Tue Jan 19 21:00, w5 Tue Jan 26 21:00, w6 Tue Feb 02 21:00; T3 week 1
 -- lists 42 (38 with no answer, 4 partial; availability_missing 38); T4 independent count 42 with 0 differences
 -- Nothing stuck: neither function existed afterward (pg_proc, 0 rows).
--- Applied as migration v556_availability_reminder_9pm (2026-12-14, about 4:50 PM Eastern; the self-check passed);
+-- Applied as migration v556_availability_reminder_9pm (2026-12-14 at 4:35 PM Eastern, 21:35 UTC; the self-check passed);
 -- tools/sql/grant-audit.sql returned zero rows.
 
 create or replace function public.availability_reminder_at(p_deadline timestamptz)
