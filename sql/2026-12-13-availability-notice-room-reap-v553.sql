@@ -80,3 +80,15 @@ end $chk$;
 -- materialize their inputs: 0.38 seconds. A run passed at 18:54 UTC with the guard naming build 69d2743c1ba7; the sweep's key
 -- write was then written out as two sbOpts calls for tools/discord-sync-hardening.test.mjs, the build became
 -- 79e037e3aefd, and this run, with the guard naming it, is the one of record.)
+--
+-- Applied as migration v553_availability_notice_room_reap on 2026-12-14 at 02:30 UTC (9:30 PM ET on 2026-12-13), after the
+-- commissioner's own answer in the session that applied it: asked "Permanently delete the 511 old availability notices
+-- from the eight club rooms on Discord?", answered "Yes, delete them". The stored statement is this file with :rooms filled
+-- in, byte for byte (its md5 matched the filled file). tools/sql/grant-audit.sql returned zero rows.
+-- Result: the 02:30 UTC sweep (Edge build 79e037e3aefd) took the key and cleared it with no errors (errCount 0), one bulk
+-- call a room. Each room was read through discord-ops read=channel just before (02:29 UTC) and after (02:31 UTC). Before:
+-- all 511 present, each the bot's single availability embed, beside 165 other messages and no other availability notice.
+-- After: none of the 511 and no availability notice left, all 165 others still there (two member messages from 2026-12-09
+-- also came into the Islanders read, once deleting the notices made room in its newest 100). Nothing was posted, and the
+-- club_notices rows are unchanged. The run report (rl_discord-sync_result) names each field it keeps and did not yet name
+-- the reap's message counts, so it showed only the cleared key and errCount 0; v5.55 adds them.
