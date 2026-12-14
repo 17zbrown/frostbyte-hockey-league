@@ -1,17 +1,19 @@
-// The weekly availability + lineup reminder, 24 hours before a week's window closes (Rule 5.1).
+// The weekly availability + lineup reminder, at 9:00 PM Eastern on the day before a week's window closes (Rule 5.1;
+// v5.56, the commissioner: "by Tuesday 9PM ET for each game week"; from v2.79 it was 24 hours before the deadline).
 // Run: node tools/availability-reminder.test.mjs
 //
 // This is the runtime half: the real step runs against a stubbed Supabase and a stubbed Discord.
 // A static grep cannot see a ReferenceError in a branch that only fires one hour a week, and that
 // is exactly how the sign-up notice was dark for four days (tools/signup-reminder.test.mjs).
 //
-// What must never break: the window opens at the deadline minus 24 hours and STAYS open (a missed
-// tick catches up, it does not skip the week); one claim per club plus one for the front offices,
-// so a second tick posts nothing and one club's failure never re-posts to the other seven; the
-// club room names the players who have not answered, by mention, and says nothing when they all
-// have; the management post pings the three front-office roles and nobody else; and the copy never
-// claims lineups lock at the availability deadline, because they lock 30 minutes before each game
-// (Rule 5.3).
+// What must never break: the window opens at the hour the database gives (public.availability_reminder_at, 9:00 PM
+// Eastern the evening before the deadline) and STAYS open (a missed tick catches up, it does not skip the week), and
+// it does not open earlier; one claim per club plus one for the front offices, so a second tick posts nothing and one
+// club's failure never re-posts to the other seven; the club room names every player with a game still unanswered
+// (public.availability_unanswered), by mention, says how many games a partly answered player has left, and says
+// nothing when they have all answered; the management post pings the three front-office roles and nobody else; the
+// copy never claims lineups lock at the availability deadline, because they lock 30 minutes before each game
+// (Rule 5.3); and a failed read in this step never takes tonight's lineup reminder down with it.
 process.env.SUPABASE_URL = "https://sb.invalid";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "k";
 process.env.DISCORD_BOT_TOKEN = "t";
@@ -29,7 +31,7 @@ const ROLE_IDS = JSON.stringify({ owner: "OWN", "general manager": "GM", "assist
 /* a guild that has not got the one-role-for-the-front-office role yet */
 const ROLE_IDS_OLD = JSON.stringify({ owner: "OWN", "general manager": "GM", "assistant general manager": "AGM", player: "PL" });
 
-let W, posts, claims, released, cfgRows, missing, lineups, postStatus;
+let W, posts, claims, released, cfgRows, unanswered, lineups, postStatus;
 /* `leadH` = how many hours from now the week's availability deadline sits */
 function reset(over = {}) {
   const leadH = over.leadH ?? 20;
@@ -50,11 +52,18 @@ function reset(over = {}) {
       { id: "g2", week: 1, stage: "regular", home_team_id: "t3", away_team_id: "t1", scheduled_at: new Date(first.getTime() + 35 * 60000).toISOString(), voided: false, status: "scheduled" },
     ],
     teams: over.teams || TEAMS,
+    /* the reminder's hour for a deadline, as public.availability_reminder_at answers; by default the database's rule
+       for a 7:30 PM deadline, 9:00 PM the evening before, which is 22.5 hours earlier */
+    remindAt: over.remindAt || ((d) => new Date(Date.parse(d) - 22.5 * H).toISOString()),
+    unansweredStatus: over.unansweredStatus || 200,
   };
-  missing = over.missing || [
-    { profile_id: "p1", team_id: "t1", gamertag: "AlphaGoalie", discord_id: "d1" },
-    { profile_id: "p2", team_id: "t1", gamertag: "BravoWinger", discord_id: "d2" },
-    { profile_id: "p3", team_id: "t2", gamertag: "NoDiscord", discord_id: null },
+  /* public.availability_unanswered: every player with a game still open, in gamertag order. BOS plays twice (g1, g2):
+     two players have both games open and CharlieHalfway answered one of them */
+  unanswered = over.unanswered || [
+    { profile_id: "p1", team_id: "t1", gamertag: "AlphaGoalie", discord_id: "d1", open_games: 2, week_games: 2 },
+    { profile_id: "p2", team_id: "t1", gamertag: "BravoWinger", discord_id: "d2", open_games: 2, week_games: 2 },
+    { profile_id: "p4", team_id: "t1", gamertag: "CharlieHalfway", discord_id: "d4", open_games: 1, week_games: 2 },
+    { profile_id: "p3", team_id: "t2", gamertag: "NoDiscord", discord_id: null, open_games: 1, week_games: 1 },
   ];
   lineups = over.lineups || [{ game_id: "g1", team_id: "t1" }];
   cfgRows = over.cfgRows || [
@@ -76,7 +85,9 @@ globalThis.fetch = async (url, init = {}) => {
     const key = JSON.parse(init.body).p_week_key;
     return J(W.deadlines[key] ?? null);
   }
-  if (u.includes("/rest/v1/rpc/availability_missing")) return J(missing);
+  if (u.includes("/rest/v1/rpc/availability_reminder_at")) return J(W.remindAt(JSON.parse(init.body).p_deadline));
+  if (u.includes("/rest/v1/rpc/availability_unanswered")) return W.unansweredStatus === 200 ? J(unanswered) : new Response("boom", { status: W.unansweredStatus });
+  if (u.includes("/rest/v1/rpc/availability_missing")) throw new Error("v5.56: the reminder reads availability_unanswered, never availability_missing");
   if (u.includes("/rest/v1/game_lineups")) return J(lineups);
   if (u.includes("/rest/v1/app_config")) {
     if (m !== "GET") return new Response(null, { status: 201 });
@@ -118,14 +129,18 @@ console.log("— the club rooms");
   const bos = club("ch1");
   A("the deadline is named, with the rule", /Week 1 availability closes/.test(bos.content) && /Rule 5\.1/.test(bos.content), bos.content.split("\n")[0]);
   A("...and the players who have not answered are mentioned, not merely counted",
-    /<@d1>/.test(bos.content) && /<@d2>/.test(bos.content) && /Still to answer \(2\)/.test(bos.content));
+    /<@d1>/.test(bos.content) && /<@d2>/.test(bos.content) && /Still to answer \(3\)/.test(bos.content));
+  A("...a player who answered some games and not the rest is tagged too, with what is left (v5.56)",
+    /<@d4> \(1 of 2 games left\)/.test(bos.content), bos.content.split("\n")[1]);
+  A("...and a player with nothing answered carries no count",
+    /<@d1> <@d2> <@d4>/.test(bos.content) && !/<@d1> \(/.test(bos.content));
   A("a player with no Discord link is named in text rather than dropped", /NoDiscord/.test(club("ch2").content));
   A("the mention actually notifies him", JSON.stringify(bos.allowed_mentions) === JSON.stringify({ parse: ["users", "roles"] }));
   A("the link does not unfurl into a preview card (SUPPRESS_EMBEDS)", bos.flags === 4, JSON.stringify(bos.flags));
   A("the club's own games for the week are listed, grouped by night",
     /BOS this week \(times ET\): /.test(bos.content) && /vs DAL/.test(bos.content) && /at VAN/.test(bos.content)
     && /: \w{3} \d+:\d\d [AP]M (vs|at) \w+, \d+:\d\d [AP]M (vs|at) \w+$/.test(bos.content.split("\n").pop()), bos.content.split("\n").pop());
-  A("the link goes to the availability page", /#\/hub\/availability/.test(bos.content));
+  A("the link goes to the availability page, named as Season 2 names it", /#\/hub\/availability/.test(bos.content) && /under You, Your week/.test(bos.content));
   const van = club("ch3");
   A("a club with everyone in is told so, and pings nobody", /Nothing to do/.test(van.content) && !/<@/.test(van.content), van.content.split("\n")[1]);
 }
@@ -152,7 +167,7 @@ console.log("\n— the management announcement");
   }
   A("it reports the week's filing progress (4 slots, 1 filed)", /Sheets filed for the week so far: \*\*1 of 4\*\*/.test(mg.content), mg.content.split("\n")[3]);
   A("...naming the clubs that still owe", /BOS 1/.test(mg.content) && /DAL 1/.test(mg.content) && /VAN 1/.test(mg.content));
-  A("it carries the outstanding availability count", /Availability still outstanding: 3 players/.test(mg.content));
+  A("it carries the outstanding availability count, partly answered players included", /Availability still outstanding: 4 players/.test(mg.content));
   A("it does NOT claim lineups lock at the availability deadline (Rule 5.3 is unchanged)",
     /locks 30 minutes before its own puck drop/.test(mg.content) && !/lineups lock at 7:30/i.test(mg.content));
   /* v3.08 — this pin used to demand the PRICE of a post-lock change: "one in-game minor per
@@ -198,9 +213,14 @@ console.log("\n— the window");
   let body = await (await tick()).json();
   A("30 hours out it waits, and says when it is due", /the reminder is due in \d+ min/.test(String(body.availability)) && posts.length === 0, String(body.availability));
 
+  /* v5.56: 23.5 hours out is inside the old 24-hour window (Tuesday 7:30 PM) and an hour before the new one opens */
   reset({ leadH: 23.5 });
   body = await (await tick()).json();
-  A("inside 24 hours the ordinary 5-minute tick sends it", posts.length === 4, String(body.availability));
+  A("23.5 hours out, inside the old 24-hour window, it now waits for its hour", posts.length === 0 && /the reminder is due in 60 min/.test(String(body.availability)), String(body.availability));
+
+  reset({ leadH: 22 });
+  body = await (await tick()).json();
+  A("from its hour (9:00 PM the evening before, 22.5 hours out) the ordinary 5-minute tick sends it", posts.length === 4, String(body.availability));
 
   reset({ leadH: 0.5 });
   body = await (await tick()).json();
@@ -217,6 +237,27 @@ console.log("\n— the window");
   reset({ deadlines: {} });
   body = await (await tick()).json();
   A("no deadline (no schedule yet) is quiet, not an error", /no game week/.test(String(body.availability)) && posts.length === 0, String(body.availability));
+
+  reset({ leadH: 30 });
+  const early = await now();
+  A("the office's door still sends ahead of the hour (forced, as it was forced past the 24 hours before v5.56)", posts.length === 4 && early.ok, String(early.availability));
+
+  reset({ remindAt: () => null });
+  body = await (await tick()).json();
+  A("a week with a deadline and no reminder hour is an error, not a silent skip",
+    posts.length === 0 && body.errors.some((e) => /no reminder time before its deadline/.test(e)), JSON.stringify(body.errors));
+
+  reset({ remindAt: (d) => d });
+  body = await (await tick()).json();
+  A("...and so is a reminder hour that is not before the deadline",
+    posts.length === 0 && body.errors.some((e) => /no reminder time before its deadline/.test(e)), JSON.stringify(body.errors));
+
+  reset({ unansweredStatus: 500 });
+  body = await (await tick()).json();
+  A("a failed read in this step is reported, and nothing is posted or claimed",
+    posts.length === 0 && claims.size === 0 && body.errors.some((e) => /^availability reminder: rpc availability_unanswered -> 500/.test(e)), JSON.stringify(body.errors));
+  A("...and tonight's lineup reminder still runs after it (v5.56: the step has its own try)",
+    typeof body.lineups === "string" && /paused/.test(body.lineups), String(body.lineups));
 }
 
 console.log("\n— the off switch and the failure paths");
@@ -252,7 +293,9 @@ console.log("\n— the dry run shows the office exactly what would go out");
   const r = await now(true);
   A("nothing is posted and nothing is claimed", posts.length === 0 && claims.size === 0);
   A("...but the copy is returned in full", r.availability.clubs.length === 3 && /Week 1 availability closes/.test(r.availability.clubs[0]) && /<@&MGMT>/.test(r.availability.management));
-  A("...with the counts", r.availability.missing === 3 && r.availability.sheetsOwed === 3, JSON.stringify({ m: r.availability.missing, s: r.availability.sheetsOwed }));
+  A("...with the counts", r.availability.missing === 4 && r.availability.partial === 1 && r.availability.sheetsOwed === 3,
+    JSON.stringify({ m: r.availability.missing, p: r.availability.partial, s: r.availability.sheetsOwed }));
+  A("...and the hour it goes out (v5.56)", r.availability.opensAt === W.remindAt(W.deadlines.w1), String(r.availability.opensAt));
 }
 
 console.log(`\n${ok ? "PASS" : "FAIL"}`);

@@ -101,8 +101,9 @@ const creators = fs.readdirSync(path.join(ROOT, "sql")).filter((f) => f.endsWith
   .filter((f) => /create\s+(or\s+replace\s+)?function\s+public\.notify_availability_submitted\b|create\s+trigger\s+notify_availability_submitted_trg\b/i.test(R("sql/" + f)));
 A("no applied record creates the trigger or its function (the v2.72 record kept a header only), so the drop is the last word", creators.length === 0, creators);
 const sched = R("jobs/discord-scheduler.js");
-A("the 24 hour reminder in each club's room stays: step F runs, its switch unchanged",
-  sched.includes("sum.availability = await availabilityReminder(season, games, teamById, cfg, now, dry, forceRun === \"availability\", sum.errors, sum.unconfigured);")
+/* v5.56 moved the reminder to 9:00 PM Eastern the evening before the deadline and gave the step its own try; it still runs */
+A("the reminder in each club's room stays: step F runs, its switch unchanged",
+  sched.includes("try { sum.availability = await availabilityReminder(season, games, teamById, cfg, now, dry, forceRun === \"availability\", sum.errors, sum.unconfigured); }")
   && sched.includes("if ([\"off\", \"0\", \"false\", \"no\", \"paused\"].includes(sw)) return `paused (app_config.availability_reminder_enabled=${sw})`;"));
 const cn = R("bot/club-notices.mjs");
 A("the bot keeps its 'availability' style: the nudge's room line still posts with that kind", /\n  availability: \{ colour: 0x0CA678, icon: "/.test(cn) && cn.includes('row.kind === "availability" ? "lineups"'));
@@ -123,8 +124,9 @@ console.log("\n# 5. The rulebook as it renders, and the changelog (5.51)");
   const book = ctx.CG.rulebookForFormat(ctx.CG.CONTENT.rulebook, "basic");
   const paras = book.chapters.flatMap((ch) => ch.sections).flatMap((s) => s.paragraphs || []);
   const p51 = (book.chapters.flatMap((ch) => ch.sections).find((s) => s.id === "5.1") || { paragraphs: [] }).paragraphs.join(" ");
-  A("Rule 5.1 still names the reminder 24 hours before the deadline, in each club's room",
-    p51.includes("Twenty-four (24) hours before the availability deadline, the league office posts a reminder in each club’s room naming the players whose answers have not been submitted."));
+  /* v5.56: the reminder now goes out at 9:00 PM Eastern the evening before (it was 24 hours before the deadline) */
+  A("Rule 5.1 still names the reminder in each club's room, at 9:00 PM Eastern the evening before (v5.56)",
+    p51.includes("At 9:00 PM Eastern Time on the day before the game-week’s first game day (Tuesday in a normal week), the league office posts a reminder in each club’s room naming, by mention, each player who has not answered every one of the club’s games that week."));
   A("Rule 5.1 still names the nudge when the deadline passes, to the player and the club's front office",
     p51.includes("When the availability deadline passes, the league office notifies every rostered player whose availability has not been submitted, on the site and by Discord message, and notifies the front office of the player's club."));
   const promise = paras.filter((p) => /availab/i.test(p) && /(submits|sets|changes|enters|answers)[^.]*availability[^.]*(room|channel|told|notif)|(room|channel)[^.]*(is told|is notified)[^.]*availab/i.test(p));

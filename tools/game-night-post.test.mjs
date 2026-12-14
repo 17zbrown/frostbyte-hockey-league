@@ -87,7 +87,7 @@ globalThis.fetch = async (url, init = {}) => {
   const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
   if (u.includes("/rest/v1/rpc/night_board")) return J(nightBoard(JSON.parse(init.body).p_day));
   if (u.includes("/rest/v1/rpc/week_availability_deadline")) return J(null);
-  if (u.includes("/rest/v1/rpc/availability_missing")) return J([]);
+  if (u.includes("/rest/v1/rpc/availability_unanswered")) return J([]);
   if (u.includes("/rest/v1/game_lineups")) return J([]);
   if (u.includes("/rest/v1/game_vetoes")) return J([]);
   if (u.includes("/rest/v1/app_config")) {

@@ -51,7 +51,7 @@ globalThis.fetch = async (url, init = {}) => {
   const u = String(url), m = (init.method || "GET").toUpperCase();
   const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
   if (u.includes("/rest/v1/rpc/week_availability_deadline")) return J(null);   // the weekly half stands down
-  if (u.includes("/rest/v1/rpc/availability_missing")) return J([]);
+  if (u.includes("/rest/v1/rpc/availability_unanswered")) return J([]);
   if (u.includes("/rest/v1/game_lineups")) return J(lineups);
   if (u.includes("/rest/v1/app_config")) {
     if (m !== "GET") return new Response(null, { status: 201 });

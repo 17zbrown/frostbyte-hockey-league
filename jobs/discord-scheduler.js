@@ -364,9 +364,12 @@ export default async (req) => {
     //     cutoff (v5.42), and pausable from app_config.
     if (forceRun === "casework" || (et.hr === 12 && et.mi < 30)) sum.casework = await caseworkNudge(cfg, teamById, et, dry, sum.errors, sum.unconfigured);
     if (forceRun === "signups"  || (et.hr === 18 && et.mi < 30)) sum.signups  = await signupReminder(cfg, et, dry, sum.errors, sum.unconfigured);
-    // (F) availability + lineup reminder — self-gating on the week's own deadline minus 24 hours,
-    //     so it needs no clock window here (a holiday-shifted week moves its own reminder with it).
-    sum.availability = await availabilityReminder(season, games, teamById, cfg, now, dry, forceRun === "availability", sum.errors, sum.unconfigured);
+    // (F) availability + lineup reminder: self-gating on the week's own reminder hour, 9:00 PM ET on the day before its
+    //     availability deadline (v5.56, public.availability_reminder_at), so it needs no clock window here (a
+    //     holiday-shifted week moves its own reminder with it). v5.56: in its own try, as rulesUpkeep is, so a failed
+    //     read in this step is reported and never costs tonight's lineup and server-pick reminders below it.
+    try { sum.availability = await availabilityReminder(season, games, teamById, cfg, now, dry, forceRun === "availability", sum.errors, sum.unconfigured); }
+    catch (e) { sum.errors.push(`availability reminder: ${String(e.message || e)}`); }
     // (G) tonight's lineups — self-gating on the night's own first lock, four hours ahead
     sum.lineups = await lineupReminder(season, games, teamById, cfg, now, dry, forceRun === "lineups", sum.errors, sum.unconfigured);
     // (H) tonight's server picks — self-gating on the night's own first puck drop, 90 min ahead
@@ -900,19 +903,29 @@ async function serverPickReminder(season, games, teamById, cfg, now, dry, forced
   return `asked for tonight's server picks (${ymd}: ${missing} of ${total} still to file)`;
 }
 
-/* ---------- (F) availability, 24 hours out, and the lineups that hang on it (Rule 5.1) ----------
+/* ---------- (F) availability, the evening before, and the lineups that hang on it (Rule 5.1) ----------
    A week's availability closes at 7:30 PM ET on the night of its FIRST game: Wednesday in a normal
    week, and whatever the first night is in a holiday-shifted one. The deadline itself is computed
-   in ONE place, public.week_availability_deadline, and who has not answered in one more,
-   public.availability_missing. The post-deadline nudge reads the same two, so the reminder that
-   goes out a day earlier can never name a different set of players than the nudge that follows it.
+   in ONE place, public.week_availability_deadline, and the reminder's hour in one more,
+   public.availability_reminder_at: 9:00 PM ET on the day before the deadline's day, so Tuesday at
+   9:00 PM in a normal week. v5.56, the commissioner (2026-12-14): "Can you send out reminders to
+   submit availability by tagging the players who have not submitted their availability by Tuesday
+   9PM ET for each game week?" From v2.79 it opened 24 hours before the deadline, Tuesday at
+   7:30 PM. Postgres converts the Eastern wall time, so daylight saving time never moves it.
 
-   The window OPENS at the deadline minus 24 hours and stays open until the deadline, the same
-   shape every timed post here uses: a tick lost to a cold start or a deploy becomes a catch-up,
-   not a missed week. What makes a wide window safe is the claim, one per club per week
-   plus one for the front offices, so the first tick inside the window posts and every later tick
-   is refused. A club whose post fails keeps its own retry without re-posting to the other seven. */
-const AVAIL_LEAD_MS = 24 * 60 * 60 * 1000;
+   Who it tags is public.availability_unanswered (v5.56): every rostered player with at least one
+   of the club's games that week unanswered, the players Team HQ counts as "still to answer", each
+   with how many games are open. Season 2 saves each game's answer as its own write, so a player
+   can answer some games and not others, and v2.79's list, public.availability_missing (no answer
+   at all), missed them. availability_missing stays what the post-deadline nudge and the
+   second-week referral act on (Rule 5.1): a player with no answer has every game open, so every
+   player the nudge names was tagged by the reminder first.
+
+   The window OPENS at the reminder hour and stays open until the deadline, the same shape every
+   timed post here uses: a tick lost to a cold start or a deploy becomes a catch-up, not a missed
+   week. What makes a wide window safe is the claim, one per club per week plus one for the front
+   offices, so the first tick inside the window posts and every later tick is refused. A club
+   whose post fails keeps its own retry without re-posting to the other seven. */
 /* Commissioner's ruling (2026-09-22): the office asks for lineups ONE HOUR after availability
    closes, 8:30 PM ET in a normal week, so that a club builds its sheets on the finished
    availability picture rather than racing the same clock its players are on. It is still a
@@ -923,13 +936,20 @@ async function sbRpc(fn, body) {
   if (!r.ok) throw new Error(`rpc ${fn} -> ${r.status} ${(await r.text()).slice(0, 140)}`);
   return r.json();
 }
-/* the deadline is the database's to define, not this file's (there is already one structural copy
-   in the browser, which cannot call a function at render time; a third would be the regression) */
-async function weekDeadlineMs(seasonId, weekKey) {
-  const v = await sbRpc("week_availability_deadline", { p_season: seasonId, p_week_key: weekKey });
+/* a timestamptz as an RPC returns it (a JSON string, or a one-element array), in epoch ms; null when there is none */
+function rpcTimeMs(v) {
   const at = typeof v === "string" ? v : (v && v.length ? v[0] : null);
   const ms = at ? Date.parse(at) : NaN;
   return Number.isFinite(ms) ? ms : null;
+}
+/* the deadline is the database's to define, not this file's (there is already one structural copy
+   in the browser, which cannot call a function at render time; a third would be the regression) */
+async function weekDeadlineMs(seasonId, weekKey) {
+  return rpcTimeMs(await sbRpc("week_availability_deadline", { p_season: seasonId, p_week_key: weekKey }));
+}
+/* and so is the reminder's hour (v5.56): 9:00 PM ET on the day before the deadline's day */
+async function reminderAtMs(deadlineMs) {
+  return rpcTimeMs(await sbRpc("availability_reminder_at", { p_deadline: new Date(deadlineMs).toISOString() }));
 }
 async function availabilityReminder(season, games, teamById, cfg, now, dry, forced, errors, unconfigured) {
   /* OFF SWITCH: set app_config.availability_reminder_enabled to off/paused to stop it with no
@@ -946,8 +966,14 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
     if (at && at > nowMs) { wk = w; dl = at; break; }
   }
   if (wk === null) return "no game week with an open availability window";
-  const lead = dl - nowMs;
-  if (!forced && lead > AVAIL_LEAD_MS) return `week ${wk} closes ${fmtDay(new Date(dl).toISOString())} ${fmtTime(new Date(dl).toISOString())}; the reminder is due in ${Math.round((lead - AVAIL_LEAD_MS) / 60000)} min`;
+  const opensAt = await reminderAtMs(dl);
+  /* fail loud: a week with a deadline but no reminder hour before it would otherwise go unreminded in silence */
+  if (opensAt === null || opensAt >= dl) {
+    errors.push(`availability reminder: week ${wk} has no reminder time before its deadline (public.availability_reminder_at)`);
+    return `week ${wk}: no reminder time before the deadline`;
+  }
+  const isoAt = (ms) => new Date(ms).toISOString();
+  if (!forced && nowMs < opensAt) return `week ${wk} closes ${fmtDay(isoAt(dl))} ${fmtTime(isoAt(dl))}; the reminder is due in ${Math.round((opensAt - nowMs) / 60000)} min (${fmtDay(isoAt(opensAt))} ${fmtTime(isoAt(opensAt))})`;
   const wkKey = `w${wk}`, closes = `${fmtDay(new Date(dl).toISOString())}, ${fmtTime(new Date(dl).toISOString())}`;
   const linesBy = `${fmtDay(new Date(dl + LINEUP_LAG_MS).toISOString())}, ${fmtTime(new Date(dl + LINEUP_LAG_MS).toISOString())}`;
   const mgmtRoom = cfg.discord_mgmt_room_management_announcements_id;
@@ -958,9 +984,10 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
   const weekGames = regular.filter((g) => (g.week || 1) === wk).sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
   const byClub = {};
   for (const g of weekGames) for (const tid of [g.home_team_id, g.away_team_id]) (byClub[tid] = byClub[tid] || []).push(g);
-  const missing = await sbRpc("availability_missing", { p_season: season.id, p_week_key: wkKey });
-  const missByClub = {};
-  for (const m of missing || []) (missByClub[m.team_id] = missByClub[m.team_id] || []).push(m);
+  /* v5.56: every player with a game of the week still unanswered, each with open_games of week_games */
+  const unanswered = (await sbRpc("availability_unanswered", { p_season: season.id, p_week_key: wkKey })) || [];
+  const openByClub = {};
+  for (const m of unanswered) (openByClub[m.team_id] = openByClub[m.team_id] || []).push(m);
   const filed = weekGames.length
     ? await sbGet(`game_lineups?game_id=in.(${weekGames.map((g) => g.id).join(",")})&select=game_id,team_id`)
     : [];
@@ -982,15 +1009,18 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
     return nights.map((n) => `${n.day} ${n.games.join(", ")}`).join(" · ");
   };
   const clubBody = (tid) => {
-    const team = teamById[tid] || {}, out = missByClub[tid] || [];
+    const team = teamById[tid] || {}, out = openByClub[tid] || [];
     /* v3.57 (Q41, commissioner: "game times will always stay the same"): the deadline is the fixed
        7:30 PM Eastern on the week's first game day, which is how week_availability_deadline has always
        computed it; the "90 minutes before" wording described a coincidence, not the rule. */
     const head = `📋 **Week ${wk} availability closes ${closes}** (Rule 5.1: 7:30 PM Eastern on the week's first game day).`;
+    /* v5.56: a player who answered some of the week's games and not the rest is tagged too, with what is left */
+    const tag = (m) => (m.discord_id ? `<@${m.discord_id}>` : m.gamertag)
+      + (m.open_games < m.week_games ? ` (${m.open_games} of ${m.week_games} games left)` : "");
     const who = out.length
-      ? `\nStill to answer (${out.length}): ` + out.map((m) => (m.discord_id ? `<@${m.discord_id}>` : m.gamertag)).join(" ")
-        + `\nIt takes a minute, one answer per game: https://chelgamingleague.com/#/hub/availability`
-      : `\nEvery ${team.name || team.code || "club"} player has answered. Nothing to do.`;
+      ? `\nStill to answer (${out.length}): ` + out.map(tag).join(" ")
+        + `\nIt takes a minute, one answer per game, on the site under You, Your week: https://chelgamingleague.com/#/hub/availability`
+      : `\nEvery ${team.name || team.code || "club"} player has answered every game. Nothing to do.`;
     return head + who + `\n${team.code || ""} this week (times ET): ${clubLine(tid)}`;
   };
   const mgmtBody = () => {
@@ -1006,10 +1036,10 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
       + `\n**Lineups are set day by day**: each night's sheets are due when that night's FIRST game locks, ${linesBy.split(", ").pop()} on a normal night, and a club without a full lineup of six for a game by then forfeits that game (Rule 3.2); you get a reminder that afternoon, and you are never asked to file the whole week at once.`
       + `\nSheets filed for the week so far: **${total - sheets} of ${total}**${still ? ` (still to file: ${still})` : ""}.`
       + `\nTeam HQ, Lineups: https://chelgamingleague.com/#/hub/lineup`
-      + `\nAvailability still outstanding: ${(missing || []).length} player${(missing || []).length === 1 ? "" : "s"}; each club's list is in its own room.`
+      + `\nAvailability still outstanding: ${unanswered.length} player${unanswered.length === 1 ? "" : "s"}; each club's list is in its own room.`
       + `\nEach game still locks 30 minutes before its own puck drop. What the lock does is publish the sheet to your opponent; it does not close it. You can still change a line **at no cost**, with no permission needed, until 10 minutes after puck drop, provided the player is on your active roster or in training camp and the lineup still meets the position rules and the appearance limits. Late changes are reported to the other club automatically. From then the box score, not the filed sheet, is the record (Rule 5.3).`;
   };
-  if (dry) return { week: wk, closes, missing: (missing || []).length, sheetsOwed: Object.values(owed).reduce((a, b) => a + b, 0), clubs: Object.keys(byClub).map((tid) => clubBody(tid)), management: mgmtBody() };
+  if (dry) return { week: wk, opensAt: isoAt(opensAt), closes, missing: unanswered.length, partial: unanswered.filter((m) => m.open_games < m.week_games).length, sheetsOwed: Object.values(owed).reduce((a, b) => a + b, 0), clubs: Object.keys(byClub).map((tid) => clubBody(tid)), management: mgmtBody() };
 
   let posted = 0;
   for (const tid of Object.keys(byClub)) {
@@ -1041,13 +1071,13 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
       } else mgmt = "posted";
     }
   }
-  return `week ${wk}: reminded ${posted} club${posted === 1 ? "" : "s"} (${(missing || []).length} players outstanding), management ${mgmt}`;
+  return `week ${wk}: reminded ${posted} club${posted === 1 ? "" : "s"} (${unanswered.length} players outstanding), management ${mgmt}`;
 }
 /* The scheduler is a SCHEDULED job and its ?run= is unreachable in production: the Supabase wrapper hands it a clean
    request (edge/serve-job.mjs), as Netlify did by refusing HTTP to scheduled functions.
    /api/discord-ops?post=availability-reminder calls this instead: the
-   same step, the same claims, forced past the 24-hour window so the office can send it early or
-   re-send a week that failed. One implementation, two doors. */
+   same step, the same claims, forced past the reminder hour (v5.56; the 24-hour window before it) so the office can
+   send it early or re-send a week that failed. One implementation, two doors. */
 export async function runAvailabilityReminder({ dry = false } = {}) {
   const w = await loadWorld();
   if (!w) return { skipped: "no season" };
