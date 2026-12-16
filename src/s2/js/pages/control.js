@@ -1112,7 +1112,7 @@
         ["Roster limit", sr0.roster_max], ["Draft rounds", sr0.draft_rounds], ["Salary cap", M().money(sr0.salary_cap)], ["AGM salary", M().money(sr0.agm_salary)],
         ["Trade deadline", sr0.trade_deadline_week ? "Week " + sr0.trade_deadline_week : "None"], ["Holidays skipped", sr0.skip_holidays == null ? "Not set" : String(sr0.skip_holidays.length)], ["Sign-ups", sr0.registration_open ? "Open" : "Closed"],
         ["Minimums from the draft", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"], ["Format", "Basic"]].map(function (x) { return [x[0], x[1] == null ? "None" : String(x[1])]; })) +
-      '<h4 class="t-cap cc-sub-h">Calendar</h4>' + kv(SEASON_DATES.filter(function (d) { return sr0[d[0]]; }).map(function (d) { return [d[1], M().etFull(sr0[d[0]]).replace(/, \d{4}$/, "") + ", " + M().etTime(sr0[d[0]]) + " ET"]; })) +
+      '<h4 class="t-cap cc-sub-h">Calendar</h4>' + kv(SEASON_DATES.filter(function (d) { return seasonDate(sr0, d[0]); }).map(function (d) { var at = seasonDate(sr0, d[0]); return [d[1], M().etFull(at).replace(/, \d{4}$/, "") + ", " + M().etTime(at) + " ET"]; })) +
       '<div class="cc-sh-acts"><button class="btn" data-cc-season="edit">Edit settings</button><button class="btn secondary" data-cc-season="new">New season</button></div>'; }
     else if (s.key === "holidays") h += holListHtml(setupN()) + holidayClaim(holKeys(seasonRow(setupN())), cal.starts_at, cal.playoffs_start_at);
     else if (s.key === "owners") {
@@ -2560,6 +2560,23 @@
      change of puck drop, weeks, nights or slots: the sheet says so, and the generator builds from the row as saved. */
   var SEASON_DATES = [["owner_app_deadline", "Owner applications close"], ["registration_deadline", "Sign-ups close"], ["draft_at", "Draft"], ["starts_at", "Puck drop"],
     ["ends_at", "Regular season ends"], ["playoffs_start_at", "Playoffs begin"]];
+  /* v5.60 (second review of v5.60): Sign-ups close is the cutoff the database reads, signup_deadline_at, else
+     registration_deadline (is_draft_eligible; js/model.js M.cal's signupsClose). This editor wrote registration_deadline
+     alone, so a date changed here moved what the Control Center showed and not the cutoff the draft and the Camp list
+     read. It shows that cutoff and writes both columns, as the classic season form does (src/live/part_live.js) */
+  function seasonDate(row, k) { return k === "registration_deadline" ? row.signup_deadline_at || row.registration_deadline : row[k]; }
+  /* what Save sends: each setting the form changed. A date is compared at the minute its field shows (etLocal), so a stored
+     time with seconds, or digits past them, is never rewritten by a save that left its field alone (third review of v5.60:
+     every save rounded each date down to the minute, the cutoff's signup_deadline_at too once both columns were written).
+     The two cutoff columns are compared with what the Sign-ups close field showed, so they are sent together or not at all */
+  function seasonChanges(rec, s) {
+    var set = {};
+    Object.keys(rec).forEach(function (k) {
+      var a = rec[k], b = seasonDate(s, k === "signup_deadline_at" ? "registration_deadline" : k);
+      if (/_at$|deadline$/.test(k) ? etLocal(a) !== etLocal(b) : String(a == null ? "" : a) !== String(b == null ? "" : b)) set[k] = a;
+    });
+    return set;
+  }
   var SEASON_MONEY = [["salary_cap", "Salary cap ($M)"], ["owner_salary", "Owner salary ($M)"], ["gm_salary", "GM salary ($M)"], ["agm_salary", "AGM salary ($M)"]];
   function etLocal(iso) {   /* ISO -> the value of an ET datetime-local field */
     if (!iso) return "";
@@ -2577,7 +2594,7 @@
     var sh = sheet({ title: isNew ? "New season" : "Season settings: " + (s.name || ""), html:
       '<p class="t-sub">Basic format, as every season runs until you say otherwise. Times are Eastern.</p>' +
       '<div class="cc-form">' + inp("name", "Name", s.name) + (isNew ? inp("number", "Number", s.number, "number", ' min="1"') : "") +
-        SEASON_DATES.map(function (d) { return inp(d[0], d[1], etLocal(s[d[0]]), "datetime-local"); }).join("") +
+        SEASON_DATES.map(function (d) { return inp(d[0], d[1], etLocal(seasonDate(s, d[0])), "datetime-local"); }).join("") +
         inp("weeks", "Regular-season weeks", s.weeks, "number", ' min="1" max="20"') + inp("nights_per_week", "Nights a week", s.nights_per_week, "number", ' min="1" max="7"') +
         inp("night_slots", "Puck drops (24-hour, ET, comma between)", s.night_slots) +
         SEASON_MONEY.map(function (m) { return inp(m[0], m[1], s[m[0]] == null ? "" : s[m[0]] / 1e6, "number", ' min="0" step="0.25"'); }).join("") +
@@ -2603,6 +2620,7 @@
         if (!at) no(d[1] + ": that date and time could not be read.", d[0]);
         rec[d[0]] = at;
       });
+      rec.signup_deadline_at = rec.registration_deadline;   /* one cutoff, both columns (seasonDate) */
       var int = function (k, lo, hi, label) { var n = parseInt(v[k], 10); if (!(n >= lo && n <= hi) || String(n) !== v[k]) no(label + " must be a whole number from " + lo + " to " + hi + ".", k); return n; };
       rec.weeks = int("weeks", 1, 20, "Regular-season weeks");
       rec.nights_per_week = int("nights_per_week", 1, 7, "Nights a week");
@@ -2622,14 +2640,16 @@
       var rec; try { rec = read(); } catch (x) { if (!x || !x.msg) throw x; say(x.msg, x.k); return; }
       var set = {};
       if (isNew) set = Object.assign(rec, { status: "upcoming", format: "basic" });
-      else Object.keys(rec).forEach(function (k) { var a = rec[k], b = s[k]; if (/_at$|deadline$/.test(k) ? (a ? Date.parse(a) : null) !== (b ? Date.parse(b) : null) : String(a == null ? "" : a) !== String(b == null ? "" : b)) set[k] = a; });
+      else set = seasonChanges(rec, s);
       if (!Object.keys(set).length) { sh.close(); S2.toast("No changes to save: " + s.name + " is as it was"); return; }
       save.disabled = true; save.setAttribute("aria-busy", "true");
       (isNew ? S2.write("seasons.insert", { row: set, select: "*" }, { sections: ["seasons"] }) : S2.write("seasons.update", { set: set, match: { id: s.id }, select: "*" }, { sections: ["seasons"] })).then(function (r) {
         var row = (r.data || [])[0];
         if (!isNew) confirmRow(row || Object.assign({ id: s.id }, set));
         sh.close(); repaintPane(root);
-        S2.toast(isNew ? (set.name + " created") : "Saved " + (set.name || s.name) + ": " + Object.keys(set).length + (Object.keys(set).length === 1 ? " setting" : " settings"), "ok");
+        /* the cutoff's two columns are one setting (seasonDate) */
+        var n = Object.keys(set).filter(function (k) { return k !== "signup_deadline_at" || !("registration_deadline" in set); }).length;
+        S2.toast(isNew ? (set.name + " created") : "Saved " + (set.name || s.name) + ": " + n + (n === 1 ? " setting" : " settings"), "ok");
       }, function (e) { save.disabled = false; save.removeAttribute("aria-busy"); say("Not saved: " + e.message); });
     });
     S2.$("[data-cc-cancel]", sh.el).addEventListener("click", function () { sh.close(); });

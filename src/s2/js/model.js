@@ -154,7 +154,9 @@ window.S2.fillModel = function (D) {
       /* shortcut: owners decided by Dec 5 lives in app_config (owner_decision_by_2), which no API role reads; s2_league needs a key for it before it can change by itself.
          Season 2's date is a ruling (v3.95, moved by v4.31); a later season has none until one is ruled, and says none */
       ownersDecided: n === 2 ? CG.etISO("2026-12-05", "23:59") : null,
-      signupsClose: iso(row.registration_deadline), draft: iso(row.draft_at), puckDrop: nights.length ? nights[0].at : iso(row.starts_at),
+      /* v5.60: the sign-up cutoff is signup_deadline_at, else registration_deadline: the same instant is_draft_eligible and
+         the sign-up door (js/core.js) read, so a season whose two dates differ shows the one that decides who is late */
+      signupsClose: iso(row.signup_deadline_at || row.registration_deadline), draft: iso(row.draft_at), puckDrop: nights.length ? nights[0].at : iso(row.starts_at),
       deadline: dl.at, deadlineProjected: dl.projected,
       ends: iso(row.ends_at), playoffs: iso(row.playoffs_start_at),
       nights: nights,   /* the season's game nights; every club plays at each of the row's slots; ends is 11:30 PM */
@@ -171,6 +173,16 @@ window.S2.fillModel = function (D) {
   };
   const CALS = {};
   M.cal = (n) => { const row = rowOf(num(n)); return row ? CALS[row.number] || (CALS[row.number] = buildCal(row)) : null; };
+  /* v5.60 (review of v5.60: one definition of a late sign-up, which the Staff Desk's Camp list and the draft room both read):
+     at, a sign-up's created_at, against season n's cutoff (signup_deadline_at, else registration_deadline, the instant
+     is_draft_eligible reads and M.cal(n).signupsClose shows) -> true late, false on time, null not known (no time, or no
+     cutoff). The database counts created_at <= the cutoff as on time, to the microsecond, so both times are read to the
+     microsecond from the row's own text (S2.us, js/core.js): M.cal's ISO copy keeps milliseconds only, and a cutoff written
+     with now() carries digits past them (second review of v5.60) */
+  M.signupLate = (at, n) => {
+    const row = rowOf(num(n)), t = S2.us(at), cut = row ? S2.us(row.signup_deadline_at || row.registration_deadline) : 0;
+    return t && cut ? t > cut : null;
+  };
   /* v465 (commissioner, 2026-11-25: "set the award announcement date to be the same date as the owner application
      deadline"): season n's vote closes, and its voted awards are decided and announced (Rule 9.2), at the owner application
      deadline of season n + 1, read from that season's row. The authority is the database's public.awards_close_at, which
@@ -1178,7 +1190,10 @@ window.S2.fillModel = function (D) {
     const cal = [["owner_app_deadline", "Owner applications close"], ["registration_deadline", "Sign-ups close"], ["draft_at", "Draft"], ["starts_at", "Puck drop"],
       ["placement_closed_at", "Placement closed"], ["fa_moves_closed_at", "Signings and releases closed"], ["movement_deadline_fixed", "Movement deadline"],
       ["ends_at", "Regular season ends"], ["playoffs_start_at", "Playoffs begin"]]
-      .filter((c) => s[c[0]]).map((c) => ({ key: c[0], label: c[1], at: s[c[0]], date: M.etFull(s[c[0]]), time: M.etTime(s[c[0]]), source: "seasons" }));
+      /* v5.60 (second review of v5.60): Sign-ups close is the cutoff the database reads (signup_deadline_at, else
+         registration_deadline), as M.cal's signupsClose is, so the Control Center's step and the Camp list never name two dates */
+      .map((c) => [c[0], c[1], c[0] === "registration_deadline" ? s.signup_deadline_at || s.registration_deadline : s[c[0]]])
+      .filter((c) => c[2]).map((c) => ({ key: c[0], label: c[1], at: c[2], date: M.etFull(c[2]), time: M.etTime(c[2]), source: "seasons" }));
     if (M.cal(s.number).ownersDecided) cal.push({ key: "owners_decided_by", label: "Owners decided by", at: M.cal(s.number).ownersDecided, date: M.etFull(M.cal(s.number).ownersDecided), time: M.etTime(M.cal(s.number).ownersDecided), source: "ruling v3.95, moved by v4.31 (app_config owner_decision_by_2)" });   /* v5.25: a season's own ruled date, Season 2's only so far */
     cal.sort(by("at", "asc"));
     return { number: s.number, name: s.name, status: s.status, format: s.format, settings: s, calendar: cal,
@@ -1238,7 +1253,7 @@ window.S2.fillModel = function (D) {
       { step: 4, key: "clubs", label: M.divisionsIn(M.setupSeason).length ? "Clubs and divisions" : "Clubs", state: "todo",   /* v5.11: Season 2 has no divisions; v5.25: the season being set up */ detail: "After owners are decided; a new franchise waits for the commissioner's go-ahead (v4.19)" },
       /* QA functional 2026-11-25: Season 2 has no placement (ruling: no depth or automatic placement), and its rollover is
          its own, read from its row (the Season 1 row is complete) */
-      { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far; sign-ups close " : "Sign-ups close ") + (SC.signupsClose ? ((su && su.calendar.filter((c) => c.key === "registration_deadline")[0]) || {}).date + ", 11:59 PM ET" : "a date to be set") + ", and later sign-ups join the training camp pool" },
+      { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far; sign-ups close " : "Sign-ups close ") + (SC.signupsClose ? M.etFull(SC.signupsClose) + ", 11:59 PM ET" : "a date to be set") + ", and later sign-ups join the training camp pool" },
       { step: 6, key: "draft", label: "Draft", state: "todo", detail: (SC.draft ? sd(SC.draft) + ", 9 PM ET" : "Date to be set") + (SR.draftRounds ? ", " + SR.draftRounds + " rounds" : ", rounds to be set") },
       /* the pool and the bid nights run in the database since v4.59 (market_tick, market_pool_requests) */
       { step: 7, key: "pool", label: "Camp pool and bidding", state: "todo",

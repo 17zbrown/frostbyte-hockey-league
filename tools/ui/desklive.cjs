@@ -328,7 +328,10 @@ async function open(browser, base, o) {
     if (refused[d]) return mock.fail(refused[d][0], refused[d][1]);
     try { return mock.ok(apply(db, me, myTag, d, JSON.parse(JSON.stringify(args)))); } catch (e) { return mock.fail(e.code || "P0001", e.message); }
   }; });
-  await mock.install(ctx, { live: true, persona: as[0], session: as[1], writes: writes, tables: tables(db, me, reads), rpcs: rpcs(db, reads, me) });
+  /* v5.60: o.rpcs, o.tables and o.writes add the reads and doors a suite answers itself (deskcamp: the market's pool and the
+     office's assignment), over the desk's own */
+  await mock.install(ctx, { live: true, persona: as[0], session: as[1], writes: Object.assign(writes, o.writes || {}), tables: Object.assign(tables(db, me, reads), o.tables || {}),
+    rpcs: Object.assign(rpcs(db, reads, me), o.rpcs || {}) });
   await ctx.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-01" })); } catch (e) { /* storage blocked */ } });
   const p = await ctx.newPage();
   const errors = [];

@@ -63,6 +63,9 @@
        request withdraws the acceptance until the lock)
      lineupProblems(club, pids) -> problems: at least M.RULES.s2.ownMin of a lineup's players are the club's own (the
        half rule; set_game_lineup is the door that enforces it)
+     assign(pid, club) -> the league office's assignment of a pool player to a club (Rule S2.4, v5.60): commissioners
+       only, at the opening bid (MIN) on a contract to the end of the season; office_assign_player is the door, and every
+       refusal (a full roster, the cap, the minimums, a player up for bidding) is the database's own words
    Waivers
      waivers() -> open ones, soonest to run out first;  waiver(pid) -> the player's latest | null
        { id, pid, player, tag, from, salary, at, until (the latest it can run), left, claimable (open), claimedBy, claimedAt,
@@ -517,6 +520,16 @@
     if (!w) return no("not_on_waivers", "That player is not on waivers.");
     return dbAct("market_claim", { p_waiver: w.id, p_team: idOf(code) }, ROSTER);
   }
+  /* v5.60 (commissioner, 2026-12-16: "only commissioners can assign the player to a specific team"): the office assigns a
+     training camp pool player to a club (Rule S2.4) from the Staff Desk's Camp list. The database checks the commissioner,
+     the pool, the club's roster limit, cap and minimums (counting the bids it leads) and refuses in its own words, which
+     the page says */
+  function lAssign(pid, code) {
+    var id = idOf(code);
+    if (!id) return no("missing", "Choose the club.");
+    if (!rowOf(pid)) return no("not_in_pool", "That player is no longer in the training camp pool.");
+    return dbAct("office_assign_player", { p_profile: pid, p_team: id }, ROSTER);
+  }
   /* v5.34: the club on turn passes, and the turn moves to the next club at once (the last club passing clears the player
      to the pool). market_waiver_pass refuses any club not on turn (hint not_your_turn); nothing on the roster changes */
   function lPass(pid, o) {
@@ -640,6 +653,7 @@
     waivers: lWaivers, waiver: lWaiver, order: lOrder, claim: lClaim, pass: lPass, waive: lWaive, waiveDoor: waiveDoor,
     board: lBoard, boardAdd: lBoardAdd, boardSet: lBoardSet, boardRemove: lBoardRemove, boardMove: lBoardMove, onBoard: lOnBoard,
     clubState: lClubState, room: lRoom, onLot: lOnLot, bid: lBid, recap: lRecap,
+    assign: lAssign,   /* v5.60: the office's assignment from the pool (Rule S2.4) */
     /* a commissioner chooses the club they act for, or none ("" or null: back to watching) */
     club: liveClub, setClub: function (code) { if (!(S2.session && S2.session.isCommissioner) || (code && !team(code))) return false; ACT = code ? up(code) : null; reload(); return true; },
     clubGames: lClubGames, ensure: ensure, reload: reload, watchRoom: watchRoom,

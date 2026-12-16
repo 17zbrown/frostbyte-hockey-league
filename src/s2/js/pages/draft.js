@@ -390,11 +390,13 @@
   }
   /* the players a club may draft (draft_make_pick): signed up for the season and not declined (registration_pool leaves
      out the banned), on no club's roster, not yet picked, and signed up by the cutoff (is_draft_eligible, basic format:
-     signup_deadline_at, else registration_deadline). A late sign-up joins the training camp pool after the draft */
-  function drCutoff() { var r = drRow(), c = r.signup_deadline_at || r.registration_deadline; return c ? Date.parse(c) : null; }
+     signup_deadline_at, else registration_deadline). A late sign-up joins the training camp pool after the draft.
+     v5.60 (review of v5.60): late is M.signupLate (js/model.js), the one definition the Staff Desk's Camp list reads too,
+     compared to the microsecond as the database does; drCutoff, the room's own copy, compared to the millisecond, so a
+     sign-up under a millisecond after the cutoff read as draftable here and as late on the desk */
   function drPoolLive() {
     if (DR._pool) return DR._pool;
-    var taken = drTaken(), cut = drCutoff(), late = 0, held = 0;
+    var taken = drTaken(), sn = DR && DR.season || drSeasonNo(), late = 0, held = 0;
     /* v4.77 (ruling 2, commissioner 2026-12-01): a member serving a Discord-conduct suspension from playing keeps their
        sign-up but is held out of the draft until it ends (is_draft_eligible, draft_make_pick); the room leaves them out of
        the pool and says how many (suspension_record.running is suspension_running_at, the database's own test) */
@@ -403,7 +405,7 @@
     var list = (M.signups || []).filter(function (s) {
       var p = M.player(s.pid);
       if (s.status === "declined" || taken[s.pid] || (p && p.rostered)) return false;
-      if (cut && s.at && Date.parse(s.at) > cut) { late++; return false; }
+      if (M.signupLate(s.at, sn) === true) { late++; return false; }
       if (barred[s.pid]) { held++; return false; }
       return true;
     }).map(function (s) { return M.player(s.pid) || { id: s.pid, tag: s.tag, href: "#/player/" + s.pid, lines: {} }; });

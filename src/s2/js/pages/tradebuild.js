@@ -128,8 +128,9 @@
         else if (!p.rostered || p.club !== code) out.push(prob("not_on_club", p.tag + " is no longer on " + poss(code) + " roster, so this offer cannot go through.", true, code, pid));
         else if (p.seat) out.push(prob("manager", p.tag + " holds " + poss(code) + " " + p.seat + " seat. An Owner, GM or AGM can't be traded (Rule 2.6).", true, code, pid));
         /* audit 2026-11-09: a trade moved a pool player straight onto a roster, past waivers and Saturday bidding; the
-           same door squad() and waive() closed. The market reads only the snapshot here, so a replay agrees */
-        else if (S2.market && S2.market.inPool(pid)) out.push(prob("pool", p.tag + " is in the training camp pool, not on " + poss(code) + " active roster. In Season 2 a pool player joins a roster only through a waiver claim or Saturday bidding (Rule S2.6).", true, code, pid));
+           same door squad() and waive() closed. The market reads only the snapshot here, so a replay agrees.
+           v5.60: the ways in named as Rules S2.4 and S2.5 now list them (a pool player is never claimed: only a waived one) */
+        else if (S2.market && S2.market.inPool(pid)) out.push(prob("pool", p.tag + " is in the training camp pool, not on " + poss(code) + " active roster. In Season 2 a pool player joins a roster through Saturday bidding (Rule S2.6), a draw or a commissioner's assignment (Rule S2.4), never a trade.", true, code, pid));
         seen[pid] = 1;
       });
       return out;

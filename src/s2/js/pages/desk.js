@@ -828,29 +828,185 @@
         : stateBox("muted", "No staff list", "The league returned no staff list.")) + "</div></section>";
     if (f === "suspended") return '<section class="card pad-0" id="dkPList">' + stateBox("lock", "Names stay on each person record", "Discipline in force: " + esc(lvDiscCounts()) + ". Open a member's record for their reasons and games left.") + "</section>";
     if (f === "deleted") return delBody();
+    if (f === "camp" && campLive()) return campBody(q);   /* v5.60: the season's training camp pool */
     var l = people(f, q);
     return '<section class="card pad-0" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span>Club</span><span class="dk-pc">Pos</span><span class="dk-pc">OVR</span><span class="dk-pc">GP</span></div>' +
       /* v5.39: the members scroll in their own box (S2.sbox), keyed by the filter and the search, so a new search opens at its
          top and a repaint keeps the spot; the count and the commissioner's files under it stay in reach */
-      (l.length ? S2.sbox({ key: "dkPeople-" + f + "-" + (q || ""), cls: "dk-pbox", label: "Members", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(personRow).join("") + "</div>" }) : stateBox("muted", q ? "No one matches “" + esc(q) + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
+      (l.length ? S2.sbox({ key: "dkPeople-" + f + "-" + (q || ""), cls: "dk-pbox", label: "Members", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(personRow).join("") + "</div>" }) : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
       '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + people("all", "").length + " shown. OVR with * is provisional (under " + M.SETTLE_GP + " games at that position).</p></section>";
   }
-  function pfCount(k) { return k === "staff" ? LV.staff.length : k === "suspended" ? null : k === "deleted" ? (Array.isArray(LV.mdel) ? LV.mdel.length : null) : people(k, "").length; }
+  function pfCount(k) {
+    return k === "staff" ? LV.staff.length : k === "suspended" ? null : k === "deleted" ? (Array.isArray(LV.mdel) ? LV.mdel.length : null)
+      : k === "camp" && campLive() ? (campState() === "ok" ? S2.market.pool().length : null) : people(k, "").length;
+  }
   function pfChip(x, f) { var c = pfCount(x[0]); return '<button class="dk-chip" data-pf="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + (c ? ' <span class="num dk-chipn">' + c + "</span>" : "") + "</button>"; }
   function panePeople(r) {
     var cm = me().commish, f = PF.some(function (x) { return x[0] === r.q.filter; }) ? r.q.filter : st.pfilter;
     if (f === "deleted" && !cm) f = "all";
     st.pfilter = f;
     if (cm && LV.mdel == null) delLoad();   /* the Deleted count, read once */
+    if (campLive()) S2.market.ensure();   /* v5.60: the Camp list and its count; the market's "load" repaints them (campRepaint) */
     if (cm && f === "all") fileSearch(st.pq, true);   /* back on Everyone with a search typed: look through everyone on file again */
     return '<div class="dk-views ' + R + '" role="group" aria-label="Filter people">' + PF.filter(function (x) { return x[0] !== "deleted" || cm; }).map(function (x) { return pfChip(x, f); }).join("") + "</div>" +
       '<div class="dk-psearch ' + R + '"' + (f === "staff" || f === "suspended" || f === "deleted" ? " hidden" : "") + '><label class="sr" for="dkPSearch">Search people</label><input class="input" id="dkPSearch" type="search" autocomplete="off" maxlength="64" placeholder="' +
-      (cm && f === "all" ? "Search by gamertag, club, Discord or EA ID" : "Search by gamertag or club") + '" value="' + esc(st.pq) + '"></div>' +
+      (cm && f === "all" ? "Search by gamertag, club, Discord or EA ID" : f === "camp" && campLive() ? "Search by gamertag or position" : "Search by gamertag or club") + '" value="' + esc(st.pq) + '"></div>' +
       '<div class="' + R + '" id="dkPWrap">' + peopleBody(f, st.pq) + fileBody(f) + "</div>" +
       /* v5.36 review: born empty and never repainted, so a screen reader hears each answer the commissioner waits for */
       '<p class="sr" role="status" id="dkPSay"></p>';
   }
   function pSay(t) { var el = $("#dkPSay"); if (el) el.textContent = t; }
+
+  /* v5.60 (commissioner, 2026-12-16: "No players are shown in the "Camp" tab of the player page in the staff desk. Add all
+     training camp/free agent players to this list and one of the columns should be whether or not they signed up before
+     the signup deadline or if they are a late signups, another column should be an assign button where only commissioners
+     can assign the player to a specific team, and of the columns should be what exact position the player is signed up
+     as", then "and their overall and their games played count"). Camp read p.squad === "tc", Season 1's club camps, and
+     Season 2 has none, so the list was always empty. For the season being played, Camp is now the training camp pool
+     itself: S2.market.pool(), market_pool in the database, the one definition the Bidding pages read (every signed-up
+     player on no roster, not on open waivers and not banned). A past season keeps its camp squads (people() above). GP is
+     the pool's count, the season's regular-season box scores at any club (the bid eligibility count, Rule S2.6), so a game
+     played in two roles counts once here */
+  function campLive() { return !!S2.market && M.view.season === M.currentSeason; }
+  function campState() { var s = S2.market.status(); return s.error ? "err" : !s.loaded ? "loading" : !s.draftDone ? "predraft" : "ok"; }
+  function campRows(q) {
+    var l = S2.market.pool();
+    if (q) { q = q.toLowerCase(); l = l.filter(function (e) { return (e.tag + " " + (M.posName(e.pos) || "") + " " + (e.pos || "")).toLowerCase().indexOf(q) >= 0; }); }
+    return l;
+  }
+  /* late: signed up after the season's cutoff, by the one definition the draft room reads too (M.signupLate, js/model.js:
+     the cutoff is signup_deadline_at, else registration_deadline, compared to the microsecond as is_draft_eligible does).
+     null: not known (no sign-up time or no cutoff), said as such, never guessed */
+  function campLate(e) { return e.player && e.player.signup ? M.signupLate(e.player.signup.at, M.currentSeason) : null; }
+  function campOvr(e) { var o = e.player && e.player.ovr; return o ? o.ovr + (o.provisional ? "*" : "") : "–"; }
+  /* a row: the name opens the member's record (its link covers the row, as every People row opens one), the columns are
+     the sub line's words drawn wide, and Assign is the commissioner's alone. Under 700px the columns fold into the sub line */
+  function campRow(e, cm) {
+    var late = campLate(e), pos = M.posName(e.pos) || e.pos || "Not given", ovr = campOvr(e), day = late ? M.etMonthDay(e.player.signup.at) : "";
+    /* the sub line is what a screen reader hears (the columns are hidden from it), so a missing rating is said in words */
+    var sub = [pos, late == null ? "Sign-up time not known" : late ? "Late sign-up, " + day : "Signed up on time", e.player && e.player.ovr ? "OVR " + ovr : "No rating yet", e.gp + " GP"].join(" · ");
+    return '<div class="dk-prow dk-camprow" data-pid="' + esc(e.pid) + '" data-row="' + esc(e.pid) + '"><span class="avatar">' + esc(initials(e.tag)) + '</span><span class="dk-pname">' +
+      '<a class="title" href="#/desk/person/' + esc(e.pid) + '" data-person="' + esc(e.pid) + '" data-kbd-item title="' + esc(e.tag) + '">' + esc(e.tag) + '</a><span class="sub">' + esc(sub) + "</span></span>" +
+      '<span class="dk-cpos" aria-hidden="true">' + esc(pos) + '</span><span class="dk-csign" aria-hidden="true">' + (late == null ? "Not known" : late ? '<span class="chip warn">Late</span> ' + esc(day) : "On time") + "</span>" +
+      '<span class="num dk-pc" aria-hidden="true">' + esc(ovr) + '</span><span class="num dk-pc" aria-hidden="true">' + e.gp + "</span>" +
+      (cm ? '<span class="dk-cact"><button type="button" class="btn sm secondary" data-act="camp-assign" data-pid="' + esc(e.pid) + '" aria-label="Assign ' + esc(e.tag) + ' to a club">Assign</button></span>' : "") + "</div>";
+  }
+  function campBody(q) {
+    var cm = me().commish, k = campState(), wrap = function (h) { return '<section class="card pad-0" id="dkPList">' + h + "</section>"; };
+    if (k === "loading") return wrap('<p class="caption dk-pad">Reading the training camp pool.</p>');
+    if (k === "err") return wrap(stateBox("err", "The training camp pool did not load", esc(S2.market.status().error) + " Reload the page to try again. An empty list here would not mean an empty pool."));
+    if (k === "predraft") return wrap(stateBox("muted", "No pool before the draft", "The training camp pool forms when the draft is complete: every signed-up player the draft did not select, and every later sign-up (Rule S2.5)."));
+    var all = S2.market.pool(), l = campRows(q), c = M.cal(M.currentSeason), late = all.filter(function (e) { return campLate(e) === true; }).length;
+    return '<section class="card pad-0 dk-camp' + (cm ? " dk-camp-cm" : "") + '" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span class="dk-cpos">Position</span><span class="dk-csign">Sign-up</span>' +
+      '<span class="dk-pc">OVR</span><span class="dk-pc">GP</span>' + (cm ? "<span></span>" : "") + "</div>" +
+      (l.length ? S2.sbox({ key: "dkPeople-camp-" + (q || ""), cls: "dk-pbox", label: "Training camp pool", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(function (e) { return campRow(e, cm); }).join("") + "</div>" })
+        : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody in the pool", q ? "Search covers gamertags and positions." : "Every signed-up player is on a roster or on waivers.")) +
+      '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + all.length + " in the training camp pool" + (late ? ", " + late + (late === 1 ? " a late sign-up" : " of them late sign-ups") : "") +
+      ". Late: signed up after the sign-up cutoff" + (c && c.signupsClose ? ", " + esc(M.etDateTime(c.signupsClose)) : "") + ". OVR with * is provisional (under " + M.SETTLE_GP + " games at that position); GP counts this season's regular-season games." +
+      (cm ? " Assign puts the player on a club at " + esc(M.money(S2.market.MIN)) + ", the league minimum, to the end of the season (Rule S2.4)." : " Only a commissioner can assign a player to a club (Rule S2.4).") + "</p></section>";
+  }
+  /* the market's read landed (the first read, the pulse after a change, the read after an assignment): the Camp chip and
+     list repaint in place. Focus inside the list stays on the same player, else the row now in its place, else the chip.
+     v5.60 (review of v5.60): never under an open sheet (the Assign sheet, a member's record, the palette): replaced under
+     it, the list took the sheet's opener with it, so the sheet's close put focus on BODY. The list waits, owed, with the
+     opener still on the page for the close to return to, and repaints once nothing is open (campOwe: the close's own
+     callback, else a check every second while a sheet stays open; it reads the page, never the network) */
+  var campOwed = false, campOweT = 0;
+  function campOwe() {
+    campOwed = true;
+    if (!campOweT) campOweT = setInterval(function () { if (S2.layer.top()) return; clearInterval(campOweT); campOweT = 0; if (campOwed) campRepaint(); }, 1000);
+  }
+  function campRepaint() {
+    if (!campLive()) return;
+    if (S2.layer.top()) { campOwe(); return; }
+    campOwed = false;
+    pfRecount("camp");
+    var l = $("#dkPList"); if (!l || st.pfilter !== "camp" || st.view !== "people") return;
+    var a = document.activeElement, had = l.contains(a), rows = $$(".dk-camprow", l), at = had ? rows.indexOf(a.closest(".dk-camprow")) : -1;
+    var pid = at >= 0 ? rows[at].getAttribute("data-pid") : null, onBtn = had && !!a.closest('[data-act="camp-assign"]'), onBox = had && a.hasAttribute("data-sbox");
+    var keep = R; R = ""; l.outerHTML = peopleBody("camp", st.pq); R = keep;
+    /* focus on the scroll box itself (scrolling it with the keys) stays on the new box; the rows' data-row keeps the
+       reader's row where it was (S2.sbox). sbEdges marks the box a Tab stop only in its observer's microtask, and landOn
+       would set -1, so the new box is made a Tab stop here first */
+    if (onBox) { var b = $("#dkPList [data-sbox]"); if (b) { if (!b.hasAttribute("tabindex")) b.setAttribute("tabindex", "0"); b.focus({ preventScroll: true }); return; } }
+    if (had) campLand(pid, at, onBtn);
+  }
+  function campLand(pid, at, onBtn) {
+    var now = $$("#dkPList .dk-camprow"), row = (pid && $('#dkPList .dk-camprow[data-pid="' + pid + '"]')) || now[Math.min(Math.max(at, 0), now.length - 1)];
+    landOn((row && ((onBtn && $('[data-act="camp-assign"]', row)) || $("[data-person]", row))) || $('[data-pf="camp"]'));
+  }
+  document.addEventListener("s2:market", function (e) { if (e.detail && e.detail.type === "load") campRepaint(); });
+  /* the commissioner's assignment (Rule S2.4): a club chosen from the season's clubs, each with its open spots and cap room
+     (the model's figures; the bids a club leads tonight are counted by the database, whose refusal says so). A club that is
+     full or short of room for the salary cannot be chosen, as the database would refuse it. The sheet closes only on the
+     confirmed write; a refusal stays in the sheet in the database's words */
+  function campAssign(pid, btn) {
+    if (!me().commish) return;
+    var e = S2.market.poolPlayer(pid);
+    if (!e) { S2.toast("That player is no longer in the training camp pool. Reading the pool again.", "err"); S2.market.reload(false); return; }
+    var price = S2.market.MIN, tag = e.tag, pos = M.posName(e.pos) || e.pos || "their signed-up position";
+    if (!(price > 0)) { S2.toast("The season's market rules (the league minimum) could not be read. Reload the page to try again.", "err"); return; }
+    var open = 0;
+    var opts = M.clubsNow.map(function (t) {
+      /* the club the commissioner acts for carries the database's figures, whose open spots leave out the bids it leads
+         tonight (market_club_state): a roster counted full by a lead says so, as the door's own refusal does */
+      var cs = S2.market.clubState(t.code), led = cs && cs.leading ? cs.leading.length : 0;
+      var why = !cs ? "Its roster could not be read." : cs.freeSpots < 1 ? "Roster full (" + (cs.active.total + led) + " of " + cs.limit + (led ? ", counting the " + (led === 1 ? "bid" : led + " bids") + " it leads tonight" : "") + ")."
+        : cs.freeRoom < price ? "Only " + M.money(cs.freeRoom) + " of cap room, short of the " + M.money(price) + " salary." : null;
+      if (!why) open++;
+      return '<label class="dk-radio"><input type="radio" name="dkCampClub" value="' + esc(t.code) + '"' + (why ? " disabled" : "") + '><span class="dk-campclub">' + M.crest(t.code) + '<span><span class="title">' + esc(t.full) + "</span>" +
+        '<span class="t-foot">' + esc(why || cs.freeSpots + (cs.freeSpots === 1 ? " open spot, " : " open spots, ") + M.money(cs.freeRoom) + " of cap room") + "</span></span></span></label>";
+    }).join("");
+    /* a request for tonight closes once the player leaves the pool (market_tick's pool sweep, before the game starts): the
+       player comes off that club's lineup for the game, and the club and the player are told */
+    var tn = e.tonight || {}, nm = function (c) { var t = M.team(c); return "the " + (t ? t.name : c); }, asked = (tn.asked || []).map(nm), notes = [];
+    if (tn.requestedBy) notes.push(tag + " accepted a request from " + nm(tn.requestedBy) + " to play tonight. Assigning closes it before the game starts: they come off that club's lineup for it, and the club and the player are told.");
+    if (asked.length) notes.push((asked.length === 1 ? asked[0] + " is" : asked.slice(0, -1).join(", ") + " and " + asked[asked.length - 1] + " are") + " waiting on " + (asked.length === 1 ? "an answer to a request" : "answers to requests") + " for tonight; assigning closes " + (asked.length === 1 ? "it." : "them."));
+    if (e.suspended) notes.push(tag + " is suspended, and the suspension stays in force on the club.");
+    if (!open) notes.unshift("No club can take " + tag + " now: every roster is full or short of cap room.");
+    writeSheet({ title: "Assign " + tag + " to a club", ok: "Assign", busy: "Assigning…",
+      why: tag + " joins the club chosen at " + M.money(price) + ", the league minimum, on a contract to the end of the season. Their roster position is the one they signed up for: " + pos + ". The club and the player are told, and the move is listed with the league's transactions (Rule S2.4).",
+      html: '<fieldset class="dk-campclubs"><legend class="dk-a-lbl">Club</legend>' + opts + "</fieldset>" + notes.map(function (n) { return '<p class="t-foot dk-campnote">' + esc(n) + "</p>"; }).join(""),
+      read: function (el, err) {
+        var r = $('input[name="dkCampClub"]:checked', el);
+        if (r) return { club: r.value };
+        var f = $('input[name="dkCampClub"]:not(:disabled)', el);
+        err(f ? "Choose the club." : "No club can take " + tag + " now: every roster is full or short of cap room.");
+        if (f) f.focus();
+        return null;
+      },
+      run: function (x) {
+        return S2.market.assign(pid, x.club).then(function (r) {
+          if (!r.ok) throw new Error((r.problems[0] && r.problems[0].text) || "The league did not take that. Try again.");
+          return r;
+        });
+      },
+      done: function (r, x) {
+        var d = r && r.data, t = M.team(x.club);
+        if (!d || !d.ok || d.profile_id !== pid || !d.spot_id) { S2.toast("The league did not confirm the assignment. Reload the page to see the rosters.", "err"); return; }
+        S2.toast(tag + " joins the " + (t ? t.full : x.club) + " at " + M.money(d.salary) + (d.jersey != null ? ", wearing #" + d.jersey : "") + ".", "ok");
+        pSay(tag + " is assigned to the " + (t ? t.full : x.club) + ".");
+        /* the sheet has closed and focus is back on this row's Assign: the list the market's read left owed repaints now and
+           lands on the row now in this one's place (campRepaint). Nothing owed means the read landed after the sheet was
+           closed early (Escape or Cancel while the write was out), and its repaint already kept focus that was in the list,
+           or it never came and the row is still there. So focus is never moved here: the second review of v5.60 found a
+           landing that left the search box mid-typing for a row's Assign, which the next space pressed, and the third found
+           its page-body test also met a click on the footer, or another filter, and scrolled the reader back */
+        if (campOwed) campRepaint();
+      },
+      /* a club checked while the write was out: busyBtn put back the press's label, so the button names the club now checked
+         again (second review of v5.60: it named the first club with another checked, and the next press assigned the other) */
+      failed: function (e, el) { campOkLabel(el); },
+      onClose: function () { if (campOwed) campRepaint(); },   /* a close without the write (Cancel, Escape, a refusal) */
+      mounted: function (el) {
+        /* the button names the club chosen, so the press says what it does */
+        el.addEventListener("change", function (ev) { if (ev.target.name === "dkCampClub") campOkLabel(el); });
+      } });
+  }
+  function campOkLabel(el) {
+    var r = $('input[name="dkCampClub"]:checked', el), b = $('[data-cf="ok"]', el), t = r && M.team(r.value);
+    if (r && b && b.getAttribute("aria-busy") !== "true") b.textContent = "Assign to the " + (t ? t.name : r.value);
+  }
 
   /* v5.36 (commissioner, 2026-12-11: "Add the ability to search delete players from the site database and history even if
      they are no longer in the server but only show commissioners that button"; rulings the same day: "Keep record, erase
@@ -976,7 +1132,12 @@
     }).then(null, function (e) { console.error("Staff Desk: the deleted accounts did not load", e); LV.mdel = "err"; LV.mdelRun = null; delRepaint(); if (st.pfilter === "deleted") pSay("The deleted accounts did not load."); });
     return LV.mdelRun;
   }
-  function pfRecount() { var b = $('[data-pf="deleted"]'); if (b) { var tmp = document.createElement("div"); tmp.innerHTML = pfChip(["deleted", "Deleted"], st.pfilter); b.innerHTML = tmp.firstChild.innerHTML; } }
+  /* v5.60: any chip whose count arrives after the pane is drawn (Deleted, Camp), redrawn in place */
+  function pfRecount(k) {
+    k = k || "deleted";
+    var b = $('[data-pf="' + k + '"]'), x = PF.filter(function (y) { return y[0] === k; })[0];
+    if (b && x) { var tmp = document.createElement("div"); tmp.innerHTML = pfChip(x, st.pfilter); b.innerHTML = tmp.firstChild.innerHTML; }
+  }
   /* v5.36 review: focus inside the list stays on the same row's Restore, else the row now in its place, else the Deleted chip */
   function delRepaint() {
     pfRecount();
@@ -1714,8 +1875,14 @@
   }
   /* one sheet for every decision, discipline form and confirmation that writes: the form is read, the door is called, and the
      sheet closes only on a confirmed write; a refusal is shown in the sheet with the database's own words, input kept */
+  /* v5.60 (review of v5.60): o.onClose(landed) runs once the sheet has gone, landed true only after a confirmed write
+     (S2.confirm's own flag is false here, as onOk keeps the sheet open), so a page can put focus back where it belongs. A
+     refusal that lands after the sheet was closed (Escape, Cancel or the scrim while the write was out) is said in a toast:
+     written only into a sheet no longer on screen, it was lost, and the page still showed the act as undone */
   function writeSheet(o) {
+    var landed = false;
     var sh = S2.confirm({ title: o.title, ok: o.ok, danger: o.danger, why: o.why, html: (o.html || "") + '<p class="dk-a-err dk-lv-err" role="alert" data-lv-err></p>',
+      onClose: function () { if (o.onClose) o.onClose(landed); },
       onOk: function (s) {
         var errEl = $("[data-lv-err]", s.el), okb = $('[data-cf="ok"]', s.el);
         if (okb && okb.getAttribute("aria-busy") === "true") return false;
@@ -1723,10 +1890,12 @@
         if (!args) return false;
         errEl.textContent = ""; busyBtn(okb, true, o.busy || "Saving…");
         o.run(args).then(function (res) {
-          busyBtn(okb, false); s.close();
+          busyBtn(okb, false); landed = true; s.close();
           if (o.done) o.done(res, args);
         }, function (e) {
-          busyBtn(okb, false); errEl.textContent = e.message || String(e);
+          var top = S2.layer.top(), shown = !!(top && top.el === s.el), msg = e.message || String(e);
+          busyBtn(okb, false); errEl.textContent = msg;
+          if (!shown) S2.toast(msg, "err");
           if (o.failed) o.failed(e, s.el, args);
         });
         return false;
@@ -2655,6 +2824,7 @@
       case "a-decide": decideApp(t.dataset.v); break;
       case "a-send": sendMsg(kb); break;
       case "front": toggleFront(t.dataset.k); break;
+      case "camp-assign": campAssign(t.dataset.pid, t); break;   /* v5.60 */
     }
   }
   function onInput(e) {

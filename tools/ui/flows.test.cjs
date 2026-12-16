@@ -61,11 +61,14 @@ function answers(o, reads, base) {
      awards.test.cjs does, so no check depends on the day the suite runs.
      test fix, 2026-12-12 (v5.34): the same trap met the survey, whose door reads Season 2's registration_deadline against
      the real clock (survey.js signupOpen), so from the Dec 12 draft the survey check timed out waiting for the sheet. The
-     sign-up deadline is set a week ahead the same way. */
+     sign-up deadline is set a week ahead the same way.
+     test fix, 2026-12-16 (v5.60): the sign-up cutoff is signup_deadline_at, else registration_deadline (is_draft_eligible;
+     js/model.js now reads it so for every screen, the survey's included), and the season editors write both columns, so
+     both move: the recorded row's signup_deadline_at (Dec 12) had kept the survey shut. */
   const WEEK = 7 * 864e5;
   const s2League = (closeAt) => (a) => {
     let body; try { body = mock.league(a); } catch (e) { return mock.fail("MOCK0", e.message); }
-    (body.seasons || []).forEach((x) => { if (x.number === 2) { x.owner_app_deadline = closeAt; x.registration_deadline = new Date(Date.now() + WEEK).toISOString(); } });
+    (body.seasons || []).forEach((x) => { if (x.number === 2) { x.owner_app_deadline = closeAt; x.registration_deadline = x.signup_deadline_at = new Date(Date.now() + WEEK).toISOString(); } });
     return mock.ok(body);
   };
   async function open(o) {

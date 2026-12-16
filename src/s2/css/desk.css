@@ -663,6 +663,38 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
 .dk-mdel-go .sub { white-space: normal; }
 /* the record is a sheet outside .dk, so the desk's row hover (line 134) does not reach its one row (review 2026-12-11) */
 @media (hover: hover) and (pointer: fine) { .dk-mdel-go:hover { background: var(--fill-2); } }
+/* v5.60: Camp is the season's training camp pool (Rule S2.5). Its rows keep the People row's shape: avatar, the name over a
+   sub line, the figures drawn as columns from 700px, and the commissioner's Assign at the end. The name's link covers the
+   row, as every People row opens the member's record, and Assign sits above it. Under 700px the columns fold into the sub
+   line and Assign stays at the row's end; from 700px the sub line is left to screen readers, since the columns say it.
+   No motion of its own: rows press and highlight as every desk row does */
+.dk-prow.dk-camprow { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.dk-camprow .title { color: inherit; text-decoration: none; }
+.dk-camprow .title::after { content: ""; position: absolute; inset: 0; }
+.dk-camprow .title:focus-visible { outline: none; }
+.dk-camprow:has(.title:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.dk-cact { position: relative; z-index: 1; }
+.dk-cpos, .dk-csign { display: none; font: 500 .8125rem/1.2 var(--font); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-phead .dk-cpos, .dk-phead .dk-csign { font: inherit; color: inherit; }
+.dk-csign .chip { margin-right: 4px; }
+/* under 700px the sub line carries the columns, so it wraps rather than cut the sign-up and the figures off */
+.dk-camprow .sub { white-space: normal; }
+@media (min-width: 700px) {
+  .dk-camp .dk-phead, .dk-camp .dk-prow { grid-template-columns: 36px minmax(0, 1fr) 112px 104px 48px 44px; }
+  .dk-camp-cm .dk-phead, .dk-camp-cm .dk-prow { grid-template-columns: 36px minmax(0, 1fr) 112px 104px 48px 44px 88px; }
+  .dk-cpos, .dk-csign { display: block; }
+  .dk-camprow .sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .dk-cact { justify-self: end; }
+}
+/* the Assign sheet's clubs: the Stats manager's choice rows, with the club's crest; a club the database would refuse is
+   dimmed and cannot be chosen */
+.dk-campclubs { border: 0; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+.dk-campclubs legend { padding: 0; margin-bottom: 6px; }
+.dk-campclub { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dk-campclub .crest { width: 24px; height: 24px; flex: none; }
+/* scoped to the Assign sheet: the Stats manager's .dk-radio choices keep their own look (review of v5.60) */
+.dk-campclubs .dk-radio:has(input:disabled) { opacity: .62; cursor: default; }
+.dk-campnote { margin-top: 10px; }
 .dk-mdel-name { font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap; }   /* two spaces in a name show as two, the way they must be typed */
 .dk-mdel-r { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; position: relative; padding: 10px 16px; }
 .dk-mdel-r .avatar { width: 36px; height: 36px; font-size: .75rem; }
