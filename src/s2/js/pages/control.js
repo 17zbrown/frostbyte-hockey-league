@@ -1024,10 +1024,13 @@
       html: '<div class="cc-gen-prev" data-cc-genprev>' + weekPicker(S, first) + schedWeekHtml(first) + "</div>",
       refocus: function () { return S2.$('[data-cc-step="8"]', root); },
       opened: function (sh) { host = S2.$("[data-cc-genprev]", sh.el); bindWeeks(host, S); },
+      /* v5.59: the season's end and playoff dates go out once the games land, so both name the member who pressed (who,
+         opts.as): read when the second went out, it went as whoever had signed in on this browser meanwhile */
       send: function () {
-        return S2.write("games.insert", { row: out.rows }, { sections: [] }).then(function (r1) {
+        var who = S2.pressedBy();
+        return S2.write("games.insert", { row: out.rows }, { sections: [], as: who }).then(function (r1) {
           var made = (r1.data || []).length;
-          return S2.write("seasons.update", { set: out.patch.set, match: out.patch.match, select: "id,ends_at,playoffs_start_at" }, { sections: ["games", "seasons"] }).then(function (r2) {
+          return S2.write("seasons.update", { set: out.patch.set, match: out.patch.match, select: "id,ends_at,playoffs_start_at" }, { sections: ["games", "seasons"], as: who }).then(function (r2) {
             return { made: made, row: (r2.data || [])[0] };
           }, function (e) {
             var x = new Error(made + " games were written, but the end of the season and the playoff date could NOT be updated (" + e.message + "). Set the playoffs to " +
@@ -1703,7 +1706,13 @@
       if (!Object.keys(set).length && !seats.length && !file) { sh.close(); S2.toast("No changes to save: " + t.full + " is as it was"); return; }
       /* v4.77 (ruling 5): a seat for a member barred from filing is the commissioner's call, after the warning; a second press
          of Save changes goes ahead (the same warning twice is not asked again) */
-      var seatIds = seats.map(function (x) { return x.profile; }).filter(Boolean);
+      /* v5.59: everything Save changes sends goes out after the warnings are read (and the logo, and each seat after the one
+         before it), so each write names the member who pressed (who, opts.as). Read when each went out, they went as whoever
+         had signed in on this browser meanwhile.
+         shortcut: the logo upload (CG.uploadArtwork, storage, not S2.write) goes under the stored sign-in and checks only
+         that it is a commissioner's, so after a change of hands to another commissioner it can store a file no club names
+         (the teams.update after it is refused); give it the write door's member check if an upload ever changes a row itself */
+      var seatIds = seats.map(function (x) { return x.profile; }).filter(Boolean), who = S2.pressedBy();
       save.disabled = true; save.setAttribute("aria-busy", "true");
       S2.officeWarnings(seatIds).then(function (w) {
         var said = seatIds.map(function (id) { return w[id]; }).filter(Boolean);
@@ -1716,12 +1725,12 @@
       function go() {
         var clubSaved = false;
         (file ? uploadLogo(file, t.code).then(function (url) { set.logo_url = url; }) : Promise.resolve()).then(function () {
-          return Object.keys(set).length ? S2.write("teams.update", { set: set, match: { id: c.row.id } }, { sections: seats.length ? [] : ["teams"] }) : null;
+          return Object.keys(set).length ? S2.write("teams.update", { set: set, match: { id: c.row.id } }, { sections: seats.length ? [] : ["teams"], as: who }) : null;
         }).then(function () {
           clubSaved = true;
           /* each seat in turn: the classic applies them one at a time, since each call clears the member's prior seat first */
           return seats.reduce(function (p, ch, i) {
-            return p.then(function () { return S2.write("set_team_manager", { p_team_code: t.code, p_role: ch.role, p_profile: ch.profile }, { sections: i === seats.length - 1 ? ["teams", "rosters"] : [] }); });
+            return p.then(function () { return S2.write("set_team_manager", { p_team_code: t.code, p_role: ch.role, p_profile: ch.profile }, { sections: i === seats.length - 1 ? ["teams", "rosters"] : [], as: who }); });
           }, Promise.resolve());
         }).then(function () {
           sh.close();

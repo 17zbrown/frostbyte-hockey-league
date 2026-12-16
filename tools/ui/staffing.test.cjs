@@ -238,7 +238,8 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
   console.log("## QA round 2 (staff): the desk on the shared helpers");
   const deskSrc = fs.readFileSync(path.join(S2_ROOT, "js/pages/desk.js"), "utf8");
   A("qa2: desk.js reads through S2.rd (js/live.js) in its own offline words, and keeps no read door or error builder of its own",
-    /function rd\(q\) \{ return S2\.rd\(q, \{ offline: "Not connected to the league, so the desk cannot be read here\. Reload the page and try again\." \}\); \}/.test(deskSrc) &&
+    /* v5.59: rd also drops a read that lands for another member's desk (it never settles) */
+    /function rd\(q\) \{\n    var lv = LV, stale = [^\n]*\n    return S2\.rd\(q, \{ offline: "Not connected to the league, so the desk cannot be read here\. Reload the page and try again\." \}\)\n/.test(deskSrc) &&
     !/function (dbErr|client)\(/.test(deskSrc) && !/S2\.ensureSb/.test(deskSrc));
   A("qa2: desk.js keeps no copy of the avatar initials; it reads S2.initials (js/core.js)", !/function initials\(/.test(deskSrc) && /\binitials = S2\.initials\b/.test(deskSrc));
   L = await live.open(b, BASE, { persona: "staff", hash: "#/desk?tab=committees" });

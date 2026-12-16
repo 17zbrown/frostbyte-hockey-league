@@ -1458,14 +1458,29 @@
      the same), read from the case's own ids, as the current site's actionCard does.
      shortcut: the conflict rule is read from the row, not asked of the database; add a can_rule_on_request(id) read if
      that rule ever changes. */
-  var LV = { state: "idle", err: null, at: 0, G: null, flip: null, cases: null, msgs: {}, apps: null, ballots: null, amsgs: {},
-    desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null, det: {}, detEdit: null,
-    /* v5.36: the commissioner's search of everyone on file, and the deletions that can still be undone */
-    file: null, fileById: {}, mdel: null, mdelRun: null };
+  /* v5.59: what the desk read belongs to the member it was read for (for). It was module level and kept across a change of
+     member, and mount read again only when idle or a minute old, so a member who signed in over a commissioner on the same
+     browser saw the commissioner's controls and case lists for up to a minute (loadAll never cleared msgs, amsgs, rec, det,
+     file, fileById, mdel or trades either). lvNow starts a new LV once the member signed in is not the one it was read for:
+     the desk's paint and mount, loadAll and S2._desk.LV (control.js and flows.js read it) all ask it first */
+  function lvFresh(who) {
+    return { for: who, state: "idle", err: null, at: 0, G: null, flip: null, cases: null, msgs: {}, apps: null, ballots: null, amsgs: {},
+      desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null, det: {}, detEdit: null,
+      /* v5.36: the commissioner's search of everyone on file, and the deletions that can still be undone */
+      file: null, fileById: {}, mdel: null, mdelRun: null };
+  }
+  var LV = lvFresh(null);
   function myId() { return (S2.session && S2.session.profileId) || null; }
+  function lvNow() { var w = myId(); if (LV.for !== w) LV = lvFresh(w); return LV; }
   /* every desk read goes through S2.rd (js/live.js), the one read door (QA round 2, A10): no read client is an error in the
-     desk's own words, never an empty answer, and a refusal carries the database's message, code and hint */
-  function rd(q) { return S2.rd(q, { offline: "Not connected to the league, so the desk cannot be read here. Reload the page and try again." }); }
+     desk's own words, never an empty answer, and a refusal carries the database's message, code and hint.
+     v5.59: a read answers only the LV it was asked for. One that lands after a new member's LV replaced it (lvNow) never
+     settles, so nothing it carries reaches the new member's desk; its error would mark their desk failed */
+  function rd(q) {
+    var lv = LV, stale = function () { return new Promise(function () {}); };
+    return S2.rd(q, { offline: "Not connected to the league, so the desk cannot be read here. Reload the page and try again." })
+      .then(function (x) { return lv === LV ? x : stale(); }, function (e) { if (lv === LV) throw e; return stale(); });
+  }
   function rpcRd(name, args) { return rd(function (c) { return c.rpc(name, args || {}); }); }
   /* qa (nits 19): only PostgREST's "no such function" and "no such table" mean a Season 2 record is not applied yet; an
      undefined function or table INSIDE a gate that exists (42883, 42P01) is a broken gate and stays a failure, never a
@@ -1664,15 +1679,17 @@
   /* the six committees and who holds each seat (public.committees, readable by everyone) */
   function loadComs() { return rd(function (c) { return c.from("committees").select("key,name,manager_profile_id,manager:profiles!committees_manager_profile_id_fkey(gamertag)").order("sort", { ascending: true }); }).then(function (rows) { LV.coms = rows || []; }); }
   /* everything the desk shows, in one go; the desk paints a loading state until it lands and an error state if it fails */
+  /* v5.59: for the member signed in (lvNow), and each step settles only the LV it was started for (lv) */
   function loadAll() {
-    if (LV.run) return LV.run;
-    LV.state = LV.at ? LV.state : "loading";
-    LV.run = loadGates().then(function () {
-      if (!may("desk")) return null;
+    var lv = lvNow();
+    if (lv.run) return lv.run;
+    lv.state = lv.at ? lv.state : "loading";
+    lv.run = loadGates().then(function () {
+      if (lv !== LV || !may("desk")) return null;
       return Promise.all([loadCases(), loadApps(), loadReqs(), loadComs(), rpcRd("conduct_reasons").then(function (r) { LV.reasons = r || []; }), rpcRd("s2_desk").then(function (d) { LV.desk = d || {}; LV.staff = (LV.desk.staff || []).filter(function (s) { return s && s.id; }); })]);
-    }).then(function () { LV.state = "ready"; LV.err = null; LV.at = Date.now(); }, function (e) { console.error("Staff Desk: the desk could not be read", e); LV.state = "error"; LV.err = e.message; })
-      .then(function () { LV.run = null; });
-    return LV.run;
+    }).then(function () { if (lv === LV) { lv.state = "ready"; lv.err = null; lv.at = Date.now(); } }, function (e) { if (lv !== LV) return; console.error("Staff Desk: the desk could not be read", e); lv.state = "error"; lv.err = e.message; })
+      .then(function () { lv.run = null; });
+    return lv.run;
   }
   /* the whole desk again, in place, once the reads land (never under someone typing or with a sheet open) */
   function lvRepaint() {
@@ -2532,6 +2549,7 @@
     return t + " · Staff Desk";
   }
   function paint(r) {
+    lvNow();   /* v5.59: drawn from what was read for the member signed in */
     var v = view(r); st.view = v.game ? "game" : v.app ? "app" : v.pane; st.appId = v.app || null;
     var main;
     /* every pane waits for the desk's reads and opens only to a reader the database calls staff (the Game desk keeps its own gate) */
@@ -2546,7 +2564,9 @@
   }
   function mount(r) {
     var dk = $("#dk"); if (!dk) return;
-    /* the desk's own reads on the first visit (and again after a minute away), then the desk repaints in place */
+    /* the desk's own reads on the first visit (and again after a minute away), then the desk repaints in place; v5.59: and
+       at once for a member it was not read for (lvNow) */
+    lvNow();
     if (!LV.run && (LV.state === "idle" || (LV.state === "ready" && Date.now() - LV.at > 60000))) loadAll().then(lvRepaint);
     if (st.view === "cases") lvOpenThread(caseById(st.caseId));
     if (st.view === "transactions") ensureTrades();
@@ -2733,8 +2753,9 @@
     moving: moving, nextNight: nextNight, plural: plural, secHead: secHead, st: st,
     stateBox: stateBox, sum: sum, swapIn: swapIn, syncCounts: syncCounts, tag: tag, teamName: teamName,
     yourCall: yourCall, get R() { return R; }, set R(v) { R = v; },
-    /* the live layer's state and its one read, for the suites (tools/ui/desklive.cjs) */
-    LV: LV, may: may, loadAll: loadAll };
+    /* the live layer's state and its one read, for the suites (tools/ui/desklive.cjs); v5.59: the state read for the member
+       signed in, asked each time (lvNow), so control.js and flows.js never read another member's */
+    get LV() { return lvNow(); }, may: may, loadAll: loadAll };
 
   if (!M) {
     S2.page("desk", { title: "Staff Desk", tab: "desk", render: function () { return '<div class="page-head"><h1 class="t-large">Staff Desk</h1></div>' + stateBox("err", "Couldn't load the league", "The league read did not load, so nothing here can be trusted as empty. Reload the page."); } });

@@ -653,6 +653,10 @@
     /* trades.insert, as CG.proposeTrade. A counter declines the offer it answers once the new one is in (the same deal is
        never live twice); when that second write fails the counter still stands, and counterOpen carries why */
     propose: function (o) {
+      /* v5.59: the decline of the offer a counter answers goes out once the counter lands, so both name the member who
+         pressed and the club they held (by: opts.as and opts.team, read at the press). Read when it went out, the decline
+         went as whoever had signed in on this browser meanwhile */
+      var by = { as: S2.pressedBy(), team: (S2.session && S2.session.teamCode) || null };
       return Promise.resolve().then(function () {
         var sid = seasonId(), to = teamId(o.to), note = String(o.note || "").trim() || null;
         var row = { season_id: sid, from_team_id: teamId(o.from), to_team_id: to, from_profile_id: S2.session.profileId,
@@ -660,12 +664,12 @@
         return S2.write("trades.insert", { row: row }, { approval: "owner", action: "trade_propose",
           queueArgs: { to_team_id: to, season_id: sid, offered_profile_ids: row.offered_profile_ids, requested_profile_ids: row.requested_profile_ids,
             offered_pick_ids: [], requested_pick_ids: [], note: note, countered_id: o.counter || null },
-          summary: "propose a trade to the " + team(o.to).name + " (" + o.send.length + " for " + o.get.length + ")" });
+          summary: "propose a trade to the " + team(o.to).name + " (" + o.send.length + " for " + o.get.length + ")", as: by.as, team: by.team });
       }).then(function (res) {
         if (res.queued) return res;
         res.id = res.data && res.data[0] ? res.data[0].id : null;
         if (!o.counter) return res;
-        return T.door.decline(o.counter).then(function () { return res; }, function (e) { res.counterOpen = e; return res; });
+        return T.door.decline(o.counter, by).then(function () { return res; }, function (e) { res.counterOpen = e; return res; });
       });
     },
     /* accept_trade: the database moves every player, places them, checks the cap and the Season 2 minimums, and posts the
@@ -675,7 +679,7 @@
     },
     /* a decline or a withdrawal moves nobody, so the movement deadline never refuses it (v3.98). The status filter makes
        an offer answered in the meantime come back as no row (S2_NO_ROWS), never a second "declined" */
-    decline: function (id) { return answer(id, "declined", "trade_decline", "decline a trade offer"); },
+    decline: function (id, by) { return answer(id, "declined", "trade_decline", "decline a trade offer", by); },
     cancel: function (id) { return answer(id, "cancelled", "trade_cancel", "withdraw a trade offer"); },
     /* the league office's doors: the database lets a commissioner and the transactions staff through (Season 2: every
        staffer, once the held staff powers record applies), and refuses everyone else in its own words */
@@ -691,9 +695,10 @@
       });
     }
   };
-  function answer(id, status, action, summary) {
+  /* by: { as, team } from a press made earlier (a counter's decline, T.door.propose); a press sent at once names none */
+  function answer(id, status, action, summary, by) {
     return S2.write("trades.update", { set: { status: status, updated_at: stamp() }, match: { id: id, status: "proposed" } },
-      { approval: "owner", action: action, queueArgs: { p_trade: id }, summary: summary });
+      Object.assign({ approval: "owner", action: action, queueArgs: { p_trade: id }, summary: summary }, by));
   }
   /* the database's words for a refusal, or what S2.write's own codes mean here */
   T.why = function (e) {

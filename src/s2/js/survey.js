@@ -127,13 +127,18 @@
      signed in by then; and the next survey opened on this page started from the last member's answers */
   var draftFor = null;
   /* per member in this browser, as the live site keys it (one member's finished survey never hides another's on a shared
-     browser): { done: iso | "server", from: "daily" | "signup", last: answers, draft } */
-  function recKey() { return S2.session && S2.session.profileId ? "survey." + KEY + "." + S2.session.profileId : "survey"; }
-  function rec() { var r = S2.store.get(recKey(), null); return r && typeof r === "object" ? r : {}; }
-  function note(patch) { S2.store.set(recKey(), Object.assign(rec(), patch)); }
+     browser): { done: iso | "server", from: "daily" | "signup", last: answers, draft }.
+     v5.59: a record is written for the member it belongs to (note(who, patch)). note read the member signed in when it ran,
+     so a save or a server ask that landed after another member signed in on this browser noted "done" under the new
+     member, and their daily survey never opened in this browser again */
+  function me() { return (S2.session && S2.session.profileId) || null; }
+  function recKey(who) { return who ? "survey." + KEY + "." + who : "survey"; }
+  function recFor(who) { var r = S2.store.get(recKey(who), null); return r && typeof r === "object" ? r : {}; }
+  function rec() { return recFor(me()); }
+  function note(who, patch) { S2.store.set(recKey(who), Object.assign(recFor(who), patch)); }
   /* the draft as it stands, kept until the survey is finished (review 2026-10-20: a reload lost the typed answers, and the
      day was already marked, so the member started again from empty boxes) */
-  function keep() { if (draftFor === ((S2.session && S2.session.profileId) || null) && !rec().done) note({ draft: draft }); }
+  function keep() { if (draftFor === me() && !rec().done) note(draftFor, { draft: draft }); }
   /* "once a day" is the league's day: Eastern time, like every date on the site, on the member's own clock */
   function today() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
 
@@ -166,23 +171,30 @@
   /* either path may open now: a member, not finished, sign-ups still open, no survey already up */
   function due() { return S2.SURVEY_ON && S2.has("member") && !finished() && signupOpen() && !cur; }
   /* the server is asked too, at each opening, never on a plain page load: true is final for this load and
-     kept in this browser; an error or a missing client is null, and the survey stays shut (fail closed) */
-  var askedDone = null;
-  function serverDone() {
-    if (rec().done) return Promise.resolve(true);
-    if (askedDone) return askedDone;
+     kept in this browser; an error or a missing client is null, and the survey stays shut (fail closed).
+     v5.59: asked and kept for one member (who; askedDone by member). One answer kept for the whole page held the last
+     member's "finished" for the next member to sign in on it, who was never asked; and an answer that landed after a change
+     of hands was noted under the new member */
+  var askedDone = {};
+  function serverDone(who) {
+    if (recFor(who).done) return Promise.resolve(true);
+    if (askedDone[who]) return askedDone[who];
     var sb = S2.ensureSb && S2.ensureSb();
     if (!sb) { console.warn("S2 survey: there is no league client to ask whether this member finished, so it stays shut"); return Promise.resolve(null); }
-    var call = askedDone = Promise.resolve().then(function () { return sb.rpc("season_survey_done", { p_survey: KEY }); }).then(function (r) {
+    var call = askedDone[who] = Promise.resolve().then(function () { return sb.rpc("season_survey_done", { p_survey: KEY }); }).then(function (r) {
       if (r.error || typeof r.data !== "boolean") throw r.error || new Error("the answer was not true or false");
-      if (r.data) note({ done: "server" });
+      if (r.data) note(who, { done: "server" });
       return r.data;
     }).catch(function (e) { console.warn("S2 survey: could not ask whether this member finished, so it stays shut", e); return null; })
-      .then(function (v) { if (v !== true && askedDone === call) askedDone = null; return v; });
+      .then(function (v) { if (v !== true && askedDone[who] === call) delete askedDone[who]; return v; });
     return call;
   }
-  /* -> Promise of true when the survey may open now */
-  function ready() { return due() ? serverDone().then(function (v) { return v === false && due(); }) : Promise.resolve(false); }
+  /* -> Promise of true when the survey may open now: v5.59, for the member who asked, still the one signed in when the
+     answer lands */
+  function ready() {
+    var who = me();
+    return due() ? serverDone(who).then(function (v) { return v === false && who === me() && due(); }) : Promise.resolve(false);
+  }
 
   /* ---------- screens ---------- */
   function foot(inner) { return '<div class="sv-foot">' + inner + "</div>"; }
@@ -297,18 +309,23 @@
       if (saving) return;
       var btn = S2.$('.sv-foot [type="submit"]', root), err = S2.$(".sv-err", root);
       saving = true; if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Saving…"; } if (err) err.hidden = true;
-      S2.write("submit_season_survey", { p_survey: KEY, p_answers: payload(a), p_source: o.from === "signup" ? "signup" : "daily" }).then(function (r) {
+      /* v5.59: the answers name the member the window is for (who, as the sheet does), and their landing is that member's:
+         their record, their kept answer, their draft, and a toast only while they are still the one signed in. Without
+         opts.as the write door took the page's member, so a Finish pressed in the seconds before a new member's page was
+         drawn was refused; and a landing after a change of hands noted "done" and cleared the draft of the new member */
+      S2.write("submit_season_survey", { p_survey: KEY, p_answers: payload(a), p_source: o.from === "signup" ? "signup" : "daily" }, { as: who }).then(function (r) {
         if (!r || r.data !== true) throw new Error("The league did not confirm your answers. Try again.");
         saving = false;
-        note({ done: new Date().toISOString(), from: o.from === "signup" ? "signup" : "daily", last: a, draft: null });
-        askedDone = Promise.resolve(true);
-        draft = blank();
-        if (cur && cur.sh === sh) go(LAST + 1); else S2.toast("Thanks, your survey answers were saved.", "ok");
+        note(who, { done: new Date().toISOString(), from: o.from === "signup" ? "signup" : "daily", last: a, draft: null });
+        askedDone[who] = Promise.resolve(true);
+        if (draftFor === who) draft = blank();
+        if (cur && cur.sh === sh) go(LAST + 1); else if (me() === who) S2.toast("Thanks, your survey answers were saved.", "ok");
       }).catch(function (e) {
         saving = false;
         var m = String(e && e.message || "The league did not save your answers.").replace(/^[\s\S]*?\bSURVEY:\s*/, "");
         console.error("S2 survey: the answers were refused", e);
-        if (!(cur && cur.sh === sh)) { S2.toast("Your survey answers were not saved: " + m, "err"); return; }
+        /* v5.59: closed mid-save, the answers stay as the member's draft (a change of hands closes the sheet without keeping it) */
+        if (!(cur && cur.sh === sh)) { if (!recFor(who).done) note(who, { draft: a }); if (me() === who) S2.toast("Your survey answers were not saved: " + m, "err"); return; }
         if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = "Finish"; }
         if (err) { err.textContent = "Not saved: " + m; err.hidden = false; }
       });
@@ -384,8 +401,10 @@
   var flow = S2.flow;
   S2.flow = function (name, ctx) {
     if (name !== "register" || !due()) return flow.apply(this, arguments);
-    /* the server is asked first; anything but a clear "not finished" goes straight to the form */
-    ready().then(function (yes) { if (yes) open({ from: "signup", then: function () { flow(name, ctx); } }); else flow(name, ctx); });
+    /* the server is asked first; anything but a clear "not finished" goes straight to the form. v5.59: an answer that lands
+       after another member signed in opens nothing: the press was the last member's */
+    var who = me();
+    ready().then(function (yes) { if (me() !== who) return; if (yes) open({ from: "signup", then: function () { flow(name, ctx); } }); else flow(name, ctx); });
   };
 
   /* ---------- trigger 2: the day's first page load only, at an idle moment ---------- */

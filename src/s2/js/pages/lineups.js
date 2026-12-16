@@ -233,14 +233,20 @@
      shortcut: two tabs answering in the same second can still race (read, then write); a merging RPC closes it if that is
      ever seen */
   var AV_Q = Promise.resolve();
-  function saveAvailability(gid, v) {
-    var p = AV_Q.then(function () { return saveAvailabilityNow(gid, v); });
+  /* v5.59: who is the member who pressed, read at the press (js/core.js S2.pressedBy; You passes its own). Each answer waits
+     for the one before it, so Available for the rest queues a write per game, and an answer's turn can come after another
+     member signed in on this browser. Read when its turn came, the member was the new one: the last member's answers were
+     written to the new member's week, under the new member's account. Now the answer is read, built and written for the
+     member who pressed (opts.as), and the write door refuses it once another member is signed in */
+  function saveAvailability(gid, v, who) {
+    if (who === undefined) who = S2.pressedBy();
+    var p = AV_Q.then(function () { return saveAvailabilityNow(gid, v, who); });
     AV_Q = p.then(null, function () {});
     return p;
   }
-  function saveAvailabilityNow(gid, v) {
+  function saveAvailabilityNow(gid, v, uid) {
     if (v !== "yes" && v !== "no") return Promise.reject(new Error("An answer is yes or no."));
-    var g = M.games.filter(function (x) { return x.id === gid; })[0], sid = seasonId(), uid = sess().profileId;
+    var g = M.games.filter(function (x) { return x.id === gid; })[0], sid = seasonId();
     if (!g) return Promise.reject(new Error("That game is not on the schedule."));
     if (!sid || !uid) return Promise.reject(new Error("Sign in with Discord to answer."));
     var wk = weekKey(g), nk = nightKey(g);
@@ -251,11 +257,16 @@
       n.games = n.games || {}; n.games[gid] = v;
       var vals = Object.keys(n.games).map(function (k) { return n.games[k]; }), yes = vals.filter(function (x) { return x === "yes"; }).length;
       n.st = !vals.length ? "nr" : yes === vals.length ? "yes" : yes === 0 ? "no" : "part";
-      return S2.write("availability.upsert", { row: { season_id: sid, profile_id: uid, week_key: wk, nights: nights }, onConflict: "season_id,profile_id,week_key", select: "id,week_key,nights,late" }).then(function (res) {
-        var row = (res.data || [])[0] || {}, m = mineFor(uid, sid);
+      return S2.write("availability.upsert", { row: { season_id: sid, profile_id: uid, week_key: wk, nights: nights }, onConflict: "season_id,profile_id,week_key", select: "id,week_key,nights,late" }, { as: uid }).then(function (res) {
+        var row = (res.data || [])[0] || {};
         LV.avail[uid] = Object.assign(LV.avail[uid] || {}, row.nights || nights);
-        /* the database's row is the member's whole week now: You, Your week and Today read it from MINE (loadMine) */
-        m.weeks[wk] = row.nights || nights; m.late[wk] = !!row.late; m.read[wk] = true; m.saved[wk] = ++m.gen;
+        /* the database's row is the member's whole week now: You, Your week and Today read it from MINE (loadMine).
+           v5.59: only while that member is still the one signed in; MINE is kept per member, and another member's
+           answers landing late started it over for them (mineFor) */
+        if (uid === (sess().profileId || null)) {
+          var m = mineFor(uid, sid);
+          m.weeks[wk] = row.nights || nights; m.late[wk] = !!row.late; m.read[wk] = true; m.saved[wk] = ++m.gen;
+        }
         if (OPEN) paintSheet();
         return res;
       });
@@ -317,11 +328,14 @@
   var NIGHT_BUSY = false;
   function fileNightLive(code, n) {
     if (NIGHT_BUSY) return;
-    var jobs = [], held = [], done = [], sent = [], failed = [];
+    /* v5.59: each sheet after the first goes out once the one before it lands, so every sheet names the member who pressed
+       and the club they held (by: S2.write's opts.as and opts.team, read at the press). Read when each went out, a sheet
+       filed by the last member went out as whoever had signed in meanwhile, and a move for the Owner went to their club */
+    var jobs = [], held = [], done = [], sent = [], failed = [], by = { as: S2.pressedBy(), team: sess().teamCode || null };
     n.games.forEach(function (g) {
       var L = luOf(code, g), st = ls(g), what = g.gameNo ? "Game " + g.gameNo : vs(g, code); if ((L.filed && !dirty(L)) || st === "underway") return;
       var gap = fileGap(code, g, L); if (gap) { held.push(what + " (" + gap + ")"); return; }
-      jobs.push(function () { return sendSheet(code, g, L).then(function (r) { (r.queued ? sent : done).push(what); }, function (e) { failed.push(what + ": " + e.message); }); });
+      jobs.push(function () { return sendSheet(code, g, L, by).then(function (r) { (r.queued ? sent : done).push(what); }, function (e) { failed.push(what + ": " + e.message); }); });
     });
     if (!jobs.length) return S2.toast("Nothing filed. " + (held.length ? "Not ready: " + held.join("; ") + "." : "Every lineup tonight is already set."), held.length ? "err" : undefined);
     NIGHT_BUSY = true;
@@ -338,12 +352,13 @@
      becomes the sheet; a seat whose Owner approves lineup moves is sent to the Owner (resolves {queued: true}). A change
      made while the filing was on its way stays on screen */
   /* an archive is read only (hq.js archErr, QA round 2): the sheet's doors refuse with S2_ARCHIVE before anything is sent */
-  function sendSheet(code, g, L) {
+  /* by: { as, team }, the member and club a press made earlier names (fileNightLive); none for a press sent at once */
+  function sendSheet(code, g, L, by) {
     var ae = archErr(); if (ae) return Promise.reject(ae);
     var tid = teamIdOf(code); if (!tid) return Promise.reject(new Error("This club has no league record to file for."));
     var sent = Object.assign({}, L.slots);
     var args = { p_game: g.id, p_team: tid, p_center: sent.C || null, p_lw: sent.LW || null, p_rw: sent.RW || null, p_ld: sent.LD || null, p_rd: sent.RD || null, p_goalie: sent.G || null, p_emergency: ls(g) !== "open" };
-    return S2.write("set_game_lineup", args, { approval: "owner" }).then(function (res) {
+    return S2.write("set_game_lineup", args, Object.assign({ approval: "owner" }, by)).then(function (res) {
       if (res.queued) { LV.queued[g.id] = Date.now(); return res; }
       delete LV.queued[g.id];
       var row = res.data;

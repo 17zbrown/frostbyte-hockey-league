@@ -268,7 +268,7 @@
      way, base the board as the league last gave it (a read, or an applied save's answer), which every save sends as
      p_known; gen counts the club's edits, so a read sent before one is known to be stale when it lands; taken the drafted
      players at the last paint; reread a read owed once the saves settle */
-  var BOARD = { t: 0, pending: null, inflight: false, base: null, gen: 0, taken: null, reread: false };
+  var BOARD = { t: 0, pending: null, inflight: false, base: null, gen: 0, taken: null, reread: false, by: null };   /* by: drBoardSave */
   var DR_SEAT = { Owner: "Owner", GM: "General Manager", AGM: "Assistant General Manager" };
   function drSess() { return S2.session || {}; }
   function drCodeOf(id) { var t = M.teamById(id); return t ? t.code : null; }   /* v5.11: every club, by id */
@@ -772,15 +772,20 @@
     clearTimeout(BOARD.t);
     BOARD.gen++;
     BOARD.pending = (DR.board[mine] || []).slice();
+    /* v5.59: the save goes out once the ranking settles (DRL.boardSave) and the save before it lands, so it names the member
+       who made this edit and the club they ranked for, read now (by: S2.write's opts.as and opts.team, and the club's row
+       id). Read when it went out, an edit by the last member went out as whoever had signed in on this browser meanwhile,
+       for that member's club */
+    BOARD.by = { as: S2.pressedBy(), team: mine, tid: drSess().teamId || (M.team(mine) || {}).id };
     BOARD.t = setTimeout(function () { BOARD.t = 0; drBoardSend(mine); }, DRL.boardSave);
   }
   function drBoardSend(mine) {
     if (BOARD.inflight || !BOARD.pending) return;   /* the save on its way sends this one when it settles (drBoardNext) */
-    var taken = drTaken(), tid = drSess().teamId || (M.team(mine) || {}).id, keep = function (pid) { return !taken[pid]; };
+    var by = BOARD.by, taken = drTaken(), tid = by.tid, keep = function (pid) { return !taken[pid]; };
     /* a player drafted while the save waited is neither sent nor known (save_draft_board leaves one out as well) */
     var ids = BOARD.pending.filter(keep), known = (BOARD.base || []).filter(keep);
     BOARD.pending = null; BOARD.inflight = true;
-    S2.write("save_draft_board", { p_team: tid, p_players: ids, p_known: known }, { approval: "owner", action: "save_draft_board", queueArgs: { p_players: ids, p_known: known } })
+    S2.write("save_draft_board", { p_team: tid, p_players: ids, p_known: known }, { approval: "owner", action: "save_draft_board", queueArgs: { p_players: ids, p_known: known }, as: by.as, team: by.team })
       .then(function (res) {
         BOARD.inflight = false;
         if (res && res.queued) S2.toast("Your board went to the Owner for approval: it changes when they approve it");

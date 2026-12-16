@@ -493,8 +493,9 @@
   function refused(e) { return { ok: false, data: null, problems: [prob((e && (e.hint || e.code)) || "refused", (e && e.message) || "The league did not take that. Try again.", true)] }; }
   /* sections: the league read's sections the door changes (rosters for a claim or a waiver); the market itself is read
      again here. A write that landed is ok even when the read after it failed (the read says so on the page) */
-  function dbAct(rpc, args, sections, approval) {
-    return S2.write(rpc, args, { sections: sections || [], approval: approval || null }).then(function (res) {
+  /* as: the member a write sent later than its press names (boardSave); a press sent at once names none */
+  function dbAct(rpc, args, sections, approval, as) {
+    return S2.write(rpc, args, { sections: sections || [], approval: approval || null, as: as }).then(function (res) {
       return reload(false).then(function () { return { ok: true, data: res.data, queued: !!res.queued, problems: [] }; });
     }, function (e) {
       /* a refusal is often the market moving under the page (a price raised, a waiver claimed first): read it again
@@ -555,9 +556,14 @@
   /* what save_market_board takes (sql v4.59): a player in the training camp pool (market_pool, the read LV.pool holds) or
      on an OPEN waiver (status open, even past its 24 hours until market_tick clears it), never the waiver's claimable */
   function boardable(pid) { return !!rowOf(pid) || LV.wire.some(function (w) { return w.profile_id === pid && w.status === "open"; }); }
+  /* v5.59: the club and the member are the press's (code, who). A save waits for the one before it, so it ran later than
+     its press, and read both then: an edit by the last member went out as whoever had signed in meanwhile, for their club.
+     It still builds on the board the last save read back, which is only this club's while the page acts for it */
   function boardSave(edit) {
+    var code = liveClub(), who = S2.pressedBy();
     var run = function () {
-      var code = liveClub(), rows = LV.board.map(function (x) { return { profile_id: x.profile_id, ceiling: x.ceiling == null ? null : +x.ceiling, note: x.note || null }; });
+      if (liveClub() !== code) return no("club_changed", "Your board was not saved: the page acts for another club now. Make the change again.");
+      var rows = LV.board.map(function (x) { return { profile_id: x.profile_id, ceiling: x.ceiling == null ? null : +x.ceiling, note: x.note || null }; });
       /* review 2026-11-24: save_market_board refuses the whole board for one player who has left the pool (sold, claimed,
          drawn), and nothing in the database prunes a board, so after a club's first lost target every save failed. A row
          already on the board whose player left is dropped at this save (the board shows it as signed or gone until then,
@@ -566,7 +572,7 @@
       var bad = edit(rows); if (bad) return no(bad[0], bad[1]);
       rows = rows.filter(function (x) { return !left[x.profile_id]; });
       if (!idOf(code)) return no("missing", "Only a club's front office keeps a bid board.");
-      return dbAct("save_market_board", { p_team: idOf(code), p_rows: rows });
+      return dbAct("save_market_board", { p_team: idOf(code), p_rows: rows }, null, null, who);
     };
     var p = boardQ.then(run, run); boardQ = p; return p;
   }

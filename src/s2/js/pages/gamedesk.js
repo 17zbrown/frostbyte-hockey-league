@@ -1238,12 +1238,14 @@
       focus: function () { return $("#gdSitRes") || $("#gdMatch .dk-err") || $("#dkSitH"); },
       onOk: function () {
         m.busy = true; m.err = null; paintParts(id, ["dkSit"]);
-        var done = [];
+        /* v5.59: each substitution after the first goes out once the one before it lands: all name the member who pressed
+           Record it (who), so a change of hands meanwhile is refused (opts.as), never recorded as the new member */
+        var done = [], who = S2.pressedBy();
         pairs.reduce(function (p, x) {
           return p.then(function () {
             var tm = teamOf(x.code);
             if (!tm || !tm.id) throw new Error("No league club " + x.code + ".");
-            return S2.write("set_game_club_substitution", { p_game: g.id, p_ea_club_id: x.eaId, p_team: tm.id, p_reason: why }).then(function (r) {
+            return S2.write("set_game_club_substitution", { p_game: g.id, p_ea_club_id: x.eaId, p_team: tm.id, p_reason: why }, { as: who }).then(function (r) {
               if (!r || !r.data) throw new Error("The server did not confirm the substitution.");
               done.push(x);
             });
@@ -1418,12 +1420,15 @@
   }
   /* one change, queued behind the last so they land in order; the cell shows the league's number until the row the
      database returns says the new one. The History names the line by club and position, never by gamertag */
+  /* v5.59: the change names the member who made it (who, read at the press: js/core.js S2.pressedBy). It waits behind the
+     changes before it, so it is sent later than the press: read when it went out, a change typed by the last member went
+     out as whoever had signed in on this browser meanwhile. The write door refuses it now (opts.as) */
   function saveLine(s, l, k, from, to, undo) {
-    var id = s.g.id, bx = gd(id).box, D = gd(id), what = l.club + " " + (l.goalie ? "goaltender" : l.pos || "skater") + ", " + LBL[k] + " " + from + " to " + to, patch = {};
+    var id = s.g.id, bx = gd(id).box, D = gd(id), what = l.club + " " + (l.goalie ? "goaltender" : l.pos || "skater") + ", " + LBL[k] + " " + from + " to " + to, patch = {}, who = S2.pressedBy();
     patch[COL[k]] = to;
     bx.pending++; bx.msg = "Saving: " + what + "…"; paintParts(id, ["dkBox"]);
     bx.q = bx.q.then(function () {
-      return S2.write("stats_game_row", { p_row_id: l.id, p_game: id, p: patch }, { sections: ["box"], gameIds: [id] }).then(function (r) {
+      return S2.write("stats_game_row", { p_row_id: l.id, p_game: id, p: patch }, { sections: ["box"], gameIds: [id], as: who }).then(function (r) {
         var row = r && r.data;
         if (!row || row.id !== l.id || row[COL[k]] !== to) throw new Error("The league did not confirm the change. Reload the page to see the line as it stands.");
         (bx.rows || []).forEach(function (x, i) { if (x.id === row.id) bx.rows[i] = Object.assign({}, x, row); });

@@ -85,7 +85,9 @@
   /* one read for the whole night's codes, signed-in only (Rule 4.2); the games the viewer may see come back with can_view */
   function readCodes(g) {
     if (!sess().user || LB.reading["c" + g.night]) return;
-    var ids = nightIds(g); LB.reading["c" + g.night] = true;
+    /* v5.59: the servers it settles go out once the read lands, so each names the member the page was drawn for when it
+       read (who, opts.as): read when each went out, they went as whoever had signed in on this browser meanwhile */
+    var ids = nightIds(g), who = S2.pressedBy(); LB.reading["c" + g.night] = true;
     rd(function (c) { return c.from("games_public").select("id,game_code,server,can_view").in("id", ids); }).then(function (rows) {
       LB.reading["c" + g.night] = false;
       rows.forEach(function (r) { LB.codes[r.id] = { code: r.game_code || null, server: r.server || null, can: !!r.can_view }; });
@@ -93,7 +95,7 @@
          on load (the database's night_board settles every night by itself too) */
       var mine = actClub(), own = function (id) { var x = M.games.filter(function (y) { return y.id === id; })[0]; return x && (x.home === mine || x.away === mine); };
       var due = rows.filter(function (r) { return r.can_view && !r.server && Date.now() >= releaseAt(g) && own(r.id); });
-      return due.reduce(function (p, r) { return p.then(function () { return S2.write("resolve_game_server", { p_game: r.id }).then(function (res) { LB.codes[r.id].server = res.data || null; }); }); }, Promise.resolve());
+      return due.reduce(function (p, r) { return p.then(function () { return S2.write("resolve_game_server", { p_game: r.id }, { as: who }).then(function (res) { LB.codes[r.id].server = res.data || null; }); }); }, Promise.resolve());
     }).then(function () { paintNight(ids); }, function (e) {
       LB.reading["c" + g.night] = false;
       console.error("S2 lobby: the codes could not be read", e);
@@ -126,8 +128,10 @@
   }
   /* a club's pick, live: the whole side goes back (first and second, or veto and preferred), checked as the current site
      checks it, through the Owner-approval door. Resolves after the database confirms; on a refusal the select is put back */
+  /* v5.59: the night settled again after a pick (the league office, past the lock) goes out once the pick lands, so both
+     name the member who pressed (who, opts.as) */
   function savePick(g, side, key, v) {
-    var code = actClub(), tid = code && teamId(code), home = g.home === code, row = LB.picks[g.id] || {};
+    var code = actClub(), tid = code && teamId(code), home = g.home === code, row = LB.picks[g.id] || {}, who = S2.pressedBy();
     var back = function (msg) { var el = S2.$('[data-srv="' + g.id + '"][data-key="' + key + '"]'); if (el) el.value = (picks(g)[side] || {})[key] || ""; S2.toast(msg, "err"); return Promise.reject(new Error(msg)); };
     if (!tid || (!home && g.away !== code)) return back("Only the two clubs' front offices pick a game's server (Rule 4.2).");
     var rec = { game_id: g.id, team_id: tid, updated_by: sess().profileId || null, updated_at: new Date().toISOString() };
@@ -139,11 +143,11 @@
       if (rec.veto && rec.veto === rec.preferred) return back("The preferred server cannot be the one you vetoed.");
     }
     return S2.write("game_vetoes.upsert", { row: rec, onConflict: "game_id,team_id", select: "game_id,team_id,veto,preferred,pref1,pref2" },
-      { approval: "owner", action: "schedule_pick", queueArgs: { game_id: g.id, veto: rec.veto || null, preferred: rec.preferred || null, pref1: rec.pref1 || null, pref2: rec.pref2 || null } }).then(function (res) {
+      { approval: "owner", action: "schedule_pick", queueArgs: { game_id: g.id, veto: rec.veto || null, preferred: rec.preferred || null, pref1: rec.pref1 || null, pref2: rec.pref2 || null }, as: who }).then(function (res) {
       if (res.queued) { var el = S2.$('[data-srv="' + g.id + '"][data-key="' + key + '"]'); if (el) el.value = (picks(g)[side] || {})[key] || ""; S2.toast("Sent to your Owner for approval.", "ok"); return res; }
       LB.picks[g.id] = (res.data && res.data[0]) || Object.assign({}, row, rec);
       /* v3.79: after the lock only the league office can change a pick, and the night is settled again at once */
-      if (Date.now() >= releaseAt(g) && sess().isCommissioner) return S2.write("resolve_game_server", { p_game: g.id }).then(function (r) { (LB.codes[g.id] = LB.codes[g.id] || {}).server = r.data || null; return res; });
+      if (Date.now() >= releaseAt(g) && sess().isCommissioner) return S2.write("resolve_game_server", { p_game: g.id }, { as: who }).then(function (r) { (LB.codes[g.id] = LB.codes[g.id] || {}).server = r.data || null; return res; });
       return res;
     }, function (e) { return back(e.message); });
   }

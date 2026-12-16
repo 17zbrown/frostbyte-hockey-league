@@ -17,9 +17,10 @@ const typeSql = R("sql/2026-10-12-over-limit-forfeit-v393.sql");
 
 console.log("## the doors, as the current site files each form");
 const door = (re, label) => A(label, re.test(flows));
-door(/S2\.write\("profiles\.update", \{ set: \{ ea_id: trim\(d\.ea\), platform: d\.console, platform_gamertag: trim\(d\.tag\) \}, match: \{ id: id \} \}\)/, "sign-up: the three details on the profile first (CG.savePlayerDetails)");
+/* v5.59: both sign-up writes name the member who pressed (opts.as): the registration goes out once the details land */
+door(/S2\.write\("profiles\.update", \{ set: \{ ea_id: trim\(d\.ea\), platform: d\.console, platform_gamertag: trim\(d\.tag\) \}, match: \{ id: id \} \}, \{ as: who \}\)/, "sign-up: the three details on the profile first (CG.savePlayerDetails)");
 /* v4.99: a sign-up on file keeps its position (d.regPos; commissioner, 2026-12-02, "No, by request only") */
-door(/S2\.write\("season_registrations\.upsert", \{ row: \{ season_id: s\.id, profile_id: id, position: d\.regPos \|\| d\.pos \}, onConflict: "season_id,profile_id" \}, \{ sections: \["signups"\] \}\)/, "sign-up: then the registration, one per member and season, re-read (CG.registerForSeason)");
+door(/S2\.write\("season_registrations\.upsert", \{ row: \{ season_id: s\.id, profile_id: id, position: d\.regPos \|\| d\.pos \}, onConflict: "season_id,profile_id" \}, \{ sections: \["signups"\], as: who \}\)/, "sign-up: then the registration, one per member and season, re-read (CG.registerForSeason)");
 A("the classic site keys the same two conflicts", /upsert\(payload,\{onConflict:"season_id,profile_id"\}\)/.test(live) && /owner_applications"\)\.upsert\(payload,\{onConflict:"profile_id,season_id"\}\)/.test(live) && /staff_applications"\)\.upsert\(payload,\{onConflict:"profile_id"\}\)/.test(live));
 door(/S2\.write\("owner_applications\.upsert", \{[\s\S]*?onConflict: "profile_id,season_id", select: "id,status,edited_at" \}\)/, "owner application: one per member and season (v3.95)");
 door(/S2\.write\("staff_applications\.upsert", \{[\s\S]*?departments: keys[\s\S]*?onConflict: "profile_id", select: "id,status" \}\)/, "staff application: one per member, committees as keys in departments");
@@ -80,7 +81,8 @@ A("the door is offered only to a member on a club this season (S2.session.teamId
 console.log("## the survey is the live site's survey");
 const liveKey = (/SV\.KEY = "([^"]+)"/.exec(liveSv) || [])[1];
 A("the same key as the live site", !!liveKey && survey.indexOf('var KEY = "' + liveKey + '"') >= 0, liveKey);
-A("saved through submit_season_survey with the live sources", /S2\.write\("submit_season_survey", \{ p_survey: KEY, p_answers: payload\(a\), p_source: o\.from === "signup" \? "signup" : "daily" \}\)/.test(survey));
+/* v5.59: and it names the member the survey's window is for (opts.as) */
+A("saved through submit_season_survey with the live sources", /S2\.write\("submit_season_survey", \{ p_survey: KEY, p_answers: payload\(a\), p_source: o\.from === "signup" \? "signup" : "daily" \}, \{ as: who \}\)/.test(survey));
 A("finished is asked of season_survey_done, failing closed", /sb\.rpc\("season_survey_done", \{ p_survey: KEY \}\)/.test(survey) && /so it stays shut/.test(survey));
 const keysOf = (name) => ((new RegExp(name + " constant [^:]*:= ([^;]+);").exec(svSql) || [])[1] || "");
 const dbKeys = (keysOf("c_text") + keysOf("c_one") + keysOf("c_list") + keysOf("c_flag")).match(/[A-Za-z]+(?=["'])/g) || [];

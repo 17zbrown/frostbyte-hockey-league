@@ -252,6 +252,13 @@
      from the last member's page in the seconds before the new member's page was drawn was named the new member's: it stayed
      open over their page, and its write went out as them once their page was drawn */
   function layerWho(l) { var d = S2.drawnFor && S2.drawnFor(); return (l.named !== undefined ? l.named : d || S2.session.profileId) || null; }
+  /* v5.59: the member a press belongs to, read AT the press: the member the page was drawn for, else the member signed in
+     (layerWho, with no window naming one). A write built or sent later than its press (a queue behind earlier writes, a
+     debounce, a write chained behind a read or another write) passes this member as S2.write's opts.as, so a change of
+     hands between the press and the send is refused by the write door (js/live.js, S2_CHANGED_HANDS). Read when the write
+     went out instead, it named the new member: the availability queue saved the last member's answers to the new member's
+     week, under the new member's account */
+  S2.pressedBy = function () { return layerWho({}); };
   function syncLayers() {
     var app = document.getElementById("app"), on = layers.length > 0;
     if (app) app.inert = on;

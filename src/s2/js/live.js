@@ -487,7 +487,10 @@
     var direct = function () {
       return signedAs(function () { return t ? tableWrite(sb, t[1], t[2], args) : sb.rpc(rpc, args).then(function (r) { if (r.error) throw fromDb(r.error); return { data: r.data }; }); });
     };
-    var p = opts.approval === "owner" ? viaOwner(sb, rpc, args, opts, direct, signedAs, S2.session.teamCode) : Promise.resolve().then(direct);
+    /* v5.59: a write sent later than its press names the club the member had at the press as well (opts.team, beside
+       opts.as; null when they held none, so nothing goes to an Owner): read here, the Owner's request for a queued or
+       debounced move went to the club of whoever held the page when it went out */
+    var p = opts.approval === "owner" ? viaOwner(sb, rpc, args, opts, direct, signedAs, opts.team !== undefined ? opts.team : S2.session.teamCode) : Promise.resolve().then(direct);
     return p.then(function (res) { return settle(res, opts); });
   }
   if (S2.LIVE && !S2._writeImpl) S2._writeImpl = writeImpl;

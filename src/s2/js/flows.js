@@ -390,15 +390,17 @@
          the member changed one (CG.regMissing: the live site asks only then), because the database refuses a sign-up
          without them (require_registration_details snapshots them onto the registration), then the registration for the
          season taking sign-ups, re-read so the sign-up shows across the site */
+      /* v5.59: the registration goes out once the details land, so both name the member who pressed (who, opts.as): read
+         when it went out, the sign-up was filed as whoever had signed in on this browser meanwhile */
       send: function (d, ctx) {
-        var s = regSeason(), id = signedIn(), p = ctx.onFile;
+        var s = regSeason(), id = signedIn(), p = ctx.onFile, who = S2.pressedBy();
         if (!s || !s.id) return Promise.reject(fail("No season is taking sign-ups right now."));
         var details = p && !detailsChanged(d, p) ? Promise.resolve() :
-          S2.write("profiles.update", { set: { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag) }, match: { id: id } }).then(function () {
+          S2.write("profiles.update", { set: { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag) }, match: { id: id } }, { as: who }).then(function () {
             ctx.onFile = Object.assign({}, p, { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag) });   /* a refused sign-up retried does not write them twice */
           });
         return details.then(function () {
-          return S2.write("season_registrations.upsert", { row: { season_id: s.id, profile_id: id, position: d.regPos || d.pos }, onConflict: "season_id,profile_id" }, { sections: ["signups"] });
+          return S2.write("season_registrations.upsert", { row: { season_id: s.id, profile_id: id, position: d.regPos || d.pos }, onConflict: "season_id,profile_id" }, { sections: ["signups"], as: who });
         });
       },
       /* the cutoff only ends draft entry (part_live.js:3424) */
@@ -627,13 +629,14 @@
          (set_my_jersey_number, which puts it on the club's roster spot when it is free). v3.78: the number is sent only when
          the member changed it, so a save of the EA ID never touches it; a blank number changes nothing.
          shortcut: no way to clear a saved number here (the live card sends p_number null), add it if a member asks */
+      /* v5.59: the number goes out once the profile lands, so both name the member who pressed (who, opts.as) */
       send: function (d, ctx) {
-        var id = signedIn(), was = ctx.onFile || {}, num = trim(d.num);
+        var id = signedIn(), was = ctx.onFile || {}, num = trim(d.num), who = S2.pressedBy();
         ctx.jersey = null;
-        return S2.write("profiles.update", { set: { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag), preferred_server: orNull(d.server) }, match: { id: id } }, { sections: ["people"] }).then(function (r) {
+        return S2.write("profiles.update", { set: { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag), preferred_server: orNull(d.server) }, match: { id: id } }, { sections: ["people"], as: who }).then(function (r) {
           ctx.onFile = Object.assign({}, was, { ea_id: trim(d.ea), platform: d.console, platform_gamertag: trim(d.tag), preferred_server: orNull(d.server) });
           if (num === "" || num === (was.jersey_number == null ? "" : String(was.jersey_number))) return r;
-          return S2.write("set_my_jersey_number", { p_number: +d.num }, { sections: ["people", "rosters"] }).then(function (j) {
+          return S2.write("set_my_jersey_number", { p_number: +d.num }, { sections: ["people", "rosters"], as: who }).then(function (j) {
             ctx.jersey = j && j.data || {}; ctx.onFile.jersey_number = ctx.jersey.chosen == null ? null : +ctx.jersey.chosen;
             return j;
           }, function (e) {

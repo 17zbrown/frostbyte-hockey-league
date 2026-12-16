@@ -161,8 +161,9 @@ A("the 1.2 second window the first room left open is closed, so its shortcut mar
 A("an edit counts itself and waits for the ranking to settle", sv.includes("BOARD.gen++;") && sv.includes("BOARD.t = setTimeout(function () { BOARD.t = 0; drBoardSend(mine); }, DRL.boardSave);"));
 A("one save on its way at a time; a player drafted while it waited is neither sent nor known",
   send.includes("if (BOARD.inflight || !BOARD.pending) return;") && send.includes("var ids = BOARD.pending.filter(keep), known = (BOARD.base || []).filter(keep);") && send.includes("BOARD.pending = null; BOARD.inflight = true;"));
+/* v5.59: and it names the member who made the edit and their club, read at the edit (by, opts.as and opts.team) */
 A("every save sends the board as last read (p_known), to the Owner's queue as well",
-  send.includes('S2.write("save_draft_board", { p_team: tid, p_players: ids, p_known: known }, { approval: "owner", action: "save_draft_board", queueArgs: { p_players: ids, p_known: known } })'));
+  send.includes('S2.write("save_draft_board", { p_team: tid, p_players: ids, p_known: known }, { approval: "owner", action: "save_draft_board", queueArgs: { p_players: ids, p_known: known }, as: by.as, team: by.team })'));
 A("an applied save's answer becomes the board the room shows, unless a newer edit waits; then only what it sent counts as seen",
   send.includes("if (BOARD.pending) BOARD.base = saved.filter(function (pid) { return ids.indexOf(pid) >= 0; });")
   && send.includes("else { BOARD.base = saved.slice(); if (!cur || cur.join() !== saved.join()) { DR.board[mine] = saved; drPaint(); } }")

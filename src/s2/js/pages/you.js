@@ -51,7 +51,7 @@
   var WHO = null;
   function forget(id) {
     WHO = id;
-    YW = { q: Promise.resolve(), busy: {}, unsaved: {}, at: 0 };
+    YW = { who: id || null, q: Promise.resolve(), busy: {}, unsaved: {}, at: 0 };   /* v5.59: who, the member it belongs to (setAvail) */
     PF = { state: "idle", row: null, err: null, busy: false, worn: undefined };
     DC = { state: "idle", data: null, err: null, busy: null, msg: "", at: 0 };
     AP = { state: "idle", owner: null, staff: null, err: null, at: 0 };
@@ -138,7 +138,7 @@
      rows), the member's own answers through S2.lineups.loadMine (av, 2026-11-24: the club read lists only the club's
      roster, so a member it did not list saw no answers, even after saving), and each answer goes through
      S2.lineups.saveAvailability, the one availability writer ---- */
-  var YW = { q: Promise.resolve(), busy: {}, unsaved: {}, at: 0 };
+  var YW = { who: null, q: Promise.resolve(), busy: {}, unsaved: {}, at: 0 };
   /* the state of the lineups read for this club: idle (never read, or another club's), loading, ready or error */
   function luRead(code) { var st = S2.lineups && S2.lineups.state(); return st && code && st.code === code ? st.state : "idle"; }
   function luErr() { var st = S2.lineups && S2.lineups.state(); return (st && st.error) || "The league did not answer."; }
@@ -188,12 +188,19 @@
     if (!p || !g || homeOf(p) !== g.home && homeOf(p) !== g.away) return Promise.reject(new Error("That game is not on your club's schedule."));
     if (YW.busy[gid]) return YW.q;
     if (!YW.unsaved[gid] && answerOf(p, g) === v) return Promise.resolve(false);
-    YW.busy[gid] = v; delete YW.unsaved[gid]; paintGame(gid);
-    var run = YW.q.then(function () {
+    /* v5.59: the member who pressed (who) and the page state that belongs to them (yw), read at the press. The answer waits
+       for the ones before it, so it goes out later than the press: it names this member (opts.as, through
+       S2.lineups.saveAvailability), and its landing marks only this member's state. Another member signed in meanwhile
+       (forget gives them a fresh YW), or a press on the last member's page in the seconds before the page is drawn for
+       the new one (YW already theirs, who still the last member), marks nothing of the new member's */
+    var who = S2.pressedBy(), yw = YW, gone = function () { return yw !== YW || yw.who !== who; };
+    yw.busy[gid] = v; delete yw.unsaved[gid]; paintGame(gid);
+    var run = yw.q.then(function () {
       if (!S2.lineups) throw new Error("Availability cannot be saved: Team HQ's lineups (js/pages/lineups.js) did not load. Reload the page.");
-      return S2.lineups.saveAvailability(gid, v);
+      return S2.lineups.saveAvailability(gid, v, who);
     }).then(function (res) {
-      delete YW.busy[gid];
+      delete yw.busy[gid];
+      if (gone()) return true;   /* saved for the member who pressed; the page is another member's now */
       /* QA nits 35 (2026-11-25): the late mark is the database's, never this tab's clock. stamp_availability marks the
          week row late on an answer after the week's deadline (staff exempt) and never clears it, so a confirmed row that
          comes back late means this answer came after the deadline. The row knows only its week: after a reload the week's
@@ -207,14 +214,15 @@
       document.dispatchEvent(new CustomEvent("s2:avail", { detail: { gid: gid, value: v, late: !!ST.late[gid] } }));
       return true;
     }, function (e) {
-      delete YW.busy[gid];
-      YW.unsaved[gid] = { v: v, msg: (e && e.message) || "The league did not save that." };
+      delete yw.busy[gid];
       console.warn("You: an availability answer was refused", e);
+      if (gone()) return false;   /* v5.59: the last member's refusal is not the new member's to see or retry */
+      YW.unsaved[gid] = { v: v, msg: (e && e.message) || "The league did not save that." };
       paintGame(gid);
       S2.toast("Not saved: " + YW.unsaved[gid].msg, "err");
       return false;
     });
-    YW.q = run;
+    yw.q = run;
     return run;
   }
   /* Available for the rest: every game still without an answer, one save after another */
@@ -629,13 +637,19 @@
   var DC = { state: "idle", data: null, err: null, busy: null, msg: "", at: 0 };
   function loadDc() {
     if (DC.state === "loading" || DC.busy || (DC.state === "ready" && Date.now() - DC.at < 60000)) return;
+    /* v5.59: the read, and the switch its answer may ask for, belong to the member the page is drawn for (who, and their DC).
+       An answer that lands after another member signed in shows them none of the last member's accounts (forget gave them a
+       fresh DC) and takes no switch; the switch, sent a read later than the page asked for it, names the last member
+       (opts.as), so the write door refuses it rather than switch the new member's account */
+    var dc = DC, who = S2.pressedBy();
     DC.state = "loading"; DC.err = null; paintDc();
     return S2.discordAccounts().then(function (d) {
+      if (dc !== DC) return;
       d = d || {}; DC.data = d; DC.state = "ready"; DC.at = Date.now();
       var pick = S2.takeDiscordSwitch(d.accounts || [], d.current);
       paintDc();
-      if (pick) return switchDc(pick.discord_id, pick.username || "your new account");
-    }, function (e) { console.warn("You: the Discord accounts could not be read", e); DC.state = "error"; DC.err = e; paintDc(); });
+      if (pick) return switchDc(pick.discord_id, pick.username || "your new account", who);
+    }, function (e) { console.warn("You: the Discord accounts could not be read", e); if (dc !== DC) return; DC.state = "error"; DC.err = e; paintDc(); });
   }
   function paintDc() {
     if (S2.$('[data-w="dc"]')) repaint("dc", function () { return group("Discord", dcRow()); });
@@ -645,9 +659,10 @@
     var cur = String((d && d.current) || ""), a = ((d && d.accounts) || []).filter(function (x) { return String(x.discord_id) === cur; })[0];
     return (a && a.username) || (S2.auth && S2.auth.profile && S2.auth.profile.discord_username) || "this account";
   }
-  function switchDc(id, name) {
+  /* who: the member a switch asked for by loadDc's answer names; a press sends at once and names none */
+  function switchDc(id, name, who) {
     DC.busy = String(id); DC.msg = ""; paintDc();
-    return S2.write("switch_discord_account", { p_discord_id: String(id) }).then(function (r) {
+    return S2.write("switch_discord_account", { p_discord_id: String(id) }, { as: who }).then(function (r) {
       var d = (r && r.data) || {};
       DC.busy = null;
       if (S2.auth && S2.auth.profile) { S2.auth.profile.discord_id = String(d.discord_id || id); S2.auth.profile.in_guild = !!d.in_guild; }

@@ -621,15 +621,17 @@
       var b = e.target.closest("button[data-x]"); if (!b) return;
       if (b.dataset.x === "keep") return sh.close();
       if (!chosen) return err("Pick a player first.");
-      var pitch = (S2.$("#hqxPitch", sh.el).value || "").trim() || null, nominee = M.player(chosen);
+      /* v5.59: an office appointment goes out once the warnings are read, so it names the member who pressed (who: the
+         submitter and opts.as). Read when it went out, it was filed as whoever had signed in on this browser meanwhile */
+      var pitch = (S2.$("#hqxPitch", sh.el).value || "").trim() || null, nominee = M.player(chosen), who = S2.pressedBy();
       b.disabled = true; err("");
       /* v4.77 (ruling 5): an office appointment of a member barred from filing is the commissioner's call, after the warning
          (S2.officeWarnings); pressing Appoint again goes ahead. An Owner's nomination is refused by the database instead */
       (office_ ? S2.officeWarnings([chosen]) : Promise.resolve({})).then(function (w) {
         if (w[chosen] && warned !== chosen) { warned = chosen; b.disabled = false; err(w[chosen] + " Press Appoint again to go ahead."); return; }
         /* office appointments are seated by the same insert (notify_mgmt_application), so the seats are read again too */
-        S2.write("management_applications.insert", { row: { team_id: tid, role: s.toLowerCase(), submitted_by: S2.session.profileId, nominee_id: chosen, pitch: pitch } },
-          { sections: office_ ? ["teams", "rosters"] : [], repaint: function () { reloadOffice(code); } }).then(function (res) {
+        S2.write("management_applications.insert", { row: { team_id: tid, role: s.toLowerCase(), submitted_by: who, nominee_id: chosen, pitch: pitch } },
+          { sections: office_ ? ["teams", "rosters"] : [], repaint: function () { reloadOffice(code); }, as: who }).then(function (res) {
           var id = res && res.data && res.data[0] && res.data[0].id;
           sh.close();
           if (!office_) return S2.toast(tagOf(chosen) + " is nominated as " + SEAT_NAME[s] + ". The league office votes on it.", "ok");
