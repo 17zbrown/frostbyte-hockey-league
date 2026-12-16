@@ -8,7 +8,8 @@ const S2_BASE = process.env.S2_BASE || (() => { throw new Error("S2_BASE unset: 
    signed-up position, on time or late against the sign-up cutoff, OVR and GP, and for a commissioner alone Assign, which
    puts the player on a club through office_assign_player. A staffer sees the same list with no Assign. The page is the
    real site on the harness's live mode (tools/ui/desklive.cjs) with the market answered here from the page's own league
-   (members signed up and on no roster); nothing here writes to the league. */
+   (members signed up and on no roster); nothing here writes to the league.
+   v5.63: the last section drives the pulse's quiet repaint (S2.route's soft path) with focus on the list, which keeps it. */
 const mock = require(process.env.S2_MOCK);
 const { chromium } = require(mock.PW);
 const live = require("./desklive.cjs");
@@ -235,6 +236,83 @@ function world() {
   await wait(500);
   await shot(L.p, "camp-assign-sheet-375");
   await L.p.locator("section.sheet").last().locator("button[data-cf=no]").click(); await wait(400);
+  errs.push(...L.errors);
+  await L.close();
+
+  console.log("## v5.63: a live-data repaint (the pulse's quiet repaint) keeps keyboard focus where the reader was");
+  /* the reviews of v5.60: 10 to 27 seconds after an assignment the pulse drew the page again (S2.quietRepaint, the router's
+     soft route) and focus fell from the Assign to BODY. The router now notes what holds focus and puts it back: the same
+     control drawn again, else the same control in the row now in its place, else a container of it; focus outside the page
+     is never moved. Each check proves the page really was drawn again (the old #dk is gone) */
+  X = world();
+  L = await live.open(b, S2_BASE, { persona: "commissioner", hash: "#/desk?tab=people&filter=camp", rpcs: X.rpcs, writes: X.writes });
+  await fill(L, X);
+  const qr = await L.p.$$eval("#dkPList .dk-camprow", (r) => r.map((x) => x.dataset.pid));   /* the list's own order (it sorts the pool) */
+  A("the pool has three players or more for these checks", qr.length >= 3, qr.length);
+  const quiet = () => L.p.evaluate(() => new Promise((done) => {
+    const dk = document.getElementById("dk"), y0 = scrollY, was = document.activeElement;
+    S2.quietRepaint();
+    setTimeout(() => {
+      const a = document.activeElement, r = a && a.closest ? a.closest(".dk-camprow") : null, pg = document.getElementById("page");
+      done({ drawn: !!dk && !dk.isConnected, same: a === was, tag: a ? a.tagName : null, id: a ? a.id || null : null, act: a && a.dataset ? a.dataset.act || null : null,
+        pid: r ? r.dataset.pid : null, person: a && a.dataset ? a.dataset.person || null : null, inPage: !!pg && pg.contains(a), tabindex: a ? a.getAttribute("tabindex") : null, y0, y: scrollY });
+    }, 80);
+  }));
+  const camp2 = '#dkPList .dk-camprow[data-pid="' + qr[1] + '"]';
+  await L.p.focus(camp2 + ' [data-act="camp-assign"]');
+  st = await quiet();
+  A("focus on a row's Assign survives the pulse's repaint: the same player's Assign, drawn again, has it",
+    st.drawn && !st.same && st.act === "camp-assign" && st.pid === qr[1] && st.y === st.y0, JSON.stringify(st));
+  await L.p.focus(camp2 + " [data-person]");
+  st = await quiet();
+  A("focus on a row's name link survives it too", st.drawn && !st.same && st.tag === "A" && st.person === qr[1], JSON.stringify(st));
+  /* the player leaves the pool between two pulses: the router's next draw leaves that row out, once */
+  await L.p.evaluate((pid) => {
+    const d = S2.pages.desk, orig = d.render;
+    d.render = function (r) {
+      d.render = orig;
+      const t = document.createElement("template"); t.innerHTML = orig.call(this, r);
+      const row = t.content.querySelector('.dk-camprow[data-pid="' + CSS.escape(pid) + '"]'); if (row) row.remove();
+      return t.innerHTML;
+    };
+  }, qr[1]);
+  await L.p.focus(camp2 + ' [data-act="camp-assign"]');
+  st = await quiet();
+  A("the focused player left the list in that repaint: focus goes to the Assign of the row now in its place, never to BODY",
+    st.drawn && st.act === "camp-assign" && st.pid === qr[2], JSON.stringify(st) + " vs " + qr[2]);
+  await quiet();   /* the next draw has the player again */
+  /* the desk's own reads: a route more than a minute after the last starts them (its mount), and they land a moment later as
+     a second repaint in place (lvRepaint, through swapTo), which dropped focus again until swapTo kept it (S2.keepFocus) */
+  await L.p.evaluate(() => { S2._desk.LV.at = Date.now() - 120000; });
+  await L.p.focus(camp2 + ' [data-act="camp-assign"]');
+  st = await L.p.evaluate(() => new Promise((done) => {
+    S2.quietRepaint();
+    const first = document.getElementById("dk"), t0 = Date.now();
+    (function look() {
+      const now = document.getElementById("dk"), LV = S2._desk.LV;
+      if (now && now !== first && !LV.run) {
+        const a = document.activeElement, r = a && a.closest ? a.closest(".dk-camprow") : null;
+        return done({ second: true, fresh: Date.now() - LV.at < 10000, tag: a ? a.tagName : null, act: a && a.dataset ? a.dataset.act || null : null, pid: r ? r.dataset.pid : null });
+      }
+      if (Date.now() - t0 > 6000) return done({ second: false, tag: (document.activeElement || {}).tagName || null, state: LV.state });
+      setTimeout(look, 50);
+    })();
+  }));
+  A("the desk's own reads, which that repaint starts after a minute, land as a second repaint in place, and focus stays on the same Assign",
+    st.second && st.fresh && st.act === "camp-assign" && st.pid === qr[1], JSON.stringify(st));
+  await L.p.focus("#openSearch");
+  st = await quiet();
+  A("focus outside the page (the header's search) is never moved into it", st.drawn && st.same && st.id === "openSearch" && !st.inPage, JSON.stringify(st));
+  /* the People list scrolls in its own box, a tab stop while it scrolls (S2.sbox): focus on the box itself, scrolled part way */
+  await L.p.click('[data-pf="all"]'); await wait(300);
+  const sb = await L.p.evaluate(() => { const x = document.querySelector("#dkPList [data-sbox]"); if (!x) return null; x.scrollTop = 160; return { scrolls: x.scrollHeight > x.clientHeight + 1, tab: x.getAttribute("tabindex") }; });
+  A("the Everyone list is long enough to scroll in its box, which is a tab stop", !!sb && sb.scrolls && sb.tab === "0", JSON.stringify(sb));
+  await wait(120);   /* the box's scroll is noted on its scroll event */
+  await L.p.focus("#dkPList [data-sbox]");
+  st = await quiet();
+  const sb2 = await L.p.evaluate(() => { const x = document.querySelector("#dkPList [data-sbox]"); return x ? { focused: document.activeElement === x, top: x.scrollTop, tab: x.getAttribute("tabindex") } : null; });
+  A("focus on the scroll box survives on the box drawn in its place, which keeps its spot and stays a tab stop (tabindex 0)",
+    st.drawn && !!sb2 && sb2.focused && sb2.tab === "0" && Math.abs(sb2.top - 160) <= 2, JSON.stringify([st, sb2]));
   errs.push(...L.errors);
   await L.close();
 

@@ -2762,9 +2762,15 @@
     var dk = $("#dk"); if (!dk) { S2.route(); return; }
     var r = S2.parse(), keep = R; R = "";
     closePop();
-    dk.outerHTML = paint(r); R = keep;
-    S2.setTitle(titleFor(r));   /* the tab and the bar's collapsed title, as the router names a page (QA round 2) */
-    mount(r); S2.charts.hydrate($("#dk"));
+    var draw = function () {
+      dk.outerHTML = paint(r); R = keep;
+      S2.setTitle(titleFor(r));   /* the tab and the bar's collapsed title, as the router names a page (QA round 2) */
+      mount(r); S2.charts.hydrate($("#dk"));
+    };
+    /* v5.63: a repaint in place (the desk's reads landing, a new layout width, a filter) keeps focus where the reader was,
+       as the router's soft route does (S2.keepFocus, js/core.js): it fell to BODY when the reads a pulse's repaint started
+       landed a moment later. A new section is a visit, and focuses its name below */
+    if (push) draw(); else S2.keepFocus(draw);
     /* a new section: focus its name (the sr-only pane h2; the Game desk's h1), never BODY */
     if (push) { window.scrollTo(0, 0); var ph = $("#dkPaneH"); if (ph) ph.focus({ preventScroll: true }); else landOn($("#dkTitle")); }
     S2.onScroll && S2.onScroll();

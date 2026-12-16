@@ -1478,6 +1478,80 @@
     page.innerHTML = '<section class="page-head"><h1 class="t-large">Completing sign-in</h1><p class="t-sub">Finishing up with Discord. This page moves on by itself.</p></section>';
     S2.setTitle("Signing in");
   }
+  /* v5.63: a soft route keeps the reader's place for the keyboard, as it keeps window.scrollY for the eye. page.innerHTML
+     takes the focused element with it, so every pulse repaint (S2.quietRepaint) dropped focus to BODY and a keyboard or
+     screen reader user started again from the top of the page: on the Staff Desk's Camp list, 10 to 27 seconds after an
+     assignment, focus left the Assign it had just been given back to (found by the reviews of v5.60). The standing rule
+     (commissioner, 2026-08-10): "Add a seamless feel to the editor so you dont lose your spot on the page. This goes for
+     everywhere across the website." So it is solved once here, for every page that repaints from live data.
+     Before the repaint, focus inside #page is noted by what names it in the markup: its id; else the row it sits in
+     (data-row, the stable id S2.sbox anchors on) with its own data-* and href, and the containers above it that carry an
+     id. After the repaint, focus goes to the same element drawn again, else to the same kind of control (its tag and
+     data-act) in the same row, else to that row; with the row gone, to the same kind of control in the row now in its
+     place (as the desk's campLand does), else to that row; then to the innermost of those containers still on the page,
+     then #page, where a visit puts it. Focus outside #page (the header, a toast) is never noted or moved, and focus is
+     put back only when the repaint took it (it fell to BODY): focus a page's after() placed stands, and nothing is taken
+     from where the reader went (the second review of v5.60 found a landing that took a search box mid-typing for a row's
+     Assign, which the next Space pressed). preventScroll throughout: the router has already kept the scroll.
+     The selector: the tag and the data-* attributes, href and name (what the page draws from its data); never a class,
+     which carries state (on, sel, is-unread) that a repaint can change. The kind: the tag and data-act (the action), and
+     only for a control: a focusable row or box (a div) has no kind, as any div is no landing */
+  function focusSel(el, full) {
+    var s = el.tagName.toLowerCase();
+    if (!full && !el.hasAttribute("data-act") && !/^(a|button|input|select|textarea|summary)$/.test(s)) return null;
+    Array.prototype.forEach.call(el.attributes, function (x) {
+      if (full ? /^(data-.+|href|name)$/.test(x.name) : x.name === "data-act") s += "[" + CSS.escape(x.name) + '="' + CSS.escape(x.value) + '"]';
+    });
+    return s;
+  }
+  function focusKey(page) {
+    var a = document.activeElement, row, box = page, p, k, at = function (root, s, el) { return Array.prototype.indexOf.call(root.querySelectorAll(s), el); };
+    if (!a || a === page || !page.contains(a)) return null;
+    row = a.closest("[data-row]"); if (row && !page.contains(row)) row = null;
+    k = { id: a.id, ti: a.getAttribute("tabindex"), row: row ? row.getAttribute("data-row") : null, self: a === row, sel: focusSel(a, true), kind: focusSel(a, false), ids: [] };
+    /* the containers, innermost first: those above the row (its list), else those above the element */
+    for (p = (row || a).parentElement; p && p !== page; p = p.parentElement) if (p.id) { if (!k.ids.length) box = p; k.ids.push(p.id); }
+    k.ri = row ? at(box, "[data-row]", row) : -1; k.n = at(row || box, k.sel, a); k.kn = k.kind ? at(row || box, k.kind, a) : -1;
+    return k;
+  }
+  /* focus that sticks is anything but BODY: a page's own focus handler may hand it on, and that stands. An element made
+     focusable after it was drawn (the desk's landOn on a row, a scroll box's tab stop from sbEdges) is drawn again without
+     its tabindex, so it gets the one it had (ti; a scroll box's "0", or sbEdges would never make it a tab stop again) */
+  function focusTake(el, ti) {
+    var on = function () { return !!document.activeElement && document.activeElement !== document.body; };
+    el.focus({ preventScroll: true });
+    if (on() || el.hasAttribute("tabindex")) return on();   /* hidden, inert or disabled: the next place */
+    el.setAttribute("tabindex", ti || "-1"); el.focus({ preventScroll: true });
+    if (!on()) el.removeAttribute("tabindex");
+    return on();
+  }
+  function focusLand(page, k) {
+    var a = document.activeElement, box = page, same = !k.ids.length, c = [], i, b, row, rows;
+    var nth = function (root, s, n) { var l = root.querySelectorAll(s); return l[Math.max(0, Math.min(n, l.length - 1))] || null; };
+    if (a && a !== document.body && a.isConnected) return;
+    if (k.id) c.push(document.getElementById(k.id));
+    for (i = 0; i < k.ids.length; i++) { b = document.getElementById(k.ids[i]); if (b && page.contains(b)) { box = b; same = i === 0; break; } }
+    /* positions (n, kn, ri) count inside the container they were read in, so they are used only when it is still there */
+    if (k.row !== null) {
+      row = box.querySelector('[data-row="' + CSS.escape(k.row) + '"]');
+      if (row) c.push(k.self ? row : nth(row, k.sel, k.n));
+      else if (same) { rows = box.querySelectorAll("[data-row]"); row = rows[Math.min(k.ri, rows.length - 1)] || null; }
+      if (row && !k.self && k.kind) c.push(nth(row, k.kind, k.kn));
+      c.push(row);
+    } else { c.push(nth(box, k.sel, same ? k.n : 0)); if (same && k.kind) c.push(nth(box, k.kind, k.kn)); }
+    c.push(box, page);
+    for (i = 0; i < c.length; i++) if (c[i] && page.contains(c[i]) && focusTake(c[i], c[i].matches(k.sel) ? k.ti : null)) return;
+  }
+  /* v5.63: the same keeping for a page's own in-place repaint of a part of #page: S2.keepFocus(draw) notes focus, runs
+     draw(), and puts focus back. The Staff Desk's swapTo redraws #dk this way when its reads land, which every route more
+     than a minute after the last read starts (its mount), so the pulse's repaint was followed a moment later by a second
+     that dropped focus again. Logged, never thrown, as in the router: focus bookkeeping never stops a repaint */
+  S2.keepFocus = function (draw) {
+    var page = S2.$("#page"), k = null;
+    if (page) { try { k = focusKey(page); } catch (e) { console.error("S2.keepFocus: the focused element could not be noted before the repaint", e); } }
+    draw();
+    if (k) { try { focusLand(page, k); } catch (e) { console.error("S2.keepFocus: focus could not be put back after the repaint", e); } }
+  };
   /* soft: repaint in place and keep the scroll; restore: a history move, so give back the entry's scroll position */
   S2.route = function (soft, restore) {
     /* v5.00 (f, 2026-11-24): the sign-in intercept, the twin of the current site's CG.router (memory
@@ -1527,6 +1601,10 @@
     var title, html;
     try { title = typeof def.title === "function" ? def.title(r) : def.title || ""; html = def.render(r); }
     catch (e) { title = "Page error"; html = failed("render", e); def = { }; }
+    /* v5.63: what holds focus is noted before its markup goes (focusKey). A throw here or at the landing is said in the
+       console and the page is still drawn: focus bookkeeping never stops a repaint */
+    var fk = null;
+    if (soft) { try { fk = focusKey(page); } catch (e) { console.error("S2.route: the focused element could not be noted before the repaint", e); } }
     page.innerHTML = html;
     S2.setTitle(title);
     if (def.after) { try { def.after(page, r); } catch (e) { console.error("S2 page after() failed:", e); S2.toast("Part of this page did not load. The details are in the console.", "err"); } }
@@ -1539,6 +1617,7 @@
     S2.paintChrome();
     window.scrollTo(0, y);
     if (!soft) page.focus({ preventScroll: true });
+    else if (fk) { try { focusLand(page, fk); } catch (e) { console.error("S2.route: focus could not be put back after the repaint", e); } }   /* v5.63 */
     if (S2._oauthErr && S2.showAuthError) { var oe = S2._oauthErr; S2._oauthErr = null; S2.showAuthError(oe); }
   };
   /* large title collapses into the bar as it scrolls under (iOS) */
