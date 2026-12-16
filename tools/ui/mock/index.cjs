@@ -47,7 +47,8 @@
      fence and needs an "rpc:" answer.
    - table reads: GET /rest/v1/<table> answers from the context's table (tables, or respond "table:<name>") with
      PostgREST's semantics: select (projection, aliases, embeds kept as given), eq, neq, gt, gte, lt, lte, like, ilike,
-     in, is, not., or=(...), order (nullsfirst/nullslast), limit, offset, single (406 PGRST116 unless one row) and
+     in, is, not., or=(...) with and(...) inside it (v5.57), times to the microsecond, order (nullsfirst/nullslast), limit,
+     offset, single (406 PGRST116 unless one row) and
      maybeSingle. A function gets {table, persona, url, select, filters, single} and returns the table's rows (the
      mock applies the query) or mock.fail(code, message, hint). A filter the mock cannot read answers 501 and is listed,
      never a wrong set of rows. A table nobody answers is unexpected (501), as before.
@@ -80,7 +81,8 @@ const BLANK_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 const PW = process.env.PLAYWRIGHT || "/Users/zackbrown/.npm-global/lib/node_modules/@playwright/cli/node_modules/playwright";
 const SUPABASE = /^https:\/\/[a-z0-9-]+\.supabase\.co\//;
 const SUPABASE_WS = /^wss:\/\/[a-z0-9-]+\.supabase\.co\//;
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS" };
+/* v5.57: content-range is exposed, as Supabase exposes it, so supabase-js can read an exact count (the bell's unread count) */
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS", "access-control-expose-headers": "content-range" };
 
 let book = null;
 const files = {};
@@ -236,6 +238,8 @@ function liveDefaults(s) {
       /* QA core (2026-11-25): the Inbox reads the member's own cases, their threads and their conversations (js/live.js
          N.mine), on every page once a member is signed in */
       direct_messages: [],
+      /* v5.57: and the member's own Inbox marks (public.inbox_marks: a case read or removed, a conversation removed), none */
+      inbox_marks: [],
       action_requests: [], action_messages: [], owner_applications: [], staff_applications: [], management_applications: [], committee_applications: [],
       application_ballots: [], application_messages: [], suspension_record: [], team_mgmt_policy: [], team_mgmt_moves: [], club_notices: [], trades: [],
       game_lineups: [], game_vetoes: [], suspension_requests: notYet("table", "suspension_requests"),
@@ -324,16 +328,22 @@ function likeRe(pat, i) {
   return new RegExp("^" + re + "$", i ? "i" : "");
 }
 /* main session, 2026-11-25 (review of h0): timestamps compared as text missed an equal instant written two ways
-   ("+00:00" against toISOString's ".000Z"), so two ISO times compare as instants */
+   ("+00:00" against toISOString's ".000Z"), so two ISO times compare as instants. v5.57: to the microsecond, as Postgres
+   keeps them (Date.parse stops at the millisecond, so two rows inside one millisecond compared equal and the Inbox's
+   keyset paging could not be tested); a bare "+00" offset is read as "+00:00" */
 const ISO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+function isoUs(v) {
+  const t = String(v).replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"), f = /\.(\d+)/.exec(t), ms = Date.parse(t.replace(/\.\d+/, ""));
+  return isNaN(ms) ? NaN : ms * 1000 + (f ? +(f[1] + "000000").slice(0, 6) : 0);
+}
 function cmp(a, b) {
-  if (ISO.test(String(a)) && ISO.test(String(b))) { const ta = Date.parse(String(a).replace(" ", "T")), tb = Date.parse(String(b).replace(" ", "T")); if (!isNaN(ta) && !isNaN(tb)) return ta - tb; }
+  if (ISO.test(String(a)) && ISO.test(String(b))) { const ta = isoUs(a), tb = isoUs(b); if (!isNaN(ta) && !isNaN(tb)) return ta - tb; }
   const x = typeof a === "number" ? a : a !== "" && !isNaN(+a) ? +a : NaN, y = b !== "" && !isNaN(+b) ? +b : NaN;
   return !isNaN(x) && !isNaN(y) ? x - y : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 /* a is never null here (SQL: a comparison with null matches nothing, negated or not); only is reads nulls */
 const OPS = {
-  eq: (a, v) => String(a) === v, neq: (a, v) => String(a) !== v,
+  eq: (a, v) => (ISO.test(String(a)) && ISO.test(v) ? cmp(a, v) === 0 : String(a) === v), neq: (a, v) => (ISO.test(String(a)) && ISO.test(v) ? cmp(a, v) !== 0 : String(a) !== v),
   gt: (a, v) => cmp(a, v) > 0, gte: (a, v) => cmp(a, v) >= 0, lt: (a, v) => cmp(a, v) < 0, lte: (a, v) => cmp(a, v) <= 0,
   like: (a, v) => likeRe(v).test(String(a)), ilike: (a, v) => likeRe(v, true).test(String(a)),
   in: (a, v) => splitTop(v.replace(/^\(|\)$/g, "")).map(unquote).indexOf(String(a)) >= 0,
@@ -346,6 +356,18 @@ function cond(col, expr) {
     throw new Error("the filter " + col + "=" + expr + " (the mock reads eq, neq, gt, gte, lt, lte, like, ilike, in, is, not. and or=(...) on the table's own columns)");
   const val = op === "in" || op === "is" ? v : unquote(v);
   return (row) => { const a = row[col]; if (a == null && op !== "is") return false; const r = OPS[op](a, val); return neg ? !r : r; };
+}
+/* v5.57: a logic tree as PostgREST reads one: or(...) and and(...), nested, around col.op.value items (the Inbox's keyset
+   page: or=(created_at.lt."t",and(created_at.eq."t",id.lt.x))) */
+function tree(item) {
+  const m = /^(and|or)\(([\s\S]*)\)$/.exec(item);
+  if (m) {
+    const parts = splitTop(m[2]).map(tree);
+    return m[1] === "and" ? (row) => parts.every((f) => f(row)) : (row) => parts.some((f) => f(row));
+  }
+  const d = item.indexOf(".");
+  if (d < 0) throw new Error("the or filter item " + item);
+  return cond(item.slice(0, d), item.slice(d + 1));
 }
 function project(sel, row) {
   if (!sel) return row;
@@ -368,10 +390,7 @@ async function tableRead(st, table, url, req) {
   let sel = null, order = null, limit = null, offset = 0;
   url.searchParams.forEach((v, k) => {
     if (k === "select") sel = v; else if (k === "order") order = v; else if (k === "limit") limit = +v; else if (k === "offset") offset = +v;
-    else if (k === "or") {
-      const any = splitTop(v.replace(/^\(|\)$/g, "")).map((c) => { const d = c.indexOf("."); if (d < 0) throw new Error("the or filter " + v); return cond(c.slice(0, d), c.slice(d + 1)); });
-      keep.push((row) => any.some((f) => f(row)));
-    } else { filters.push([k, v]); keep.push(cond(k, v)); }
+    else if (k === "or") keep.push(tree("or(" + v.replace(/^\(|\)$/g, "") + ")")); else { filters.push([k, v]); keep.push(cond(k, v)); }
   });
   /* v5.03 (review of v4.93, column-revoke-blast 0): profiles is granted by column, as production grants it (v4.91): a star
      read, or a column the caller's role may not read, answers 42501 as PostgREST does, never a quiet row. anon reads the
@@ -412,8 +431,12 @@ async function tableRead(st, table, url, req) {
       return 0;
     });
   }
+  /* v5.57: an exact count (Prefer: count=exact, as select(..., {count: "exact"}) asks) answers in content-range, the rows
+     matched before limit and offset, as PostgREST answers it; it was never answered, so the bell's count was untested */
+  const total = rows.length, counted = /count=exact/.test(req.headers().prefer || "");
   rows = rows.slice(offset, limit == null ? undefined : offset + limit).map((r) => project(sel, r));
-  if (!single) return { status: 200, json: rows };
+  const range = counted ? { "content-range": (rows.length ? offset + "-" + (offset + rows.length - 1) : "*") + "/" + total } : undefined;
+  if (!single) return { status: 200, json: rows, headers: range };
   return rows.length === 1 ? { status: 200, json: rows[0] }
     : { status: 406, json: { code: "PGRST116", details: "The result contains " + rows.length + " rows", hint: null, message: "JSON object requested, multiple (or no) rows returned" } };
 }
@@ -440,7 +463,7 @@ const STATE = new WeakMap();
 
 async function onRequest(st, route) {
   const req = route.request(), url = new URL(req.url()), method = req.method(), p = url.pathname;
-  const reply = (r) => route.fulfill({ status: r.status, headers: Object.assign({ "content-type": "application/json" }, CORS), body: r.json === undefined ? "" : JSON.stringify(r.json) });
+  const reply = (r) => route.fulfill({ status: r.status, headers: Object.assign({ "content-type": "application/json" }, CORS, r.headers), body: r.json === undefined ? "" : JSON.stringify(r.json) });
   if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
   let args = {};
   if (method === "GET") url.searchParams.forEach((v, k) => { try { args[k] = JSON.parse(v); } catch (e) { args[k] = v; } });

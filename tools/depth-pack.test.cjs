@@ -211,13 +211,21 @@ console.log("\n— recognition: stars survive the night, and radars have somethi
 console.log("\n— the night comes back to you");
 {
   A("every linked player gets their own line after a game", /async function postGameRecaps/.test(ingest));
-  A("...batched into one insert", /sbSend\("POST", "notifications", notes, "return=minimal"\)/.test(ingest));
+  /* v5.57: the insert carries only the players new to the game; a recap already sent is corrected in place (below).
+     Second review of v5.57: each recap write and read runs through step(), which names it in the import's warnings when
+     it fails (it was a log line alone), so these pins carry the step's name with the call */
+  A("...batched into one insert", /if \(fresh\.length\) await step\("send the new recaps", \(\) => sbSend\("POST", "notifications", fresh, "return=minimal"\)\)/.test(ingest));
   A("...and a recap failure can never fail the import",
     /postGameRecaps\([\s\S]{0,120}\.catch\(/.test(ingest));
   A("goalies get saves, skaters get points", /save\$\{sv === 1 \? "" : "s"\}/.test(ingest) && /point\$\{pts === 1 \? "" : "s"\}/.test(ingest));
   A("...told apart by the explicit is_goalie flag, not by sniffing fields", /if \(!!r\.is_goalie \|\| r\.position === "G"\)/.test(ingest));   /* v4.11: lineOf, one note per player */
-  A("a re-import replaces the recap instead of stacking another",
-    /notifications\?type=eq\.stat&link_view=eq\.game&link_param=eq\./.test(ingest));
+  /* v5.57 (commissioner, 2026-12-13: old messages came back unread after a load): a re-import deleted every recap and sent
+     it again, unread and at the top; now it reads them first and corrects one in place only where its words changed */
+  A("a re-import corrects the recap in place instead of stacking another",
+    /notifications\?type=eq\.stat&link_view=eq\.game&link_param=eq\.\$\{game\.id\}&select=id,profile_id,title,body,hidden_at&order=created_at\.asc,id\.asc/.test(ingest)
+    && /if \(h\.title !== n\.title \|\| h\.body !== n\.body\) changed\.push\(/.test(ingest)
+    && /sbSend\("PATCH", `notifications\?id=eq\.\$\{c\.id\}`, \{ title: c\.title, body: c\.body, read: c\.read \}/.test(ingest)
+    && /if \(gone\.length\) await step\("withdraw the recaps no longer due", \(\) => sbSend\("DELETE", `notifications\?id=in\.\(\$\{gone\.join\(","\)\}\)`\)\)/.test(ingest));
   A("...and the lag-out merge REISSUES it, so nobody is left holding the partial score",
     /postGameRecaps\(\{ id: cand\.id/.test(ingest));
   A("...with the dead status guard gone", !/wasFinal/.test(ingest));

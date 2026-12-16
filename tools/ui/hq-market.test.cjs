@@ -80,7 +80,7 @@ function body(args, o, seats) {
 const COLS = { team_mgmt_policy: "team_id,policy,updated_at", team_mgmt_moves: "id,team_id,page,action,summary,requested_by,status,note,result,decided_at,created_at,requester",
   management_applications: "id,team_id,role,status,nominee_id,submitted_by,pitch,response,seat_block,created_at,decided_at,nominee", club_notices: "id,team_id,kind,title,body,created_at,posted_at",
   trades: "id,season_id,from_team_id,to_team_id,offered_profile_ids,requested_profile_ids,offered_pick_ids,requested_pick_ids,note,status,created_at,updated_at",
-  action_requests: "id,team_id,season_id,route,type,profile_id,status,subject,details,response,created_at,updated_at,decided_at,filer" /* v5.00: season_id (R6); v5.01: decided_at (R8) */, action_messages: "id,request_id,author_id,body,created_at,deleted_at,edited_at,author" };
+  action_requests: "id,team_id,season_id,route,type,profile_id,status,subject,details,response,created_at,updated_at,decided_at,filer,decided_by" /* v5.00: season_id (R6); v5.01: decided_at (R8); v5.57 (fourth review of v5.57): decided_by, the Inbox reads it */, action_messages: "id,request_id,author_id,body,created_at,deleted_at,edited_at,author" };
 const shaped = (t, rows) => rows.map((x) => { const o = {}; COLS[t].split(",").forEach((k) => { o[k] = k in x ? x[k] : null; }); return Object.assign(o, x); });
 /* a filter as the page sent it, in one readable string: "eq:team_id:<id>", "neq:status:pending", "in:request_id:a,b",
    "or:from_team_id.eq.<id>,to_team_id.eq.<id>" (the URL's own order) */
@@ -470,7 +470,11 @@ async function liveSuite(b, errors) {
     A("R8: Save is edit_message on that message, with the new words", r && r.args.p_source === "action" && r.args.p_id === "m-3" && r.args.p_body === "We will talk on Monday.", r);
     await x.p.focus('[data-msg="m-3"]'); await x.p.keyboard.press("Shift+F10"); await wait(400);
     await x.p.click('.sheet [data-x="del"]'); await wait(400);
-    await x.p.click('.sheet [data-x="del"]'); await wait(600);
+    /* v5.57 (inbox check, 2026-12-13): the confirm is S2.confirm, focused on Keep it; it focused Delete, so Enter on opening
+       deleted the message for everyone in the conversation */
+    r = await x.p.evaluate(() => ({ focus: document.activeElement && document.activeElement.textContent, cf: !!S2.$('.sheet [data-cf="ok"]') }));
+    A("v5.57: the delete confirm opens on Keep it, never on Delete", r.focus === "Keep it" && r.cf, r);
+    await x.p.click('.sheet [data-cf="ok"]'); await wait(600);
     r = await x.p.evaluate(() => window.__calls.filter((c) => c.rpc === "delete_message").pop());
     A("R8: Shift+F10 opens the menu from the keyboard, and Delete is delete_message on that message", r && r.args.p_source === "action" && r.args.p_id === "m-3", r);
     await close(x);

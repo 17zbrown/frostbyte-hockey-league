@@ -40,7 +40,7 @@ const GATES = {
 /* the columns each read selects (js/pages/desk.js CASE_COLS, MSG_COLS, APP_SRC, REQ_COLS, REC_COLS): every row carries
    all of them, as PostgREST rows do, so the harness's column check reads a real query */
 const COLS = {
-  action_requests: "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,appeal_of,requested_ea_id,last_decision,game_id,team_id,filer,about,claimer,requested_platform,requested_platform_gamertag",
+  action_requests: "id,type,route,status,subject,details,target,target_profile_id,profile_id,assigned_to,assigned_at,response,created_at,updated_at,decided_at,current_position,requested_position,dept,suspension_id,appeal_of,requested_ea_id,last_decision,game_id,team_id,filer,about,claimer,requested_platform,requested_platform_gamertag,decided_by",   /* v5.57 (fourth review of v5.57): decided_by, which the Inbox reads (js/live.js CASE_COLS) */
   action_messages: "id,request_id,author_id,body,internal,created_at,deleted_at,edited_at,author",   /* v5.01 (R8): edited_at; decided_at above */
   owner_applications: "id,season_id,profile_id,ea_id,timezone,availability,preferred_club,franchise_2,franchise_3,experience,pitch,status,response,created_at,filed_at,decided_at,applicant",
   staff_applications: "id,profile_id,timezone,availability,experience,pitch,departments,status,response,created_at,filed_at,decided_at,applicant",

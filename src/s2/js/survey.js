@@ -122,6 +122,10 @@
   /* ---------- state ---------- */
   function blank() { return { worked: "", fix: "", locks: "", nights: [], perWeek: "", xf: { gold: [], blue: [], red: [] }, xfNone: { gold: false, blue: false, red: false }, ideas: "" }; }
   var draft = blank(), cur = null, shownThisLoad = false;
+  /* v5.57 (eighth review of v5.57): the member the draft in hand was typed for. A sign-out, or another member signing in on
+     this browser, closes the open survey (js/core.js S2.layer.closeFor), and its close kept the draft under the member
+     signed in by then; and the next survey opened on this page started from the last member's answers */
+  var draftFor = null;
   /* per member in this browser, as the live site keys it (one member's finished survey never hides another's on a shared
      browser): { done: iso | "server", from: "daily" | "signup", last: answers, draft } */
   function recKey() { return S2.session && S2.session.profileId ? "survey." + KEY + "." + S2.session.profileId : "survey"; }
@@ -129,7 +133,7 @@
   function note(patch) { S2.store.set(recKey(), Object.assign(rec(), patch)); }
   /* the draft as it stands, kept until the survey is finished (review 2026-10-20: a reload lost the typed answers, and the
      day was already marked, so the member started again from empty boxes) */
-  function keep() { if (!rec().done) note({ draft: draft }); }
+  function keep() { if (draftFor === ((S2.session && S2.session.profileId) || null) && !rec().done) note({ draft: draft }); }
   /* "once a day" is the league's day: Eastern time, like every date on the site, on the member's own clock */
   function today() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
 
@@ -241,6 +245,8 @@
   /* ---------- the survey sheet. o: { from: "daily" | "signup", then: fn (the sign-up form, for "signup") } ---------- */
   function open(o) {
     if (cur) return cur.sh;
+    var who = (S2.session && S2.session.profileId) || null;
+    if (draftFor !== who) { draft = blank(); draftFor = who; }   /* v5.57: another member's draft is not theirs (draftFor) */
     /* the kept draft comes back (after a reload too); one from before the open boxes held pick lists there, so it is
        left out loud rather than shown as "a,b" in a box */
     var kept = rec().draft;
@@ -258,7 +264,10 @@
     /* the first screen is in the html S2.sheet measures, so the phone sheet slides in from its real height. A tap on the
        scrim does not close it during the questions: on a phone that tap is how the keyboard is put away */
     /* the commissioner (2026-10-20, live v4.24): "Can you actually name it the Season 1 survey?" */
-    var sh = S2.sheet({ title: S2.SURVEY_NAME, html: '<div class="sv">' + screen(0, signup) + "</div>",
+    /* v5.57 (twelfth review of v5.57): the window names the member its draft is for (who: js/core.js layerWho). By the page,
+       a survey opening itself for a new member in the seconds before their page was drawn (a quiet moment on the day's
+       first load) was the last member's, and their own repaint closed it for the rest of the load */
+    var sh = S2.sheet({ title: S2.SURVEY_NAME, who: who, html: '<div class="sv">' + screen(0, signup) + "</div>",
       holdScrim: function () { return at >= 1 && at <= LAST; },
       onClose: function () { cur = null; keep(); } });
     var root = S2.$(".sv", sh.el);

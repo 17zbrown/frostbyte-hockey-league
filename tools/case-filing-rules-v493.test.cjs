@@ -64,8 +64,11 @@ A("P8: the form names no season; the database files the case under the current o
 A("P6: a link to one case goes through #/case, which reads the case and opens it where its reader sees it",
   core.includes('var caseById = function (r) { var id = r && r.q && r.q.id; return id ? "#/case?id=" + encodeURIComponent(id) : null; };')
   && core.includes('S2.page("case", {') && /* v5.00 (ruling R7): the requests moved to the Overview */ core.includes('to = "#/hq?tab=overview";') && core.includes('if (row.profile_id === me) to = "#/you?tab=inbox&show=cases";'));
+/* v5.57 (tenth review of v5.57): the appeal names the expelled member the screen was drawn for (pid), in the row and as the
+   member the write is made for (opts.as) */
 A("P9: the ban screen files the expelled member's appeal and never redraws over one being typed",
-  live.includes('S2.write("action_requests.insert", { row: { profile_id: A.profile.id, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } })')
+  live.includes("    var pid = A.profile.id;\n")
+  && live.includes('S2.write("action_requests.insert", { row: { profile_id: pid, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } }, { as: pid })')
   && live.includes("if (el.dataset.drawn === key) return;"));
 
 console.log("\n4. The rulebook and the changelog");

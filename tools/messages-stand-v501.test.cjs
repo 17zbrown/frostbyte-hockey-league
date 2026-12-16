@@ -40,15 +40,17 @@ A("both files record the result", [rec, reh].every((s) => flat(s).includes("the 
 
 console.log("\n3. The site");
 const inbox = R("src/s2/js/inbox.js"), live = R("src/s2/js/live.js"), hq = R("src/s2/js/pages/hq.js"), desk = R("src/s2/js/pages/desk.js"), css = R("src/s2/css/ui.css");
+/* v5.57 (ninth review of v5.57): each names the member its row was drawn for (opts.as); (tenth review) an Inbox thread passes
+   the member it is drawn for (who), a page's row leaves it to the page's (S2.drawnFor) */
 A("one menu: S2.msgAttrs, S2.msgEdited, S2.msgOpen, and edit_message and delete_message as its only writes",
-  inbox.includes("S2.msgAttrs = function (src, m, can)") && inbox.includes("S2.msgEdited = function (m)") && inbox.includes("S2.msgOpen = function (rec, m)")
-  && inbox.includes('S2.write("edit_message", { p_source: x.src, p_id: id, p_body: t })') && inbox.includes('S2.write("delete_message", { p_source: x.src, p_id: id })'));
+  inbox.includes("S2.msgAttrs = function (src, m, can, who)") && inbox.includes("S2.msgEdited = function (m)") && inbox.includes("S2.msgOpen = function (rec, m)")
+  && inbox.includes('S2.write("edit_message", { p_source: x.src, p_id: id, p_body: t }, { as: x.who })') && inbox.includes('S2.write("delete_message", { p_source: x.src, p_id: id }, { as: x.who })'));
 A("four ways in: right-click, a 450 ms hold, the Menu key and Shift+F10", inbox.includes('document.addEventListener("contextmenu"') && inbox.includes("}, 450) };")
   && inbox.includes('e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)') && css.includes("[data-msg] { -webkit-touch-callout: none; }"));
 A("the reads carry decided_at and edited_at", live.includes('"id,type,route,status,subject,details,response,created_at,updated_at,decided_at"') && live.includes('"id,request_id,author_id,body,created_at,deleted_at,edited_at"')
   && live.includes("read_at,deleted_at,edited_at") && hq.includes("updated_at,decided_at,filer:") && hq.includes("deleted_at,edited_at,author:") && desk.includes("updated_at,decided_at,current_position")
   && desk.includes("internal,created_at,deleted_at,edited_at,author:") && desk.includes("body,created_at,deleted_at,edited_at,sender:"));
-A("the inbox's cases and conversations use it", inbox.includes('S2.msgAttrs(i.kind === "cases" ? "action" : "direct", m, can)'));
+A("the inbox's cases and conversations use it", inbox.includes('S2.msgAttrs(i.kind === "cases" ? "action" : "direct", m, can, me)'));
 A("Team HQ's trade request replies use it", hq.includes('S2.msgAttrs("action", m, can)') && hq.includes('document.addEventListener("s2:msgchanged"'));
 A("the Staff Desk's cases and applications use it", desk.includes('S2.msgAttrs("action", m, { edit: mine, del: mine || mod })') && desk.includes('S2.msgAttrs("application", { id: m.id, body: m.t }, { edit: own, del: own || mod })')
   && desk.includes('document.addEventListener("s2:msgchanged"'));

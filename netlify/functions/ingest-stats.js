@@ -1043,9 +1043,8 @@ async function ingestOne(norm, raw, summary, batch, opts = {}) {
   const linked = rows.filter((r) => r.profile_id).length;
   // Your night: every linked player gets their own line back, with a link to the box score.
   // The stats used to land in silence — nobody was ever told they had three points.
-  // postGameRecaps replaces this game's recaps rather than appending, so re-imports are safe.
-  await postGameRecaps(game, rows, homeScore, awayScore, summary).catch((e) =>
-    console.warn("recap notifications failed (the import itself is unaffected):", String(e && e.message || e)));
+  // postGameRecaps corrects this game's recaps rather than appending, so re-imports are safe (v5.57: in place).
+  await postGameRecaps(game, rows, homeScore, awayScore, summary).catch((e) => recapFailed(summary, game.id, e));
   summary.ingested.push({ ea_match_id: norm.ea_match_id, game_id: game.id, score: `${homeScore}-${awayScore}`, players: rows.length, linked });
   await noteGameLength(game, st1, summary);
   await noteUnattributed(game, homeClub, awayClub, summary);
@@ -1060,15 +1059,44 @@ async function ingestOne(norm, raw, summary, batch, opts = {}) {
 // Deliberately best-effort: a failure here must never fail the import, because the box score is
 // the thing that matters and it is already written by the time we get here. Notifications are
 // batched into one insert so a full 12-player game is a single request.
+/* v5.57 (second review of v5.57): but never silent. A failure is said in the import's warnings, and not in the log alone:
+   the correction in place runs in up to seven steps, and one that fails can leave a player with no recap, an old score's
+   words, or two recaps for the night, which nothing else tidies (the game's later polls skip it). Each step names itself
+   (postGameRecaps' step).
+   v5.57 (third review of v5.57): the warnings reach the bot server's poll record (the count and the first one's words, and
+   it stays green: the import itself worked) but no page and no one, and the fallback lane's record drops them. So the
+   statistics desk's bell rings too (notify_department, as noteGameLength does), best effort: the filing already stands.
+   Re-opening the final is the remedy (Rule 6.2): the import then files the game again and corrects every recap */
+async function recapFailed(summary, gameId, e) {
+  const msg = String((e && e.message) || e);
+  console.warn(`recaps for game ${gameId} failed (the filing itself is unaffected):`, msg);
+  if (summary) (summary.warnings = summary.warnings || []).push({ game_id: gameId,
+    warning: `recaps: ${msg}. A player may hold no recap, an old one, or two for this game until it is imported again` });
+  try {
+    await sbRpc("notify_department", { p_dept: "statistics", p_type: "flag", p_title: "A game's player recaps could not be sent",
+      p_body: `The game is filed and its result and box score stand, but sending its player recaps failed (${msg}). A player may hold no recap, an old one, or two for this game. To send them again, re-open the final in Control Center: the import files the game again and corrects every recap.`,
+      p_view: "game", p_param: gameId });
+  } catch (e2) { console.warn("recap flag bell failed:", String((e2 && e2.message) || e2)); }
+}
 async function postGameRecaps(game, rows, homeScore, awayScore, summary) {
   const linked = rows.filter((r) => r.profile_id);
   if (!linked.length) return;
+  const step = async (what, f) => { try { return await f(); } catch (e) { throw new Error(`could not ${what}: ${String((e && e.message) || e)}`); } };
   // Replace, never append. A lag-out arrives as two EA matches: the first sitting flips the game
   // final on a PARTIAL score and would leave every player holding "Lost 2-3 — 1 point" for a game
   // that merged into a 5-4 win with a hat trick. Clearing this game's recaps first means the
   // merge simply reissues the truth, and a re-import can never announce the night twice.
-  await sbSend("DELETE", `notifications?type=eq.stat&link_view=eq.game&link_param=eq.${game.id}`);
-  const teams = await sbGet(`teams?id=in.(${game.home_team_id},${game.away_team_id})&select=id,name,code`);
+  /* v5.57 (commissioner, 2026-12-13: "the mark all as read button seems to allow old messages to appear as unread after a
+     next load"): the clearing is now a correction in place. Deleted and sent again on every re-import, a recap the member
+     had read came back unread, at the top of their Inbox, as a new alert, and one they had removed from view came back.
+     Each player's recap is read first: one whose words still hold is left alone (read, place and removal kept); one whose
+     words changed (the merge's truth) is rewritten in place and is unread again, as it is news, keeping its place; a player
+     new to the game gets one; a player no longer in it loses theirs; and a second recap for one player (two runs racing)
+     is deleted, here or, for one a racing run sent at the same moment, just after sending (below), so the night is still
+     never announced twice. A recap the member removed from their Inbox (hidden_at) stays
+     removed and read when it is corrected: a removed alert never lights the bell (inbox_hide) */
+  const have = await step("read the game's recaps", () => sbGet(`notifications?type=eq.stat&link_view=eq.game&link_param=eq.${game.id}&select=id,profile_id,title,body,hidden_at&order=created_at.asc,id.asc`));
+  const teams = await step("read the clubs", () => sbGet(`teams?id=in.(${game.home_team_id},${game.away_team_id})&select=id,name,code`));
   const nameOf = (id) => (teams.find((t) => t.id === id) || {}).name || "your club";
   const lineOf = (r) => {
     if (!!r.is_goalie || r.position === "G") {
@@ -1101,8 +1129,30 @@ async function postGameRecaps(game, rows, homeScore, awayScore, summary) {
       link_param: game.id,
     };
   });
-  await sbSend("POST", "notifications", notes, "return=minimal");
-  if (summary) (summary.recaps = summary.recaps || []).push({ game_id: game.id, sent: notes.length });
+  const held = new Map(), gone = [];
+  for (const h of have) { if (held.has(h.profile_id)) gone.push(h.id); else held.set(h.profile_id, h); }
+  const fresh = [], changed = [];
+  for (const n of notes) {
+    const h = held.get(n.profile_id);
+    if (!h) { fresh.push(n); continue; }
+    held.delete(n.profile_id);
+    if (h.title !== n.title || h.body !== n.body) changed.push({ id: h.id, title: n.title, body: n.body, read: !!h.hidden_at });
+  }
+  for (const h of held.values()) gone.push(h.id);
+  await step("correct the changed recaps", () => Promise.all(changed.map((c) => sbSend("PATCH", `notifications?id=eq.${c.id}`, { title: c.title, body: c.body, read: c.read }, "return=minimal"))));
+  if (gone.length) await step("withdraw the recaps no longer due", () => sbSend("DELETE", `notifications?id=in.(${gone.join(",")})`));
+  if (fresh.length) await step("send the new recaps", () => sbSend("POST", "notifications", fresh, "return=minimal"));
+  /* review of v5.57: two runs filing one game at once (the fallback lane while the VM lane runs, or a replay while the poller
+     files the match) each read no recap above and each sent one, and nothing tidied the second: the game's later polls skip
+     it. So after sending, the game's recaps are read again and only the oldest per player is kept. Both runs keep the same
+     row, and the run that sends last always sees both. A page open at that moment holds the second until its next read */
+  if (fresh.length) {
+    const now = await step("read the recaps again after sending them (a second recap may remain)", () => sbGet(`notifications?type=eq.stat&link_view=eq.game&link_param=eq.${game.id}&select=id,profile_id&order=created_at.asc,id.asc`));
+    const kept = new Set(), twice = [];
+    for (const x of now) { if (kept.has(x.profile_id)) twice.push(x.id); else kept.add(x.profile_id); }
+    if (twice.length) { await step("delete a second recap (it remains)", () => sbSend("DELETE", `notifications?id=in.(${twice.join(",")})`)); gone.push(...twice); }
+  }
+  if (summary) (summary.recaps = summary.recaps || []).push({ game_id: game.id, sent: fresh.length, corrected: changed.length, withdrawn: gone.length, kept: notes.length - fresh.length - changed.length });
 }
 
 // ---- A resume segment: merge it into the final game it continues ----
@@ -1280,8 +1330,7 @@ async function ingestContinuation(ctx, norm, raw, summary, batch, tA, tB, winBef
           went_ot: !!stR.wentOt, ...ppgR }, "return=minimal");
       ctx.filed.set(String(norm.ea_match_id), cand.id);
       await postGameRecaps({ id: cand.id, home_team_id: cand.home_team_id, away_team_id: cand.away_team_id },
-        rowsR, hC.score, aC.score, summary).catch((e) =>
-        console.warn("recap failed (the filing itself is unaffected):", String(e && e.message || e)));
+        rowsR, hC.score, aC.score, summary).catch((e) => recapFailed(summary, cand.id, e));
       if (!(await archive(ctx, norm, raw, "ingested", `restart of a game stopped inside its first ten minutes (Rule 4.3): ${hC.score}-${aC.score}, ${rowsR.length} players`, cand.id)))
         summary.errors.push({ ea_match_id: norm.ea_match_id, error: `game ${cand.id} is filed, but its archive row could not be marked ingested` });
       summary.ingested.push({ ea_match_id: norm.ea_match_id, game_id: cand.id, score: `${hC.score}-${aC.score}`, players: rowsR.length, restarted: true });
@@ -1389,8 +1438,7 @@ async function ingestContinuation(ctx, norm, raw, summary, batch, tA, tB, winBef
 
   // the first sitting already told everyone they lost 2-3; reissue from the merged truth
   await postGameRecaps({ id: cand.id, home_team_id: cand.home_team_id, away_team_id: cand.away_team_id },
-    rows, homeClub.score, awayClub.score, summary).catch((e) =>
-    console.warn("recap re-issue failed (the merge itself is unaffected):", String(e && e.message || e)));
+    rows, homeClub.score, awayClub.score, summary).catch((e) => recapFailed(summary, cand.id, e));
 
   /* this row is what the NEXT match's completeness test and the merge dedupe read — a failed
      write must be loud, or the same replay would be merged again on every poll */

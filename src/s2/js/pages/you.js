@@ -32,7 +32,7 @@
     tabName = HQ.tabName, tag = HQ.tag, tbc = HQ.tbc, team = HQ.team, timeHtml = HQ.timeHtml, valid = HQ.valid,
     vs = HQ.vs, vsHtml = HQ.vsHtml, weekGames = HQ.weekGames, youTabs = HQ.youTabs;
   var INBOX = S2._inbox;
-  var KIND = INBOX.KIND, inbox = INBOX.inbox, isRead = INBOX.isRead, paneInbox = INBOX.paneInbox;
+  var KIND = INBOX.KIND, paneInbox = INBOX.paneInbox;
 
   /* ---------- who You is about ---------- */
   /* the member: their own player in the season on screen, else a bare record from their profile (a member with no sign-up,
@@ -68,13 +68,15 @@
   function youMeta() {
     var p = self();
     if (!p) return {};
-    var wk = weekGames(homeOf(p)), open = wk.filter(function (g) { return !answerOf(p, g); }).length, unread = inbox(p).filter(function (i) { return !isRead(i); }).length, fl = floorOf(p);
+    /* v5.57: the Inbox's one unread count (S2.inboxUnread, js/inbox.js), the bell's: it counted the items on hand alone */
+    var wk = weekGames(homeOf(p)), open = wk.filter(function (g) { return !answerOf(p, g); }).length, u = S2.inboxUnread(), unread = u.n, fl = floorOf(p);
     var reading = wk.length && myRead(p) !== "ready";   /* no count until the answers are read */
     return {
       week: reading ? { badge: "", sub: plural(wk.length, "game") + " this week" } :
         { badge: open || "", badgeLabel: plural(open, "game") + " without an answer", sub: wk.length ? (open ? plural(open, "game") + " to answer by " + M.etDate(iso(dueOf(wk))).split(",")[0] + " " + clock(dueOf(wk)) : "Every game answered") : "No games this week" },
       season: { sub: fl.floor ? Math.min(fl.gp, fl.floor) + " of " + fl.floor + " games" + atGroup(fl) + " toward the playoff floor" : "No games required for the playoff floor" },
-      inbox: { badge: unread || "", badgeLabel: plural(unread, "unread item"), sub: unread ? plural(unread, "unread item") : "All caught up" },
+      inbox: { badge: unread ? S2.fmt(unread) + (u.plus ? "+" : "") : "", badgeLabel: u.plus ? S2.fmt(unread) + "+ unread items" : plural(unread, "unread item"),
+        sub: unread ? (u.plus ? S2.fmt(unread) + "+ unread items" : plural(unread, "unread item")) : "All caught up" },
       applications: { sub: appSub() },
       settings: { sub: "Appearance, Discord and sign out" }
     };

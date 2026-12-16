@@ -48,10 +48,11 @@
   var HQ_TABS = [["overview", "Overview", "pulse"], ["roster", "Roster & cap", "people"], ["trades", "Trades", "swap"], ["bidding", "Bidding", "gavel"], ["lineups", "Lineups", "scores"], ["nights", "Game nights", "calendar"], ["office", "Front office", "shield"]];
 
   /* ---------- the page's state: lives as long as the tab ---------- */
-  /* read and filter are the inbox's (js/inbox.js), lu the lineup sheets as read from the league (js/pages/lineups.js),
+  /* filter is the inbox's (js/inbox.js; v5.57: read, its page-only read overrides, went with Mark all unread), lu the
+     lineup sheets as read from the league (js/pages/lineups.js),
      late the member's late marks (js/pages/you.js), night the night on screen, blk, bpos and belig this page's filters.
      shortcut: sent is only js/inbox.js's demo path's; drop it when the inbox's owner removes that path */
-  var ST = { late: {}, read: {}, filter: "all", lu: {}, night: null, sent: [], blk: "all", bpos: "all", belig: "all" };
+  var ST = { late: {}, filter: "all", lu: {}, night: null, sent: [], blk: "all", bpos: "all", belig: "all" };
   /* the league's own clock (the plan rows' countdowns, the tab badges, the next night, the lineup words and the server
      freeze all read this; e1, from e2's hand-over 2026-11-24) */
   function now() { return Date.now(); }
@@ -1982,17 +1983,12 @@
     var p = me(), code = club(), ae = ws === "hq" && WRITE_ACTS[name] ? archErr() : null;
     if (ae) return S2.toast(ae.message, "err");
     if (name === "msg") return openMsg(p, a.dataset.id);
-    /* QA function 21 (2026-11-25): Mark all read is the bell's persisted door (S2.notifs.seen, js/live.js), so marked alerts
-       stay read after a reload; the reader's own overrides then give way to what the league holds (read, or still unread
-       when the write was refused, which seen() says in a toast). Not through S2.write: seen()'s filter (read=false)
-       answers zero rows when another tab already marked them, a correct no-op S2.write would call S2_NO_ROWS. Mark all
-       unread stays this page's own choice: the league keeps no unread mark */
-    if (name === "read-all") {
-      var any = inbox(p).some(function (i) { return !isRead(i); });
-      if (!any || !S2.notifs || !S2.notifs.seen) { inbox(p).forEach(function (i) { ST.read[i.id] = any; }); return paintInbox(p); }
-      a.disabled = true;
-      return S2.notifs.seen().then(function () { inbox(p).forEach(function (i) { delete ST.read[i.id]; }); paintInbox(p); });
-    }
+    if (name === "msg-hide") return S2._inbox.hideMsg(p, a.dataset.id);   /* v5.57: Remove, on the Inbox row */
+    /* QA function 21 (2026-11-25): Mark all read was the bell's persisted door (S2.notifs.seen, js/live.js), so marked alerts
+       stayed read after a reload; but it reached alerts alone, and a conversation or a case came back unread on the next
+       load (commissioner, 2026-12-13). v5.57: inbox_read_all reads every kind (js/inbox.js readAll); Mark all unread, which
+       only this page ever kept, is gone */
+    if (name === "read-all") return S2._inbox.readAll(p, a);
     if (name === "seat-nominate") return nominateLive(code, a.dataset.seat);
     if (name === "seat-remove") return removeLive(code, a.dataset.seat);
     if (name === "nom-withdraw") return withdrawNomLive(code, a.dataset.id);
@@ -2071,13 +2067,10 @@
   function dueInner() { return S2._you.dueInner.apply(this, arguments); }
   function fileNight() { return S2._lineups.fileNight.apply(this, arguments); }
   function gameById() { return S2._lineups.gameById.apply(this, arguments); }
-  function inbox() { return S2._inbox.inbox.apply(this, arguments); }
   function inboxInner() { return S2._inbox.inboxInner.apply(this, arguments); }
-  function isRead() { return S2._inbox.isRead.apply(this, arguments); }
   function joinSheet() { return S2._you.joinSheet.apply(this, arguments); }
   function openMsg() { return S2._inbox.openMsg.apply(this, arguments); }
   function openSheet() { return S2._lineups.openSheet.apply(this, arguments); }
-  function paintInbox() { return S2._inbox.paintInbox.apply(this, arguments); }
   function paintSheet() { return S2._lineups.paintSheet.apply(this, arguments); }
   function paneLineups() { return S2._lineups.paneLineups.apply(this, arguments); }
   function planInner() { return S2._lineups.planInner.apply(this, arguments); }

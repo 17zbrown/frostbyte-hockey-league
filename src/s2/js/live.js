@@ -166,7 +166,11 @@
      grounds are the member's and league staff's, and every member could read every ban's). The ban screen asks
      public.ban_grounds for the member's own, only when the member is banned */
   var PROFILE_COLS = "id,gamertag,display_name,avatar_url,role,banned,discord_id,discord_username,in_guild";
-  function one(q) { return Promise.resolve(q).then(function (r) { if (r && r.error) { console.warn("live.js: a sign-in lookup was refused:", r.error.message); return null; } return r ? r.data : null; }, function (e) { console.warn("live.js: a sign-in lookup failed:", e); return null; }); }
+  /* v5.57 (sixth review of v5.57): got() also says whether the lookup was answered (ok), and one() is its answer alone. A
+     refusal read as an answer of none, so a read of who the member is that met one refused lookup took their seat, their
+     staff role or their committees away (Team HQ went) until the next read; apply keeps what is shown for those now */
+  function got(q) { return Promise.resolve(q).then(function (r) { if (r && r.error) { console.warn("live.js: a sign-in lookup was refused:", r.error.message); return { ok: false, data: null }; } return { ok: !!r, data: r ? r.data : null }; }, function (e) { console.warn("live.js: a sign-in lookup failed:", e); return { ok: false, data: null }; }); }
+  function one(q) { return got(q).then(function (a) { return a.data; }); }
   /* v5.03 (review of v4.93, ban-grounds 6 and F5): an expelled member's grounds and own expulsion appeal, read together.
      A failed read is said, with a way to try again (it showed "Contact the league office." and never retried); the appeal
      filed shows as filed or with its decision, so the screen never offers a second one (the database refuses it too) */
@@ -196,19 +200,28 @@
     });
   }
   function viewerOf(sb, uid) {
-    return Promise.all([profileOf(sb, uid), one(sb.rpc("is_staff")), one(sb.rpc("is_commissioner")),
-      one(sb.from("teams").select("id,code,owner_profile_id,gm_profile_id,agm_profile_id").or("owner_profile_id.eq." + uid + ",gm_profile_id.eq." + uid + ",agm_profile_id.eq." + uid)),
-      one(sb.rpc("current_season_id")), one(sb.from("committees").select("key").eq("manager_profile_id", uid))
+    return Promise.all([profileOf(sb, uid), got(sb.rpc("is_staff")), got(sb.rpc("is_commissioner")),
+      got(sb.from("teams").select("id,code,owner_profile_id,gm_profile_id,agm_profile_id").or("owner_profile_id.eq." + uid + ",gm_profile_id.eq." + uid + ",agm_profile_id.eq." + uid)),
+      got(sb.rpc("current_season_id")), got(sb.from("committees").select("key").eq("manager_profile_id", uid))
     ]).then(function (x) {
-      var seats = x[3] || [], seat = null, club = seats[0] || null;
+      var seats = x[3].data || [], seat = null, club = seats[0] || null;
       /* Rule 2.6, one seat, one holder: two seats on one member is a data fault, said and shown as the first */
       if (seats.length > 1) console.error("live.js: this member holds " + seats.length + " club seats; showing " + club.code);
       if (club) seat = club.owner_profile_id === uid ? "owner" : club.gm_profile_id === uid ? "gm" : "agm";
-      var v = { profile: x[0], isStaff: x[1] === true, isCommissioner: x[2] === true, seat: seat, team: club, committees: (x[5] || []).map(function (c) { return c.key; }) };
-      if (club || !x[4]) return v;
+      /* v5.57 (sixth review of v5.57): unread names what could not be read (got's ok), which apply keeps as shown. The club
+         is the seat's club, else the one the member is rostered on this season: a season that could not be read when there
+         is no seat leaves it unread, and so does a roster that could not be read (below).
+         v5.57 (seventh review of v5.57): a seat that could not be read still reads the roster. apply keeps the seat's club for
+         a member already shown with a seat, and takes the roster's club otherwise. The roster read was skipped, which gave a
+         page load (a first sign-in, with nothing shown to keep) no club at all: a rostered member lost Request a trade and
+         their club on every form until the next read */
+      var v = { profile: x[0], isStaff: x[1].data === true, isCommissioner: x[2].data === true, seat: seat, team: club, committees: (x[5].data || []).map(function (c) { return c.key; }),
+        unread: { isStaff: !x[1].ok, isCommissioner: !x[2].ok, seat: !x[3].ok, team: !club && !x[4].ok, committees: !x[5].ok } };
+      if (club || !x[4].data) return v;   /* the seat's club; or a season answered as none (between seasons), or not read (got gives no data then): no roster read */
       /* no seat: the club the member is rostered on this season, if any */
-      return one(sb.from("roster_spots").select("team_id,teams(code)").eq("profile_id", uid).eq("season_id", x[4]).limit(1)).then(function (rs) {
-        var s = rs && rs[0]; if (s) v.team = { id: s.team_id, code: s.teams && s.teams.code || null }; return v;
+      return got(sb.from("roster_spots").select("team_id,teams(code)").eq("profile_id", uid).eq("season_id", x[4].data).limit(1)).then(function (rs) {
+        if (!rs.ok) { v.unread.team = true; return v; }
+        var s = rs.data && rs.data[0]; if (s) v.team = { id: s.team_id, code: s.teams && s.teams.code || null }; return v;
       });
     });
   }
@@ -217,15 +230,37 @@
     A.user = user;
     if (!user) {
       A.profile = null; Object.assign(S2.session, DEFAULTS, { committees: [] });
-      notifsFor(null);
+      /* v5.57 (eighth review of v5.57): the last member's open sheets go with them (js/core.js S2.layer.closeFor).
+         v5.57 (sixteenth review of v5.57): even when the bell's switch throws (a "notifs" listener: js/core.js S2.live.emit
+         calls them unguarded). The throw skipped the close, and the last member's windows stayed open and took input for the
+         whole league re-read. It still fails the apply, which run reports */
+      try { notifsFor(null); } finally { S2.layer.closeFor(null); }
       return Promise.resolve();
     }
     return viewerOf(sb, user.id).then(function (v) {
       if (v.profile) A.profile = v.profile;
       else if (A.profile && A.profile.id === user.id) S2.toast("Your account could not be reached just now. Showing what was last loaded.", "err");
       else A.profile = null;
-      Object.assign(S2.session, { user: user, profileId: user.id, accessToken: sess.access_token || null, isStaff: v.isStaff, isCommissioner: v.isCommissioner,
-        teamId: v.team ? v.team.id : null, teamCode: v.team ? v.team.code : null, seat: v.seat, committees: v.committees });
+      /* v5.57 (sixth review of v5.57): what could not be read is kept as shown for the member already shown (viewerOf's
+         unread). A first sign-in (every page load) has nothing to keep, so there a refused lookup reads as none, and a
+         refused seat lookup leaves the club the roster gives (seventh review of v5.57).
+         v5.57 (seventh review of v5.57): a seat kept as shown keeps its club with it, whatever the roster says */
+      var s0 = S2.session, u = s0.profileId === user.id ? v.unread : {}, keepClub = (u.seat && s0.seat) || u.team;
+      /* v5.57 (sixth review of v5.57): another member signed in over this one (no sign-out between): the last member's Inbox
+         goes before the new member is shown, as at a sign-out. It stayed under the new member's name until the new reads
+         landed, or for good when they failed, and its rows could be opened, read and removed as the new member.
+         v5.57 (seventh review of v5.57): cleared as the new member is set, in the same turn, so nothing is drawn between.
+         Cleared before, its repaint read the last member's cases, messages and club office under the new member's sign-in,
+         to be thrown away */
+      var handed = s0.profileId && s0.profileId !== user.id, first = !s0.profileId;
+      Object.assign(S2.session, { user: user, profileId: user.id, accessToken: sess.access_token || null, isStaff: u.isStaff ? s0.isStaff : v.isStaff, isCommissioner: u.isCommissioner ? s0.isCommissioner : v.isCommissioner,
+        teamId: keepClub ? s0.teamId : v.team ? v.team.id : null, teamCode: keepClub ? s0.teamCode : v.team ? v.team.code : null, seat: u.seat ? s0.seat : v.seat, committees: u.committees ? s0.committees : v.committees });
+      /* v5.57 (eighth review of v5.57): and the last member's open sheets close (js/core.js S2.layer.closeFor). A thread left
+         open stayed over the new member's page, its Send and Remove acting as them. v5.57 (sixteenth review of v5.57): even
+         when the bell's switch throws, as at a sign-out */
+      if (handed) { try { notifsFor(null); } finally { S2.layer.closeFor(user.id); } }
+      /* v5.57 (eleventh review of v5.57): a first sign-in names the layers opened before it landed (js/core.js S2.layer.adopt) */
+      else if (first) S2.layer.adopt(user.id);
       var patch = S2.discordIdentityPatch(user, A.profile);
       /* v4.97: the database refuses every self-edit by an expelled member (guard_profile_role, Rule 7.2), so the refresh is
          not sent for one */
@@ -243,15 +278,39 @@
      load, a refocus), and one that changes any of it repaints once, in place */
   function viewerKey() { var s = S2.session; return [S2.state.role, s.profileId, s.teamCode, s.seat, (s.committees || []).join(","), !!(A.profile && A.profile.banned)].join("|"); }
   var painted = null, routeOwed = false;
+  /* v5.57 (eighth review of v5.57): the member the page was last drawn for, which the write door checks (writeImpl). apply
+     names the new member at once, and run draws the page for them only after the league is read again as them, so for
+     those seconds every form on screen was the last member's while a press went out as the new one */
+  var drawnFor = null;
+  /* v5.57 (tenth review of v5.57): what a page's own surfaces name as their member (js/inbox.js S2.msgAttrs: a message row
+     of Team HQ or the Staff Desk redrawn in place before the page is drawn for a new member is still the last member's) */
+  S2.drawnFor = function () { return drawnFor; };
   function repaint() {
     /* a throwing page must never strand a queued session */
     try {
       /* the first session after a guessed role always routes once: an old link held for the role (S2.route) resolves now */
       var guessed = S2.roleGuessed;
       S2.applyRole(); banScreen();
-      var k = viewerKey(); if (k === painted && !routeOwed && !guessed) return;
-      painted = k; routeOwed = false;
-      S2.shell(); S2.route(true);
+      var k = viewerKey(), now = S2.session.profileId || null;
+      if (k === painted && !routeOwed && !guessed) { drawnFor = now; return; }   /* the key holds the member: unchanged, it is drawn */
+      /* v5.57 (eleventh review of v5.57): one member's page replaced by another's (or by a guest's) closes the windows opened
+         from the last member's page meanwhile (each is named for the page's member: js/core.js layerWho). apply closes those
+         open when the new member is named, but one opened from the last member's page in the seconds before this draw stayed
+         open over the new member's page, and its write went out as them once this draw named them */
+      if (drawnFor && drawnFor !== now) S2.layer.closeFor(now);
+      painted = null; routeOwed = false;
+      S2.shell();
+      /* v5.57 (ninth review of v5.57): the page is named the new member's once S2.shell has rebuilt #app for them (its header
+         and a new #page). drawnFor named them before the draw, so a draw that threw first left the last member's page on
+         screen named the new member's (a press on it went out as them), and the next repaint, finding the key drawn, kept it
+         so. v5.57 (tenth review of v5.57): a throw after this point (the page's own draw, S2.route) leaves it so: #app is the
+         new member's by then. Round 10 named the last member again on any throw, so the new member's own writes on their
+         own page were refused until a reload, and after a page load's throw a press on that page went out as the next
+         member to sign in. A throw before it leaves the last member named and the key unpainted (painted is null), so the
+         next repaint draws again; one after it keeps the key painted, as before v5.57 (a redraw on the next run would wipe
+         what the member typed) */
+      painted = k; drawnFor = now;
+      S2.route(true);
     } catch (e) { console.error("live.js: the repaint after sign-in failed", e); }
   }
   /* Supabase fires auth events in BURSTS (INITIAL_SESSION on subscribe, SIGNED_IN plus TOKEN_REFRESHED around a login,
@@ -261,9 +320,17 @@
      2) latest-wins serializer: an identity change during a run queues ONE follow-up with the newest session.
      The hourly TOKEN_REFRESHED re-reads the member QUIETLY: fresh data, no repaint. */
   function run(sess, quiet) {
-    if (applying) { queued = { sess: sess, quiet: (queued ? queued.quiet : true) && quiet }; return Promise.resolve(); }
+    /* v5.57 (fourth review of v5.57): a call folded into the queued follow-up settles when that follow-up has run (done). It
+       settled at once, so S2.refreshViewer during a sign-in still applying answered before the member was read again, and the
+       cases read after a seat change (seatChanged) went out under the seat the member had left */
+    if (applying) return new Promise(function (res) { queued = { sess: sess, quiet: (queued ? queued.quiet : true) && quiet, done: (queued ? queued.done : []).concat(res) }; });
     applying = true;
-    return apply(sess, quiet).catch(function (e) { console.error("live.js: applying the session failed", e); }).then(function () {
+    /* v5.57 (fifteenth review of v5.57): a throw from apply before it returns its promise is a failed apply, as a rejection
+       is (a sign-out's part runs at once: notifsFor, S2.layer.closeFor). It left applying set, so each later sign-in was
+       folded into a follow-up that never ran: the last member's page stayed up, its writes refused, until a reload */
+    var applied;
+    try { applied = apply(sess, quiet); } catch (e) { applied = Promise.reject(e); }
+    return applied.catch(function (e) { console.error("live.js: applying the session failed", e); }).then(function () {
       /* the league body was read as someone else (a visitor before sign-in, or before an expired sign-in was renewed): read
          it again once as this member before the repaint, so their own fields are on the first page drawn (js/load.js) */
       return S2.load && S2.load.matchViewer ? S2.load.matchViewer().catch(function (e) { console.error("live.js: reading the league again as this member failed", e); }) : null;
@@ -271,7 +338,7 @@
       applying = false;
       if (!quiet) repaint();
       var nx = queued; queued = null;
-      if (nx) return run(nx.sess, nx.quiet);
+      if (nx) { var fin = function () { nx.done.forEach(function (f) { f(); }); }; return run(nx.sess, nx.quiet).then(fin, function (e) { fin(); throw e; }); }
     });
   }
   S2.refreshViewer = function () { var sb = S2.ensureSb(); if (!sb) return Promise.resolve(); return sb.auth.getSession().then(function (s) { return run(s && s.data ? s.data.session : null, false); }); };
@@ -323,6 +390,10 @@
     if (!on) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "banScreen"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
     var ap = A.profile.ban_appeal, decided = ap && (ap.status === "resolved" || ap.status === "denied");
+    /* v5.57 (tenth review of v5.57): the member this screen is drawn for, whom its appeal names (opts.as), as the Inbox's
+       writes do: the screen is drawn before the page (repaint), so by the page alone a draw that threw left the appeal
+       refused until a reload */
+    var pid = A.profile.id;
     var key = A.profile.id + "|" + (A.profile.ban_reason || "") + "|" + banAppealFiled + "|" + (ap ? ap.id + ap.status : "") + "|" + !!A.profile.ban_read_failed;
     if (el.dataset.drawn === key) return;
     el.dataset.drawn = key;
@@ -352,7 +423,7 @@
       var why = String(S2.$("#banAppealWhy", el).value || "").trim(), err = S2.$("#banAppealErr", el);
       if (why.length < 10) { err.textContent = "State your grounds in a sentence or two (Rule 7.6)."; return; }
       send.disabled = true; err.textContent = "";
-      S2.write("action_requests.insert", { row: { profile_id: A.profile.id, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } })
+      S2.write("action_requests.insert", { row: { profile_id: pid, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } }, { as: pid })
         .then(function () { banAppealFiled = true; banScreen(); }, function (e) { send.disabled = false; err.textContent = e && e.message ? e.message : "The appeal was not filed. Try again."; });
     });
   }
@@ -373,8 +444,29 @@
     var sb = S2.ensureSb();
     if (!sb) return Promise.reject(fail("Not connected to the league. Reload the page and try again.", "S2_OFFLINE"));
     if (!S2.session.user) return Promise.reject(fail("Sign in with Discord first.", "S2_SIGNED_OUT"));
-    var direct = function () { return t ? tableWrite(sb, t[1], t[2], args) : sb.rpc(rpc, args).then(function (r) { if (r.error) throw fromDb(r.error); return { data: r.data }; }); };
-    var p = opts.approval === "owner" ? viaOwner(sb, rpc, args, opts, direct) : Promise.resolve().then(direct);
+    /* v5.57 (seventh review of v5.57): a write goes out only as the member the page shows. supabase-js reads the stored
+       sign-in for every request, and a sign-in in another tab replaces it at once: a press on the last member's page went
+       out as the new member, against the last member's rows (Mark all read marked the new member's own alerts and messages
+       read, unseen).
+       v5.57 (eighth review of v5.57): the member is the one the write was made for: the caller's (opts.as, for a write
+       queued behind another on the same item and built when that one lands, js/inbox.js), else the member the page was
+       drawn for (drawnFor), read when the write is asked for. It was the member apply names, a whole league read before the
+       page is drawn for them (run): for those seconds a press on the last member's page went out as the new member, and so
+       did a write queued on the last member's press, and the Owner queue's second write (viaOwner) */
+    var as = opts.as || drawnFor || S2.session.profileId;
+    var signedAs = function (go) {
+      return sb.auth.getSession().then(function (s) {
+        var u = s && s.data && s.data.session && s.data.session.user;
+        if (!u && s && s.error) throw fail("Your sign-in could not be read just now. Try again.", "S2_OFFLINE");
+        if (!u) throw fail("You are signed out now. Sign in again to go on.", "S2_SIGNED_OUT");
+        if (u.id !== as) throw fail("Another member signed in on this browser. Reload the page to go on.", "S2_CHANGED_HANDS");
+        return go();
+      });
+    };
+    var direct = function () {
+      return signedAs(function () { return t ? tableWrite(sb, t[1], t[2], args) : sb.rpc(rpc, args).then(function (r) { if (r.error) throw fromDb(r.error); return { data: r.data }; }); });
+    };
+    var p = opts.approval === "owner" ? viaOwner(sb, rpc, args, opts, direct, signedAs, S2.session.teamCode) : Promise.resolve().then(direct);
     return p.then(function (res) { return settle(res, opts); });
   }
   if (S2.LIVE && !S2._writeImpl) S2._writeImpl = writeImpl;
@@ -418,11 +510,16 @@
      so nothing was written. Only then is the move sent to the Owner (mgmt_request_move builds the Owner's summary itself
      and refuses a move that needs no approval). So the client keeps no copy of the club's policy that could go stale, and
      the league office and an Owner are never queued, because the gate never refuses them. */
-  function viaOwner(sb, rpc, args, opts, direct) {
+  function viaOwner(sb, rpc, args, opts, direct, signedAs, team) {
     return Promise.resolve().then(direct).catch(function (e) {
       if (!/^MGMT_APPROVAL_REQUIRED:/.test(e && e.message || "")) throw e;
-      if (!S2.session.teamCode) throw e;
-      return sb.rpc("mgmt_request_move", { p_team_code: S2.session.teamCode, p_action: opts.action || rpc, p_args: opts.queueArgs || args, p_summary: opts.summary || null }).then(function (r) {
+      /* v5.57 (eighth review of v5.57): the request goes out under the same check as the write it stands for (signedAs), for
+         the club the member had when they pressed (team). It went out a round trip later with neither: as whoever was signed
+         in by then, for their club */
+      if (!team) throw e;
+      return signedAs(function () {
+        return sb.rpc("mgmt_request_move", { p_team_code: team, p_action: opts.action || rpc, p_args: opts.queueArgs || args, p_summary: opts.summary || null });
+      }).then(function (r) {
         if (r.error) throw fromDb(r.error);
         if (!r.data) throw fail("The request to the Owner was not recorded. Try again.", "S2_NO_ROWS");
         return { data: r.data, queued: true };
@@ -485,95 +582,316 @@
   };
 
   /* ================================================================ the bell ================================================================ */
-  var N = S2.notifs = { list: null };
+  var N = S2.notifs = { list: null, gen: 0, pending: 0 };
+  /* v5.57: ts is the alert's own time as the league sent it, so a mark sent back names it exactly (to the microsecond), us that
+     time in microseconds (S2.us), and param the record it is about: a case's alerts carry the case's id, so opening the
+     case reads them with it */
   function mapNotif(n) {
-    return { id: n.id, at: Date.parse(n.created_at || new Date().toISOString()), type: n.type, title: n.title || "League update", body: n.body || "", read: !!n.read,
-      silent: !!n.silent, route: S2.notifRoute(n.link_view, n.link_param) };
+    var ts = n.created_at || new Date().toISOString(), us = S2.us(ts);
+    return { id: n.id, at: Math.floor(us / 1000), ts: ts, us: us, type: n.type, title: n.title || "League update", body: n.body || "", read: !!n.read,
+      silent: !!n.silent, param: n.link_param == null ? null : String(n.link_param), route: S2.notifRoute(n.link_view, n.link_param) };
   }
+  /* newest first: by time, then by id, as the league orders them (a game's recaps or a ruling's notices land in one
+     transaction and share their time) */
+  function newestFirst(a, b) { return b.us - a.us || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0); }
   /* the unread count is the database's (QA worst-case 2026-11-25: only the newest fifty were read, so a member with 267
      unread saw 33 and could not reach the rest). N.unreadTotal is an exact count of the member's unread rows (RLS keeps it
      to their own); until it is read, or if it fails, the count is the rows on hand, said as "33+" while older rows wait.
-     N.unread() -> a number; N.unreadLabel() -> the words a count is shown in */
+     N.unread() -> a number; N.unreadLabel() -> the words a count is shown in. v5.57: an alert removed from view is not
+     counted, and the Inbox's one count of everything unread is S2.inboxUnread (js/inbox.js), which the bell shows */
   N.unreadTotal = null; N.more = false;
+  /* v5.57 (review of v5.57): the database's words when the newest alerts could not be read (the Inbox says so, with Try
+     again, as it does for N.mineErr). A failed first read was drawn as an empty Inbox, "No alerts right now" */
+  N.alertsErr = null;
   N.unread = function () { var on = (N.list || []).filter(function (n) { return !n.read; }).length; return N.unreadTotal == null ? on : Math.max(N.unreadTotal, on); };
   N.unreadLabel = function () { var n = N.unread(); return N.unreadTotal == null && N.more ? n + "+" : String(n); };
   var PAGE = 50, COLS = "id,type,title,body,link_view,link_param,read,created_at,silent";
+  /* v5.57: the Inbox's own changes (a read, a removal, its Undo, Mark all read; js/inbox.js send) are counted here while
+     they are out (N.pending), and N.gen moves when each is sent and when it lands. A read of the league that crossed one, or
+     that lands while one is out, is set aside and sent again once they are all done (N.settled), so it never puts back what
+     the member just changed; and a count answers only if no later count was asked meanwhile */
+  var settleQ = [];
+  N.settled = function () { return N.pending ? new Promise(function (res) { settleQ.push(res); }) : Promise.resolve(); };
+  N.flushSettled = function () { var q = settleQ; settleQ = []; q.forEach(function (f) { f(); }); };
+  function crossed(gen) { return gen !== N.gen || N.pending > 0; }
+  /* v5.57 (review of v5.57): alertGen moves when Realtime brings a new alert. A read of the newest alerts or of the count that
+     was sent before it is sent again when it lands: it answered without that alert and dropped it from the list and the
+     count until the next read */
+  var countSeq = 0, alertGen = 0;
   function countUnread(sb) {
-    return sb.from("notifications").select("id", { count: "exact", head: true }).eq("read", false).then(function (r) {
+    var mine = ++countSeq, who = S2.session.profileId, gen = N.gen, ag = alertGen;
+    /* v5.57 (third review of v5.57): a read timed before a sign-out (alertsSoon, countSoon) is never sent for no one: it was
+       answered for no member and put a zero in the bell the sign-out had cleared */
+    if (!who) return Promise.resolve();
+    return sb.from("notifications").select("id", { count: "exact", head: true }).eq("read", false).is("hidden_at", null).then(function (r) {
+      /* v5.57 (review of v5.57): asked for a member who has since signed out, it is never shown (see N.mine) */
+      if (mine !== countSeq || S2.session.profileId !== who) return;
+      if (crossed(gen) || ag !== alertGen) return N.settled().then(function () { return countUnread(sb); });
       if (r.error || typeof r.count !== "number") { if (r.error) console.error("live.js: the unread count could not be read:", r.error.message); N.unreadTotal = null; }
       else N.unreadTotal = r.count;
       syncBell(); S2.live.emit("notifs", N.list);
     });
   }
+  N.recount = function () { var sb = S2.ensureSb(); return sb && S2.session.profileId ? countUnread(sb) : Promise.resolve(); };
+  /* the newest page and the count, read again (js/inbox.js, after the league refused one of the member's changes).
+     v5.57 (fourth review of v5.57): it settles when both have landed, so the alerts' Try again knows how its read went (it
+     settled with the count alone) */
+  N.reload = function () { var sb = S2.ensureSb(); if (!sb || !S2.session.profileId) return Promise.resolve(); return Promise.all([readFirst(sb), countUnread(sb)]); };
   function syncBell() {
     var b = S2.$("#openBell"); if (!b || !S2.LIVE) return;
-    var n = N.unread();
-    b.classList.toggle("has-dot", n > 0);
-    b.setAttribute("aria-label", n ? "Notifications, " + N.unreadLabel() + " unread" : "Notifications");
+    /* v5.57: the Inbox's one count (alerts, conversations and answered cases), so the bell and the Inbox never disagree; the
+       alerts alone until js/inbox.js is there */
+    var u = S2.inboxUnread ? S2.inboxUnread() : { n: N.unread(), plus: N.unreadTotal == null && N.more };
+    b.classList.toggle("has-dot", u.n > 0);
+    b.setAttribute("aria-label", u.n ? "Notifications, " + S2.fmt(u.n) + (u.plus ? "+" : "") + " unread" : "Notifications");
   }
-  /* the next page of older alerts, appended in place (the Inbox's Show older). Resolves the rows added */
-  N.older = function () {
-    var sb = S2.ensureSb(), last = (N.list || []).slice(-1)[0];
-    if (!sb || !last) return Promise.resolve(0);
-    return sb.from("notifications").select(COLS).lt("created_at", new Date(last.at).toISOString()).order("created_at", { ascending: false }).limit(PAGE).then(function (r) {
-      if (r.error) throw new Error("Older alerts could not be read: " + r.error.message);
-      var rows = (r.data || []).map(mapNotif); N.list = N.list.concat(rows); N.more = rows.length === PAGE;
-      S2.live.emit("notifs", N.list); return rows.length;
+  N.sync = syncBell;
+  /* the oldest alert the page holds (the list is newest first, but a Realtime alert or an Undo may sit out of place) */
+  function oldest() { var o = null; (N.list || []).forEach(function (n) { if (!o || newestFirst(n, o) > 0) o = n; }); return o; }
+  function idOf(n) { return n ? n.id : null; }
+  /* v5.57 (fourth review of v5.57): firstFor is the member whose alerts the list holds from a read that landed. A list held
+     (!!N.list) counted one a failed first read left empty, or the last member's after a change of hands, so the next read
+     took every seat alert on its page for new and read who the member is again */
+  /* v5.57 (fifth review of v5.57): firstFail is the member whose first read failed. The first read that lands after it is
+     no first read: a seat change may have landed since the sign-in read who the member is, so a seat alert on its page,
+     or a full page, reads who the member is once more. With firstFor alone it was taken for the sign-in's own first read,
+     which comes with that read already, and a promotion made while the alerts could not be read was never seen (Team HQ
+     stayed hidden until a reload). It cannot tell a seat alert from before the sign-in, so that one is read once for
+     nothing: one read, not a missed seat.
+     shortcut: a seat change landing between the sign-in's read of who the member is and its first alerts read is still
+     read by neither (the first read cannot tell it from an older one); time the two reads if a member ever reports Team
+     HQ missing after a promotion until a reload */
+  var firstFor = null, firstFail = null;
+  /* the newest page of alerts, and the list put in its place; what is gone (removed from view, or deleted) drops out.
+     v5.57 (review of v5.57): read again with more than a page held (Show older, or alerts Realtime added), it reads every
+     alert from the oldest held on, by its time and then its id. It read the newest page alone and kept the older pages as
+     first read, so a read or a removal made on another device never reached them, and after more than a page of missed
+     alerts it kept them below a gap that Show older (which pages after the oldest alert held) never filled. A read that
+     crossed Show older (the oldest alert moved) is sent again.
+     shortcut: at most 1000 alerts in that read (the API's row limit): past it the list is the newest 1000 and Show older
+     goes on from there, so nothing is skipped; page the read if a member ever holds that many.
+     v5.57 (second review of v5.57): with nothing older left to read (N.more false) it reads from the newest down, with no
+     lower bound. From the oldest held, an alert removed and put back elsewhere while it was the oldest (Remove, then Undo,
+     on the member's phone) dropped out on the first event and was never read again, and Show older, which only N.more
+     offers, never came back to reach it. And only the newest read decides (readSeq, as countSeq does for the count): an
+     older one that landed last put back an alert read meanwhile as unread */
+  var readSeq = 0;
+  function readFirst(sb) {
+    var mine = ++readSeq, who = S2.session.profileId, gen = N.gen, ag = alertGen, low = oldest(), big = !!N.list && N.list.length > PAGE,
+      edge = big && N.more ? low : null, lim = big ? 1000 : PAGE;
+    if (!who) return Promise.resolve();   /* v5.57 (third review of v5.57): as countUnread, never for no one */
+    var q = sb.from("notifications").select(COLS).is("hidden_at", null), at = edge ? '"' + edge.ts + '"' : "";
+    if (edge) q = q.or("created_at.gt." + at + ",and(created_at.eq." + at + ",id.gte." + edge.id + ")");
+    return q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(lim).then(function (r) {
+      if (mine !== readSeq || S2.session.profileId !== who) return;   /* a newer read is out, or the member signed out */
+      if (crossed(gen) || ag !== alertGen || idOf(oldest()) !== idOf(low)) return N.settled().then(function () { return readFirst(sb); });
+      if (r.error) {
+        console.error("live.js: notifications could not be read:", r.error.message); N.alertsErr = r.error.message; N.list = N.list || [];
+        if (firstFor !== who) firstFail = who;
+        S2.live.emit("notifs", N.list); return;
+      }
+      var fresh = (r.data || []).map(mapNotif), had = {}, held = firstFor === who, afterFail = !held && firstFail === who;
+      (N.list || []).forEach(function (n) { had[n.id] = 1; });
+      N.list = fresh; N.alertsErr = null; N.more = fresh.length === lim || (!!edge && N.more); firstFor = who; firstFail = null;
+      syncBell(); S2.live.emit("notifs", N.list);
+      /* v5.57 (fourth review of v5.57): a full read that holds none of the alerts held before passed over the ones between
+         (more than a page landed while the channel was down), so a seat change among them was never seen: who the member is
+         is read again once (missed), then the cases, and the seat alerts on this page count as read for it */
+      if (held && fresh.length === lim && !fresh.some(function (n) { return had[n.id]; })) seatChanged(fresh, true);
+      /* v5.57 (third review of v5.57): a seat change or a case decision this read finds first (the channel was down when it
+         landed, or had not joined yet) re-reads who the member is, then the cases, as its event does. Team HQ waited for a
+         reload. Only with a list held before: the first read after a sign-in comes with both reads already */
+      if (held) seatChanged(fresh.filter(function (n) { return !had[n.id]; }));
+      if (afterFail) seatChanged(fresh, fresh.length === lim);   /* fifth review of v5.57: see firstFail */
     });
+  }
+  /* v5.57 (third review of v5.57): who the member is, read again after a seat change or a case decision, then their cases,
+     once for each such alert, whichever finds it first: its Realtime event (notifsFor) or a read (readFirst). Both read it
+     again when a read had brought the alert in before its event. v5.57 (fourth review of v5.57): and once with no alert
+     to name (missed), when a read may have passed one over (readFirst) */
+  var viewerFor = {};
+  function seatChanged(list, missed) {
+    var due = list.filter(function (n) { return (n.type === "role" || n.type === "request") && !viewerFor[n.id]; });
+    if (!due.length && !missed) return;
+    due.forEach(function (n) { viewerFor[n.id] = 1; });
+    Promise.resolve(S2.refreshViewer()).then(function () { N.mine(true); }, function () { N.mine(true); });
+  }
+  /* the next page of older alerts, appended in place (the Inbox's Show older). Resolves the rows added. v5.57: the page
+     after the oldest row held, by its time and then its id. It asked for rows before that time cut to the millisecond,
+     which skipped every row sharing the last one's time (a game's recaps, a ruling's notices) and any row inside that
+     millisecond */
+  N.older = function () {
+    var sb = S2.ensureSb(), last = oldest();
+    if (!sb || !last) return Promise.resolve(0);
+    var gen = N.gen, who = S2.session.profileId, at = '"' + last.ts + '"';
+    return sb.from("notifications").select(COLS).is("hidden_at", null).or("created_at.lt." + at + ",and(created_at.eq." + at + ",id.lt." + last.id + ")")
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE).then(function (r) {
+        if (S2.session.profileId !== who || !N.list) return 0;   /* v5.57 (review of v5.57): the member signed out meanwhile */
+        if (r.error) throw new Error("Older alerts could not be read: " + r.error.message);
+        /* v5.57 (review of v5.57): read before the member's own change landed (Mark all read), or after the list was read
+           again in its place, it is read again from the list as it stands */
+        if (crossed(gen) || idOf(oldest()) !== last.id) return N.settled().then(N.older);
+        var have = {}; N.list.forEach(function (n) { have[n.id] = 1; });
+        var rows = (r.data || []).map(mapNotif).filter(function (n) { return !have[n.id]; });
+        N.list = N.list.concat(rows); N.more = (r.data || []).length === PAGE;
+        S2.live.emit("notifs", N.list); return rows.length;
+      });
+  };
+  /* v5.57 (fourth review of v5.57): the member's oldest unread alert about a record (link_param) newer than a time, or null,
+     read as inbox_hide reads it for a removal's floor (js/inbox.js hideMsg). The page's floor read the alerts on hand, so
+     with older pages left unread (or none read) it passed an unread alert the league stops before, and the item it said
+     was removed came back. Rejects when it cannot be read: the removal then waits, fail loud */
+  N.firstUnreadAbout = function (param, after) {
+    var sb = S2.ensureSb(), who = S2.session.profileId;
+    if (!sb || !who) return Promise.reject(new Error("Sign in with Discord first."));
+    return sb.from("notifications").select(COLS).eq("profile_id", who).eq("link_param", String(param)).eq("read", false).gt("created_at", after)
+      .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1).then(function (r) {
+        if (S2.session.profileId !== who) throw new Error("You signed out.");
+        if (r.error) throw new Error("Your alerts about it could not be read: " + r.error.message);
+        return r.data && r.data[0] ? mapNotif(r.data[0]) : null;
+      });
   };
   document.addEventListener("s2:shell", syncBell);
+  /* changes from the member's other devices and tabs come in bursts (Mark all read changes every alert), so the Inbox reads
+     once they stop */
+  var soonT = 0, mineT = 0, rejoinT = 0, countT = 0;
+  function alertsSoon(sb) { clearTimeout(soonT); soonT = setTimeout(function () { readFirst(sb); countUnread(sb); }, 400); }
+  function mineSoon() { clearTimeout(mineT); mineT = setTimeout(function () { N.mine(true); }, 300); }
+  /* v5.57 (third review of v5.57): the count read again after new alerts, once they stop. A game's recaps or a ruling's
+     notices land as a burst, and each alert sent its own count read */
+  function countSoon(sb) { clearTimeout(countT); countT = setTimeout(function () { countUnread(sb); }, 400); }
   function notifsFor(user) {
     var sb = S2.ensureSb();
-    if (!user) { N.list = null; N.cases = null; N.dms = null; N.unreadTotal = null; if (notifCh) { try { sb.removeChannel(notifCh); } catch (e) { console.warn(e); } notifCh = null; } syncBell(); S2.live.emit("notifs", null); return; }
+    /* v5.57 (third review of v5.57): every timer goes with the member (a read timed for them ran after the sign-out).
+       v5.57 (seventh review of v5.57): and the clear's own repaint reads no cases (mineAt): the next member's sign-in forces
+       its own read (below), and the repaint's unforced one sent a second */
+    if (!user) { mineAt = Date.now(); N.list = null; N.cases = null; N.dms = null; N.marks = null; N.unreadTotal = null; N.alertsErr = null; N.mineErr = null; N.more = false; firstFor = null; firstFail = null; clearTimeout(rejoinT); clearTimeout(soonT); clearTimeout(mineT); clearTimeout(countT); if (notifCh) { try { sb.removeChannel(notifCh); } catch (e) { console.warn(e); } notifCh = null; } syncBell(); S2.live.emit("notifs", null); return; }
     if (notifCh && notifCh.uid === user.id) return;
-    if (notifCh) { try { sb.removeChannel(notifCh); } catch (e) { console.warn(e); } notifCh = null; }
-    sb.from("notifications").select(COLS).order("created_at", { ascending: false }).limit(PAGE).then(function (r) {
-      if (r.error) { console.error("live.js: notifications could not be read:", r.error.message); N.list = N.list || []; return; }
-      N.list = (r.data || []).map(mapNotif); N.more = N.list.length === PAGE; syncBell(); S2.live.emit("notifs", N.list);
-    });
-    countUnread(sb); N.mine(true);
+    /* v5.57 (sixth review of v5.57): a change of hands (another member signed in over this one, with no sign-out) clears the
+       last member's Inbox as a sign-out does. Only the channel went, so a first read that failed left the last member's
+       alerts, cases and conversations on the page under the new member's name */
+    if (notifCh) notifsFor(null);
+    readFirst(sb); countUnread(sb); N.mine(true);
+    var who = user.id, joined = false, down = false;
     /* new alerts light the bell without a reload; a seat that changed hands re-reads who the member is, so Team HQ
-       appears or goes on its own */
+       appears or goes on its own. v5.57 (third review of v5.57): each handler answers only for the member it was bound for:
+       an event already on its way when the channel was removed at a sign-out ran after it */
     notifCh = sb.channel("notifs-" + user.id).on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "profile_id=eq." + user.id }, function (p) {
+      if (S2.session.profileId !== who) return;
       var n = mapNotif(p && p["new"] || {});
-      if (!n.read && N.unreadTotal != null) N.unreadTotal++;
-      (N.list = N.list || []).unshift(n); syncBell(); S2.live.emit("notifs", N.list);
-      N.mine(true);   /* an alert may be a case answer or a message: the Inbox reads them again */
-      if (n.type === "role" || n.type === "request") S2.refreshViewer();
-    }).subscribe();
-    notifCh.uid = user.id;
-  }
-  /* opening the bell marks every unread notification read. Zero rows back is not a refusal here: the filter is the
-     member's own rows, which RLS lets them update, so an empty answer means another tab already marked them */
-  N.seen = function () {
-    var sb = S2.ensureSb(), uid = S2.session.profileId;
-    if (!sb || !uid || !N.unread()) return Promise.resolve(0);
-    return sb.from("notifications").update({ read: true }).eq("profile_id", uid).eq("read", false).select("id").then(function (r) {
-      if (r.error) { S2.toast("Notifications could not be marked read: " + r.error.message, "err"); return 0; }
-      N.list.forEach(function (n) { n.read = true; }); N.unreadTotal = 0; syncBell(); S2.live.emit("notifs", N.list);
-      return (r.data || []).length;
+      alertGen++;   /* v5.57: a read sent before this alert is sent again (above) */
+      /* a catch-up read may hold it already. v5.57 (second review of v5.57): then only the list and the local count skip it.
+         It returned here, so a seat change that a read brought in first never read who the member is (Team HQ waited for a
+         reload) and a case decision never read the case again */
+      if (!(N.list || []).some(function (x) { return x.id === n.id; })) {
+        if (!n.read && N.unreadTotal != null) N.unreadTotal++;
+        (N.list = N.list || []).unshift(n); syncBell(); S2.live.emit("notifs", N.list);
+      }
+      /* and the count is read again (it answers after the alert landed, so it counts it once): a count sent just after the
+         alert landed and answered before this event counted it, and the step above counted it a second time */
+      countSoon(sb);
+      /* an alert may be a case answer: the Inbox reads the cases again. v5.57: a seat change is read first, so that read
+         finds the new seat's club filings (seatChanged, once per alert: a read may have done it already) */
+      if (n.type === "role" || n.type === "request") seatChanged([n]);
+      else N.mine(true);
+    })
+    /* v5.57: an alert read or removed on another device or tab (inbox_read, inbox_hide, inbox_read_all) changes here too: at
+       once on the alert held, then the newest page and the count are read again */
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter: "profile_id=eq." + user.id }, function (p) {
+      if (S2.session.profileId !== who) return;
+      var row = p && p["new"] || {}, had = (N.list || []).filter(function (x) { return x.id === row.id; })[0];
+      /* while the member's own change is out, the page already shows it: an older event (the Remove an Undo followed) must
+         not take it back, so only the reads below, which wait for it, decide */
+      if (had && !N.pending) {
+        /* a recap corrected in place (ingest-stats) brings its new words; a column the event leaves out keeps what is held */
+        var f = mapNotif(row); had.read = f.read; if ("title" in row) had.title = f.title; if ("body" in row) had.body = f.body;
+        if (row.hidden_at) N.list = N.list.filter(function (x) { return x !== had; });
+        S2.live.emit("notifs", N.list);
+      }
+      alertsSoon(sb);
+    })
+    /* v5.57: a direct message reaches the Inbox the moment it is sent (it has no alert of its own, so it waited for the next
+       read), and one edited, deleted or read on another device changes here */
+    .on("postgres_changes", { event: "*", schema: "public", table: "direct_messages", filter: "recipient_id=eq." + user.id }, function () { if (S2.session.profileId === who) mineSoon(); })
+    /* v5.57 (review of v5.57): a case read, or an item removed or put back, on another device or tab (public.inbox_marks). A
+       tab read the marks only on its own reads, so it kept such an item unread or shown, counted in the bell, until a reload.
+       A mark's deletion (the member-delete door) never arrives here: Realtime cannot filter one on profile_id */
+    .on("postgres_changes", { event: "*", schema: "public", table: "inbox_marks", filter: "profile_id=eq." + user.id }, function () { if (S2.session.profileId === who) mineSoon(); })
+    /* v5.57 (second review of v5.57): the channel hears nothing that lands before it joins or while it is down (a Realtime
+       restart, a dropped socket, with the tab still shown and online, so catchUp never runs). So on its first join the
+       newest alerts and the count are read again (two small reads), and on a rejoin the cases and conversations too, spread
+       over 2 to 30 seconds so a crowd that reconnects together reads apart, as the league pulse does (P.subscribe) */
+    /* v5.57 (third review of v5.57): a first join that comes only after the channel failed (TIMED_OUT, CHANNEL_ERROR or CLOSED
+       first: Realtime down when the page opened) is a rejoin: what landed while it was down includes cases and conversations,
+       which the first join's two reads left out */
+    .subscribe(function (status) {
+      if (S2.session.profileId !== who) return;
+      if (status !== "SUBSCRIBED") { down = true; return; }
+      if (!joined && !down) { joined = true; readFirst(sb); countUnread(sb); return; }
+      joined = true;
+      clearTimeout(rejoinT);
+      rejoinT = setTimeout(function () { if (S2.session.profileId === who) { readFirst(sb); countUnread(sb); N.mine(true); } }, 2000 + Math.floor(Math.random() * 28000));
     });
-  };
+    notifCh.uid = user.id;
+    bindCatchUp();
+  }
+  /* v5.57: N.seen is gone. It was the bell's door (v5.00 (f)): every unread alert marked read in one PATCH the moment the
+     bell was pressed (zero rows back meant another tab had marked them, never a refusal), and Mark all read borrowed it,
+     so the Inbox the bell opened never showed what was new and Mark all read reached alerts alone. Mark all read is
+     inbox_read_all now, and the bell only opens the Inbox (js/core.js) */
+  /* v5.57: Realtime does not replay what a hidden or offline tab missed, so when the tab is shown again or back online the
+     newest alerts, the count, the cases and the conversations are read again, at most every 30 seconds */
+  var caughtAt = 0, caughtBound = false;
+  function catchUp() {
+    var sb = S2.ensureSb && S2.ensureSb();
+    if (document.visibilityState !== "visible" || !sb || !S2.session.profileId || !N.list || Date.now() - caughtAt < 30000) return;
+    caughtAt = Date.now();
+    readFirst(sb); countUnread(sb); N.mine(true);
+  }
+  /* bound once, when a member first signs in (notifsFor): a visitor has no Inbox to catch up, and a sign-in that changes
+     hands never binds a second pair (the nav suite counts listeners) */
+  function bindCatchUp() {
+    if (caughtBound) return;
+    caughtBound = true;
+    document.addEventListener("visibilitychange", catchUp);
+    window.addEventListener("online", catchUp);
+  }
   /* ---- the member's own cases and conversations (QA functional 2026-11-25: the Inbox held alerts only, so a member could
      not see a filed case, read an official's answer or reply to it, or read a direct message anywhere on the site, though
      the case and message receipts sent them to the Inbox). RLS keeps every read to the member's own rows: their cases
      (ar_read; filtered to profile_id here, because a GM also reads their club's), the case thread without a staff-only
      note (am_read), and the conversations they are in (dm_select). N.cases and N.dms are null until read; N.mineErr is
      the database's words when a read failed (the Inbox says so, never "nothing here").
+     v5.57: and their own Inbox marks (public.inbox_marks, owner-read): N.marks.case[id] and N.marks.dm[other member] hold
+     read (a case read through that time) and hidden (removed from view through that time), each as { ts, us }.
      shortcut: the newest 100 cases and 400 direct messages; page further when a member nears either */
-  N.cases = null; N.dms = null; N.mineErr = null; N.names = {}; N.gone = {};
-  var mineAt = 0, mineBusy = null;
+  N.cases = null; N.dms = null; N.marks = null; N.mineErr = null; N.names = {}; N.gone = {};
+  var mineAt = 0, mineBusy = null, mineNext = null;
   /* v5.01 (R8): decided_at (a message from before a filing's last decision stays the record) and edited_at (marked) */
   /* v5.03 (appeals-cases 3): suspension_id and appeal_of, so the appeal form leaves out a decision already appealed; kept
      as their own literal so each version's columns read apart. v5.06 (messages-v501 4): profile_id, so a club filing another
      seat made is drawn under its filer's name, not "You" */
   var CASE_COLS = "id,type,route,status,subject,details,response,created_at,updated_at,decided_at" + ",suspension_id,appeal_of" + ",profile_id", THREAD_COLS = "id,request_id,author_id,body,created_at,deleted_at,edited_at";
+  /* v5.57 (fourth review of v5.57): decided_by, who made the decision (sql/2026-12-13-inbox-own-decisions-v557.sql), so a
+     decision the member or the filer made (a withdrawal) is never drawn as an answer (js/inbox.js answers) */
+  CASE_COLS += ",decided_by";
+  function markOf(t) { return t ? { ts: t, us: S2.us(t) } : null; }
   N.mine = function (force) {
     var sb = S2.ensureSb(), uid = S2.session.profileId;
-    if (!sb || !uid) { N.cases = null; N.dms = null; return Promise.resolve(); }
-    if (mineBusy) return mineBusy;
+    if (!sb || !uid) { N.cases = null; N.dms = null; N.marks = null; return Promise.resolve(); }
+    /* v5.57: a forced read asked while one is out (a reply just sent, a message that just arrived) runs again once that one
+       lands; it was answered with the read already out, which was sent before the change */
+    /* v5.57 (third review of v5.57): a follow-up let go when its read crossed the member's change (below) runs nothing when
+       that read lands: the retry, sent after the change settled, was its read. It ran one more full read anyway, and cleared
+       the follow-up chained on the retry, so the next forced read chained another */
+    if (mineBusy) {
+      if (!force) return mineBusy;
+      if (!mineNext) { var f = mineNext = mineBusy.then(function () { if (mineNext !== f) return; mineNext = null; return N.mine(true); }); }
+      return mineNext;
+    }
     if (!force && Date.now() - mineAt < 30000) return Promise.resolve();
     var rd = function (q, what) { return q.then(function (r) { if (r.error) throw new Error(what + " could not be read: " + r.error.message); return r.data || []; }); };
+    var gen = N.gen, stale = false;
     mineBusy = Promise.all([
       /* v5.03 (review of v4.93, F6): a club seat's inbox also holds the club's statistics corrections and forfeit appeals
          (ar_read lets the seats read them), so a link to one, which #/case sends to the inbox, finds it there */
@@ -581,9 +899,10 @@
         S2.session.seat && S2.session.teamId ? rd(sb.from("action_requests").select(CASE_COLS).eq("team_id", S2.session.teamId).in("type", ["stats_correction", "forfeit_appeal"])
           .order("created_at", { ascending: false }).limit(50), "Your club's filings") : Promise.resolve([])]).then(function (two) {
         var seen0 = {}; return two[0].concat(two[1]).filter(function (c) { if (seen0[c.id]) return false; seen0[c.id] = true; return true; })
-          .sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); });
+          .sort(function (a, b) { return S2.us(b.created_at) - S2.us(a.created_at); });
       }),
-      rd(sb.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at,deleted_at,edited_at").or("sender_id.eq." + uid + ",recipient_id.eq." + uid).order("created_at", { ascending: false }).limit(400), "Your messages")
+      rd(sb.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at,deleted_at,edited_at").or("sender_id.eq." + uid + ",recipient_id.eq." + uid).order("created_at", { ascending: false }).limit(400), "Your messages"),
+      rd(sb.from("inbox_marks").select("kind,ref,read_through,hidden_through"), "Your Inbox marks")
     ]).then(function (x) {
       var ids = x[0].map(function (c) { return c.id; });
       return (ids.length ? rd(sb.from("action_messages").select(THREAD_COLS).in("request_id", ids).eq("internal", false).order("created_at", { ascending: true }), "Your case threads") : Promise.resolve([])).then(function (msgs) {
@@ -594,11 +913,27 @@
         var need = Object.keys(who).filter(function (id) { return id !== uid && !N.names[id] && !(S2.M && S2.M.player(id)); });
         return (need.length ? rd(sb.from("profiles").select("id,gamertag,display_name,deleted_at").in("id", need), "Names") : Promise.resolve([])).then(function (ps) {
           ps.forEach(function (p) { N.names[p.id] = p.gamertag || p.display_name || "A member"; if (p.deleted_at) N.gone[p.id] = true; });
-          N.cases = x[0]; N.dms = x[1].filter(function (m) { return !m.deleted_at; }); N.mineErr = null; mineAt = Date.now();
+          /* v5.57 (second review of v5.57): read for a member who has since signed out, it is never shown or read again. It
+             put their cases, messages and marks back in memory after the sign-out cleared them, for the next member to see */
+          if (S2.session.profileId !== uid) return;
+          if (crossed(gen)) { stale = true; return; }   /* v5.57: crossed the member's own change: read again below */
+          var marks = { "case": {}, dm: {} };
+          x[2].forEach(function (k) { if (marks[k.kind]) marks[k.kind][k.ref] = { read: markOf(k.read_through), hidden: markOf(k.hidden_through) }; });
+          N.cases = x[0]; N.dms = x[1].filter(function (m) { return !m.deleted_at; }); N.marks = marks; N.mineErr = null; mineAt = Date.now();
         });
       });
     /* a failure waits the same 30 seconds (or Try again) before the next read, so a repaint never loops on it */
-    }).catch(function (e) { console.error("live.js:", e.message); N.mineErr = e.message; mineAt = Date.now(); }).then(function () { mineBusy = null; S2.live.emit("notifs", N.list); });
+    }).catch(function (e) { console.error("live.js:", e.message); if (S2.session.profileId !== uid) return; N.mineErr = e.message; mineAt = Date.now(); }).then(function () {
+      mineBusy = null;
+      /* v5.57 (review of v5.57): the follow-up chained on this read is let go before the retry. Otherwise, with a new read out
+         by then, N.mine(true) handed back that follow-up, which waits on this read: neither ever settled, and every later
+         forced read made while one was out (a reply's Send, Withdraw) waited on it for the life of the page.
+         v5.57 (second review of v5.57): let go here, when this read lands (the only moment one can still be chained on it),
+         not in each retry: a retry that let it go dropped the follow-up the retry before it had chained, so k reads set
+         aside while the member's writes were out ran k full reads one after another, not one */
+      if (stale) { mineNext = null; return N.settled().then(function () { return N.mine(true); }); }
+      syncBell(); S2.live.emit("notifs", N.list);
+    });
     return mineBusy;
   };
   /* a member's name for the Inbox: the league read's tag, else the one read above */

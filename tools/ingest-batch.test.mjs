@@ -121,7 +121,18 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   if (u.includes("/rest/v1/profiles?")) return J([]);
   if (u.includes("/rest/v1/season_registrations?")) return J([]);
-  if (u.includes("/rest/v1/notifications") && (m === "DELETE" || m === "POST")) return NIL();
+  /* v5.57 (third review of v5.57): the game's recaps (postGameRecaps) as a list, so a linked roster's recaps are read, sent,
+     corrected and withdrawn here as on the league. The stand-in answered only DELETE and POST: every recap read failed,
+     and no run here ever sent one. world.notifFail names a method the league refuses (a recap failure's warning and bell) */
+  if (u.includes("/rest/v1/notifications")) {
+    const L = (world.notifs = world.notifs || []);
+    if (world.notifFail === m) return J({ code: "XX000", message: "the league refused it" }, 500);
+    const q = new URL(u).searchParams;
+    if (m === "GET") return J(L.filter((n) => n.type === q.get("type").replace(/^eq\./, "") && n.link_param === q.get("link_param").replace(/^eq\./, "")));
+    if (m === "POST") { [].concat(JSON.parse(opts.body)).forEach((r) => L.push({ id: "n" + (L.length + 1) + "-" + r.profile_id, read: false, hidden_at: null, ...r })); return NIL(); }
+    if (m === "PATCH") { const id = q.get("id").replace(/^eq\./, ""), b = JSON.parse(opts.body); L.forEach((n) => { if (n.id === id) Object.assign(n, b); }); return NIL(); }
+    if (m === "DELETE") { const ids = q.get("id").replace(/^in\.\(|\)$/g, "").split(","); world.notifs = L.filter((n) => !ids.includes(n.id)); return NIL(); }
+  }
   if (u.includes("/rest/v1/app_config")) return J(world.cfg || []);
   if (u.includes("/rest/v1/rpc/notify_staff_ch")) { world.toStaff.push(JSON.parse(opts.body).p_content); return NIL(); }
   /* v5.07 (ruling R10): the importer credits a line only with club evidence; this world's members played for their club */
@@ -130,7 +141,7 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 const reset = () => {
   calls.length = 0;
-  world.open = []; world.finals = []; world.held = []; world.filed = {}; world.archived = {}; world.logs = []; world.prior = {}; world.profiles = []; world.statPostStatus = 204; world.cfg = []; world.toStaff = []; world.forfeits = []; world.bells = []; world.subs = [];
+  world.open = []; world.finals = []; world.held = []; world.filed = {}; world.archived = {}; world.logs = []; world.prior = {}; world.profiles = []; world.statPostStatus = 204; world.cfg = []; world.toStaff = []; world.forfeits = []; world.bells = []; world.subs = []; world.notifs = []; world.notifFail = null;
 };
 /* an EA match between two clubs that ENDED at `end` and ran `toi` seconds of game clock, with the
    given rosters ({eaPlayerId: name}) on each side */
@@ -463,6 +474,25 @@ console.log("\n— a roster resolves with one query per lookup step, not one per
   A("...with LIKE metacharacters escaped (Away\\_Guy)", decodeURIComponent(tagQ[0].u).includes("gamertag.ilike.Away\\_Guy"));
   A("no per-player gamertag query at all", !calls.some((c) => c.u.includes("profiles?gamertag=ilike.")));
   A("the summary counts the links", s.ingested[0].linked === 2 && s.ingested[0].players === 4);
+  /* v5.57 (third review of v5.57): the stand-in keeps the recaps now (it answered only DELETE and POST, so every recap read
+     failed here): the two linked players get one each, and no recap warning or bell */
+  A("the two linked players each get the game's one recap", world.notifs.length === 2 && world.notifs.every((n) => n.type === "stat" && n.link_view === "game" && n.link_param === "g900")
+    && world.notifs.map((n) => n.profile_id).sort().join() === "prof-1,prof-2", JSON.stringify(world.notifs));
+  A("...and no recap warning is said, and no bell rings", !(s.warnings || []).some((w) => /^recaps:/.test(w.warning)) && world.bells.length === 0, JSON.stringify(s.warnings));
+}
+
+console.log("\n— v5.57 (third review of v5.57): recaps the league refuses are said in the warnings and ring the statistics desk");
+{
+  reset(); world.open = [fx()]; world.prior = { p1: "prof-1" }; world.notifFail = "POST";
+  const s = await post([ea("m10", at(38), 111, 222)]);
+  A("the game is still filed, with no error", s.ingested.length === 1 && s.errors.length === 0, JSON.stringify(s));
+  const w = (s.warnings || []).filter((x) => /^recaps: could not send the new recaps/.test(x.warning));
+  A("the warning names the step that failed", w.length === 1 && w[0].game_id === "g900", JSON.stringify(s.warnings));
+  A("the statistics desk's bell rings once, linked to the game, naming the step and the remedy", world.bells.length === 1 && world.bells[0].p_dept === "statistics" && world.bells[0].p_type === "flag"
+    && world.bells[0].p_view === "game" && world.bells[0].p_param === "g900" && /could not send the new recaps/.test(world.bells[0].p_body) && /re-open the final/.test(world.bells[0].p_body), JSON.stringify(world.bells));
+  reset(); world.open = [fx()]; world.prior = { p1: "prof-1" }; world.notifFail = "GET";
+  const s2 = await post([ea("m11", at(38), 111, 222)]);
+  A("a recap read the league refuses is said and rung the same way", s2.ingested.length === 1 && (s2.warnings || []).some((x) => /^recaps: could not read the game's recaps/.test(x.warning)) && world.bells.length === 1, JSON.stringify(s2.warnings));
 }
 
 console.log("\n— the resolver cache spans the batch: a replay sitting's roster is not looked up twice");

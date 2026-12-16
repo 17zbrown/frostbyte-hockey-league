@@ -269,7 +269,7 @@ function init(cfg) {
   x = await page("#/today", { persona: "member", pageMock: true, tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null, banned_at: "2026-11-20T12:00:00+00:00" }) : y)),
       action_requests: [{ id: "6a1d0d6e-0000-4000-8000-0000000000ab", profile_id: MEMBER.profileId, type: "appeal", route: "commissioner", status: "denied", subject: "An older appeal",
         details: "rehearsal", response: "Denied.", created_at: "2026-10-01T12:00:00+00:00", updated_at: "2026-10-02T12:00:00+00:00", decided_at: "2026-10-02T12:00:00+00:00",
-        suspension_id: null, appeal_of: null, team_id: null, season_id: null }] },
+        suspension_id: null, appeal_of: null, team_id: null, season_id: null, decided_by: null /* v5.57 (fourth review of v5.57): who decided */ }] },
     rpcs: { ban_grounds: mock.ok("Test ban") } });
   await until(x.p, () => /Test ban/.test((document.getElementById("banScreen") || {}).textContent || ""), null, 10000);
   r = await sb(x, () => ({ open: !!document.getElementById("banAppealOpen"), text: (document.getElementById("banScreen") || {}).textContent }));
@@ -371,11 +371,11 @@ function init(cfg) {
   await done(x);
 
   console.log("## the bell");
-  const own = (y) => Object.assign({ profile_id: GM.profileId, body: "", silent: false }, y);
+  const own = (y) => Object.assign({ profile_id: GM.profileId, body: "", silent: false, hidden_at: null /* v5.57 */ }, y);
   const notifs = [own({ id: "n1", type: "trade", title: "Offer", link_view: "manager", link_param: "roster", read: false, created_at: "2026-11-24T01:00:00Z" }),
     own({ id: "n2", type: "discord", title: "Sign-up withdrawn", link_view: "discord", link_param: null, read: false, created_at: "2026-11-24T00:00:00Z" }),
     own({ id: "n3", type: "flag", title: "Seat empty", link_view: "teams", link_param: null, read: true, created_at: "2026-11-23T00:00:00Z" })];
-  x = await page("#/today", { persona: "gm", tables: { notifications: notifs }, routes: { "PATCH /rest/v1/notifications": () => ({ status: 200, json: [{ id: "n1" }, { id: "n2" }] }) } });
+  x = await page("#/today", { persona: "gm", tables: { notifications: notifs } });
   await until(x.p, () => S2.notifs.list && S2.notifs.list.length === 3, null, 10000); await wait(500);
   r = await sb(x, () => { const b = S2.$("#openBell"); return { dot: b.classList.contains("has-dot"), label: b.getAttribute("aria-label"), routes: S2.notifs.list.map((y) => y.route) }; });
   A("unread alerts light the bell and say how many", r.dot && r.label === "Notifications, 2 unread", r);
@@ -390,11 +390,11 @@ function init(cfg) {
   r = await sb(x, () => ({ label: S2.$("#openBell").getAttribute("aria-label"), first: S2.notifs.list[0].route }));
   A("a new alert lights the bell at once, and a seat change re-reads who the member is", reached === 1 && r.label === "Notifications, 3 unread" && r.first === "#/hq?tab=office" && count(x, "GET", "/rest/v1/profiles") - n0 >= 1, [reached, r]);
   await x.p.click("#openBell"); await wait(500);
-  const seen = reqs(x, "PATCH", "/rest/v1/notifications").pop();
-  r = await sb(x, () => ({ hash: location.hash, dot: S2.$("#openBell").classList.contains("has-dot"), unread: S2.notifs.unread() }));
-  const sq = seen && new URLSearchParams(seen.q);
-  A("opening the bell goes to the inbox and marks the member's unread rows read", !!seen && r.hash === "#/you?tab=inbox" && JSON.parse(seen.body).read === true && sq.get("profile_id") === "eq." + GM.profileId
-    && sq.get("read") === "eq.false" && sq.get("select") === "id" && !r.dot && r.unread === 0, [r, seen && seen.q]);
+  r = await sb(x, () => ({ hash: location.hash, dot: S2.$("#openBell").classList.contains("has-dot"), label: S2.$("#openBell").getAttribute("aria-label"), unread: S2.inboxUnread().n }));
+  /* v5.57 (commissioner, 2026-12-13): the bell marked every alert read the moment it was pressed (S2.notifs.seen, gone), so
+     the Inbox it opened never showed which alerts were new; each is read when it is opened, or by Mark all read */
+  A("opening the bell goes to the inbox and reads nothing on its own: the three new alerts stay new there",
+    r.hash === "#/you?tab=inbox" && r.dot && r.label === "Notifications, 3 unread" && r.unread === 3 && count(x, "PATCH", "/rest/v1/notifications") === 0, r);
   r = await sb(x, () => { const box = S2.$('#page [data-w="inbox"]'); window.__inboxEl = box; return box ? { titles: S2.$$(".hqx-msg-t", box).map((t) => t.textContent), sample: !!S2.$("#page .chip.sample") } : null; });
   A("the Inbox lists the member's own alerts, newest first, and no sample", r && r.titles.join("|") === "GM approved|Offer|Sign-up withdrawn|Seat empty" && !r.sample, r);
   mock.push(x.ctx, "notifications", "INSERT", own({ id: "n5", type: "flag", title: "Lineup due", link_view: "lineup", link_param: null, read: false, created_at: "2026-11-24T03:00:00Z" }));
@@ -413,26 +413,34 @@ function init(cfg) {
   const ago = (m) => new Date(Date.now() - m * 60000).toISOString(), CASE = "6a1d0d6e-0000-4000-8000-0000000000c1";
   const other = league.people.filter((y) => y.id !== MEMBER.profileId)[2].id, official = league.people.filter((y) => y.id !== MEMBER.profileId)[5].id;
   const inboxTables = {
-    action_requests: [{ id: CASE, profile_id: MEMBER.profileId, type: "complaint", route: "league", status: "reviewing", subject: "A no-show", details: "They did not show.", response: null, created_at: ago(600), updated_at: ago(30), decided_at: null /* v5.01 (R8) */, suspension_id: null, appeal_of: null /* v5.03 */ }],
+    action_requests: [{ id: CASE, profile_id: MEMBER.profileId, type: "complaint", route: "league", status: "reviewing", subject: "A no-show", details: "They did not show.", response: null, created_at: ago(600), updated_at: ago(30), decided_at: null /* v5.01 (R8) */, suspension_id: null, appeal_of: null /* v5.03 */, decided_by: null /* v5.57 (fourth review of v5.57) */ }],
+    inbox_marks: [],
     action_messages: [{ id: "m1", request_id: CASE, author_id: official, body: "We are looking at it.", internal: false, created_at: ago(30), deleted_at: null, edited_at: null }],
     direct_messages: [{ id: "d1", sender_id: other, recipient_id: MEMBER.profileId, body: "Free Thursday?", created_at: ago(90), read_at: null, deleted_at: null, edited_at: null }] };
   x = await page("#/you?tab=inbox", { persona: "member", tables: inboxTables, routes: {
-    "POST /rest/v1/action_messages": () => ({ status: 201, json: [{ id: "m2" }] }), "POST /rest/v1/rpc/mark_dm_read": () => ({ status: 200, json: null }) } });
-  await until(x.p, () => S2.notifs.cases && S2.notifs.dms && S2.$('#page .hqx-msg[data-id^="c-"]'), null, 10000); await wait(300);
-  r = await sb(x, () => ({ rows: S2.$$("#page .hqx-msg").map((b) => b.dataset.id.slice(0, 2)), head: S2.$('#page [data-w="inboxh"]').textContent, badge: S2.nav.info.action().n }));
+    "POST /rest/v1/action_messages": () => ({ status: 201, json: [{ id: "m2" }] }), "POST /rest/v1/rpc/inbox_read": () => ({ status: 200, json: 1 }) } });
+  await until(x.p, () => S2.notifs.cases && S2.notifs.dms && S2.$('#page .hqx-msg[data-row^="c-"]'), null, 10000); await wait(300);
+  r = await sb(x, () => ({ rows: S2.$$("#page .hqx-msg").map((b) => b.dataset.row.slice(0, 2)), head: S2.$('#page [data-w="inboxh"]').textContent, badge: S2.nav.info.action().n }));
   A("the Inbox lists the member's case (with the official's answer) and their conversation, both unread", r.rows.join() === "c-,d-" && /2 unread items/.test(r.head) && r.badge === 1, r);
   const thq = reqs(x, "GET", "/rest/v1/action_messages").pop();
   A("the case thread is read without a staff-only note, for the member's own cases only", !!thq && new URLSearchParams(thq.q).get("internal") === "eq.false" && new URLSearchParams(reqs(x, "GET", "/rest/v1/action_requests").pop().q).get("profile_id") === "eq." + MEMBER.profileId, thq && thq.q);
-  await sb(x, () => S2.$('#page .hqx-msg[data-id^="c-"]').click()); await wait(500);
+  await sb(x, () => S2.$('#page .hqx-open[data-id^="c-"]').click()); await wait(500);
   r = await sb(x, () => ({ t: S2.$(".sheet").textContent, badge: S2.nav.info.action().n }));
+  const cread = lastBody(x, "POST", "/rest/v1/rpc/inbox_read");
   A("opening the case shows the filing and the answer, and its badge clears", /They did not show\./.test(r.t) && /We are looking at it\./.test(r.t) && r.badge === 0, r);
+  /* v5.57: read for the league, not this browser (it was a map in the browser's own storage, S2.store "inbox.seen") */
+  A("v5.57: ...and the case is read through inbox_read, up to its newest answer as the league sent it", !!cread && cread.p_kind === "case" && cread.p_ref === CASE
+    && cread.p_through === inboxTables.action_messages[0].created_at && cread.p_hide === undefined, cread);
   await x.p.fill("#ibReply", "Thank you."); await sb(x, () => S2.$("[data-inbox-reply] button[type=submit]").click()); await wait(700);
   const sent = lastBody(x, "POST", "/rest/v1/action_messages");
   A("a reply goes in as the member's own message on that case, never a staff-only note", sent && sent.request_id === CASE && sent.author_id === MEMBER.profileId && sent.body === "Thank you." && sent.internal === false, sent);
   await x.p.keyboard.press("Escape"); await wait(400);
-  await sb(x, () => S2.$('#page .hqx-msg[data-id^="d-"]').click()); await wait(600);
+  await sb(x, () => S2.$('#page .hqx-open[data-id^="d-"]').click()); await wait(600);
   r = await sb(x, () => S2.$(".sheet").textContent);
-  A("opening a conversation shows it and marks it read through mark_dm_read", /Free Thursday\?/.test(r) && count(x, "POST", "/rest/v1/rpc/mark_dm_read") === 1 && JSON.parse(reqs(x, "POST", "/rest/v1/rpc/mark_dm_read")[0].body).p_other === other, r.slice(0, 80));
+  const dread = lastBody(x, "POST", "/rest/v1/rpc/inbox_read");
+  /* v5.57: up to the newest message the page showed (mark_dm_read read every message from that member, a newer one too) */
+  A("opening a conversation shows it and marks it read through inbox_read, up to its newest message", /Free Thursday\?/.test(r) && count(x, "POST", "/rest/v1/rpc/mark_dm_read") === 0
+    && !!dread && dread.p_kind === "dm" && dread.p_ref === other && dread.p_through === inboxTables.direct_messages[0].created_at, [r.slice(0, 80), dread]);
   await done(x);
   x = await page("#/you?tab=inbox", { persona: "member", tables: { direct_messages: () => mock.fail("42501", "permission denied for table direct_messages") } }, { expectErrors: /could not be read/ });
   await until(x.p, () => S2.notifs.mineErr, null, 10000); await wait(300);
@@ -447,6 +455,331 @@ function init(cfg) {
   A("the Inbox's Try again is S2.empty's action in the page's furniture (the member's You page is a workspace: the app's pill), and pressing it reads the cases and messages again",
     r.mode === "app" && r.cls === r.kit && r.cls === "btn secondary sm" && r.type === "button" && count(x, "GET", "/rest/v1/direct_messages") > dms0, Object.assign(r, { dms0, dms: count(x, "GET", "/rest/v1/direct_messages") }));
   await done(x);
+
+  /* v5.57 (commissioner, 2026-12-13: "Fix the site inbox and allow messages to be deleted from view, and the mark all as read
+     button seems to allow old messages to appear as unread after a next load or something. Can you double check the inbox
+     functions to make sure it works properly?"): every read and every removal is kept by the league (inbox_read,
+     inbox_hide, inbox_read_all), so the next load, and any other device, shows what the member did. The routes below play
+     the league: each door changes the tables the next load reads */
+  console.log("## v5.57: the Inbox keeps what was read and removed, on every load");
+  {
+    const T = "2026-12-10T10:00:00.123456+00:00", ME = MEMBER.profileId;
+    const al = (id, at, y) => Object.assign({ id, profile_id: ME, type: "info", title: "Notice " + id, body: "A notice.", link_view: null, link_param: null, read: true, silent: false, hidden_at: null, created_at: at }, y);
+    const newer = Array.from({ length: 47 }, (_, i) => al("a" + String(i + 1).padStart(3, "0"), "2026-12-10T11:" + String(59 - i).padStart(2, "0") + ":00.5+00:00"));
+    newer[0].read = false; newer[1].read = false;   /* two new alerts at the top */
+    /* six alerts share one time to the microsecond across the page boundary (a ruling's notices land in one transaction),
+       one sits 56 microseconds earlier inside the same millisecond, and one is an hour older: the old page cut every one of
+       the first seven */
+    /* review of v5.57: the hour-older alert is unread, past the first page, so the count must reach it, and one more unread
+       alert is removed from view, so a count that kept it would be one too many */
+    const tied = ["t1", "t2", "t3", "t4", "t5", "t6"].map((id) => al(id, T)), inMs = al("u1", "2026-12-10T10:00:00.1234+00:00"), hour = al("v1", "2026-12-10T09:00:00+00:00", { read: false });
+    const removed = al("h1", "2026-12-10T08:00:00+00:00", { read: false, hidden_at: "2026-12-10T08:30:00+00:00" });
+    const CASE2 = "6a1d0d6e-0000-4000-8000-0000000000c2", CASE3 = "6a1d0d6e-0000-4000-8000-0000000000c3", D = "2026-12-09T15:00:00.000123+00:00";
+    const friend = league.people.filter((y) => y.id !== ME)[3].id, official = league.people.filter((y) => y.id !== ME)[6].id;
+    const L = {
+      notifications: newer.concat(tied, [inMs, hour, removed]),
+      /* CASE2: decided and read at its decision; its row was touched an hour later (a staff-only note). CASE3: answered, unread */
+      action_requests: [
+        { id: CASE2, profile_id: ME, type: "appeal", route: "league", status: "resolved", subject: "An appeal", details: "Please review.", response: "Upheld.", created_at: "2026-12-08T12:00:00+00:00", updated_at: "2026-12-09T16:00:00+00:00", decided_at: D, suspension_id: null, appeal_of: null, decided_by: official /* v5.57 (fourth review of v5.57): the league decided it */ },
+        { id: CASE3, profile_id: ME, type: "complaint", route: "league", status: "reviewing", subject: "A complaint", details: "Late again.", response: null, created_at: "2026-12-08T13:00:00+00:00", updated_at: "2026-12-09T10:00:00+00:00", decided_at: null, suspension_id: null, appeal_of: null, decided_by: null }],
+      action_messages: [{ id: "m31", request_id: CASE3, author_id: official, body: "Noted.", internal: false, created_at: "2026-12-09T10:00:00.000777+00:00", deleted_at: null, edited_at: null }],
+      direct_messages: [{ id: "dm1", sender_id: friend, recipient_id: ME, body: "Scrim tonight?", created_at: "2026-12-10T08:00:00.000321+00:00", read_at: null, deleted_at: null, edited_at: null }],
+      inbox_marks: [{ profile_id: ME, kind: "case", ref: CASE2, read_through: D, hidden_through: null }]
+    };
+    const calls = [], refuse = {};
+    const door = (name, fn) => (url, a) => { calls.push({ name, a }); if (refuse[name]) { refuse[name]--; return { status: 400, json: { code: "P0001", message: "The league refused it.", hint: null, details: null } }; } return { status: 200, json: fn(a) }; };
+    const mark = (kind, ref) => { let k = L.inbox_marks.filter((y) => y.kind === kind && y.ref === ref)[0]; if (!k) L.inbox_marks.push(k = { profile_id: ME, kind, ref, read_through: null, hidden_through: null }); return k; };
+    /* a time to the microsecond, and the later of two (null is none) */
+    const usT = (t) => { const m = /^(.+?)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/.exec(t); return Date.parse(m[1] + m[3]) * 1000 + Number(((m[2] || "") + "000000").slice(0, 6)); };
+    const latest = (p, q) => p == null ? q : q == null ? p : usT(q) > usT(p) ? q : p;
+    const leagueRoutes = {
+      "POST /rest/v1/rpc/inbox_read": door("inbox_read", (a) => {
+        if (a.p_kind === "alert") L.notifications.filter((n) => n.id === a.p_ref).forEach((n) => { n.read = true; });
+        if (a.p_kind === "case") mark("case", a.p_ref).read_through = a.p_through;
+        if (a.p_kind === "dm") L.direct_messages.filter((m) => m.sender_id === a.p_ref && !m.read_at && m.created_at <= a.p_through).forEach((m) => { m.read_at = a.p_through; });
+        return 1;
+      }),
+      "POST /rest/v1/rpc/inbox_hide": door("inbox_hide", (a) => {
+        if (a.p_kind === "alert") L.notifications.filter((n) => n.id === a.p_ref).forEach((n) => { n.hidden_at = a.p_hide ? "2026-12-10T12:00:00+00:00" : null; n.read = n.read || a.p_hide; });
+        else {
+          /* as the third record does it (third review of v5.57, v555_inbox_hide_floor): a removal never stops short of the
+             member's own newest part, unless a part newer than the page's bound they have not read lies before it (a message
+             unread; on a case, an answer past their read mark or an alert unread), which it stops a microsecond short of; it
+             keeps the later of two bounds and reads up to its own. An Undo puts back the bound it names, never later than the
+             bound stands, and with none named, or none standing, leaves none. As the fourth record does it (fourth review of
+             v5.57, v556_inbox_own_decisions): a decision the member made on a case (decided_by, their own withdrawal) is
+             their own part, and a decision the member or the filer made is never an answer */
+          const k = mark(a.p_kind, a.p_ref);
+          if (a.p_hide) {
+            const c = a.p_kind === "case" && L.action_requests.filter((y) => y.id === a.p_ref)[0];
+            const own = latest((a.p_kind === "dm" ? L.direct_messages.filter((m) => m.sender_id === ME && m.recipient_id === a.p_ref && !m.deleted_at)
+              : L.action_messages.filter((m) => m.request_id === a.p_ref && m.author_id === ME && !m.internal && !m.deleted_at)).reduce((t, m) => latest(t, m.created_at), null),
+              c && c.decided_by === ME ? c.decided_at : null);
+            const unread = (a.p_kind === "dm" ? L.direct_messages.filter((m) => m.sender_id === a.p_ref && m.recipient_id === ME && !m.read_at && !m.deleted_at).map((m) => m.created_at)
+              : L.action_messages.filter((m) => m.request_id === a.p_ref && m.author_id !== ME && m.author_id !== (c && c.profile_id) && !m.internal && !m.deleted_at).map((m) => m.created_at)
+                .concat(c && c.response && (c.status === "resolved" || c.status === "denied") && !(c.decided_by && (c.decided_by === ME || c.decided_by === c.profile_id)) ? [c.decided_at || c.created_at] : [])
+                .filter((t) => k.read_through == null || usT(t) > usT(k.read_through))
+                .concat(L.notifications.filter((n) => n.link_param === a.p_ref && !n.read).map((n) => n.created_at)))
+              .filter((t) => usT(t) > usT(a.p_through)).sort((p, q) => usT(p) - usT(q))[0];
+            const before = (t) => { const u = usT(t) - 1; return new Date(Math.floor(u / 1000)).toISOString().slice(0, 19) + "." + String(u % 1000000).padStart(6, "0") + "Z"; };
+            const thr = own && usT(own) > usT(a.p_through) ? (unread && usT(unread) - 1 < usT(own) ? before(unread) : own) : a.p_through;
+            k.hidden_through = latest(k.hidden_through, thr);
+            if (a.p_kind === "case") {
+              k.read_through = latest(k.read_through, thr);
+              L.notifications.filter((n) => n.link_param === a.p_ref && !n.read && usT(n.created_at) <= usT(thr)).forEach((n) => { n.read = true; });
+            }
+            if (a.p_kind === "dm") L.direct_messages.filter((m) => m.sender_id === a.p_ref && !m.read_at && usT(m.created_at) <= usT(thr)).forEach((m) => { m.read_at = thr; });
+          } else k.hidden_through = a.p_through == null || k.hidden_through == null ? null : (usT(a.p_through) < usT(k.hidden_through) ? a.p_through : k.hidden_through);
+        }
+        return 1;
+      }),
+      "POST /rest/v1/rpc/inbox_read_all": door("inbox_read_all", (a) => {
+        L.notifications.forEach((n) => { if (n.created_at <= a.p_alerts_through) n.read = true; });
+        L.direct_messages.forEach((m) => { if (m.recipient_id === ME && !m.read_at && m.created_at <= a.p_dms_through) m.read_at = a.p_dms_through; });
+        (a.p_cases || []).forEach((c) => { mark("case", c.id).read_through = c.through; });
+        return { alerts: 0, dms: 0, cases: (a.p_cases || []).length, skipped: 0 };
+      })
+    };
+    const open = () => page("#/you?tab=inbox", { persona: "member", tables: L, routes: leagueRoutes });
+    const settled = (y) => until(y.p, () => S2.notifs.list && S2.notifs.cases && S2.notifs.dms && S2.notifs.marks && S2.$('#page [data-w="inbox"] .hqx-msg'), null, 10000);
+    const rows = (y) => sb(y, () => S2.$$('#page [data-w="inbox"] .hqx-msg').map((r) => ({ id: r.dataset.row, unread: r.classList.contains("is-unread") })));
+    const head = (y) => sb(y, () => S2.$('#page [data-w="inboxh"]').textContent);
+
+    x = await open(); await settled(x); await wait(300);
+    r = await rows(x);
+    const un = r.filter((y) => y.unread).map((y) => y.id).join();
+    A("a decided case read at its decision stays read when its row moves later; an answered case, a message and two alerts are new",
+      un === "n-a001,n-a002,d-" + friend + ",c-" + CASE3 && !r.filter((y) => y.id === "c-" + CASE2)[0].unread, r.slice(0, 6));
+    const cq = reqs(x, "HEAD", "/rest/v1/notifications").concat(reqs(x, "GET", "/rest/v1/notifications")).map((q) => new URLSearchParams(q.q)).filter((q) => q.get("read") === "eq.false").pop();
+    r = { bell: await sb(x, () => S2.$("#openBell").getAttribute("aria-label")), head: await head(x), total: await sb(x, () => S2.notifs.unreadTotal) };
+    A("...and the bell and the Inbox heading say the same count, from the league's exact count of unread alerts (one past the first page), removed ones left out",
+      r.bell === "Notifications, 5 unread" && /(^|\D)5 unread items/.test(r.head) && r.total === 3 && !!cq && cq.get("hidden_at") === "is.null", r);
+    /* the keyset page: after the oldest row held, by its time to the microsecond and then its id */
+    await sb(x, () => S2.$("#page [data-inbox-older]").click());
+    await until(x.p, () => S2.notifs.list.length >= 55, null, 8000); await wait(200);
+    r = await sb(x, () => S2.notifs.list.map((n) => n.id));
+    /* Show older's own read (a re-read of the newest alerts with more than a page held also sends or=, from the other side) */
+    const og = reqs(x, "GET", "/rest/v1/notifications").filter((q) => /^\(created_at\.lt\./.test(new URLSearchParams(q.q).get("or") || "")).pop(), orq = og && new URLSearchParams(og.q).get("or");
+    A("Show older alerts reads on after the last row by its exact time and id: every tied row and the one in the same millisecond, none twice",
+      r.length === 55 && new Set(r).size === 55 && r.slice(47, 54).join() === "t6,t5,t4,t3,t2,t1,u1" && r[54] === "v1"
+      && orq === '(created_at.lt."' + T + '",and(created_at.eq."' + T + '",id.lt.t4))', [r.slice(45), orq]);
+    /* opening an alert reads it for the league */
+    await sb(x, () => S2.$('#page .hqx-open[data-id="n-a001"]').click()); await wait(500);
+    await x.p.keyboard.press("Escape"); await wait(300);
+    A("opening an alert reads it through inbox_read", calls.some((c) => c.name === "inbox_read" && c.a.p_kind === "alert" && c.a.p_ref === "a001") && L.notifications[0].read === true, calls);
+    /* Remove, then Undo: the row leaves at once, comes back read */
+    await sb(x, () => S2.$('#page .hqx-msg[data-row="n-a002"] .hqx-rm').click()); await wait(450);
+    r = await sb(x, () => ({ gone: !S2.$('#page [data-row="n-a002"]'), toast: (S2.$(".toast:last-child") || {}).textContent || "", focus: document.activeElement && document.activeElement.closest(".hqx-msg") && document.activeElement.closest(".hqx-msg").dataset.row }));
+    A("Remove takes the row out at once, says so with Undo, and the next row takes the focus", r.gone && /Removed from your Inbox/.test(r.toast) && /Undo/.test(r.toast) && r.focus === "n-a003"
+      && calls.some((c) => c.name === "inbox_hide" && c.a.p_kind === "alert" && c.a.p_ref === "a002" && c.a.p_hide === true), r);
+    await sb(x, () => S2.$(".toast .toast-act").click()); await wait(500);
+    r = await rows(x);
+    A("Undo puts it back, read (removing read it), and tells the league", r.some((y) => y.id === "n-a002" && !y.unread) && L.notifications[1].hidden_at === null && L.notifications[1].read === true
+      && calls.filter((c) => c.name === "inbox_hide" && c.a.p_ref === "a002").map((c) => c.a.p_hide).join() === "true,false", r.slice(0, 3));
+    /* a conversation removed from view, then the next load */
+    await sb(x, (id) => S2.$('#page .hqx-msg[data-row="d-' + id + '"] .hqx-rm').click(), friend); await wait(600);
+    const dh = calls.filter((c) => c.name === "inbox_hide" && c.a.p_kind === "dm").pop();
+    A("removing a conversation sends the newest message it showed, as the league sent it", !!dh && dh.a.p_ref === friend && dh.a.p_through === L.direct_messages[0].created_at, dh);
+    await done(x);
+    x = await open(); await settled(x); await wait(300);
+    r = await rows(x);
+    A("the next load: the alert opened stays read and the conversation removed stays out", r.some((y) => y.id === "n-a001" && !y.unread) && !r.some((y) => y.id === "d-" + friend), r.slice(0, 4));
+    /* a new message brings the conversation back, showing only what came after */
+    const later = { id: "dm2", sender_id: friend, recipient_id: ME, body: "Still on?", created_at: "2026-12-10T12:30:00.000001+00:00", read_at: null, deleted_at: null, edited_at: null };
+    L.direct_messages.push(later);
+    const pushed = mock.push(x.ctx, "direct_messages", "INSERT", later);
+    await until(x.p, (id) => !!S2.$('#page [data-row="d-' + id + '"]'), friend, 6000); await wait(300);
+    await sb(x, (id) => S2.$('#page .hqx-open[data-id="d-' + id + '"]').click(), friend); await wait(500);
+    r = await sb(x, () => S2.$(".sheet [data-inbox-thread]").textContent);
+    A("a message sent to the member reaches the open Inbox at once, and a removed conversation comes back with only what came after", pushed === 1 && /Still on\?/.test(r) && !/Scrim tonight\?/.test(r), [pushed, r]);
+    await x.p.keyboard.press("Escape"); await wait(300);
+    /* another device reads an alert: this one follows */
+    const a5 = L.notifications.filter((n) => n.id === "a005")[0], isNew = () => sb(x, () => !!S2.$('#page [data-row="n-a005"].is-unread'));
+    a5.read = false; await sb(x, () => S2.notifs.reload()); await wait(500);
+    const before = await isNew();
+    a5.read = true; mock.push(x.ctx, "notifications", "UPDATE", Object.assign({}, a5));
+    await wait(900);
+    A("an alert read on another device turns read here too", before && !(await isNew()) && await sb(x, () => !!S2.$('#page [data-row="n-a005"]')), before);
+    /* a refusal puts the page back and says so */
+    refuse.inbox_hide = 1;
+    await sb(x, () => S2.$('#page .hqx-msg[data-row="n-a003"] .hqx-rm').click()); await wait(800);
+    r = await sb(x, () => ({ back: !!S2.$('#page [data-row="n-a003"]'), toasts: S2.$$(".toast").map((t) => t.textContent).join("|") }));
+    A("a removal the league refuses puts the row back and says why", r.back && /could not be removed/.test(r.toasts) && /refused it/.test(r.toasts), r);
+    /* Mark all read: every kind, up to the newest the page holds, kept by the league */
+    L.notifications[3].read = false; await sb(x, () => S2.notifs.reload()); await wait(500);
+    await until(x.p, () => !!S2.$('#page [data-act="read-all"]:not(:disabled)'), null, 5000);
+    await sb(x, () => S2.$('#page [data-act="read-all"]').click()); await wait(700);
+    const ra = calls.filter((c) => c.name === "inbox_read_all").pop();
+    A("Mark all read sends the newest alert and message the page holds, as the league sent them, and each unread case up to its newest answer",
+      !!ra && ra.a.p_alerts_through === L.notifications[0].created_at && ra.a.p_dms_through === later.created_at
+      && JSON.stringify(ra.a.p_cases) === JSON.stringify([{ id: CASE3, through: L.action_messages[0].created_at }]), ra && ra.a);
+    A("...and the Inbox is all caught up, with the button switched off", /All caught up/.test(await head(x)) && await sb(x, () => S2.$('#page [data-act="read-all"]').disabled), await head(x));
+    await done(x);
+    x = await open(); await settled(x); await wait(300);
+    A("the next load is still all caught up (it came back unread: the commissioner's report)", /All caught up/.test(await head(x)) && (await rows(x)).every((y) => !y.unread), await head(x));
+    /* review of v5.57 (an adversarial read of this change, 2026-12-13) */
+    const undoAfterRead = async (row, ref) => {
+      await sb(x, (id) => S2.$('#page .hqx-msg[data-row="' + id + '"] .hqx-rm').click(), row); await wait(600);
+      await sb(x, () => S2.notifs.mine(true)); await wait(300);   /* the member's marks read again, a new map in place */
+      await sb(x, () => S2.$('.toast[data-group="inbox-hide"] .toast-act').click()); await wait(500);
+      return { back: await sb(x, (id) => !!S2.$('#page [data-row="' + id + '"]'), row), sent: calls.filter((c) => c.name === "inbox_hide" && c.a.p_ref === ref).map((c) => c.a.p_hide).join() };
+    };
+    r = await undoAfterRead("c-" + CASE3, CASE3);
+    const r2 = await undoAfterRead("d-" + friend, friend);
+    A("review: Undo puts a case and a conversation back, even when the member's marks were read again before it was pressed",
+      r.back && /true,false$/.test(r.sent) && r2.back && /true,false$/.test(r2.sent), [r, r2]);
+    await sb(x, (id) => S2.$('#page .hqx-open[data-id="d-' + id + '"]').click(), friend); await wait(500);
+    const shown = await sb(x, () => S2.$(".sheet [data-inbox-thread]").getAttribute("data-through"));
+    const dm3 = { id: "dm3", sender_id: friend, recipient_id: ME, body: "Running late.", created_at: "2026-12-10T13:00:00.000002+00:00", read_at: null, deleted_at: null, edited_at: null };
+    L.direct_messages.push(dm3); mock.push(x.ctx, "direct_messages", "INSERT", dm3); await wait(900);
+    await sb(x, () => S2.$(".sheet [data-inbox-rm]").click()); await wait(700);
+    const sh3 = calls.filter((c) => c.name === "inbox_hide" && c.a.p_kind === "dm").pop();
+    r = await rows(x);
+    A("review: Remove inside an open conversation removes only what its sheet showed: a message that arrived meanwhile stays unread and brings it back",
+      shown === later.created_at && !!sh3 && sh3.a.p_through === later.created_at && dm3.read_at === null && r.some((y) => y.id === "d-" + friend && y.unread), [shown, sh3 && sh3.a, r.slice(0, 3)]);
+    r = await sb(x, () => ({ toast: (S2.$$('.toast[data-group="inbox-hide"]').pop() || {}).textContent || "",
+      focus: document.activeElement && document.activeElement.matches(".hqx-open") ? document.activeElement.dataset.id : (document.activeElement || {}).tagName }));
+    A("second review: so the conversation stays put and keeps the focus, and the toast says why (it said it was removed, the next row took the focus)",
+      /Something newer arrived, so it stays in your Inbox/.test(r.toast) && !/Removed from your Inbox/.test(r.toast) && r.focus === "d-" + friend, r);
+    L.notifications[5].read = false; await sb(x, () => S2.notifs.reload()); await wait(500);
+    const aid = "n-" + L.notifications[5].id;
+    await sb(x, (id) => S2.$('#page .hqx-open[data-id="' + id + '"]').focus(), aid);
+    await x.p.keyboard.press("Enter"); await wait(500);
+    await sb(x, () => S2.live.emit("notifs", S2.notifs.list)); await wait(200);   /* the read's own echo repaints the list under the sheet */
+    await x.p.keyboard.press("Escape"); await wait(400);
+    r = await sb(x, () => document.activeElement && document.activeElement.matches(".hqx-open") ? document.activeElement.dataset.id : (document.activeElement || {}).tagName);
+    A("review: closing an alert opened from the keyboard gives focus back to its row, after the read repainted the list under it", r === aid, r);
+    await done(x);
+    /* second review of v5.57 (2026-12-13): the page's half of the second record (an Undo puts back the bound its removal
+       replaced), the Undo from the keyboard, a reply after a removal made on another device, and a failed read of the alerts */
+    const others = league.people.filter((y) => y.id !== ME), friend2 = others[4].id, friend3 = others[5].id;
+    const dmA = { id: "dmA", sender_id: friend2, recipient_id: ME, body: "Lineup is set.", created_at: "2026-12-10T14:00:00.000011+00:00", read_at: null, deleted_at: null, edited_at: null };
+    const dmP = { id: "dmP", sender_id: friend3, recipient_id: ME, body: "First word.", created_at: "2026-12-10T15:00:00.000021+00:00", read_at: null, deleted_at: null, edited_at: null };
+    L.direct_messages.push(dmA, dmP);
+    let sent = 0;
+    leagueRoutes["POST /rest/v1/direct_messages"] = (url, a) => {
+      const row = Object.assign({ id: "dmr" + (++sent), created_at: "2026-12-10T16:0" + sent + ":00.000031+00:00", read_at: null, deleted_at: null, edited_at: null }, a);
+      L.direct_messages.push(row); calls.push({ name: "direct_messages.insert", a }); return { status: 201, json: [{ id: row.id }] };
+    };
+    x = await open(); await settled(x); await wait(300);
+    /* removed, brought back by a newer message, removed again, then put back from the keyboard */
+    await sb(x, (id) => S2.$('#page .hqx-msg[data-row="d-' + id + '"] .hqx-rm').click(), friend3); await wait(600);
+    const dmQ = { id: "dmQ", sender_id: friend3, recipient_id: ME, body: "Second word.", created_at: "2026-12-10T15:10:00.000022+00:00", read_at: null, deleted_at: null, edited_at: null };
+    L.direct_messages.push(dmQ); mock.push(x.ctx, "direct_messages", "INSERT", dmQ);
+    await until(x.p, (id) => !!S2.$('#page [data-row="d-' + id + '"]'), friend3, 6000); await wait(300);
+    await sb(x, (id) => S2.$('#page .hqx-msg[data-row="d-' + id + '"] .hqx-rm').click(), friend3); await wait(600);
+    const keys = await sb(x, () => { const b = S2.$$('.toast[data-group="inbox-hide"] .toast-act').pop(); return b && b.getAttribute("aria-keyshortcuts"); });
+    await x.p.keyboard.press("Control+z"); await wait(700);
+    const u3 = calls.filter((c) => c.name === "inbox_hide" && c.a.p_ref === friend3);
+    r = await sb(x, (id) => ({ back: !!S2.$('#page [data-row="d-' + id + '"]'), focus: document.activeElement && document.activeElement.matches(".hqx-open") ? document.activeElement.dataset.id : (document.activeElement || {}).tagName }), friend3);
+    A("second review: Undo answers Ctrl or Cmd with Z: the conversation comes back and its row takes the focus",
+      keys === "Control+Z Meta+Z" && r.back && r.focus === "d-" + friend3, [keys, r]);
+    A("...and the league is sent the bound the second removal replaced (the first removal's newest message), and keeps it",
+      u3.map((c) => c.a.p_hide).join() === "true,true,false" && u3[2].a.p_through === dmP.created_at && mark("dm", friend3).hidden_through === dmP.created_at, u3.map((c) => c.a));
+    await sb(x, (id) => S2.$('#page .hqx-open[data-id="d-' + id + '"]').click(), friend3); await wait(500);
+    r = await sb(x, () => S2.$(".sheet [data-inbox-thread]").textContent);
+    await x.p.keyboard.press("Escape"); await wait(300);
+    A("...so the conversation shows only what came after the first removal (a cleared bound brought back what it had cut, on every device)", /Second word\./.test(r) && !/First word\./.test(r), r);
+    /* removed on another device while its sheet is open here: a reply still goes, and brings the conversation back */
+    await sb(x, (id) => S2.$('#page .hqx-open[data-id="d-' + id + '"]').click(), friend2); await wait(500);
+    const k2 = mark("dm", friend2); k2.hidden_through = dmA.created_at;
+    mock.push(x.ctx, "inbox_marks", "UPDATE", Object.assign({}, k2));
+    await until(x.p, (id) => !S2.$('#page [data-row="d-' + id + '"]'), friend2, 6000); await wait(300);
+    await sb(x, () => { const f = S2.$(".sheet [data-inbox-reply]"); S2.$("textarea", f).value = "On my way."; S2.$("button[type=submit]", f).click(); }); await wait(900);
+    r = await sb(x, (id) => ({ thread: (S2.$(".sheet [data-inbox-thread]") || {}).textContent || "", err: (S2.$(".sheet [data-inbox-reply] .hqx-err:not([hidden])") || {}).textContent || "",
+      toasts: S2.$$(".toast").map((t) => t.textContent).join("|"), back: !!S2.$('#page [data-row="d-' + id + '"]') }), friend2);
+    const w2 = calls.filter((c) => c.name === "direct_messages.insert").pop();
+    A("second review: a reply in a conversation removed on another device while its sheet was open here still goes, and brings the conversation back",
+      !!w2 && w2.a.recipient_id === friend2 && w2.a.body === "On my way." && /Message sent/.test(r.toasts) && /On my way\./.test(r.thread) && !r.err && r.back, [w2 && w2.a, r]);
+    /* third review of v5.57: removed on another device again, the open sheet repaints with its note (a message edited or
+       deleted in it, s2:msgchanged) and keeps the last bound it showed; a message that then arrives brings the conversation
+       back without being drawn in the sheet, so the sheet's Remove must not reach it (it read and removed it, never seen) */
+    const shownB = await sb(x, () => S2.$(".sheet [data-inbox-thread]").getAttribute("data-through"));
+    k2.hidden_through = shownB; mock.push(x.ctx, "inbox_marks", "UPDATE", Object.assign({}, k2));
+    await until(x.p, (id) => !S2.$('#page [data-row="d-' + id + '"]'), friend2, 6000); await wait(300);
+    await sb(x, () => document.dispatchEvent(new CustomEvent("s2:msgchanged", { detail: { src: "direct" } })));
+    await until(x.p, () => /no longer in your Inbox/.test((S2.$(".sheet [data-inbox-thread]") || {}).textContent || ""), null, 6000); await wait(200);
+    const keptB = await sb(x, () => S2.$(".sheet [data-inbox-thread]").getAttribute("data-through"));
+    const dmB = { id: "dmB", sender_id: friend2, recipient_id: ME, body: "Never drawn here.", created_at: "2026-12-10T17:00:00.000041+00:00", read_at: null, deleted_at: null, edited_at: null };
+    L.direct_messages.push(dmB); mock.push(x.ctx, "direct_messages", "INSERT", dmB);
+    await until(x.p, (id) => !!S2.$('#page [data-row="d-' + id + '"]'), friend2, 6000); await wait(300);
+    await sb(x, () => S2.$(".sheet [data-inbox-rm]").click()); await wait(700);
+    const hB = calls.filter((c) => c.name === "inbox_hide" && c.a.p_ref === friend2).pop();
+    r = await rows(x);
+    A("third review: an open sheet that says the item is no longer in the Inbox keeps the last bound it showed, so its Remove leaves a message that arrived later unread, and the conversation stays",
+      !!shownB && keptB === shownB && !!hB && hB.a.p_hide === true && hB.a.p_through === shownB && dmB.read_at === null && r.some((y) => y.id === "d-" + friend2 && y.unread), [shownB, keptB, hB && hB.a, r.slice(0, 3)]);
+    await x.p.keyboard.press("Escape"); await wait(300);
+    await done(x);
+    /* a failed read of the alerts is said, with Try again, and the rest of the Inbox stays */
+    let downA = true;
+    x = await page("#/you?tab=inbox", { persona: "member", tables: L, routes: Object.assign({}, leagueRoutes, {
+      "GET /rest/v1/notifications": () => downA ? { status: 500, json: { code: "XX000", message: "The league could not be reached.", hint: null, details: null } } : null }) },
+      { expectErrors: /notifications could not be read/ });
+    await until(x.p, () => !!S2.$('#page [data-inbox-retry-alerts]'), null, 10000); await wait(300);
+    r = await sb(x, () => ({ said: S2.$('#page [data-w="inbox"]').textContent, rows: S2.$$('#page [data-w="inbox"] .hqx-msg').map((y) => y.dataset.row) }));
+    A("second review: alerts that could not be read are said, in the league's words with Try again, and the cases and conversations stay listed (the Inbox showed no alerts and said nothing)",
+      /Your alerts could not be read/.test(r.said) && /The league could not be reached\./.test(r.said) && r.rows.some((y) => /^c-/.test(y)) && r.rows.some((y) => /^d-/.test(y)) && !r.rows.some((y) => /^n-/.test(y)), [r.rows.slice(0, 6), r.said.slice(0, 300)]);
+    /* fourth review of v5.57: a Try again that fails again in the same words says them again. An error box is said once
+       (sayOnce), so the read's own repaint drew it without its alert role and a screen reader heard nothing back */
+    await sb(x, () => S2.live.emit("notifs", S2.notifs.list)); await wait(200);   /* a repaint: the box drawn again, not said again */
+    const quiet0 = await sb(x, () => !S2.$('#page [data-w="inbox"] [role="alert"]')), gets0 = count(x, "GET", "/rest/v1/notifications");
+    await sb(x, () => S2.$('#page [data-inbox-retry-alerts]').click());
+    await until(x.p, () => !!S2.$('#page [data-w="inbox"] [role="alert"]'), null, 6000); await wait(200);
+    r = await sb(x, () => (S2.$('#page [data-w="inbox"] [role="alert"]') || {}).textContent || "");
+    A("fourth review: Try again that fails again in the same words says them again (drawn with the alert role), where a repaint draws the box unsaid",
+      quiet0 && /Your alerts could not be read/.test(r) && /The league could not be reached\./.test(r) && count(x, "GET", "/rest/v1/notifications") > gets0, [quiet0, r.slice(0, 120)]);
+    downA = false;
+    await sb(x, () => S2.$('#page [data-inbox-retry-alerts]').click());
+    await until(x.p, () => !!S2.$('#page [data-row="n-a001"]'), null, 8000); await wait(300);
+    A("...and Try again reads them again: the alerts are listed and the notice goes",
+      await sb(x, () => !S2.$('#page [data-inbox-retry-alerts]') && !/Your alerts could not be read/.test(S2.$('#page [data-w="inbox"]').textContent)));
+    await done(x);
+    /* fourth review of v5.57 (2026-12-14): the page's half of the fourth record (sql/2026-12-13-inbox-own-decisions-v557.sql).
+       A decision the member or the filer made (decided_by: a withdrawal) is never an answer to them, and a removal's floor
+       reads the oldest unread alert about the case that the league holds past the pages on hand before it removes anything
+       (the page said removed a case the league kept, and it came back on the next read) */
+    const CASE4 = "6a1d0d6e-0000-4000-8000-0000000000c4", CASE5 = "6a1d0d6e-0000-4000-8000-0000000000c5", CASE6 = "6a1d0d6e-0000-4000-8000-0000000000c6";
+    const caseRow = (id, y) => Object.assign({ id, profile_id: ME, type: "complaint", route: "league", status: "reviewing", subject: "Case " + id.slice(-2), details: "Details.", response: null,
+      created_at: "2026-11-01T12:00:00.000101+00:00", updated_at: "2026-11-01T12:00:00.000101+00:00", decided_at: null, suspension_id: null, appeal_of: null, decided_by: null }, y);
+    /* sixty newer alerts, so the page holds the newest fifty and older ones wait for Show older, and one unread alert about
+       CASE6, older than all of them, which the page never reads */
+    const old6 = al("o001", "2026-11-20T09:00:00.000303+00:00", { read: false, link_view: "actions", link_param: CASE6, title: "Your case was updated" });
+    L.notifications = Array.from({ length: 60 }, (_, i) => al("f" + String(i + 1).padStart(3, "0"), "2026-12-12T10:" + String(59 - i).padStart(2, "0") + ":00.25+00:00")).concat([old6]);
+    L.action_requests = [
+      caseRow(CASE4, { type: "trade_request", route: "manager", status: "resolved", response: "Withdrawn by the player on December 11, 2026, 8:00:30 PM ET (Rule 2.3).", decided_at: "2026-12-12T01:00:30.000404+00:00", decided_by: ME }),
+      caseRow(CASE5, { status: "denied", response: "Denied.", decided_at: "2026-12-12T02:00:00.000505+00:00", decided_by: official }),
+      caseRow(CASE6)];
+    L.action_messages = []; L.direct_messages = []; L.inbox_marks = [];
+    let preDown = 1;
+    leagueRoutes["GET /rest/v1/notifications"] = (url) => url.searchParams.get("link_param") && preDown > 0 && preDown-- ? { status: 500, json: { code: "XX000", message: "The league could not be reached.", hint: null, details: null } } : null;
+    x = await open(); await settled(x); await wait(300);
+    r = await rows(x);
+    const rowOf = (id) => r.filter((y) => y.id === "c-" + id)[0] || {};
+    A("fourth review: a trade request the member withdrew is not an answer to them (decided_by: theirs), with no read mark; a decision the league made still is",
+      rowOf(CASE4).unread === false && rowOf(CASE5).unread === true && rowOf(CASE6).unread === false && (await sb(x, () => S2.notifs.more)) === true, r.filter((y) => /^c-/.test(y.id)));
+    await sb(x, (id) => S2.$('#page .hqx-open[data-id="c-' + id + '"]').click(), CASE6); await wait(500);
+    const shown6 = await sb(x, () => S2.$(".sheet [data-inbox-thread]").getAttribute("data-through"));
+    /* the member's own reply from another device: read here, while the open sheet is not drawn again */
+    L.action_messages.push({ id: "m61", request_id: CASE6, author_id: ME, body: "Any news?", internal: false, created_at: "2026-12-12T03:00:00.000606+00:00", deleted_at: null, edited_at: null });
+    await sb(x, () => S2.notifs.mine(true)); await wait(300);
+    /* the sheet's Remove, with the bound it shows, while the league cannot be read: nothing is removed, and it says so */
+    await sb(x, (a) => S2._inbox.hideMsg(S2._hq.me(), "c-" + a[0], a[1]), [CASE6, shown6]); await wait(700);
+    r = await sb(x, () => ({ toasts: S2.$$(".toast").map((t) => t.textContent).join("|") }));
+    A("fourth review: a removal whose floor could not be read removes nothing and says so",
+      /could not be removed/.test(r.toasts) && /could not be read/.test(r.toasts) && !calls.some((c) => c.name === "inbox_hide" && c.a.p_ref === CASE6) && (await rows(x)).some((y) => y.id === "c-" + CASE6), r);
+    await sb(x, () => S2.$(".sheet [data-inbox-rm]").click()); await wait(900);
+    const pre = reqs(x, "GET", "/rest/v1/notifications").map((q) => new URLSearchParams(q.q)).filter((q) => q.get("link_param") === "eq." + CASE6).pop();
+    const h6 = calls.filter((c) => c.name === "inbox_hide" && c.a.p_ref === CASE6).pop();
+    r = await sb(x, (id) => ({ page: ((S2.notifs.marks.case[id] || {}).hidden || {}).ts, toast: (S2.$$('.toast[data-group="inbox-hide"]').pop() || {}).textContent || "" }), CASE6);
+    A("fourth review: the sheet's Remove reads the oldest unread alert about the case past its bound first (one row, oldest first, the member's own)",
+      !!pre && pre.get("profile_id") === "eq." + ME && pre.get("read") === "eq.false" && pre.get("created_at") === "gt." + shown6 && pre.get("order") === "created_at.asc,id.asc" && pre.get("limit") === "1",
+      pre && pre.toString());
+    A("...so the page stops where the league stops, a microsecond before that alert, which stays unread, and the case stays, saying why (it said removed, and the case came back)",
+      !!h6 && h6.a.p_hide === true && h6.a.p_through === shown6 && mark("case", CASE6).hidden_through === "2026-11-20T09:00:00.000302Z" && r.page === mark("case", CASE6).hidden_through
+      && old6.read === false && /Something newer arrived, so it stays in your Inbox/.test(r.toast) && (await rows(x)).some((y) => y.id === "c-" + CASE6), [h6 && h6.a, mark("case", CASE6), r]);
+    delete leagueRoutes["GET /rest/v1/notifications"];
+    await done(x);
+  }
 
   console.log("## the league pulse");
   /* Season 1 on screen (a long standings page to scroll); the re-reads are the real ones, a spy keeps what each asked */

@@ -58,6 +58,15 @@
   S2.pct = function (n, d) { return n == null || isNaN(n) ? "–" : (n * 100).toFixed(d == null ? 1 : d) + "%"; };
   /* one ordinal and one plural for every page (review 2026-10-19: four pages each kept a copy, and pctBar printed "1th") */
   S2.ord = function (n) { n = Math.round(n); var t = Math.abs(n) % 100, u = Math.abs(n) % 10; return S2.fmt(n) + (t >= 11 && t <= 13 ? "th" : u === 1 ? "st" : u === 2 ? "nd" : u === 3 ? "rd" : "th"); };
+  /* v5.57: a database time to the microsecond, for ordering and comparing the Inbox's items as the league does (Postgres keeps
+     microseconds and Date.parse milliseconds, so two answers in one millisecond, or an answer and the mark that read it,
+     compared wrong). Takes the ISO text PostgREST and Realtime send ("2026-12-13T19:06:01.123456+00:00"; a space for the T
+     and a bare "+00" are read too). -> microseconds since 1970, or 0 for no time or one that does not parse */
+  S2.us = function (s) {
+    if (!s) return 0;
+    var t = String(s).replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"), m = /\.(\d+)/.exec(t), whole = Date.parse(t.replace(/\.\d+/, ""));
+    return isNaN(whole) ? 0 : whole * 1000 + (m ? +(m[1] + "000000").slice(0, 6) : 0);
+  };
   S2.plural = function (n, one, many) { return S2.fmt(n) + " " + (n === 1 ? one : many || one + "s"); };
   /* the ONE test for a database id (a uuid) in an address or a notification's parameter, so a page can refuse a mistyped
      id before it asks PostgREST, which answers 22P02 and logs a 400 (health crawl 9, 2026-11-25: core.js, today.js and
@@ -234,9 +243,15 @@
   /* ---------- overlay stack: sheets and the palette are modal. While any is open the page behind is inert (no Tab, no
      clicks, no scroll), every layer but the top one is inert too, and Escape closes only the top layer (review
      2026-10-19: Tab walked out of a sheet, the page scrolled under the scrim, one Escape closed the palette AND the sheet) */
-  var layers = [];
+  var layers = [], leaving = [];   /* leaving: closed, but still on screen until gone (a sheet sliding out) */
   /* the open header menu (header v2). Module level, so a shell re-render resets it and adds no listener */
   var NAV = { id: null, by: null, pinned: false, press: false, y: 0, t: 0, hide: 0 };
+  /* v5.57 (eleventh review of v5.57): the member a layer belongs to: the one its opener names (S2.sheet's opts.who: the Inbox,
+     drawn for a new member at once, names its own sheets), else the member the page was drawn for (js/live.js S2.drawnFor),
+     else the member signed in (no page drawn for a member yet, or no live.js). By the member signed in alone, a sheet opened
+     from the last member's page in the seconds before the new member's page was drawn was named the new member's: it stayed
+     open over their page, and its write went out as them once their page was drawn */
+  function layerWho(l) { var d = S2.drawnFor && S2.drawnFor(); return (l.named !== undefined ? l.named : d || S2.session.profileId) || null; }
   function syncLayers() {
     var app = document.getElementById("app"), on = layers.length > 0;
     if (app) app.inert = on;
@@ -246,10 +261,35 @@
   }
   S2.layer = {
     /* each layer notes the page it was opened on (read at push, so a sheet opened right after S2.go belongs to the new
-       page, whose hashchange has not fired yet) */
-    push: function (l) { if (layers.indexOf(l) < 0) { l.at = S2.parse().name; layers.push(l); } syncLayers(); },
-    pop: function (l) { var i = layers.indexOf(l); if (i >= 0) layers.splice(i, 1); syncLayers(); },
-    top: function () { return layers[layers.length - 1] || null; }
+       page, whose hashchange has not fired yet), and (v5.57) the member it was opened for */
+    push: function (l) { var j = leaving.indexOf(l); if (j >= 0) leaving.splice(j, 1); if (layers.indexOf(l) < 0) { l.at = S2.parse().name; l.who = layerWho(l); layers.push(l); } syncLayers(); },
+    /* stays: closed, but still on screen until S2.layer.gone (a sheet sliding out, which a grab can open again) */
+    pop: function (l, stays) { var i = layers.indexOf(l); if (i >= 0) layers.splice(i, 1); if (stays && leaving.indexOf(l) < 0) leaving.push(l); syncLayers(); },
+    gone: function (l) { var j = leaving.indexOf(l); if (j >= 0) leaving.splice(j, 1); },
+    /* v5.57 (eleventh review of v5.57): a first sign-in names the layers opened for no one before it landed (a page load paints
+       before the sign-in is read) for the member who signed in (js/live.js apply). No closeFor runs there, so they stay
+       open: left for no one, a later sign-out kept them open over the next visitor, and the grip refused the member's own
+       sheet flicked away */
+    adopt: function (who) { layers.concat(leaving).forEach(function (l) { if (!l.who) l.who = who || null; }); },
+    top: function () { return layers[layers.length - 1] || null; },
+    /* v5.57 (eighth review of v5.57): a layer belongs to the member it was opened for, as it belongs to its page (the
+       hashchange below). A sign-out, or another member signing in on this browser, closes the last member's (js/live.js
+       apply): an open thread stayed up over the next member's page, its Send and Remove acting as them, and stayed readable
+       after a sign-out. v5.57 (ninth review of v5.57): a layer closed so takes no input while it slides out (inert): a press
+       on its Send in that moment, or a grab that opens a closing sheet again on a phone (S2.sheet's grip), acted for the next
+       member. Each layer of the walk is closed: closing one takes it out of the list (pop), so the walk goes over a copy */
+    /* v5.57 (tenth review of v5.57): and a layer of another member's already sliding out (leaving) takes no input either: the
+       member closed it a moment before, so the walk over the open ones never met it, and a tap on its Send, or a grab that
+       opened it again (pushed again, so named for the member signed in by then), acted for the next member */
+    /* v5.57 (fifteenth review of v5.57): a close that throws is reported and the rest still close. A phone sheet opened with
+       motion on and closed after Reduce Motion was turned on runs the page's onClose inside this call (S2.spring's to ends
+       at once), and a throw there stopped the walk: the last member's other windows stayed open and live, and at a sign-out
+       js/live.js apply threw before it returned its promise. v5.57 (sixteenth review of v5.57): S2.sheet reports a page's
+       onClose itself now (its done); this guard stays for any other close that throws */
+    closeFor: function (who) {
+      layers.slice().forEach(function (l) { if (l.who !== (who || null)) { try { l.close(); } catch (e) { console.error("S2.layer.closeFor: a window's close failed", e); } l.el.inert = true; } });
+      leaving.forEach(function (l) { if (l.who !== (who || null)) l.el.inert = true; });
+    }
   };
 
   /* ---------- sheet: bottom sheet on phones (drag, flick, rubber-band, velocity handoff), centered card on desktop ---------- */
@@ -263,7 +303,7 @@
     el.innerHTML = '<div class="grabber" aria-hidden="true"></div><header class="sheet-h"><h2 class="t-title2" style="margin:0">' + S2.esc(opts.title || "") + '</h2>' +
       '<button class="icon-btn" data-close aria-label="Close">' + S2.ic("x") + '</button></header><div class="sheet-b">' + (opts.html || "") + "</div>";
     document.body.appendChild(scrim); document.body.appendChild(el);
-    var prevFocus = document.activeElement, h = 0, closing = false, timer = 0, layer = { el: el, close: function () { close(); } };
+    var prevFocus = document.activeElement, h = 0, closing = false, timer = 0, layer = { el: el, close: function () { close(); }, named: opts.who };   /* v5.57: opts.who (layerWho) */
     var sp = S2.spring({ response: 0.34, damping: 1, onUpdate: function (y) {
       el.style.transform = "translateY(" + y + "px)"; scrim.style.opacity = String(Math.max(0, 1 - y / Math.max(1, h)));
     } });
@@ -301,12 +341,21 @@
       setTimeout(function () { var f = S2.$("[data-autofocus]", el) || S2.$("[data-close]", el); f && f.focus(); }, 30);
     }
     function close(v) {
-      if (closing) return; closing = true; S2.layer.pop(layer);
+      if (closing) return; closing = true; S2.layer.pop(layer, true);   /* v5.57: on screen until done (S2.layer.closeFor) */
+      /* v5.57 (eleventh review of v5.57): a close by code while the member drags the sheet (a confirm whose write lands, a
+         change of member) ends the drag: the next move stopped the exit spring (sp.set), and the release either left the
+         sheet frozen where it was let go (close returns once closing) or sprang it open before it vanished */
+      dragging = false;
       /* the page is live again at once, so the fading scrim must not take the next tap (QA motion 2026-11-25: on a phone it
          stayed hit-testable until the spring came to rest, and a tap on a page link 300ms after a close was lost) */
       scrim.style.pointerEvents = "none";
       if (prevFocus && prevFocus.isConnected && prevFocus.focus) prevFocus.focus({ preventScroll: true });   /* keyboard users carry on at once */
-      var done = function () { if (vv) { vv.removeEventListener("resize", lift); vv.removeEventListener("scroll", lift); } el.remove(); scrim.remove(); opts.onClose && opts.onClose(); };
+      /* v5.57 (sixteenth review of v5.57): a page's onClose that throws is reported and the close still ends. With Reduce
+         Motion turned on after the sheet opened, done runs inside close (S2.spring's to ends at once), so the throw left every
+         caller mid-walk: the hashchange below skipped S2.route (the address changed, the page was not drawn, and the page
+         left's other sheets stayed open), and Escape, S2.confirm and the Inbox's own closes threw into the page */
+      var done = function () { S2.layer.gone(layer); if (vv) { vv.removeEventListener("resize", lift); vv.removeEventListener("scroll", lift); } el.remove(); scrim.remove();
+        if (opts.onClose) { try { opts.onClose(); } catch (e) { console.error("S2.sheet: the page's onClose failed", e); } } };
       if (fade) { scrim.style.opacity = ""; scrim.classList.remove("on"); el.classList.remove("open"); timer = setTimeout(done, 220); return; }
       h = el.offsetHeight; sp.onRest = done; sp.to(h, v || 0);     /* exits the way it came in: down */
     }
@@ -320,6 +369,15 @@
         if (e.target.closest("button, a, input, select, textarea")) return;
         /* grabbed while it was closing: it is open again under the finger, so the close callback must not fire when the
            spring comes to rest (review 2026-10-19: it sprang back, then vanished) */
+        /* v5.57 (tenth review of v5.57): never one of another member's: a sheet the last member closed, still sliding out
+           when the next member signed in, stays closed (S2.layer.closeFor makes it inert too). Opened again, it was pushed
+           again, so named for the new member, kept by every later closeFor, and its Send, Withdraw and Remove acted for them
+           on what was drawn for the last member */
+        /* v5.57 (eleventh review of v5.57): nor one closed by a change of page (the hashchange below): opened again, it was
+           modal over the next page, its buttons acting on the page left. v5.57 (twelfth review of v5.57): known by that close
+           (left), not by the page's name at the grab: S2.route rewrites an old link's address in place (replaceState, no
+           hashchange), and the member's own sheet, opened while the link was opening, was refused */
+        if (closing && (layer.who !== (S2.session.profileId || null) || layer.left)) return;
         if (closing) { if (fade) { scrim.classList.add("on"); el.classList.add("open"); } shown(); }
         h = el.offsetHeight;
         dragging = true; startY = e.clientY; base = sp.x; hist = [{ y: e.clientY, t: performance.now() }]; sp.stop();
@@ -360,7 +418,20 @@
   /* opts (audit 2026-11-09, so the desk's Undo toast is this toast and not a copy): action { label, run } puts one
      text button in the capsule and keeps it six seconds; group names a kind of toast that replaces its own earlier
      one (one Undo at a time); onGone runs when it leaves. Returns { close }. v5.00 (f): sticky keeps it until its action
-     or close runs (the "new version" and "new updates" offers, which must not vanish while the reader finishes a form) */
+     or close runs (the "new version" and "new updates" offers, which must not vanish while the reader finishes a form).
+     v5.57 (second review of v5.57, the Inbox's Undo): the time stops while the toast holds the pointer or the focus, and
+     action.key (a letter) lets Ctrl or Cmd with it take the action of the newest toast that offers it, outside a text
+     field: the toast sits at the foot of the page, which a keyboard user could not reach in six seconds.
+     v5.57 (third review of v5.57): it listens on window, so a page's own shortcut, which listens on the document, answers
+     first, and a key the page took (defaultPrevented) is not taken again. On the document it ran first, and Ctrl+Z on the
+     Desk undid an Inbox removal and not the Desk's own edit (desk.js gives way to a key already taken) */
+  var keyed = [];
+  window.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !e.key || !keyed.length) return;
+    var el = e.target, k = e.key.toLowerCase();
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;   /* the field's own undo */
+    for (var i = keyed.length - 1; i >= 0; i--) if (keyed[i].key === k) { e.preventDefault(); keyed[i].fire(); return; }
+  });
   S2.toast = function (msg, kind, opts) {
     opts = opts || {};
     var root = toastRoot(), err = kind === "err", act = !err && opts.action, lane = root.children[err ? 1 : 0];
@@ -368,15 +439,24 @@
     var t = document.createElement(err ? "button" : "div"); t.className = "toast enter" + (err ? " err" : "");
     if (opts.group) t.setAttribute("data-group", opts.group);
     if (err) { t.type = "button"; t.setAttribute("aria-label", msg + ". Close"); }
+    var key = act && act.key ? String(act.key).toLowerCase() : "";
     t.innerHTML = (kind === "ok" ? '<span class="toast-ic ok">' + S2.ic("check") + "</span>" : err ? '<span class="toast-ic err">' + S2.ic("x") + "</span>" : "") + "<span>" + S2.esc(msg) + "</span>" +
-      (act ? '<button type="button" class="toast-act">' + S2.esc(act.label) + "</button>" : "");
+      (act ? '<button type="button" class="toast-act"' + (key ? ' aria-keyshortcuts="Control+' + key.toUpperCase() + " Meta+" + key.toUpperCase() + '"' : "") + ">" + S2.esc(act.label) + "</button>" +
+        (key ? '<span class="sr"> ' + S2.esc(act.label) + " with Control or Command " + key.toUpperCase() + ".</span>" : "") : "");
     lane.appendChild(t); requestAnimationFrame(function () { requestAnimationFrame(function () { t.classList.remove("enter"); }); });
-    var left = opts.sticky ? Infinity : err ? Math.max(6000, String(msg).length * 70) : act ? 6000 : 2600, last = performance.now(), timer = 0, gone = false;
-    function leave() { if (gone) return; gone = true; clearInterval(timer); t.classList.add("leave"); setTimeout(function () { t.remove(); }, 200); if (opts.onGone) opts.onGone(); }
+    var left = opts.sticky ? Infinity : err ? Math.max(6000, String(msg).length * 70) : act ? 6000 : 2600, last = performance.now(), timer = 0, gone = false, over = false;
+    var entry = key ? { key: key, fire: function () { leave(); act.run(); } } : null;
+    if (entry) keyed.push(entry);
+    function leave() { if (gone) return; gone = true; clearInterval(timer); if (entry && keyed.indexOf(entry) >= 0) keyed.splice(keyed.indexOf(entry), 1); t.classList.add("leave"); setTimeout(function () { t.remove(); }, 200); if (opts.onGone) opts.onGone(); }
     if (err) t.addEventListener("click", leave);
     if (act) S2.$(".toast-act", t).addEventListener("click", function () { leave(); act.run(); });
+    /* v5.57 (third review of v5.57): a pointer that moves on it, not one it appeared under (a toast rises where Remove was just
+       pressed, and a pointer resting there held its time until the pointer moved away). The browser updates the hover of an
+       element that appears under a still pointer without a pointermove */
+    t.addEventListener("pointermove", function () { over = true; });
+    t.addEventListener("pointerleave", function () { over = false; });
     timer = setInterval(function () {
-      var n = performance.now(); if (!document.hidden) left -= n - last; last = n;
+      var n = performance.now(); if (!document.hidden && !over && !t.contains(document.activeElement)) left -= n - last; last = n;
       if (left <= 0 || !t.isConnected) leave();
     }, 100);
     return { close: leave };
@@ -700,7 +780,7 @@
      focus return; default S2.sheet); onOk(sh) (return false to keep the sheet open); onClose(ok) } */
   S2.confirm = function (o) {
     var done = false, open = o.open || S2.sheet;
-    var sh = open({ title: o.title, label: o.title, onClose: function () { if (o.onClose) o.onClose(done); },
+    var sh = open({ title: o.title, label: o.title, who: o.who, onClose: function () { if (o.onClose) o.onClose(done); },
       html: '<div class="cf">' + paras(o.why) + (o.html || "") + '<div class="fl-actions cf-acts"><button type="button" class="btn' + (o.danger ? " danger" : "") + '" data-cf="ok">' + S2.esc(o.ok || "Confirm") + "</button>" +
         '<button type="button" class="btn secondary" data-cf="no" data-autofocus>' + S2.esc(o.cancel || "Cancel") + "</button></div>" + (o.note || "") + "</div>" });
     sh.el.addEventListener("click", function (e) {
@@ -1094,8 +1174,11 @@
     });
     S2.$("#navDim").addEventListener("click", function () { S2.nav.close(); });
     S2.$("#openSearch").addEventListener("click", S2.palette);
-    /* v5.00 (f): opening the bell marks this member's notifications read, as the current site's CG.openBell does */
-    var bell = S2.$("#openBell"); if (bell) bell.addEventListener("click", function () { S2.go("#/you?tab=inbox"); if (S2.notifs) S2.notifs.seen(); });
+    /* v5.57 (commissioner, 2026-12-13: "the mark all as read button seems to allow old messages to appear as unread after a
+       next load"): the bell opens the Inbox and reads nothing on its own. It marked every alert read the moment it was
+       pressed (v5.00 (f), after the current site's CG.openBell, whose bell is the list itself), so the Inbox it opened never
+       showed which alerts were new; each item is read when it is opened, or by Mark all read (js/inbox.js) */
+    var bell = S2.$("#openBell"); if (bell) bell.addEventListener("click", function () { S2.go("#/you?tab=inbox"); });
     document.dispatchEvent(new CustomEvent("s2:shell"));
   };
   /* Back returns to where you were (review 2026-10-19: Back from a player always landed at the top of the stats table).
@@ -1552,7 +1635,10 @@
   window.addEventListener("hashchange", function () {
     if (here) spots[here] = window.scrollY;
     var n = S2.parse().name;
-    layers.slice().forEach(function (l) { if (l.at !== n) l.close(); });
+    /* v5.57 (twelfth review of v5.57): each layer of the page left is marked so (left), those closed here and those already
+       sliding out (leaving), and S2.sheet's grip never opens one again over the next page */
+    leaving.forEach(function (l) { if (l.at !== n) l.left = true; });
+    layers.slice().forEach(function (l) { if (l.at !== n) { l.left = true; l.close(); } });
     S2.route(false, true);
   });
   S2.boot = function () {

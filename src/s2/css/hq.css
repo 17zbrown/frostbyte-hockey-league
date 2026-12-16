@@ -34,7 +34,8 @@
 /* ---- controls feel native: no tap flash, no long-press text selection on controls, no 300ms wait ---- */
 .hqx button, .hqx a, .sheet.hqx-sheet button, .hqx-guest button, .hqx-guest a {
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.hqx-av-b, .hqx-chip, .hqx-slot, .hqx-theme, .hqx-nav-row, .hqx-plan-r, .hqx-led, .hqx-link, .hqx-lu, .hqx-medal, .hqx-clubbar a, .hqx-step-b, .hqx-ib, .hqx-pr, .hqx-ff { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* v5.57 (review of v5.57): .hqx-open, the Inbox row's item button; button.row gave the row this until the row became two buttons */
+.hqx-av-b, .hqx-chip, .hqx-slot, .hqx-theme, .hqx-nav-row, .hqx-plan-r, .hqx-led, .hqx-link, .hqx-lu, .hqx-medal, .hqx-clubbar a, .hqx-step-b, .hqx-ib, .hqx-pr, .hqx-ff, .hqx-open { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* ---- section heads inside a pane: the kit's .sec-head with tighter spacing; the sentence keeps the kit's 1rem, as on
    Control Center and the public pages (review 2026-10-19) ---- */
@@ -151,6 +152,7 @@
 @media (hover: hover) and (pointer: fine) {
   .hqx-nav-row:hover { color: var(--ink); }
   button.hqx-plan-r:hover, .hqx-led:hover, .hqx-msg:hover, .hqx-lg:hover { background: var(--fill-2); }   /* a plan row on an archive is a div, not a door */
+  .hqx-rm:hover { color: var(--ink); }
   .hqx-chip:not(:disabled):hover .hqx-chip-in { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); }
   .hqx-slot.is-full:not(:disabled):hover .hqx-slot-card { box-shadow: var(--shadow-2); }
   .hqx-link:hover > svg { transform: translateX(4px); }
@@ -252,6 +254,15 @@
 
 /* inbox */
 .hqx-msg { align-items: flex-start; }
+/* v5.57: a row holds two buttons, the item and Remove. The item fills the row (the row's padding is its own, so the whole
+   row still opens it); Remove keeps 44px of reach at the end, muted until it is pointed at */
+.hqx-msg.row { padding: 0; gap: 0; }
+.hqx-open { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 12px 4px 12px 16px; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hqx-msg:has(.hqx-open:active) { background: var(--fill-2); }
+.hqx-rm { align-self: center; margin-right: 4px; color: var(--muted); }
+.hqx-rm svg { width: 16px; height: 16px; }
+.hqx-rm-line { margin-top: 8px; }
 .hqx-msg-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .hqx-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 .9375rem/1.3 var(--font); color: var(--ink-2); }
 .hqx-msg.is-unread .hqx-from { color: var(--ink); font-weight: 600; }

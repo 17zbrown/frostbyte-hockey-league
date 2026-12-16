@@ -57,9 +57,10 @@ const live = R("src/s2/js/live.js"), inbox = R("src/s2/js/inbox.js"), desk = R("
 const ing = R("netlify/functions/ingest-stats.js"), pick = R("netlify/functions/pickup-import.js");
 A("the ban screen reads this ban's appeal by its mark", live.includes('sb.from("profiles").select("banned_at").eq("id", uid).maybeSingle()') && live.includes('.eq("appeal_of", at)')
   && live.includes("action_requests_one_expulsion_appeal: \"You have already appealed this expulsion."));
+/* v5.57 (ninth review of v5.57): the withdrawal names the member who pressed (opts.as) */
 A("the inbox draws a club filing under its filer and offers Withdraw on one's own open trade request",
   live.includes('+ ",profile_id", THREAD_COLS') && inbox.includes("author_id: i.rec.profile_id || me") && inbox.includes("m.author_id !== c.profile_id")
-  && inbox.includes('S2.write("withdraw_trade_request", { p_request: i.rec.id })') && inbox.includes("function withdrawHtml(i)"));
+  && inbox.includes('S2.write("withdraw_trade_request", { p_request: i.rec.id }, { as: who })') && inbox.includes("function withdrawHtml(i)"));
 A("the Staff Desk reads the expulsion appeal's mark", desk.includes('function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!a.appeal_of; }')
   && desk.includes("team_id,appeal_of,"));   /* v5.07 adds requested_ea_id after it */
 A("ingest-stats and pickup-import refuse an expelled caller", ing.includes('select=role,banned&limit=1') && ing.includes('prof[0].role === "commissioner" && !prof[0].banned')

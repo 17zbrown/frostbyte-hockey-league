@@ -145,7 +145,18 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("/rest/v1/profiles?") && m === "PATCH") return J([]);   // learnPersonas
   if (u.includes("/rest/v1/profiles?")) return J([]);
   if (u.includes("/rest/v1/season_registrations?")) return J([]);
-  if (u.includes("/rest/v1/notifications") && (m === "DELETE" || m === "POST")) return NIL();
+  /* v5.57 (third review of v5.57): the game's recaps (postGameRecaps) as a list, so a linked roster's recaps are read, sent,
+     corrected and withdrawn here as on the league. The stand-in answered only DELETE and POST: every recap read failed,
+     and no run here ever sent one. world.notifFail names a method the league refuses (a recap failure's warning and bell) */
+  if (u.includes("/rest/v1/notifications")) {
+    const L = (world.notifs = world.notifs || []);
+    if (world.notifFail === m) return J({ code: "XX000", message: "the league refused it" }, 500);
+    const q = new URL(u).searchParams;
+    if (m === "GET") return J(L.filter((n) => n.type === q.get("type").replace(/^eq\./, "") && n.link_param === q.get("link_param").replace(/^eq\./, "")));
+    if (m === "POST") { [].concat(JSON.parse(opts.body)).forEach((r) => L.push({ id: "n" + (L.length + 1) + "-" + r.profile_id, read: false, hidden_at: null, ...r })); return NIL(); }
+    if (m === "PATCH") { const id = q.get("id").replace(/^eq\./, ""), b = JSON.parse(opts.body); L.forEach((n) => { if (n.id === id) Object.assign(n, b); }); return NIL(); }
+    if (m === "DELETE") { const ids = q.get("id").replace(/^in\.\(|\)$/g, "").split(","); world.notifs = L.filter((n) => !ids.includes(n.id)); return NIL(); }
+  }
   if (u.includes("/rest/v1/app_config")) return J([]);
   /* v3.53: a game past sixty minutes by more than a goal rings the statistics department's bell */
   if (u.includes("/rest/v1/rpc/notify_department") && m === "POST") { writes.bells.push(JSON.parse(opts.body)); return J(null); }
@@ -153,7 +164,7 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("/rest/v1/rpc/_club_evidence")) return J([{ how: "roster", pos: null, squad: null }]);
   throw new Error("unexpected fetch " + m + " " + u);
 };
-const reset = () => { world.open = []; world.finals = []; world.held = []; world.logs = []; world.clubOnly = {}; world.withdrawals = []; world.subs = []; world.profiles = []; for (const k of Object.keys(writes)) writes[k].length = 0; };
+const reset = () => { world.open = []; world.finals = []; world.held = []; world.logs = []; world.clubOnly = {}; world.withdrawals = []; world.subs = []; world.profiles = []; world.notifs = []; world.notifFail = null; for (const k of Object.keys(writes)) writes[k].length = 0; };
 const summary = () => ({ received: 1, ingested: [], skipped: [], unmatched: [], errors: [] });
 /* an EA match between two clubs that ENDED at `end` (ISO) and ran `toi` seconds of game clock */
 const ea = (id, end, home, away, toi = 3600, scores = [3, 2]) => ({ matchId: id, timestamp: Math.floor(ms(end) / 1000),
@@ -401,9 +412,12 @@ console.log("— Rule 6.3: a withdrawn credit survives the filing that would oth
      re-POSTs them, and the matcher WILL find the member again from his persona. Proved here by
      filing the same match twice: once linked, once withdrawn, with nothing else changed. */
   reset(); world.open = [G900]; world.profiles = [{ id: "pfHome", ea_player_id: "p1" }];
-  await run(ea("w1", at(38), 111, 222));
+  const s0 = await run(ea("w1", at(38), 111, 222));
   const linked = writes.statPosts[0].find((r) => r.ea_player_id === "p1");
   A("without a withdrawal the persona resolves to its member", linked && linked.profile_id === "pfHome", JSON.stringify(linked));
+  /* v5.57 (third review of v5.57): the stand-in keeps the recaps now, so the linked member's is sent, and no recap warning */
+  A("...who gets the game's one recap, and no recap warning is said", (world.notifs || []).length === 1 && world.notifs[0].profile_id === "pfHome" && world.notifs[0].link_param === "g900"
+    && !(s0.warnings || []).some((w) => /^recaps:/.test(w.warning)) && writes.bells.length === 0, JSON.stringify({ n: world.notifs, w: s0.warnings }));
 
   reset(); world.open = [G900]; world.profiles = [{ id: "pfHome", ea_player_id: "p1" }];
   world.withdrawals = [{ game_id: "g900", ea_player_id: "p1" }];

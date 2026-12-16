@@ -88,7 +88,7 @@ const FX = (() => {
         market_pool_requests: [], team_lines: [], team_line_plan: [], game_vetoes: [],
         /* o.notifs: that many unread alerts for the member (QA function 21) */
         notifications: Array.from({ length: o.notifs || 0 }, (_, i) => ({ id: "nt-" + (i + 1), type: "info", title: "League update " + (i + 1), body: "A league notice.", link_view: null, link_param: null, read: false,
-          created_at: new Date(FX.at1 - (i + 3) * 3600e3).toISOString(), silent: false })),
+          created_at: new Date(FX.at1 - (i + 3) * 3600e3).toISOString(), silent: false, hidden_at: null /* v5.57 */ })),
         profiles: FX.people.map((x) => x.id === ME ? Object.assign({}, x, { discord_username: "OldName", in_guild: !!o.inGuild, ea_id: "EaOld", platform: "XSX", platform_gamertag: "TagOld", preferred_server: null,
           jersey_number: o.chosen === "free" ? FX.free : o.chosen === undefined ? FX.num : o.chosen, ea_player_id: null }) : x)
       } };
@@ -109,9 +109,8 @@ const FX = (() => {
         "GET /auth/v1/user/identities/authorize": rec("link", () => (H.linkErr ? { status: 422, json: { code: 422, error_code: "manual_linking_disabled", msg: H.linkErr } } : { status: 200, json: { url: "about:blank" } })),
         "GET /auth/v1/authorize": rec("oauth", () => ({ status: 200, json: { ok: true } })),
         "POST /auth/v1/logout": rec("out", () => ({ status: 204 })),
-        /* the bell's door (js/live.js S2.notifs.seen): the member's unread alerts marked read, as RLS lets them */
-        "PATCH /rest/v1/notifications": (url, args) => { H.patch = (H.patch || []).concat([{ q: url.search, args }]);
-          const hit = H.T.notifications.filter((n) => !n.read); hit.forEach((n) => { n.read = true; }); return { status: 200, json: hit.map((n) => ({ id: n.id })) }; }
+        /* v5.57: the bell's old door (S2.notifs.seen, a PATCH of the member's unread alerts) is gone; a PATCH now is a fault */
+        "PATCH /rest/v1/notifications": (url, args) => { H.patch = (H.patch || []).concat([{ q: url.search, args }]); return { status: 500, json: { code: "XX000", message: "mock: no PATCH of notifications is expected", hint: null, details: null } }; }
       } });
     /* the page clock, before any script runs: two hours before the club's first game of the week; a stash says Link was
        just pressed */
@@ -436,16 +435,22 @@ const FX = (() => {
   await p.context().close();
 
   /* QA function 21 (2026-11-25): the Inbox's Mark all read changed only this page, so the alerts came back unread on a
-     reload, while the bell persisted it; both are the bell's door now */
-  console.log("## Inbox: Mark all read is kept by the league (S2.notifs.seen)");
-  p = await open("#/you?tab=inbox", who, { notifs: 2 });
+     reload, while the bell persisted it; both were the bell's door then. v5.57 (commissioner, 2026-12-13: "the mark all as
+     read button seems to allow old messages to appear as unread after a next load"): that door reached alerts alone, so a
+     conversation or a case came back unread; Mark all read is inbox_read_all now, which reads every kind */
+  console.log("## Inbox: Mark all read is kept by the league (inbox_read_all)");
+  const readAll = (a) => { H.readAll = (H.readAll || []).concat([a]);
+    H.T.notifications.forEach((n) => { if (Date.parse(n.created_at) <= Date.parse(a.p_alerts_through)) n.read = true; });
+    return ok({ alerts: 2, dms: 0, cases: (a.p_cases || []).length, skipped: 0 }); };
+  p = await open("#/you?tab=inbox", who, { notifs: 2, writes: { inbox_read_all: readAll } });
   r = await p.evaluate(() => ({ doc: document.title, bar: (S2.$("#inlineTitle") || {}).textContent }));
   A("a You tab names its section and the page through S2.setTitle: \"Inbox · You · CGHL\" (QA round 2 A1)", r.doc === "Inbox · You · CGHL" && r.bar === "Inbox · You", r);
   r = await text(p, '[data-w="inboxh"]');
   A("two unread alerts read from the league", /2 unread items/.test(r || ""), r);
   await click(p, '[data-act="read-all"]'); await wait(700);
-  c = H.patch || [];
-  A("Mark all read marks the member's unread alerts read through the league, once", c.length === 1 && /read=eq\.false/.test(c[0].q) && /profile_id=eq\./.test(c[0].q) && c[0].args.read === true, c);
+  c = H.readAll || [];
+  A("Mark all read reads the member's Inbox through the league once, up to the newest alert the page holds", c.length === 1 && c[0].p_alerts_through === H.T.notifications[0].created_at
+    && c[0].p_dms_through === null && JSON.stringify(c[0].p_cases) === "[]" && !(H.patch || []).length, c);
   r = await text(p, '[data-w="inboxh"]');
   A("and the Inbox says all caught up, from the league's answer", /All caught up/.test(r || "") && H.T.notifications.every((n) => n.read), r);
   await p.context().close();

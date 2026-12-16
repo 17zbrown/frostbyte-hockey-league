@@ -83,14 +83,15 @@ const lib = new Function("etFmt", "const etDayUnix = (s) => etFmt.format(new Dat
   console.log("\n— the post-game notification: one per player per game, both lines");
   const sent = [];
   const recaps = new Function("sbSend", "sbGet", afn("postGameRecaps") + "\nreturn postGameRecaps;")(
-    async (m, p, b) => { sent.push({ m, p, b }); }, async () => [{ id: "H", name: "Home club", code: "HOM" }, { id: "A", name: "Away club", code: "AWY" }]);
+    /* v5.57: the recap step reads the game's recaps already sent before it writes (none here, a first import), then the clubs */
+    async (m, p, b) => { sent.push({ m, p, b }); }, async (path) => /^notifications\?/.test(path) ? [] : [{ id: "H", name: "Home club", code: "HOM" }, { id: "A", name: "Away club", code: "AWY" }]);
   await recaps({ id: "G1", home_team_id: "H", away_team_id: "A" }, [
     { profile_id: "P", team_id: "H", is_goalie: false, goals: 1, assists: 1, shots: 3, hits: 0 },
     { profile_id: "P", team_id: "H", is_goalie: true, saves: 18, shots_against: 20, shutout: false },
     { profile_id: "Q", team_id: "A", is_goalie: false, goals: 0, assists: 0, shots: 2, hits: 1 }], 3, 2, null);
   const posted = (sent.find((x) => x.m === "POST") || {}).b || [];
   const p = posted.filter((x) => x.profile_id === "P");
-  A("the two-role player gets ONE notification", posted.length === 2 && p.length === 1, posted);
+  A("the two-role player gets ONE notification", posted.length === 2 && p.length === 1 && sent.length === 1, sent);
   A("...naming both lines, the goaltending first", p[0] && /^In goal: 18 saves on 20\. Skating: 1G 1A, 2 points\./.test(p[0].body), p[0] && p[0].body);
   A("...and a one-role line reads as before, with no dash", /^2 shots, 1 hit\./.test(posted.find((x) => x.profile_id === "Q").body) && !posted.some((x) => /—/.test(x.body)));
 
