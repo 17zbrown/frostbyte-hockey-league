@@ -15,14 +15,19 @@ let n = 0, fail = 0;
 const A = (name, cond, info) => { n++; if (cond) console.log("PASS " + name); else { fail++; console.log("FAIL " + name + (info !== undefined ? " :: " + JSON.stringify(info).slice(0, 400) : "")); } };
 const need = (f) => { const p = path.join(FIX, f); if (!fs.existsSync(p)) { console.log("FAIL missing private input " + p); process.exit(1); } return p; };
 /* v5.11: the recordings predate public.team_seasons, so they get the structure migration's backfill (tools/ui/mock v511) */
-const { v511 } = require("./mock/index.cjs");
+const { v511, v545 } = require("./mock/index.cjs");
 const S1 = v511(JSON.parse(fs.readFileSync(need("s2_league-anon-2026-11-24b-season1.json"), "utf8")));
 const CUR = v511(JSON.parse(fs.readFileSync(need("s2_league-anon-2026-11-24b-current.json"), "utf8")));
 const FIXTURE = fs.readFileSync(need("snapshot-2026-10-19.js"), "utf8");
 const ENGINE = fs.readFileSync(path.join(JS, "cg-engine.js"), "utf8"), MODEL = fs.readFileSync(path.join(JS, "model.js"), "utf8");
 const clone = (x) => JSON.parse(JSON.stringify(x));
-/* v5.11: the Oct 19 fixture predates the clubs' seasons too: every club in every season, in its own division (the backfill) */
-const fixtureIn = (c) => { vm.runInContext(FIXTURE, c); const D = c.S2DATA; D.teams.forEach((t) => { if (!t.seasons) t.seasons = D.seasons.map((x) => ({ n: x.number, division: t.division || null })); }); };
+/* v5.11: the Oct 19 fixture predates the clubs' seasons too: every club in every season, in its own division (the backfill)
+   v5.61: and public.season_rules (v5.45), so its rows get the recordings' upgrade, v545 (tools/ui/mock): what s2_league
+   answers, 6 F / 4 D / 1 G from Season 2 on, the figure fixture mode read until v5.45 took the copy out of model.js.
+   Without it the Season 2 row logged "carries no roster minimums" on every run. model.js's check is untouched: a row of
+   the rule set without the figure still logs (pinned below, for a live body and for the fixture as recorded) */
+const fixtureRaw = (c) => { vm.runInContext(FIXTURE, c); const D = c.S2DATA; D.teams.forEach((t) => { if (!t.seasons) t.seasons = D.seasons.map((x) => ({ n: x.number, division: t.division || null })); }); };
+const fixtureIn = (c) => { fixtureRaw(c); v545(c.S2DATA); };
 
 function page(pre) {
   const ctx = { console: { log() {}, warn() {}, error: (...a) => ctx.errors.push(a.join(" ")) }, errors: [], Intl, Date, Math, Object, Array, String, Number, JSON, Set, Map };
@@ -294,6 +299,14 @@ console.log("## the fixture still builds the same way");
 const F = page(fixtureIn), MF = F.S2.M;
 A("the Oct 19 fixture builds with no error logged", F.errors.length === 0, F.errors);
 A("fixture mode reads the fixture's rows: $30M, ten rounds, the floor of 14", MF.RULES.s2.cap === 30000000 && MF.RULES.s2.draftRounds === 10 && MF.RULES.s1.floor === 14);
+/* v5.61: the minimums come from the row (v545 above), and a row without them still fails loud, in either mode */
+A("...and the roster minimums its Season 2 row carries after the upgrade: 6 F, 4 D, 1 G", JSON.stringify(MF.RULES.s2.min) === JSON.stringify({ F: 6, D: 4, G: 1 }), MF.RULES.s2.min);
+{
+  const raw = page(fixtureRaw), bare = clone(CUR); bare.seasons.forEach((s) => { delete s.quota_min; });
+  const lb = live(bare), said = (ctx) => ctx.errors.some((e) => /^M\.RULES: Season 2's row carries no roster minimums \(s2_league seasons quota_min, from public\.season_rules\)/.test(e));
+  A("the fixture as recorded (no quota_min) still logs the missing minimums and leaves min null: fixture mode has no exemption", said(raw) && raw.S2.M.RULES.s2.min === null, raw.errors);
+  A("a live body whose Season 2 row lacks quota_min still logs it and leaves min null (live data fails loud)", said(lb) && lb.S2.M.RULES.s2.min === null, lb.errors);
+}
 A("fixture mode's close is the fixture's data", JSON.stringify(MF.seasonClose(1).cup) === JSON.stringify(fx.close[1].cup));
 
 console.log("## no member is named in the committed model, engine or loader");

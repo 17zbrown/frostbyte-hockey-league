@@ -117,16 +117,22 @@ function recorded(rel) {
    v5.45 (sql/2026-12-12-s2-league-quota-min-v545.sql): every season row carries quota_min, the roster minimums from
    public.season_rules, which the site now reads instead of a copy of its own. The recordings predate it, so a recorded
    row is given what production answers: { F: 6, D: 4, G: 1 } (v5.43) for a basic season from Season 2 on, null for
-   Season 1 and the full format. A row that carries it is left as recorded */
+   Season 1 and the full format. A row that carries it is left as recorded
+   v5.61: the season rows' part, v545, is its own function, so the Oct 19 fixture (S2DATA's shape, which v511 leaves alone:
+   it has no sections) gets the same answer in tools/ui/live-model.test.cjs's fixtureIn, from this one definition. The
+   fixture predates season_rules too, and since v5.45 its Season 2 row logged "carries no roster minimums" there */
 const QUOTA_MIN = { F: 6, D: 4, G: 1 };
+function v545(body) {
+  body.seasons.forEach((s) => { if (!("quota_min" in s)) s.quota_min = s.number >= 2 && s.format !== "full" ? Object.assign({}, QUOTA_MIN) : null; });
+  return body;
+}
 function v511(body) {
   if (!body || !Array.isArray(body.teams) || !Array.isArray(body.seasons) || !Array.isArray(body.sections)) return body;
   if (!("site_season" in body)) body.site_season = +personas().shared.s2_league.current;
   const ns = body.seasons.map((s) => s.number).sort((a, b) => a - b);
   body.teams.forEach((t) => { if (!Array.isArray(t.seasons)) t.seasons = ns.filter((n) => t.founded_season == null || t.founded_season <= n).map((n) => ({ n, division: t.division || null })); });
   body.seasons.forEach((s) => { if (!("playoff_field" in s)) s.playoff_field = null; });
-  body.seasons.forEach((s) => { if (!("quota_min" in s)) s.quota_min = s.number >= 2 && s.format !== "full" ? Object.assign({}, QUOTA_MIN) : null; });
-  return body;
+  return v545(body);
 }
 /* public.season_club_ids(p_season) as production answers it: the ids of the clubs in that season (by id; null, the
    current one), from the recorded body's club seasons */
@@ -654,5 +660,5 @@ module.exports = {
   /* a bare name answers S2.write; "table:<name>" a table GET; "rpc:<name>" a read RPC over the network */
   respond: (ctx, key, spec) => { const st = state(ctx), m = /^(table|rpc):(.+)$/.exec(key); (m ? st[m[1] === "table" ? "tables" : "rpcs"] : st.writes)[m ? m[2] : key] = spec; },
   league: (args) => { const r = s2League(args || {}); if (r.status !== 200) throw new Error(r.json.message); return clone(r.json); },
-  v511
+  v511, v545
 };

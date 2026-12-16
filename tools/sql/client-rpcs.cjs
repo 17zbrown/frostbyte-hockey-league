@@ -13,10 +13,13 @@
    office_member_search, and every other desk read, reached check 4 only if a hand had added it.
    v5.60: also the market's write door, dbAct("x") (js/market.js), which none matched either: the bid, the claim, the pool
    requests, the waivers and the boards, and the office's office_assign_player (the Staff Desk's Camp list) reached check 4
-   only by hand. */
+   only by hand.
+   v5.61: /rest/v1/rpc/x needed a slash before rpc/, so the market's read door, rest("rpc/x") (js/market.js), matched
+   nothing: waiver_priority, market_pool, market_club_state and market_calendar were in no audit list (all four still
+   executable on 2026-12-16). rpc/x now counts after a slash or a quote. */
 const fs = require("fs"), path = require("path");
 const PATTERNS = [/[.\s(]rpc\(\s*["']([a-z_0-9]+)["']/g, /Rpc\(\s*["']([a-z_0-9]+)["']/g, /simpleRpc\(\s*["'][A-Za-z0-9_]+["']\s*,\s*["']([a-z_0-9]+)["']/g,
-  /S2\.write\(\s*["']([a-z_0-9]+)["']/g, /\/rpc\/([a-z_0-9]+)/g, /rpcRd\(\s*["']([a-z_0-9]+)["']/g,
+  /S2\.write\(\s*["']([a-z_0-9]+)["']/g, /[\/"'`]rpc\/([a-z_0-9]+)/g, /rpcRd\(\s*["']([a-z_0-9]+)["']/g,
   /dbAct\(\s*["']([a-z_0-9]+)["']/g];
 const HAND = /-- 4\)[^\n]*\n[^\n]*\nfrom unnest\(array\[([^\]]*)\]\)/, ANCHOR = /(-- 4b\)[^\n]*\n[^\n]*\n[^\n]*\nfrom unnest\(array\[)([^\]]*)(\]\))/;
 
