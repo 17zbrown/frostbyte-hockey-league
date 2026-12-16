@@ -109,7 +109,9 @@ async function sbPatch(path, body) {
    message POST is sent exactly once and an ambiguous outcome is thrown as `unknown` — the caller
    decides what "unknown" means for its bookkeeping, never dApi. Everything else (role and channel
    PATCHes, PUT overwrites, GETs) is idempotent and retried as before. */
-const isMessagePost = (method, path) => method === "POST" && /^\/channels\/[^/]+\/messages$/.test(path);
+/* v5.64: a sticker upload is the second such call: a retry after a lost answer would put the same club's sticker in two
+   of the server's slots. syncClubStickers finds a sticker that did land by its name on the next sweep. */
+const isOneShotPost = (method, path) => method === "POST" && (/^\/channels\/[^/]+\/messages$/.test(path) || /^\/guilds\/[^/]+\/stickers$/.test(path));
 /* v3.77, commissioner 2026-10-01: no link previews in anything the league posts. Every message write
    that passes through dApi (a create or an edit, by method) goes through the shared rule in
    shared/discord-links.cjs; role, channel, overwrite and webhook-creation calls are sent as is. */
@@ -121,15 +123,17 @@ function previewSafe(method, path, body) {
   return body;
 }
 async function dApi(method, path, body) {
-  const oneShot = isMessagePost(method, path);
+  const oneShot = isOneShotPost(method, path);
   body = previewSafe(method, path, body);
+  /* v5.64: a sticker upload is multipart (FormData): sent as it is, and fetch writes the Content-Type with its boundary */
+  const form = typeof FormData !== "undefined" && body instanceof FormData;
   // Retry on 429 (respect Retry-After) so a busy run doesn't skip members and mis-flag them.
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try {
       r = await rfetch(`https://discord.com/api/v10${path}`, {
-        method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body)
+        method, headers: form ? { Authorization: `Bot ${BOT}`, "User-Agent": UA } : { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body)
       }, oneShot ? 1 : 3, DISCORD_TIMEOUT_MS);
     } catch (e) {
       if (!oneShot) throw e;
@@ -734,13 +738,15 @@ async function syncClubIdentity(guildChannels, guildRoles, teams, sum) {
 
    Supabase's own image transformer removes the problem: request the object through
    /storage/v1/render/image/... and it returns image/png, resized, with no dependency at all.
-   So the logo a commissioner uploads becomes the Discord role icon on the next sweep. */
-async function fetchClubLogoPng(logoUrl) {
+   So the logo a commissioner uploads becomes the Discord role icon on the next sweep.
+   v5.64: the club stickers come through here too, at 320 px and under the sticker cap (px, maxBytes); `buf` is the image
+   itself, which a sticker upload sends as a file. */
+async function fetchClubLogoPng(logoUrl, px = 128, maxBytes = 240 * 1024) {
   if (!logoUrl) return null;
   /* /object/public/<bucket>/<path>  ->  /render/image/public/<bucket>/<path> */
   let url = logoUrl.includes("/storage/v1/object/public/")
     ? logoUrl.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") +
-      (logoUrl.includes("?") ? "&" : "?") + "width=128&height=128&resize=contain"
+      (logoUrl.includes("?") ? "&" : "?") + `width=${px}&height=${px}&resize=contain`
     : logoUrl;
   const r = await fetch(url, { signal: deadline(SB_TIMEOUT_MS) });
   if (!r.ok) throw new Error(`logo ${r.status}`);
@@ -749,8 +755,8 @@ async function fetchClubLogoPng(logoUrl) {
      and silently PATCHing a WebP would fail per-role every sweep forever. */
   if (!/^image\/(png|jpe?g|gif)/.test(ct)) throw new Error(`logo is ${ct || "unknown"}, not png/jpeg/gif`);
   const buf = Buffer.from(await r.arrayBuffer());
-  if (buf.length > 240 * 1024) throw new Error(`logo is ${Math.round(buf.length/1024)}KB, over Discord's limit`);
-  return { data: `data:${ct.split(";")[0]};base64,${buf.toString("base64")}` };
+  if (buf.length > maxBytes) throw new Error(`logo is ${Math.round(buf.length/1024)}KB, over Discord's limit`);
+  return { data: `data:${ct.split(";")[0]};base64,${buf.toString("base64")}`, buf };
 }
 
 /* Fixed artwork shipped with the repo — Staff's referee jersey, and only that. Clubs used to come
@@ -918,6 +924,157 @@ async function syncRoleIcons(guildRoles, teams, roleId, sum) {
   }
   try { await sbUpsertCfg("discord_role_icons_applied", JSON.stringify(applied)); } catch (e) { /* retried next run */ }
   try { await sbUpsertCfg("discord_role_icons", JSON.stringify({ at: new Date().toISOString(), result: snap })); } catch (e) { /* observability only */ }
+}
+
+/* ---- v5.64: club stickers, one for each club of the season in play, made from its logo on the site ------------------
+   Commissioner, 2026-12-16: "update the discord server's sticker lineup of all the teams using the teams' logos from the
+   website. Remove all the currently un used teams from the sticker options." The club stickers were made by hand on
+   2026-08-04 (the ten Season 1 clubs, uploaded from the bot server with its token) and nothing kept them in step with the
+   clubs after that. A club's sticker now follows the club the way its role and room do: the sweep makes one for every club
+   of the season in play that has none, from its logo through Supabase's transformer (the role icon's path, fetchClubLogoPng)
+   padded onto an exact 320 x 320 square, and keeps the sticker's name, full name and search words in step with the club.
+   It never deletes a sticker. A club out of the season keeps its sticker until the commissioner names it for discord_reap
+   ("stickers", reapStickers), and a club whose logo changed is reported as stale-logo for the same door: Discord cannot
+   change a sticker's image, so the old one is reaped and the next sweep makes the new one.
+   Identity: the sticker id the sweep made or adopted, kept per club in app_config discord_club_stickers (with the logo it
+   was made from). A club with no record adopts a sticker that carries its name (the August set named them "bruins",
+   "mammoth"), and the name, full name and search words are written once per change of the club, so a hand edit on Discord
+   is left alone. */
+// shortcut: an adopted sticker is taken to show the club's current logo (true of the August set's Bruins and Mammoth, made from the same files), revisit if a hand-made club sticker ever predates its club's logo
+const STICKER_PX = 320;                    /* Discord: a sticker is exactly 320 x 320 */
+const STICKER_MAX_BYTES = 512 * 1024;      /* Discord: 512 KiB a sticker */
+const STICKER_SLOTS = [5, 15, 30, 60];     /* Discord: sticker slots by Server Boost level (premium_tier 0 to 3) */
+const STICKERS_PER_RUN = 2;                /* each is a logo render and an upload; two a sweep keeps the run short */
+const CLUB_STICKERS_KEY = "discord_club_stickers";
+const stickerKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/* the sticker as members see it: the club's name, its full name, and search words in the August set's form */
+function clubStickerFields(t) {
+  return { name: String(t.name || "").slice(0, 30), description: [t.city, t.name].filter(Boolean).join(" ").slice(0, 100),
+    tags: ["hockey", stickerKey(t.name), t.code, stickerKey(t.city)].filter(Boolean).join(",").slice(0, 200) };
+}
+
+/* A logo set in the middle of a transparent square, so a wide or tall crest becomes a 320 x 320 sticker without being
+   stretched or cut. The transformer fits a logo inside the box (resize=contain) and never pads it, and the site's logos are
+   rarely square (2026-12-16: Avalanche 320 x 265, Kraken 257 x 320, Mammoth 320 x 237). No image library is bundled, so
+   this is the PNG format by hand: read the transformer's 8-bit RGBA pixels, undo each row's filter, set the rows in an empty
+   square and write it back unfiltered. Any other kind of PNG is refused by name rather than uploaded wrong. */
+const PNG_SIG = "89504e470d0a1a0a";
+const CRC_TABLE = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+function crc32(buf) { let c = -1; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+function pngChunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0); out.write(type, 4, "latin1"); data.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+/* zlib through the web streams Node and Supabase's runtime both carry, so the Edge bundle needs nothing more */
+async function zlibPass(buf, Stream) {
+  return Buffer.from(await new Response(new Blob([buf]).stream().pipeThrough(new Stream("deflate"))).arrayBuffer());
+}
+async function padPngSquare(png, side = STICKER_PX) {
+  if (!Buffer.isBuffer(png) || png.subarray(0, 8).toString("hex") !== PNG_SIG) throw new Error("logo is not a PNG");
+  let w = 0, h = 0, depth = 0, ctype = 0, interlace = 0;
+  const idat = [];
+  for (let p = 8; p + 8 <= png.length; ) {
+    const len = png.readUInt32BE(p), type = png.toString("latin1", p + 4, p + 8);
+    if (type === "IHDR") { w = png.readUInt32BE(p + 8); h = png.readUInt32BE(p + 12); depth = png[p + 16]; ctype = png[p + 17]; interlace = png[p + 20]; }
+    else if (type === "IDAT") idat.push(png.subarray(p + 8, p + 8 + len));
+    else if (type === "IEND") break;
+    p += 12 + len;
+  }
+  if (depth !== 8 || ctype !== 6 || interlace !== 0) throw new Error(`logo PNG is depth ${depth}, color type ${ctype}, interlace ${interlace}: only 8-bit RGBA is padded`);
+  if (!w || !h || w > side || h > side) throw new Error(`logo is ${w}x${h}, not inside ${side}x${side}`);
+  if (w === side && h === side) return png;
+  const bpp = 4, stride = w * bpp, raw = await zlibPass(Buffer.concat(idat), DecompressionStream);
+  if (raw.length !== (stride + 1) * h) throw new Error(`logo PNG holds ${raw.length} bytes of pixels, not ${(stride + 1) * h}`);
+  const row = side * bpp + 1, out = Buffer.alloc(row * side);   /* every row filter 0, every pixel transparent */
+  const ox = Math.floor((side - w) / 2) * bpp, oy = Math.floor((side - h) / 2);
+  let prev = Buffer.alloc(stride), cur = Buffer.alloc(stride);
+  for (let y = 0; y < h; y++) {
+    const at = y * (stride + 1), f = raw[at];
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0;
+      let pred;
+      if (f === 0) pred = 0; else if (f === 1) pred = a; else if (f === 2) pred = b; else if (f === 3) pred = (a + b) >> 1;
+      else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      else throw new Error(`logo PNG row ${y} has filter ${f}`);
+      cur[x] = (raw[at + 1 + x] + pred) & 255;
+    }
+    cur.copy(out, (oy + y) * row + 1 + ox);
+    [prev, cur] = [cur, prev];
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(side, 0); ihdr.writeUInt32BE(side, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from(PNG_SIG, "hex"), pngChunk("IHDR", ihdr), pngChunk("IDAT", await zlibPass(out, CompressionStream)), pngChunk("IEND", Buffer.alloc(0))]);
+}
+
+/* the server's stickers: GET /guilds/{id} carries them, and the list endpoint answers if it ever does not */
+async function guildStickers(guild) {
+  const list = Array.isArray(guild && guild.stickers) ? guild.stickers : await dApi("GET", `/guilds/${GUILD}/stickers`);
+  if (!Array.isArray(list)) throw new Error("Discord sent no sticker list");
+  return list;
+}
+
+async function syncClubStickers(teams, sum) {
+  if (!teams.length) return;   /* no clubs read this run: the sweep has already reported the failed read (inputsErr) */
+  const guild = await dApi("GET", `/guilds/${GUILD}`);
+  if (!guild || guild.__notfound) throw new Error("guild not found");
+  const have = await guildStickers(guild);
+  const stored = ((await sbGet(`app_config?key=eq.${CLUB_STICKERS_KEY}&select=value`))[0] || {}).value;
+  const prev = stored ? JSON.parse(stored) : {};
+  const applied = { ...(prev.applied || {}) };   /* team id -> { id: sticker, src: the logo it shows, fields: what was written } */
+  const slots = STICKER_SLOTS[guild.premium_tier] || STICKER_SLOTS[0];
+  const clubs = {};
+  let used = have.length, made = 0;
+  for (const t of teams) {
+    if (!t.logo_url) { clubs[t.code] = "no-logo"; continue; }
+    const want = clubStickerFields(t), wantKey = JSON.stringify(want);
+    let rec = applied[t.id];
+    let s = rec && have.find((x) => x.id === rec.id);
+    if (!s) {
+      s = have.find((x) => stickerKey(x.name) === stickerKey(t.name));
+      if (s) applied[t.id] = rec = { id: s.id, src: t.logo_url };   /* adopted (the shortcut above) */
+    }
+    if (s) {
+      /* the logo changed since: reported, never replaced here (the old sticker goes through discord_reap first) */
+      if (rec.src !== t.logo_url) { clubs[t.code] = "stale-logo"; continue; }
+      if (rec.fields === wantKey) { clubs[t.code] = "ok"; continue; }
+      try {
+        await dApi("PATCH", `/guilds/${GUILD}/stickers/${s.id}`, want);
+        applied[t.id] = { ...rec, fields: wantKey };
+        clubs[t.code] = "renamed";
+        sum.clubStickersRenamed = (sum.clubStickersRenamed || 0) + 1;
+      } catch (e) { clubs[t.code] = "error"; sum.errors.push({ clubSticker: t.code, error: String(e.message || e) }); }
+      continue;
+    }
+    if (used >= slots) { clubs[t.code] = "no-slot"; continue; }
+    if (made >= STICKERS_PER_RUN) { clubs[t.code] = "next-run"; continue; }
+    try {
+      const png = await padPngSquare((await fetchClubLogoPng(t.logo_url, STICKER_PX, STICKER_MAX_BYTES)).buf);
+      if (png.length > STICKER_MAX_BYTES) throw new Error(`sticker is ${Math.round(png.length / 1024)}KB, over Discord's 512KB`);
+      const form = new FormData();
+      form.append("name", want.name);
+      form.append("description", want.description);
+      form.append("tags", want.tags);
+      form.append("file", new Blob([png], { type: "image/png" }), `${stickerKey(t.code)}.png`);
+      const got = await dApi("POST", `/guilds/${GUILD}/stickers`, form);
+      if (!got || !got.id) throw new Error("Discord answered the upload with no sticker");
+      applied[t.id] = { id: got.id, src: t.logo_url, fields: wantKey };
+      used++; made++;
+      clubs[t.code] = "made";
+    } catch (e) {
+      clubs[t.code] = "error";
+      sum.errors.push({ clubSticker: t.code, error: String(e.message || e) });
+    }
+  }
+  if (made) sum.clubStickersMade = made;
+  /* written only when something changed, so a quiet sweep writes nothing; a checked write (sbUpsertCfg reads no status),
+     though a lost one heals itself: the next sweep adopts each sticker it made by name */
+  const next = { applied, clubs };
+  if (JSON.stringify({ applied: prev.applied || {}, clubs: prev.clubs || {} }) !== JSON.stringify(next)) {
+    const at = new Date().toISOString();
+    await sbPost("app_config", { key: CLUB_STICKERS_KEY, value: JSON.stringify({ at, ...next }), updated_at: at }, "resolution=merge-duplicates,return=minimal");
+  }
 }
 
 /* ---- v4.78: the server's layout (shared/discord-layout.cjs) -------------------------------------------------------
@@ -2523,6 +2680,21 @@ async function reapMessages(byChannel, sum, now = Date.now()) {
   return rest;
 }
 
+/* v5.64: the reap's fourth list, stickers by id: {"stickers": ["<sticker id>", ...]}. Commissioner, 2026-12-16: "Remove all
+   the currently un used teams from the sticker options." No door deleted a sticker before this, and Discord cannot restore
+   one, so the ids are named by hand from diag=guild (which lists every sticker with its id) and the commissioner approves
+   the list by name, as for roles and rooms. A gone sticker answers 404 (dApi's __notfound) and counts as done; a refusal
+   is reported and not retried. Ids must be strings, for the reason reapMessages gives. */
+async function reapStickers(ids, sum) {
+  if (ids === undefined) return;
+  if (!Array.isArray(ids)) { sum.errors.push({ reapStickers: "expected a list of sticker ids as strings" }); return; }
+  for (const sid of ids) {
+    if (typeof sid !== "string" || !SNOWFLAKE_ID.test(sid)) { sum.errors.push({ reapSticker: String(sid), error: "expected a sticker id as a string" }); continue; }
+    try { await dApi("DELETE", `/guilds/${GUILD}/stickers/${sid}`); sum.reapedStickers = (sum.reapedStickers || 0) + 1; }
+    catch (e) { sum.errors.push({ reapSticker: sid, error: String(e.message || e) }); }
+  }
+}
+
 /* ---- v4.68: the server's onboarding, declared here and kept by the sweep ----
    Commissioner, 2026-11-28: "Can you set up the onboarding settings for the discord server?"
    INCIDENT: setup=community turned onboarding on on 2026-07-25 with twelve default channels, exactly five of them
@@ -3027,7 +3199,15 @@ export const ops = {
       const ev = (c.permission_overwrites || []).find((o) => o.id === GUILD);
       return !!ev && (BigInt(ev.deny || "0") & 1024n) === 1024n;
     };
+    /* v5.64: every sticker with its id (a removal through discord_reap needs it) and the server's sticker slots. An unreadable
+       list is reported in the answer, not thrown, so the rest of the read still comes back. */
+    let stickers;
+    try {
+      stickers = (await guildStickers(guild)).map((s) => ({ id: s.id, name: s.name, description: s.description || null, tags: s.tags || null, available: s.available !== false }));
+    } catch (e) { stickers = { error: String(e.message || e) }; }
     return {
+      stickers,
+      stickerSlots: guild && !guild.__notfound ? STICKER_SLOTS[guild.premium_tier] || STICKER_SLOTS[0] : null,
       roles: roles.filter((r) => r.name !== "@everyone")
         .sort((a, b) => b.position - a.position)
         /* v5.19: the role id too, which a removal through discord_reap needs (ids are not secret) */
@@ -3190,7 +3370,8 @@ export async function runSweep(opts = {}) {
     if (p.gamertag) tagOwner.set(String(p.gamertag).trim().toLowerCase(), p.id);
   }
   const markGuild = async (pid, v) => { if (inGuildById[pid] !== v) { await sbPatch(`profiles?id=eq.${pid}`, { in_guild: v }); inGuildById[pid] = v; } };
-  const allTeams = await sbGet("teams?select=id,code,name,color,color2,logo_url,owner_profile_id,gm_profile_id,agm_profile_id,discord_role_id,discord_channel_id");
+  /* v5.64: city too, for a club sticker's full name (clubStickerFields) */
+  const allTeams = await sbGet("teams?select=id,code,name,city,color,color2,logo_url,owner_profile_id,gm_profile_id,agm_profile_id,discord_role_id,discord_channel_id");
   /* v5.11 (commissioner, 2026-12-05: "If the teams existed in season 1, keep their same roles. For the new teams, change the
      now unused teams' roles to the new teams or delete them and add the new teams roles"; "Keep S1 history intact"):
      `teams` is the clubs of the season in play (shared/roles.mjs seasonClubs over public.season_club_ids()), and every club
@@ -3485,6 +3666,8 @@ export async function runSweep(opts = {}) {
           const gi = guildChannels.findIndex((c) => c.id === String(cid)); if (gi >= 0) guildChannels.splice(gi, 1); }
         catch (e) { sum.errors.push({ reapChannel: cid, error: String(e.message || e) }); }
       }
+      /* v5.64: stickers by id; see reapStickers (done in this run, so the carry-over below has no list for them) */
+      await reapStickers(reap.stickers, sum);
       /* v5.53: messages by id, after the rooms (a message in a reaped room is already gone); see reapMessages */
       const restMessages = await reapMessages(reap.messages, sum);
       const left = Object.values(restMessages).reduce((n, a) => n + a.length, 0);
@@ -3785,6 +3968,8 @@ export async function runSweep(opts = {}) {
   /* a club that rebranded or relocated: bring its role + room name/colour back in line with the DB */
   try { await syncClubIdentity(guildChannels, guildRoles, teams, sum); } catch (e) { sum.errors.push({ clubIdentity: String(e.message || e) }); }
   try { await syncRoleIcons(guildRoles, teams, roleId, sum); } catch (e) { sum.errors.push({ roleIcons: String(e.message || e) }); }
+  /* v5.64: a sticker for every club of the season in play, from its logo; it never deletes one (syncClubStickers) */
+  try { await syncClubStickers(teams, sum); } catch (e) { sum.errors.push({ clubStickers: String(e.message || e) }); }
   /* club colours above the front-office seats, so a player's name shows their club */
   try { await ensureRoleOrder(guildRoles, teams, roleId, sum); } catch (e) { sum.errors.push({ roleOrder: String(e.message || e) }); }
 
@@ -3898,6 +4083,9 @@ export async function runSweep(opts = {}) {
            Until v5.55 the report named neither, so the first message reap (2026-12-14, 511 availability notices in the club
            rooms) showed only a cleared key and errCount 0, and only reading the rooms again proved it worked */
         reapedMessages: sum.reapedMessages || 0, reapMessagesLeft: sum.reapMessagesLeft || 0,
+        /* v5.64: the club stickers made and renamed this run, and the stickers the reap removed (the clubs' states are in
+           app_config discord_club_stickers) */
+        clubStickersMade: sum.clubStickersMade || 0, clubStickersRenamed: sum.clubStickersRenamed || 0, reapedStickers: sum.reapedStickers || 0,
         /* v5.20: the buy-out pass (holders, redeemed, and a purchase waiting on a sanction it does not cover), so a waiting
            member shows on the panel instead of only in this run's response */
         buyouts: sum.buyouts || null,
@@ -3943,7 +4131,8 @@ export const _internals = { keepWelcomeGuideSwitch, PERM_NAMES_OF, ensureLayout,
   ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,
   removeDepartedSignups, SIGNUP_REMOVAL_GRACE_HOURS,
-  dApi, reapMessages, REAP_MESSAGE_CALLS, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
+  dApi, reapMessages, REAP_MESSAGE_CALLS, reapStickers, syncClubStickers, padPngSquare, clubStickerFields, guildStickers,
+  STICKER_PX, STICKER_MAX_BYTES, STICKER_SLOTS, STICKERS_PER_RUN, CLUB_STICKERS_KEY, flushClubNotices, syncLinkedMembers, syncUnlinkedMembers, MEMBER_PASS_BUDGET_MS, DEPART_TOUCH_MS,
   TIMEOUT_MAX_MS, TIMEOUT_RENEW_MS, TIMEOUT_OPEN, TIMEOUT_REFUSAL_RETRY_MS, TIMEOUTS_KEY, syncTimeouts, readTimeoutLedger,
   enforceRoleBits, rolePermissionsAtBirth, ROLE_STRIP_BITS, EVERYONE_STRIP_BITS, CREATE_THREAD_BITS, CREATE_EVENTS,
   CREATE_GUILD_EXPRESSIONS, MANAGE_CHANNELS, ROLE_BITS_KEEP,
