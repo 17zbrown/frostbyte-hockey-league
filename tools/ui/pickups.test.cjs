@@ -146,11 +146,21 @@ function writes(H) {
     /Couldn’t load the drop-in games/.test(await txt(o.p, "#puList")) && !!(await o.p.$('#puList [data-pu="list-retry"]')), await txt(o.p, "#puList"));
   await o.p.goto(S2_BASE + "#/pickups/" + GID);
   A("one game's page says the same, in place of the box score", await until(o.p, () => /Couldn’t load this game/.test((document.getElementById("puHead") || {}).textContent || "")), await txt(o.p, "#puHead"));
+  /* v5.65: back on the list while the league still refuses (a visit with no list on file reads it again, pickups.js, and
+     is refused again), and only then does the league answer, so Try again is what reads it. With the answer set before
+     the visit, the visit's own read filled the list, the click found no Try again (its failure was caught), and this check
+     passed with no Try again pressed */
+  await o.p.goto(S2_BASE + "#/pickups");
+  const retryShown = await until(o.p, () => !!document.querySelector('#puList [data-pu="list-retry"]'));
   mock.respond(o.ctx, "table:pickup_games", tables(o.H).pickup_games);
   mock.respond(o.ctx, "table:pickup_stats", tables(o.H).pickup_stats);
-  await o.p.goto(S2_BASE + "#/pickups");
-  await o.p.click('#puList [data-pu="list-retry"]').catch(() => null);
-  A("Try again reads the list once more and fills it in place", await until(o.p, () => document.querySelectorAll("#puList tbody tr").length === 2), await txt(o.p, "#puList"));
+  const retryPressed = await o.p.click('#puList [data-pu="list-retry"]', { timeout: 5000 }).then(() => true, () => false);
+  A("Try again reads the list once more and fills it in place", retryShown && retryPressed && await until(o.p, () => document.querySelectorAll("#puList tbody tr").length === 2),
+    { retryShown, retryPressed, list: await txt(o.p, "#puList") });
+  /* v5.65: Try again goes with the failure it answered. The list's own key (the focused control's id or data-pu) found no
+     Try again in the redrawn list and left focus on BODY; S2.keepFocus keeps it in the list */
+  A("v5.65: Try again pressed: the list fills in place and focus stays in it, never BODY", await o.p.evaluate(() => !!document.activeElement.closest("#puList")),
+    await o.p.evaluate(() => (document.activeElement === document.body ? "BODY" : document.activeElement.tagName + "#" + document.activeElement.id)));
   A("a visitor wrote nothing", calls(o.ctx).length === 0, calls(o.ctx));
   await o.ctx.close();
 

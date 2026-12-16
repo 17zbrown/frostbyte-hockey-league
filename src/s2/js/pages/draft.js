@@ -649,7 +649,8 @@
   var DR_PK_OPEN = { el: null, pid: null };
   function drPkRelink() {
     var box = DR_PK_OPEN.el && document.body.contains(DR_PK_OPEN.el) && DR_PK_OPEN.el.querySelector(".lg-pk-links");
-    if (box) box.outerHTML = drPkLinks(DR_PK_OPEN.pid);
+    /* v5.65: the links row is redrawn under focus (Full player page): kept within the card's sheet (S2.keepFocus, root) */
+    if (box) S2.keepFocus(function () { box.outerHTML = drPkLinks(DR_PK_OPEN.pid); }, DR_PK_OPEN.el);
   }
   function drPeek(pid) {
     var p = M.player(pid);

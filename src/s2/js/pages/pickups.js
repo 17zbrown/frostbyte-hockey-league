@@ -180,11 +180,10 @@
   var PARTS = {};
   function paint(id) {
     var el = document.getElementById(id); if (!el || !PARTS[id]) return null;
-    var a = document.activeElement, back = a && el.contains(a) ? (a.id ? "#" + a.id : a.dataset && a.dataset.pu ? '[data-pu="' + a.dataset.pu + '"]' : null) : null;
-    el.outerHTML = PARTS[id]();
-    var now = document.getElementById(id);
-    if (back && now) { var f = now.matches(back) ? now : now.querySelector(back); if (f && f.focus) f.focus({ preventScroll: true }); }
-    return now;
+    /* v5.65: by S2.keepFocus, the site's one keeping. This part's own (the focused control's id, else its data-pu) missed
+       the line editor's fields (data-f) and the list's links, and sent a list row's Delete to the first row's */
+    S2.keepFocus(function () { el.outerHTML = PARTS[id](); });
+    return document.getElementById(id);
   }
   function say(id, text, bad) {
     var el = document.getElementById(id); if (!el) return;

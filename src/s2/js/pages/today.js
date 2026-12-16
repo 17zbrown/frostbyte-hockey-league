@@ -367,16 +367,19 @@
     return FILED || (!!me && M.view.season === M.regSeason && M.signups.some(function (s) { return s.pid === me; }));   /* v5.25: the season taking sign-ups */
   }
   function s2Cta() {
-    if (!S2.has("member")) return '<a class="btn site discord" href="#/you" data-cta>Join with Discord</a>';
-    if (signedUp()) return '<a class="btn site" href="#/you?tab=season" data-cta>See Your season</a>';
-    return '<button type="button" class="btn site" data-flow="register" data-cta>Register for Season 2</button>';
+    /* v5.65: one id for the hero's next step, whatever it is (only the hero draws it, once): the keeping finds the new
+       button by it when the step changes under focus (S2.keepFocus, and a sheet's close: the sign-up sheet opened from
+       Register closes on a link to Your season) */
+    if (!S2.has("member")) return '<a class="btn site discord" href="#/you" id="tdCta" data-cta>Join with Discord</a>';
+    if (signedUp()) return '<a class="btn site" href="#/you?tab=season" id="tdCta" data-cta>See Your season</a>';
+    return '<button type="button" class="btn site" data-flow="register" id="tdCta" data-cta>Register for Season 2</button>';
   }
   /* a sign-up the database confirmed anywhere (the hero, the band, the strip; js/flows.js fires s2:filed only then)
      turns the hero's button into the next step, in place */
   document.addEventListener("s2:filed", function (e) {
     if (!e.detail || e.detail.flow !== "register") return;
     FILED = true;
-    var b = S2.$(".td .td-hero [data-cta]"); if (b) b.outerHTML = s2Cta();
+    var b = S2.$(".td .td-hero [data-cta]"); if (b) S2.keepFocus(function () { b.outerHTML = s2Cta(); });   /* v5.65: the next step changes under focus; found again by its id */
   });
   /* Season 1's awards by the record (commissioner, 2026-11-21: the NHL's stat trophies "beside the titles"): the league's
      four titles as filed and the NHL's three stat trophies, grouped by who won them, in the leaders' own design. The holder
@@ -637,14 +640,23 @@
     if (retry) retry.addEventListener("click", function () { titlesIn(root, true); });
     if (!again && !M.titlesNeeded()) return;
     var read = M.readTitles(again);
+    /* v5.65: Try again takes its own button away (the placeholder is hidden while the board is read), so focus fell to
+       BODY and stayed there. A reader whose focus was on it is given the answer when it lands: the new Try again if the
+       read failed again, else the section, as a repaint gives a control that went its container. A refresh of a board on
+       screen keeps focus where it is (S2.keepFocus) */
+    var back = again && host.contains(document.activeElement);
     if (again) { host.outerHTML = leadersSection(); }   /* the failure is cleared by the ask: the placeholder holds the place */
     read.then(function () {
       var h = S2.$("#tdLeaders", root); if (!h || !root.isConnected || S2.parse().name !== "today") return;   /* the reader has moved on */
       var first = h.hasAttribute("hidden");
-      h.outerHTML = leadersSection();
+      S2.keepFocus(function () { h.outerHTML = leadersSection(); });
       var n = S2.$("#tdLeaders", root); if (!n) return;
       if (first) S2.reveal(n.parentNode); else S2.settle(n);
       titlesIn(root);   /* binds a Try again the new section brought; the board is read, so nothing is asked */
+      if (back && document.activeElement === document.body) {
+        var b = S2.$('[data-tdtitles="retry"]', n); if (!b) { b = n; n.setAttribute("tabindex", "-1"); }
+        b.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -1112,7 +1124,8 @@
   function luRead(g) {
     var x = LU[g.id]; if (x && (x.wait || x.rows)) return;
     var codes = [g.away, g.home], ids = codes.map(function (c) { return S2.lobby ? S2.lobby.teamId(c) : null; });
-    var paint = function () { S2.$$('[data-lu-g="' + g.id + '"]').forEach(function (el) { var n = M.game(g.id); if (n) { el.outerHTML = lineupsSection(n, lockOf(n), true); var f = S2.$('[data-lu-g="' + g.id + '"]'); if (f) f.classList.add("in"); } }); };
+    /* v5.65: the read lands under the reader (Try again, a player's link, the section focused by the retry): S2.keepFocus */
+    var paint = function () { S2.keepFocus(function () { S2.$$('[data-lu-g="' + g.id + '"]').forEach(function (el) { var n = M.game(g.id); if (n) { el.outerHTML = lineupsSection(n, lockOf(n), true); var f = S2.$('[data-lu-g="' + g.id + '"]'); if (f) f.classList.add("in"); } }); }); };
     LU[g.id] = { wait: true };
     Promise.resolve().then(function () {
       var c = S2.ensureSb ? S2.ensureSb() : null;
@@ -1142,7 +1155,9 @@
     };
     var p = !locked ? "Each club's six are revealed at " + lock + ", when lineups lock 30 minutes before puck drop (Rule 5.3)."
       : x && x.err ? "The league did not answer: " + x.err : "Locked at " + lock + ", 30 minutes before puck drop (Rule 5.3). A change after the lock is marked.";
-    return '<section class="td-sec td-lineups reveal" data-lu-g="' + esc(g.id) + '" aria-labelledby="tdLuH">' +
+    /* v5.65: id tdLu (one per game page): the keeping's container, so a Try again that goes lands on its section, never on
+       another button of the page */
+    return '<section class="td-sec td-lineups reveal" id="tdLu" data-lu-g="' + esc(g.id) + '" aria-labelledby="tdLuH">' +
       S2.secHead({ kicker: "Lineups", id: "tdLuH", h: locked ? "The lineups are locked" : "Lineups lock at " + lock, p: esc(p),
         aside: locked && x && x.err ? '<button type="button" class="btn site outline td-lu-btn" data-lu="retry">Try again</button>' : "" }) +
       '<div class="td-lu-grid">' + side(g.away) + side(g.home) + "</div></section>";
@@ -1370,7 +1385,8 @@
   }
   function bindMissing(root, id) {
     var again = S2.$('[data-gfind="retry"]', root);
-    if (again) again.addEventListener("click", function () { delete GFIND[id]; var gc = S2.$(".td-gc", root); if (gc) gc.outerHTML = gameMissing(id); findGame(root, id); });
+    /* v5.65: Try again goes with the answer it asked for; focus goes to what replaced it (S2.keepFocus), never to BODY */
+    if (again) again.addEventListener("click", function () { delete GFIND[id]; var gc = S2.$(".td-gc", root); if (gc) S2.keepFocus(function () { gc.outerHTML = gameMissing(id); }); findGame(root, id); });
   }
   S2.page("game", {
     title: function (r) { var g = M.game(r.arg); return g ? g.away + " at " + g.home : "Game"; },
@@ -1400,7 +1416,8 @@
       if (gc && g) gc.addEventListener("click", function (e) {
         if (!e.target.closest('[data-lu="retry"]')) return;
         delete LU[g.id];
-        var sec = S2.$(".td-lineups", root); if (sec) { sec.outerHTML = lineupsSection(g, lockOf(g), true); var n = S2.$(".td-lineups", root); if (n) n.classList.add("in"); }
+        /* v5.65: Try again is replaced by Reading the lineup; focus goes to the section (id tdLu), never to BODY */
+        var sec = S2.$(".td-lineups", root); if (sec) { S2.keepFocus(function () { sec.outerHTML = lineupsSection(g, lockOf(g), true); }); var n = S2.$(".td-lineups", root); if (n) n.classList.add("in"); }
       });
       if (S2.poolAsks) S2.poolAsks.bind(root);   /* Accept and Decline, as Team HQ binds them (hq.js) */
       bindRail(root); tick(root);

@@ -491,6 +491,48 @@ const FX = (() => {
     /Your league profile could not be read/.test(r || "") && /The league did not answer as expected\. Try again in a moment.*The league said: column profiles\.ea_player_id does not exist\./.test(r || "") && !!(await p.$('[data-ya="pf-reload"]')), r);
   await p.context().close();
 
+  /* v5.65: the shell's own repaints keep the reader's place (memory seamless-interactions, the commissioner on 2026-08-10:
+     "Add a seamless feel to the editor so you dont lose your spot on the page. This goes for everywhere across the
+     website."). The footer's Discord door (S2.paintChrome, outside #page); a sheet whose opener was drawn again while it was
+     open; and a details the reader opened, through the pulse's soft route (S2.quietRepaint) */
+  console.log("## v5.65: the footer door, a sheet's opener and an open details keep the reader's place");
+  p = await open("#/you?tab=settings", who);
+  r = await p.evaluate(() => {
+    const at = (a) => (a === document.body ? "BODY" : a.tagName + " " + (a.getAttribute("href") || "") + (a.closest(".site-foot") ? " (footer)" : ""));
+    S2.auth.profile.in_guild = false; S2.paintChrome();
+    const d = document.querySelector("[data-foot-door] a"), out = { door: d ? d.textContent : null };
+    if (d) d.focus();
+    out.before = document.activeElement === d;
+    S2.auth.profile.in_guild = true; S2.paintChrome();
+    out.gone = !document.querySelector("[data-foot-door] a"); out.at = at(document.activeElement);
+    out.first = document.activeElement === document.querySelector(".site-foot a");
+    return out;
+  });
+  A("the footer's Join the Discord door goes while it has focus: focus goes to the footer's first link, never to BODY", /Join the Discord/.test(r.door || "") && r.before && r.gone && r.first, r);
+  r = await p.evaluate(async () => {
+    const sleep = (ms) => new Promise((res) => setTimeout(res, ms)), page = S2.$("#page"), box = document.createElement("div"), btn = '<button type="button" data-act="fk-open" data-k="1">Open</button>';
+    box.id = "fkBox"; box.innerHTML = btn; page.appendChild(box); box.querySelector("button").focus();
+    const sh = S2.sheet({ title: "Check", html: "<p>Check</p>" });
+    await sleep(150);
+    box.innerHTML = btn;   /* the opener drawn again while the sheet is open, as a write's own repaint does */
+    sh.close(); await sleep(900);
+    const a = document.activeElement;
+    return { at: a === document.body ? "BODY" : a.tagName + "[" + (a.getAttribute("data-act") || "") + "]", same: a === box.querySelector("button") };
+  });
+  A("a sheet whose opener was drawn again while it was open gives focus back to the opener drawn again, never to BODY", r.same, r);
+  await p.context().close();
+  p = await open("#/standings", who);
+  r = await p.evaluate(async () => {
+    const sleep = (ms) => new Promise((res) => setTimeout(res, ms)), d0 = document.getElementById("lgAbout");
+    if (!d0) return { none: true };
+    d0.open = true; d0.querySelector("summary").focus();
+    S2.quietRepaint(); await sleep(400);
+    const d = document.getElementById("lgAbout"), a = document.activeElement;
+    return { redrawn: d !== d0 && !d0.isConnected, open: !!d && d.open, at: a === document.body ? "BODY" : a.tagName, onSummary: !!d && a === d.querySelector("summary") };
+  });
+  A("a details the reader opened (About this data) stays open through the pulse's soft route, and focus stays on its summary", r.redrawn && r.open && r.onSummary, r);
+  await p.context().close();
+
   console.log("## a phone");
   for (const tab of ["week", "settings", "applications"]) {
     p = await open("#/you?tab=" + tab, who, {}, 375);

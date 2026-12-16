@@ -673,10 +673,15 @@ function setup(o) {
   await p.click("#drPoolList .lg-dr-pt"); await wait(300);
   await p.evaluate(() => { document.querySelector(".sheet.lg-pk-sheet").__kept = 1; });
   const early = await chel(p);
+  await p.evaluate(() => { const go = document.querySelector(".sheet.lg-pk-sheet .lg-pk-go"); if (go) go.focus(); });   /* v5.65, below */
   await wait(1600);
   r = await chel(p);
   A("v5.37: an answer that comes after the card opened lands in it in place (no link before, the link after, the same sheet)",
     early.open && !early.href && r.kept && r.href === r.want && r.asks.length === 1, [early, r]);
+  /* v5.65: the links row is redrawn under the reader's focus on Full player page: kept within the card's sheet
+     (S2.keepFocus with the sheet as its root), where it fell to BODY */
+  const fkPk = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + " " + (a.getAttribute("href") || ""), go: a.classList.contains("lg-pk-go"), inSheet: !!a.closest(".sheet.lg-pk-sheet") }; });
+  A("v5.65: the answer lands under the card's Full player page link, and focus stays on that link, never BODY", fkPk.go && fkPk.inSheet, fkPk);
   await done(p);
   p = await room({ persona: "staff", dept: false, con: { error: "canceling statement due to statement timeout" } });
   await p.click("#drPoolList .lg-dr-pt"); await wait(450);

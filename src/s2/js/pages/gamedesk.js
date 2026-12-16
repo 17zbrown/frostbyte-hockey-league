@@ -478,7 +478,7 @@
     var c = $('[data-gview="imports"] .dk-chipn'); if (c) { c.textContent = IMP.rows ? IMP.rows.length : 0; c.hidden = !(IMP.rows && IMP.rows.length); }
     if (st.view !== "games" || st.gview !== "imports") return;
     var gw = $("#dkGWrap"); if (!gw || gw.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
-    gw.innerHTML = gameList("imports"); EA.paintStatus(gw);
+    S2.keepFocus(function () { gw.innerHTML = gameList("imports"); }); EA.paintStatus(gw);   /* v5.65: the read lands under a row's Clear */
   }
   function slate(n) {
     return '<div class="dk-rows" data-kbd-list>' + n.slots.map(function (s) {
@@ -1116,13 +1116,17 @@
     resync(s);
     /* the scoreboard carries the topic and the state, so the title's sentence and the committee section follow it */
     if (parts.indexOf("dkSB") >= 0) { if (parts.indexOf("dkCom") < 0) parts = parts.concat(["dkCom"]); var sub = $("#dkSub"); if (sub) sub.innerHTML = gameLede(s); }
-    parts.forEach(function (p) {
-      var el = $("#" + p); if (!el || !GPART[p]) return;
-      var key = focusKey(el), oldEa = $("[data-ea-status]", el);
-      el.outerHTML = GPART[p](s);
-      var nu = $("#" + p); if (!nu) return;
-      if (oldEa) { var ne = $("[data-ea-status]", nu); if (ne) ne.innerHTML = oldEa.innerHTML; }
-      if (key) { var back = $(key, nu); if (back) try { back.focus({ preventScroll: true }); } catch (e) { /* a control that cannot take focus */ } }
+    /* v5.65: S2.keepFocus around the parts. This desk's own key (below) lands first; the site's keeping catches what it
+       cannot name (a link, a control of a part that went, which left focus on BODY) and keeps the Forfeits list open */
+    S2.keepFocus(function () {
+      parts.forEach(function (p) {
+        var el = $("#" + p); if (!el || !GPART[p]) return;
+        var key = focusKey(el), oldEa = $("[data-ea-status]", el);
+        el.outerHTML = GPART[p](s);
+        var nu = $("#" + p); if (!nu) return;
+        if (oldEa) { var ne = $("[data-ea-status]", nu); if (ne) ne.innerHTML = oldEa.innerHTML; }
+        if (key) { var back = $(key, nu); if (back) try { back.focus({ preventScroll: true }); } catch (e) { /* a control that cannot take focus */ } }
+      });
     });
     DESK.R = keep;
     if (parts.indexOf("dkBox") >= 0) fadeBox();

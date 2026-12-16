@@ -623,7 +623,8 @@
   /* registered once, at load: it looks for the page and does nothing when another page is showing, except the pool
      player's answers card, which repaints wherever it is (the Inbox, the You page) */
   if (K) K.on(function (e) {
-    if (e.type !== "tick" && !document.getElementById("cpRoot")) { var ask = S2.$("#cpAsk"); if (ask) { ask.outerHTML = asksCard(ask.getAttribute("data-game-id")); S2.poolAsks.bind(document); } }
+    /* v5.65: the answers card repaints under Accept and Decline: S2.keepFocus */
+    if (e.type !== "tick" && !document.getElementById("cpRoot")) { var ask = S2.$("#cpAsk"); if (ask) { S2.keepFocus(function () { ask.outerHTML = asksCard(ask.getAttribute("data-game-id")); }); S2.poolAsks.bind(document); } }
     if (!document.getElementById("cpRoot")) return;
     if (e.type === "tick") return tick();
     later();

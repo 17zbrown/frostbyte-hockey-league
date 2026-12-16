@@ -311,6 +311,11 @@
       '<button class="icon-btn" data-close aria-label="Close">' + S2.ic("x") + '</button></header><div class="sheet-b">' + (opts.html || "") + "</div>";
     document.body.appendChild(scrim); document.body.appendChild(el);
     var prevFocus = document.activeElement, h = 0, closing = false, timer = 0, layer = { el: el, close: function () { close(); }, named: opts.who };   /* v5.57: opts.who (layerWho) */
+    /* v5.65: the opener is noted the way a repaint notes focus (focusKey), with the address it was on: a widget the sheet's
+       own write redraws (Today's hero after a sign-up, a Control Center stepper behind its sheet) takes the opener with it,
+       and the close's focus return found nothing and left focus on BODY. See done() */
+    var openPage = S2.$("#page"), openAt = location.hash, openKey = null;
+    if (openPage) { try { openKey = focusKey(openPage); } catch (e) { console.error("S2.sheet: the control that opened the sheet could not be noted", e); } }
     var sp = S2.spring({ response: 0.34, damping: 1, onUpdate: function (y) {
       el.style.transform = "translateY(" + y + "px)"; scrim.style.opacity = String(Math.max(0, 1 - y / Math.max(1, h)));
     } });
@@ -362,7 +367,15 @@
          caller mid-walk: the hashchange below skipped S2.route (the address changed, the page was not drawn, and the page
          left's other sheets stayed open), and Escape, S2.confirm and the Inbox's own closes threw into the page */
       var done = function () { S2.layer.gone(layer); if (vv) { vv.removeEventListener("resize", lift); vv.removeEventListener("scroll", lift); } el.remove(); scrim.remove();
-        if (opts.onClose) { try { opts.onClose(); } catch (e) { console.error("S2.sheet: the page's onClose failed", e); } } };
+        if (opts.onClose) { try { opts.onClose(); } catch (e) { console.error("S2.sheet: the page's onClose failed", e); } }
+        /* v5.65: an opener drawn again while the sheet was open, or one that could not take focus at the close (disabled
+           while the sheet's write ran), gets it back as a repaint gives it (focusLand: the same control, else its row, its
+           container, #page). After the page's onClose, whose own landing stands: focusLand moves only focus that fell to
+           BODY, as it does when the sheet leaves with focus inside it. On the same address only: a sheet that ended in a
+           visit leaves focus to the visit */
+        if (openKey && location.hash === openAt && openPage.isConnected) {
+          try { focusLand(openPage, openKey); } catch (e) { console.error("S2.sheet: focus could not be put back on the page after the sheet closed", e); }
+        } };
       if (fade) { scrim.style.opacity = ""; scrim.classList.remove("on"); el.classList.remove("open"); timer = setTimeout(done, 220); return; }
       h = el.offsetHeight; sp.onRest = done; sp.to(h, v || 0);     /* exits the way it came in: down */
     }
@@ -870,8 +883,11 @@
       var had = host.contains(document.activeElement); host.innerHTML = html;
       if (had) { var a = S2.$(".topstrip", host); if (a) a.focus({ preventScroll: true }); }
     }
+    /* v5.65: the footer's Discord door keeps focus the same way, scoped to the footer (outside #page, so the router's
+       keeping never saw it): a member who signs in from the door, or is read back into the server, had focus on the door
+       when it changed or went, and it fell to BODY. Focus goes to the new door, else the footer's first link, the next stop */
     var door = S2.$("[data-foot-door]"), d = footDoor();
-    if (door && door.innerHTML !== d) door.innerHTML = d;
+    if (door && door.innerHTML !== d) S2.keepFocus(function () { door.innerHTML = d; }, door.closest(".site-foot") || door);
   };
   document.addEventListener("s2:filed", function (e) { if (e.detail && e.detail.flow === "register") S2.paintChrome(); });
   /* the phone and tablet menu: a full-screen panel under the header (Apple.com), links arrive in a short stagger */
@@ -1542,14 +1558,41 @@
     c.push(box, page);
     for (i = 0; i < c.length; i++) if (c[i] && page.contains(c[i]) && focusTake(c[i], c[i].matches(k.sel) ? k.ti : null)) return;
   }
+  /* v5.65: a details the reader opened (an About this data, a Show all, the game desk's Restarted game?) stays open through
+     a repaint, as focus does. Drawn again closed, it shut on them, the page under it rose by its height, and focus inside
+     it had nowhere to land (the inside of a closed details is no tab stop). A details is named by its id, else by its own
+     summary's words, with any count in them read as # ("Show all 12" is still itself at 13), and by which of that name it
+     is. Opened again only, never closed: a page that draws one open (from its own state, or to show something new) is never
+     overruled, and the page's after() still runs later and may set it. The precedent is the Control Center's repaintPane */
+  function detKeys(root) {
+    var seen = {};
+    return Array.prototype.map.call(root.querySelectorAll("details"), function (d) {
+      var s = Array.prototype.filter.call(d.children, function (c) { return c.tagName === "SUMMARY"; })[0];
+      var w = d.id ? "#" + d.id : s ? s.textContent.replace(/\d+/g, "#").replace(/\s+/g, " ").trim() : "";
+      seen[w] = (seen[w] || 0) + 1;
+      return { d: d, k: w + "|" + seen[w] };
+    });
+  }
+  function openNote(root) {
+    return detKeys(root).filter(function (x) { return x.d.open; }).map(function (x) { return x.k; });
+  }
+  function openLand(root, keys) {
+    if (keys.length) detKeys(root).forEach(function (x) { if (!x.d.open && keys.indexOf(x.k) >= 0) x.d.open = true; });
+  }
   /* v5.63: the same keeping for a page's own in-place repaint of a part of #page: S2.keepFocus(draw) notes focus, runs
      draw(), and puts focus back. The Staff Desk's swapTo redraws #dk this way when its reads land, which every route more
      than a minute after the last read starts (its mount), so the pulse's repaint was followed a moment later by a second
-     that dropped focus again. Logged, never thrown, as in the router: focus bookkeeping never stops a repaint */
-  S2.keepFocus = function (draw) {
-    var page = S2.$("#page"), k = null;
+     that dropped focus again. Logged, never thrown, as in the router: focus bookkeeping never stops a repaint.
+     v5.65: a widget that redraws itself in place under the reader goes through here (the sweep of v5.65 wrapped the ones it
+     found; a new one should too), and root names a part outside #page that repaints the same way: the footer's Discord door
+     (S2.paintChrome), a sheet's own row. Open details are kept with focus, opened again before focus lands, so focus inside
+     one finds it */
+  S2.keepFocus = function (draw, root) {
+    var page = root || S2.$("#page"), k = null, o = null;
     if (page) { try { k = focusKey(page); } catch (e) { console.error("S2.keepFocus: the focused element could not be noted before the repaint", e); } }
+    if (page) { try { o = openNote(page); } catch (e) { console.error("S2.keepFocus: the open sections could not be noted before the repaint", e); } }
     draw();
+    if (o) { try { openLand(page, o); } catch (e) { console.error("S2.keepFocus: the open sections could not be opened again after the repaint", e); } }
     if (k) { try { focusLand(page, k); } catch (e) { console.error("S2.keepFocus: focus could not be put back after the repaint", e); } }
   };
   /* soft: repaint in place and keep the scroll; restore: a history move, so give back the entry's scroll position */
@@ -1603,9 +1646,13 @@
     catch (e) { title = "Page error"; html = failed("render", e); def = { }; }
     /* v5.63: what holds focus is noted before its markup goes (focusKey). A throw here or at the landing is said in the
        console and the page is still drawn: focus bookkeeping never stops a repaint */
-    var fk = null;
+    var fk = null, fo = null;
     if (soft) { try { fk = focusKey(page); } catch (e) { console.error("S2.route: the focused element could not be noted before the repaint", e); } }
+    /* v5.65: and the details the reader opened (openNote), opened again before the page's after() runs, so after() may
+       still set one and focus that lands below finds what was inside */
+    if (soft) { try { fo = openNote(page); } catch (e) { console.error("S2.route: the open sections could not be noted before the repaint", e); } }
     page.innerHTML = html;
+    if (fo) { try { openLand(page, fo); } catch (e) { console.error("S2.route: the open sections could not be opened again after the repaint", e); } }
     S2.setTitle(title);
     if (def.after) { try { def.after(page, r); } catch (e) { console.error("S2 page after() failed:", e); S2.toast("Part of this page did not load. The details are in the console.", "err"); } }
     S2.charts && S2.charts.hydrate(page);

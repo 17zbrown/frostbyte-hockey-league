@@ -207,7 +207,8 @@ A("a throw in either is said in the console and never stops the repaint (no sile
 const helpers = slice(core, "  function focusSel(el, full) {", "  /* soft: repaint in place and keep the scroll;");
 A("the helpers focus with preventScroll only, and never scroll (no scrollIntoView, no scrollTo)", (helpers.match(/\.focus\(/g) || []).length === 2 && (helpers.match(/\.focus\(\{ preventScroll: true \}\)/g) || []).length === 2 && !/scrollIntoView|scrollTo/.test(helpers), null);
 A("plain ES5 in the shared bundle: no let, const, arrow function or class in the helpers", !/\b(let|const|class)\s|=>/.test(helpers), null);
-const keep = slice(core, "  S2.keepFocus = function (draw) {", "  /* soft: repaint in place and keep the scroll;");
+/* v5.65 moved this anchor only: S2.keepFocus gained root (a part of the shell outside #page, the footer's door); what it asserts is unchanged */
+const keep = slice(core, "  S2.keepFocus = function (draw, root) {", "  /* soft: repaint in place and keep the scroll;");
 A("S2.keepFocus notes with focusKey before the draw and lands with focusLand after it, each throw logged, the draw never skipped",
   /k = focusKey\(page\); \} catch \(e\) \{ console\.error\(/.test(keep) && keep.indexOf("    draw();\n") > keep.indexOf("focusKey(page)") && keep.indexOf("focusLand(page, k)") > keep.indexOf("    draw();\n") &&
   /focusLand\(page, k\); \} catch \(e\) \{ console\.error\(/.test(keep), keep.slice(0, 200));

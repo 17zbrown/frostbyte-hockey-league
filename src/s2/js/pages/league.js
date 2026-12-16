@@ -1281,7 +1281,8 @@
   function ballotBind(root) {
     var host = S2.$("#lgBallot", root); if (!host) return;
     var sec = host.parentNode;
-    var paint = function () { var h = S2.$("#lgBallot", sec); if (h) h.outerHTML = ballotList(); };
+    /* v5.65: Try again and the read's answer redraw the list under the reader: S2.keepFocus */
+    var paint = function () { var h = S2.$("#lgBallot", sec); if (h) S2.keepFocus(function () { h.outerHTML = ballotList(); }); };
     sec.addEventListener("click", function (e) { if (e.target.closest("[data-bal-retry]")) { VOTES = { sid: null, who: null, votes: null, err: null, wait: null }; paint(); ballotRead().then(paint); } });
     sec.addEventListener("change", function (e) {
       var k = e.target.dataset && e.target.dataset.bal; if (!k || !e.target.value || !VOTES.votes) return;

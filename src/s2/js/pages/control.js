@@ -410,7 +410,8 @@
   /* what the desk's reads feed, repainted in place when they land: the attention band, the Staff tab, the tab counts */
   function deskRepaint(root) {
     var pane = root && S2.$("#ccPane", root); if (!pane || !pane.isConnected) return;
-    if (pane.dataset.tab === "overview") { var a = S2.$("#ccAttn", pane); if (a) a.outerHTML = attnHtml(); }
+    /* v5.65: the band's links keep focus when the reads land under them (S2.keepFocus) */
+    if (pane.dataset.tab === "overview") { var a = S2.$("#ccAttn", pane); if (a) S2.keepFocus(function () { a.outerHTML = attnHtml(); }); }
     if (pane.dataset.tab === "staff") repaintStaff(root);
     sideCounts(root);
   }
@@ -794,14 +795,12 @@
         '<div class="cc-sv-said">' + t.parts.filter(function (p) { return p.kind === "text"; }).map(function (p) { return svList(t, p.k); }).join("") + "</div></div>" +
       "</div>";
   }
-  /* the section repaints itself in place: same scroll, focus handed to the replacement of the control that had it */
+  /* the section repaints itself in place: same scroll, focus handed to the replacement of the control that had it.
+     v5.65: by S2.keepFocus, the site's one keeping. This section's own (the first data-cc-sv attribute of the focused
+     control) missed the X-Factor tier buttons, named by data-v, and any control the repaint drops, and left focus on BODY */
   function svPaint(root) {
     var el = root && S2.$("#ccSv", root); if (!el) return;
-    var a = document.activeElement, hook = null;
-    if (a && el.contains(a)) [].slice.call(a.attributes).forEach(function (at) { if (!hook && /^data-cc-sv/.test(at.name)) hook = "[" + at.name + '="' + CSS.escape(at.value) + '"]'; });
-    el.outerHTML = svHtml();
-    bindSv(root);
-    var b = hook && S2.$(hook, root); if (b) b.focus({ preventScroll: true });
+    S2.keepFocus(function () { el.outerHTML = svHtml(); bindSv(root); });
   }
   function bindSv(root) {
     var el = S2.$("#ccSv", root); if (!el) return;
@@ -1327,7 +1326,8 @@
         (n ? '<button class="btn secondary" data-cc-po="clear">Clear round ' + n + "</button>" : "") + "</div></div>";
   }
   function repaintSteps(root) {
-    var host = S2.$("#ccStepper", root); if (host) { host.outerHTML = stepperHtml(); bindStepper(root); }
+    /* v5.65: a step's control keeps focus when a write or a read redraws the stepper under it (S2.keepFocus) */
+    var host = S2.$("#ccStepper", root); if (host) S2.keepFocus(function () { host.outerHTML = stepperHtml(); bindStepper(root); });
     var hd = S2.$("#ccSetupHead", root); if (hd) hd.textContent = setupHead();
     sideCounts(root);
   }
@@ -1900,7 +1900,8 @@
     rd(function (c) { return c.from("award_ballots").select("category,voter_id,profile_id").eq("season_id", sid); }).then(function (rows) { st.ballots = { sid: sid, rows: rows || [], err: null }; },
       function (e) { st.ballots = { sid: sid, rows: [], err: e.message }; }).then(function () {
       st.busy.ballots = false;
-      var h = S2.$("#ccAwards", root); if (h) { h.outerHTML = awardsHtml(); bindAwards(root); }
+      /* v5.65: the ballots land under the reader's place in the section (S2.keepFocus) */
+      var h = S2.$("#ccAwards", root); if (h) S2.keepFocus(function () { h.outerHTML = awardsHtml(); bindAwards(root); });
     });
   }
   function bindAwards(root) {

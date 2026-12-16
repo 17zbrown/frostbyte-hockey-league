@@ -140,7 +140,9 @@
      finished at once, because a state change is not a page entrance (v2 review: each Form tap redrew the line from nothing). */
   function swap(id, html, root, ctx, fade, enter) {
     var old = document.getElementById(id); if (!old) return null;
-    var sl = old.scrollLeft; old.outerHTML = html;
+    /* v5.65: a control drawn again with the widget (the Form stat that was pressed, a sort, a link under a market read
+       landing) took focus to BODY with the old one: S2.keepFocus puts it back; a caller's own landing after this stands */
+    var sl = old.scrollLeft; S2.keepFocus(function () { old.outerHTML = html; });
     var el = document.getElementById(id); if (!el) return null;
     if (sl) el.scrollLeft = sl;
     S2.charts.hydrate(el); wire(el, ctx);

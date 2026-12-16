@@ -138,7 +138,7 @@
         var again = S2.$('[data-news="retry"]', root);
         if (again) again.addEventListener("click", function () {
           NEWS.err = null; var read = readNews(), h = S2.$("#ofNews", root);
-          if (h) { h.innerHTML = newsBody(r); S2.reveal(root); }
+          if (h) { S2.keepFocus(function () { h.innerHTML = newsBody(r); }); S2.reveal(root); }   /* v5.65: Try again goes; never BODY */
           read.then(paint);
         });
         var find = S2.$('[data-news="find"]', root);
@@ -146,7 +146,7 @@
       };
       var paint = function () {
         var host = S2.$("#ofNews", root); if (!host || S2.parse().name !== "news") return;   /* the reader has moved on */
-        host.outerHTML = '<div id="ofNews">' + newsBody(r) + "</div>";
+        S2.keepFocus(function () { host.outerHTML = '<div id="ofNews">' + newsBody(r) + "</div>"; });   /* v5.65: the read lands under the reader */
         /* the router titled the page before the read landed ("News"), so a story's own title is set here, as desk.js does
            for its in-place repaints (review 2026-11-24: an article read live kept the tab title "News"), through core's one
            S2.setTitle (QA round 2: this wrote document.title and the bar by hand, a third copy of the suffix) */

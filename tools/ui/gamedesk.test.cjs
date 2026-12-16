@@ -167,6 +167,10 @@ const DESK = {
   await p.click('#dkSit [data-gd="switch"]');
   A("Look under the other club reads the other club's EA record instead", await soon(() => H.posts.some((x) => x.body && x.body.leagueSessions && x.body.leagueSessions.clubId === EA[F.away])) &&
     await until(p, () => /No sittings for this game/.test(document.getElementById("dkSit").textContent)));
+  /* v5.65: the sittings card is drawn again under the button that asked (reading, then the answer): focus stays in the card
+     (the desk's own key where it can name the control, S2.keepFocus where it cannot), never BODY */
+  r = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + (a.id ? "#" + a.id : "") + (a.dataset && a.dataset.gd ? "[" + a.dataset.gd + "]" : ""), inSit: !!a.closest("#dkSit") }; });
+  A("v5.65: Look under the other club redraws the sittings card under the button that asked, and focus stays in the card, never BODY", r.inSit, r);
   await p.fill("#dkEaQ", "Outside Club A"); await p.press("#dkEaQ", "Enter");
   A("the search waits on the bot server (eaPending), then asks again with the lookup's id", await until(p, () => !!document.querySelector('#dkEaOut [data-gd="ea-club"]'), null, 8000) &&
     H.posts.filter((x) => x.fn === "pickup-import").length === 2 && H.posts.filter((x) => x.fn === "pickup-import")[1].body.eaLookup === 77 && H.posts[H.posts.length - 1].body.action === "search", H.posts.filter((x) => x.fn === "pickup-import").map((x) => x.body));

@@ -394,7 +394,11 @@
   function announce(text) { var l = $("#dkCaseLive"); if (!l) return; l.textContent = ""; setTimeout(function () { l.textContent = text; }, 40); }
   function caseSay(c) { return "Case #" + c.id + ", " + c.typeLabel + ", " + STATUS[c.status][0]; }
   function rove(row) { $$("#dkCaseRows [data-case]").forEach(function (r) { r.setAttribute("tabindex", r === row ? "0" : "-1"); }); }
-  function repaintCases(kb, info) {
+  /* v5.65: the case list and the open case's detail redraw under the reader (a case changed by another staffer, a claim
+     landing): focus on the detail's toolbar or the thread fell to BODY. S2.keepFocus puts it back; the rows' own landing
+     below (the selected row, for a reader in the list or on the keys) runs inside the draw and stands */
+  function repaintCases(kb, info) { S2.keepFocus(function () { drawCases(kb, info); }); }
+  function drawCases(kb, info) {
     var rows = $("#dkCaseRows"); if (!rows) return;
     var gone = info && info.gone ? rows.querySelector('[data-case="' + info.gone + '"]') : null, ghost = gone && !kb ? gone : null;
     var idx = ghost ? Array.prototype.indexOf.call(rows.children, ghost) : -1;
@@ -780,7 +784,9 @@
     var keep = R; R = "";
     /* the conversation is drawn inside its thread card once the messages are read */
     parts = parts.map(function (p) { return p === "dkAConv" && !$("#dkAConv") ? "dkAThread" : p; });
-    parts.forEach(function (p) { var el = $("#" + p); if (el) el.outerHTML = APART[p](a); });
+    /* v5.65: a card redrawn under the reader (the vote card's buttons, the thread's composer) keeps focus (S2.keepFocus);
+       a caller's own landing after this (landOn) still stands */
+    S2.keepFocus(function () { parts.forEach(function (p) { var el = $("#" + p); if (el) el.outerHTML = APART[p](a); }); });
     R = keep;
     if (parts.indexOf("dkAConv") >= 0 || parts.indexOf("dkAThread") >= 0) settleLog();
   }
@@ -1510,7 +1516,8 @@
       return rd(function (c) { return c.from("trades").select(TR_COLS).eq("season_id", sid).order("created_at", { ascending: false }).limit(60); });
     }).then(function (rows) { LV.trades = { rows: rows || [], err: null, at: Date.now(), sid: sid }; }, function (e) { console.error("Staff Desk: the trades could not be read", e); LV.trades = { rows: null, err: e.message, at: Date.now(), sid: sid }; });
   }
-  function repaintTrades() { var h = $("#dkTrades"); if (h) { var keep = R; R = ""; h.outerHTML = tradesHtml(); R = keep; } }
+  /* v5.65: the trade list's reads land under the reader (a retry, a row's controls): S2.keepFocus */
+  function repaintTrades() { var h = $("#dkTrades"); if (h) S2.keepFocus(function () { var keep = R; R = ""; h.outerHTML = tradesHtml(); R = keep; }); }
   function ensureTrades() { if (LV.G && (LV.G.commish || LV.G.tx) && !(LV.trades && (LV.trades.busy || LV.trades.at))) loadTrades().then(repaintTrades); }
   function codeOfTeam(id) { var t = M.teamById(id); return t ? t.code : null; }   /* v5.11: every club, by id */
   function tradeWho(ids, picks) { var n = (ids || []).map(function (id) { var pl = M.player(id); return pl ? pl.tag : "a player"; }); if (picks && picks.length) n.push(picks.length === 1 ? "a draft pick" : picks.length + " draft picks"); return n.length ? n.join(", ") : "nothing"; }
@@ -2168,7 +2175,8 @@
     S2.toast(msg, "ok");
     return Promise.all([pid ? loadRecord(pid) : null, LV.flip ? loadReqs() : null, rpcRd("s2_desk").then(function (d) { LV.desk = d || LV.desk; })].concat(extra || [])).then(function () {
       if (pid) lvPaintRecord(pid);
-      var dc = $("#dkDiscCard"); if (dc) { var keep = R; R = ""; dc.outerHTML = discCard(); R = keep; }
+      /* v5.65: the discipline card's Approve, Deny and Withdraw keep focus when it is drawn again (S2.keepFocus) */
+      var dc = $("#dkDiscCard"); if (dc) S2.keepFocus(function () { var keep = R; R = ""; dc.outerHTML = discCard(); R = keep; });
       syncCounts();
     }, function (e) { S2.toast("Saved. The record could not be read again: " + e.message, "err"); });
   }

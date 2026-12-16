@@ -124,6 +124,17 @@ const TEAMROWS = L[2].teams.map((t) => Object.assign({ ea_club_id: STAY.indexOf(
   await done(p);
   p = await open("?season=1#/club/DAL");
   A("on the Season 1 archive the departed club keeps its division", /^West Division/.test(await text(p, ".pfc-hero-id .kicker")), await text(p, ".pfc-hero-id .kicker"));
+  /* v5.65: the market's read ("s2:market", type load) redraws the club's panel in place (profile.js swap): focus on a
+     player's link in it stays on that link (S2.keepFocus), where it fell to BODY */
+  r = await p.evaluate(async () => {
+    const a0 = document.querySelector("#pfcPanel a[href]"); if (!a0) return { none: true };
+    a0.focus(); const href = a0.getAttribute("href"), t0 = a0.textContent;
+    document.dispatchEvent(new CustomEvent("s2:market", { detail: { type: "load", detail: {} } }));
+    await new Promise((res) => setTimeout(res, 300));
+    const a = document.activeElement;
+    return { redrawn: !a0.isConnected, at: a === document.body ? "BODY" : a.tagName + " " + (a.getAttribute("href") || ""), same: a !== a0 && a.getAttribute("href") === href && a.textContent === t0 && !!a.closest("#pfcPanel") };
+  });
+  A("v5.65: the market's read redraws the club's panel under a player's link, and focus stays on that link, never BODY", r.redrawn && r.same, r);
   await done(p);
 
   console.log("## the Season 1 archive keeps its eight, East and West");

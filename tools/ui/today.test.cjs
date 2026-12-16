@@ -317,6 +317,10 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
     await p.click('#tdLeaders [data-tdtitles="retry"]').catch(() => {});
     await p.waitForSelector("#tdLeaders .td-lead-who", { timeout: 8000 }).catch(() => {});
     A("Today's title leaders: Try again reads once more and the board lands in place", calls.length === 2 && (await p.evaluate(() => !!document.querySelector("#tdLeaders .td-lead-who") && S2.parse().name === "today")), calls.length);
+    /* v5.65: Try again took its own button away (the placeholder is hidden while the board is read) and focus stayed on
+       BODY; the reader who pressed it is given the board that answered (the section) */
+    r = await p.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : a.tagName + (a.id ? "#" + a.id : ""); });
+    A("v5.65: Today's title leaders, Try again pressed: focus goes to the board that answered it, never BODY", r === "SECTION#tdLeaders", r);
     await done(p);
     errors.splice(errsT, errors.length - errsT, ...errors.slice(errsT).filter((e) => !/status of 400|title race could not be read/i.test(e)));
     /* Season 2 before its first final: no race to tell, and nothing is read for one */
@@ -667,6 +671,17 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
      agree with the quote after them (it pinned "did not answer" followed by what the league said) */
   A("News, a failed read: plain words lead, the league's own words follow as its own, and Try again is the website button", /^The league's data service reported a problem, so the stories could not be shown\. Try again in a moment\./.test(r.err || "") &&
     r.why === "The league said: “canceling statement due to statement timeout”" && r.btn === "btn site outline", r);
+  await done(p);
+  /* v5.65: News, Try again: the button goes with the failure it answered, and focus went to BODY twice (the reading state,
+     then the stories); S2.keepFocus keeps it in the news itself */
+  const newsTries = [];
+  p = await open("#/news", { rpcs: { s2_league: (a) => ((a.p_sections || []).indexOf("news") < 0 ? mock.ok(mock.league(a)) : (newsTries.push(a), newsTries.length === 1 ? mock.fail("57014", "canceling statement due to statement timeout")
+    : mock.ok({ season: 2, sections: a.p_sections, news: [{ id: 1, title: "A story about the league", body: "First paragraph.", category: "League news", published_at: "2026-11-20T03:00:00Z" }] }))) } });
+  await p.waitForSelector('#ofNews [data-news="retry"]', { timeout: 8000 }).catch(() => {});
+  await p.click('#ofNews [data-news="retry"]').catch(() => {});
+  await p.waitForFunction(() => document.querySelector("#ofNews .of-lead-a, #ofNews .of-n-row"), null, { timeout: 8000 }).catch(() => {});
+  r = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + (a.id ? "#" + a.id : ""), inNews: !!a.closest("#ofNews"), story: !!document.querySelector("#ofNews .of-lead-a, #ofNews .of-n-row") }; });
+  A("v5.65: News, Try again pressed: the stories land and focus stays in the news, never BODY", newsTries.length === 2 && r.story && r.inNews, { tries: newsTries.length, r });
   await done(p);
   /* QA round 2 (A1): a story names its tab "<story> · News · CGHL" through S2.setTitle once the read lands */
   p = await open("#/news/n-1", { rpcs: newsRpc([{ id: 1, title: "A story about the league", body: "First paragraph.", category: "League news", published_at: "2026-11-20T03:00:00Z" }]) });

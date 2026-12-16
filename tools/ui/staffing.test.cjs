@@ -486,6 +486,10 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     A("gaps: Reverse is reverse_trade with the trade's id and the reason as typed", tc.length === 1 && tc[0].args.p_trade === "00000000-0000-4000-8000-0000000000a2" && tc[0].args.p_reason === "Placeholder: a lopsided deal between allied clubs.", tc);
     await p.waitForFunction(() => !document.querySelector('#dkTrades [data-act="tx-reverse"]'), null, { timeout: 8000 }).catch(() => null);
     A("gaps: the ledger reads the trades again and repaints in place: the trade reads Reversed", /Reversed/.test(await txtOf(p, "#dkTrades")) && !(await p.$('#dkTrades [data-act="tx-reverse"]')) && !!(await p.$("#dkTx table.dk-tx")));
+    /* v5.65: the ledger is redrawn under the Reverse that was answered (the button goes with the trade it reversed): focus
+       goes to what replaced it, the trades section (S2.keepFocus in repaintTrades), never BODY */
+    const fkTx = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + (a.id ? "#" + a.id : ""), inTrades: !!a.closest("#dkTrades") }; });
+    A("v5.65: the ledger redrawn under the Reverse it answered keeps focus in the trades section, never BODY", fkTx.inTrades, fkTx);
     await p.click('#dkTrades [data-act="tx-resend"]'); await p.waitForSelector('.sheet [data-cf="ok"]'); await sheetOk(p); await gone(p);
     tc = (await L.calls()).filter((c) => c.rpc === "resend_trade");
     A("gaps: Resend is resend_trade with the offer's id", tc.length === 1 && tc[0].args.p_trade === "00000000-0000-4000-8000-0000000000a3", tc);

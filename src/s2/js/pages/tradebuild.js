@@ -1128,7 +1128,7 @@
     if (wantId() !== id) return;   /* the reader moved on */
     var host = S2.$('[data-tpwait="' + CSS.escape(id) + '"]'), page = S2.$("#page");
     if (host) {
-      init(S2.parse()); host.outerHTML = pageHtml();
+      init(S2.parse()); S2.keepFocus(function () { host.outerHTML = pageHtml(); });   /* v5.65: never BODY under a reader of the waiting state */
       /* what the router does for a page it draws: the entrance (a .reveal section is hidden until it runs) and the charts */
       S2.reveal(page); if (S2.charts) S2.charts.hydrate(page);
       if (S2.$(".tp", page)) S2.setTitle(docTitle());
@@ -1212,7 +1212,8 @@
     var w = S2.$(".tp-wait", root); if (!w || w.dataset.wired) return; w.dataset.wired = "1";
     w.addEventListener("click", function (e) {
       var b = e.target.closest('[data-act="reread"]'); if (!b) return;
-      var id = b.dataset.v; delete LV[id]; w.outerHTML = waiting(); wireWait(S2.$("#page")); ensure(id, true);
+      /* v5.65: Try again goes with the answer it asked for; focus goes to what replaced it (S2.keepFocus), never to BODY */
+      var id = b.dataset.v; delete LV[id]; S2.keepFocus(function () { w.outerHTML = waiting(); }); wireWait(S2.$("#page")); ensure(id, true);
     });
   }
   /* the rosters moved (the pulse: a trade accepted in another view, a waiver): picks that left their club come off,

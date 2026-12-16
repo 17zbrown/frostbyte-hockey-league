@@ -531,6 +531,16 @@ const DESK = {
   if (await p.evaluate(() => !!(S2.survey && S2.SURVEY_ON))) {
     A("the survey counts the league's answers (season_survey_results), never a sample set or a switch", await until(p, () => /2 answers so far/.test((document.getElementById("ccSvHead") || {}).textContent || ""), null, 8000) &&
       H.reads.some((x) => x.name === "season_survey_results" && x.args.p_survey) && !(await p.$("[data-cc-svsample]")) && !(await p.$("#ccSv .chip.sample")), await txt(p, "#ccSv"));
+    /* v5.65: the section redraws itself when the survey is read again (s2:survey, which a filed survey fires). Focus on an
+       X-Factor tier button stays on that button: the section's own hook knew only data-cc-sv names, and the tier buttons are
+       named by data-v, so focus fell to BODY */
+    await p.evaluate(() => { document.getElementById("ccSv").setAttribute("data-fk-old", ""); S2.$('#ccSvTier [data-v="blue"]').focus(); });
+    const svReads = H.reads.filter((x) => x.name === "season_survey_results").length;
+    await p.evaluate(() => document.dispatchEvent(new CustomEvent("s2:survey")));
+    await until(p, () => { const s = document.getElementById("ccSv"); return !!s && !s.hasAttribute("data-fk-old"); }, null, 5000);
+    r = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + "[" + (a.getAttribute("data-v") || "") + "]", tier: !!a.closest("#ccSvTier"), fresh: !document.getElementById("ccSv").hasAttribute("data-fk-old") }; });
+    A("v5.65: the survey read again redraws the section under an X-Factor tier button, and focus stays on that button (S2.keepFocus), never BODY",
+      r.fresh && r.tier && r.at === "BUTTON[blue]" && H.reads.filter((x) => x.name === "season_survey_results").length > svReads, r);
     await done(p);
     p = await page("#/control?tab=setup", { persona: "commissioner", read: baseRead({ "rpc:season_survey_results": () => ({ data: null, error: { code: "42501", message: "SURVEY: commissioners only" } }) }) });
     A("a refused survey read is said in the league's words, with Try again", await until(p, () => /could not be read/.test((document.getElementById("ccSvHead") || {}).textContent || ""), null, 8000) &&

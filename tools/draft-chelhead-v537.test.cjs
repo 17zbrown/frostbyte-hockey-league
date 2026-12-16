@@ -109,8 +109,9 @@ A("only for a player still in the pool, and only from this member's own answer",
 A("an unread answer is said on the card and logged, never read as no console name",
   dr.includes('"The ChelHead link could not be loaded (" + CON.err + "). Reload the page to try again."')
   && dr.includes('console.error("draft room: draft_pool_console_names could not be read", e)') && dr.includes("CON.map = null; CON.err = drErr(e);"));
-A("the answer lands in the open card in place (the links row only)",
-  dr.includes("if (box) box.outerHTML = drPkLinks(DR_PK_OPEN.pid);") && dr.includes(".then(function () { CON.asking = false; drPkRelink(); });"));
+/* v5.65 moved this pin only: the same in-place swap of the links row, now inside S2.keepFocus scoped to the card's sheet */
+A("the answer lands in the open card in place (the links row only), focus kept within the card",
+  dr.includes("if (box) S2.keepFocus(function () { box.outerHTML = drPkLinks(DR_PK_OPEN.pid); }, DR_PK_OPEN.el);") && dr.includes(".then(function () { CON.asking = false; drPkRelink(); });"));
 A("the Full player page link stays, and only a #/ link closes the card (the ChelHead link leaves it open)",
   dr.includes('<a class="arrow lg-pk-go" href="\' + esc(p ? p.href : "#/player/" + pid) + \'"><span>Full player page</span>\'') && dr.includes("if (e.target.closest('a[href^=\"#/\"]')) sh.close();"));
 A("the outbound arrow joins the house icons; the links row and the arrow's hover are styled, hover on a pointer only",

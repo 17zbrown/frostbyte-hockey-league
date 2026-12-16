@@ -1964,10 +1964,16 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
         $: (sel, root) => (root || doc.body).q(sel), rubber: (x) => x, project: (v, d) => { d = d || 0.998; return (v / 1000) * d / (1 - d); } };
       S2s.route = () => {};   /* twelfth review of v5.57: the hashchange handler routes after it closes */
       const scErrs = [];   /* sixteenth review of v5.57: what core.js reports here */
-      const sc = { S2: S2s, document: doc, console: { error: (...a) => scErrs.push(a.map(String).join(" ")) }, matchMedia: () => ({ matches: false }), window: { scrollY: 0, H: {}, addEventListener(t, f) { this.H[t] = f; } }, setTimeout: () => 0, clearTimeout() {}, performance: { now: () => now },
+      /* v5.65: S2.sheet notes its opener as it opens (focusKey, with location.hash) and lands by that key at the close
+         (focusLand), so the harness carries what the browser and core.js's own scope give it: a location, and the focus
+         helpers as written (sliced below). Nothing is focused on this stand-in page, so the note is null and the close lands
+         nothing: every result and report below is what it was */
+      const sc = { S2: S2s, document: doc, location: { hash: "#/inbox" }, console: { error: (...a) => scErrs.push(a.map(String).join(" ")) }, matchMedia: () => ({ matches: false }), window: { scrollY: 0, H: {}, addEventListener(t, f) { this.H[t] = f; } }, setTimeout: () => 0, clearTimeout() {}, performance: { now: () => now },
         requestAnimationFrame: (f) => { rafQ.push({ id: ++rafId, f }); return rafId; }, cancelAnimationFrame: (id) => { rafQ = rafQ.filter((x) => x.id !== id); } };
       vm.createContext(sc);
-      vm.runInContext(STRICT + cut("  S2.spring = function (opts) {") + "\n" + lsrc2 + "\n" + cut("  S2.sheet = function (opts) {") +
+      const focusSrc = core.slice(core.indexOf("  function focusSel(el, full) {"), core.indexOf("  S2.keepFocus = function (draw, root) {"));   /* v5.65 */
+      A("...the harness finds core.js's focus helpers where it reads them (v5.65)", core.indexOf("  function focusSel(el, full) {") > 0 && /function focusKey\(page\) \{/.test(focusSrc) && /function focusLand\(page, k\) \{/.test(focusSrc));
+      vm.runInContext(STRICT + cut("  S2.spring = function (opts) {") + "\n" + lsrc2 + "\n" + focusSrc + "\n" + cut("  S2.sheet = function (opts) {") +
         "\nfunction paras() { return \"\"; }\n" + cut("  S2.confirm = function (o) {") +   /* eleventh review of v5.57: S2.confirm too */
         "\nthis.lists = function () { return layers.map(function (l) { return l.who; }).join() + \"/\" + leaving.length; };" +
         "\nvar here = null, spots = {};\n" + hashSrc, sc, { filename: "core.js (S2.spring, S2.layer, S2.sheet, the hashchange handler)" });   /* twelfth review of v5.57 */

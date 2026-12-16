@@ -229,6 +229,21 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   A("a refusal shows the league's own words, keeps the vote on file and says so", ref.v === pick0[0] && /^That award has been decided; the vote is closed\. Your vote stays /.test(ref.say) && mock.calls(p.context()).length === 1, ref.say.slice(0, 60));
   await done(p);
 
+  /* v5.65: a ballot that could not be read. Try again went with the list it redrew (#lgBallot), and focus fell to BODY and
+     stayed there when the ballot landed; S2.keepFocus keeps it in the redrawn ballot, never BODY */
+  let balTries = 0;
+  const eBal = errors.length;
+  p = await ballot("staff", { tables: { award_ballots: () => (balTries++ ? [] : mock.fail("57014", "canceling statement due to statement timeout")) } });
+  await p.waitForSelector("[data-bal-retry]", { timeout: 8000 }).catch(() => {});
+  const balRetry = !!(await p.$("[data-bal-retry]")), triesBefore = balTries;
+  await p.click("[data-bal-retry]").catch(() => {});
+  await p.waitForSelector("[data-bal-row]", { timeout: 8000 }).catch(() => {});
+  r = await p.evaluate(() => { const a = document.activeElement; return { rows: document.querySelectorAll("[data-bal-row]").length, at: a === document.body ? "BODY" : a.tagName + (a.id ? "#" + a.id : ""), inBallot: !!a.closest("#lgBallot") }; });
+  A("v5.65: Try again on a ballot that could not be read: the ballot lands and focus stays in it, never BODY",
+    balRetry && triesBefore === 1 && balTries === 2 && r.rows === 4 && r.inBallot, { balRetry, triesBefore, balTries, r });
+  errors.splice(eBal, errors.length - eBal, ...errors.slice(eBal).filter((e) => !/ballot could not be read|statement timeout|57014|status of [45]\d\d/i.test(e)));
+  await done(p);
+
   /* review 2026-11-23 (fixround's check on the demo ballot until 2026-11-25): at 375 px each award's name keeps its width
      and its select drops below it */
   p = await ballot("staff", { tables: { award_ballots: [] } }, 375);

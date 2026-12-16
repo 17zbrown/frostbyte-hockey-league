@@ -67,7 +67,9 @@ const TRADES = [{ id: PEND, from: "DET", to: "BOS", note: NOTE }, { id: INC, fro
       const s = H.answers[k]; if (s) { delete H.answers[k]; return s; }   /* a scripted answer (a refusal, or the Owner's queue) wins once */
       return apply(k, args);
     }; });
-    const trades = (q) => { H.R.push({ t: "trades", f: q.filters.slice() }); return H.T.filter((x) => !sees || sees.indexOf(x.from_team_id) >= 0 || sees.indexOf(x.to_team_id) >= 0); };
+    /* v5.65: H.failTrades, that many trade reads refused first (the offer that could not be read, and its Try again) */
+    const trades = (q) => { H.R.push({ t: "trades", f: q.filters.slice() }); if (H.failTrades) { H.failTrades--; return mock.fail("57014", "canceling statement due to statement timeout"); }
+      return H.T.filter((x) => !sees || sees.indexOf(x.from_team_id) >= 0 || sees.indexOf(x.to_team_id) >= 0); };
     await mock.install(ctx, { live: true, persona: who === "owner" ? "gm" : who, session: who === "gm" || who === "owner" ? { teamId: TID[c], seat: who === "owner" ? "owner" : "gm" } : undefined,
       writes, tables: Object.assign({ trades }, OFFICE),
       /* QA core 2026-11-25: js/trade.js sends only for the current season (never from an archive on screen), so the
@@ -394,6 +396,21 @@ const TRADES = [{ id: PEND, from: "DET", to: "BOS", note: NOTE }, { id: INC, fro
   c = calls().pop();
   r = await x.p.evaluate(() => ({ hash: location.hash, toast: window.__toasts.filter((t) => /^ok:/.test(t)).pop(), h: (document.querySelector("#tpSend .sec-head h2") || {}).textContent }));
   A("Resend is resend_trade, and the page opens the offer the league sent again", c.rpc === "resend_trade" && c.args.p_trade === DEC && c.approval === null && r.toast === "ok:Offer resent to the Boston Bruins." && /offer=00000000-0000-4000-8000-0000000000\d\d$/.test(r.hash) && r.h === "Waiting on the Bruins", JSON.stringify(r));
+  await x.ctx.close();
+
+  /* v5.65: an offer that could not be read. Try again goes with the failure it answered, and focus fell to BODY and stayed
+     there when the offer landed; S2.keepFocus gives it to what replaced the button (the page), never BODY */
+  console.log("## v5.65: an offer that could not be read, Try again, and where focus goes");
+  x = await open("staff", null, "#/today");
+  const e1 = errs.length;
+  H.failTrades = 1; await go(x, "#/trade?offer=" + PEND);
+  await x.p.waitForSelector('.tp-wait [data-act="reread"]', { timeout: 8000 }).catch(() => {});
+  const fkWait = !!(await x.p.$('.tp-wait [data-act="reread"]'));
+  await x.p.click('.tp-wait [data-act="reread"]').catch(() => {});
+  await x.p.waitForSelector(".tp", { timeout: 8000 }).catch(() => {});
+  r = await x.p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + (a.id ? "#" + a.id : ""), inPage: a !== document.body && !!a.closest("#page"), tp: !!document.querySelector(".tp") }; });
+  A("v5.65: Try again on an offer that could not be read: the offer lands and focus stays on the page, never BODY", fkWait && r.tp && r.inPage, JSON.stringify({ fkWait, r }));
+  errs.splice(e1, errs.length - e1, ...errs.slice(e1).filter((e) => !/could not be read|statement timeout|57014|status of 400/i.test(e)));
   await x.ctx.close();
 
   console.log("## privacy: a member and a third club never see an offer");

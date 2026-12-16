@@ -129,6 +129,17 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("links 5: on the game page the card's heading is an h2, a section under the match room's h1", r && r.h === "H2", r);
   /* the review of links 5 (2026-11-25): centered, the card was the one block off the content column's left edge */
   A("links 5: the card holds the content column's left edge with the section below it, at a reading measure (40rem)", r && r.box && r.next != null && Math.abs(r.box[0] - r.next) <= 1 && r.box[1] <= 640, r);
+  /* v5.65: the market's read ("s2:market", type load) repaints the card wherever it is (camp.js): focus on Decline stays on
+     Decline (S2.keepFocus), where it fell to BODY */
+  const fkAsk = await p.evaluate(async () => {
+    const d0 = document.querySelector('#cpAsk [data-cp="decline"]'); if (!d0) return { none: true };
+    d0.focus();
+    document.dispatchEvent(new CustomEvent("s2:market", { detail: { type: "load", detail: {} } }));
+    await new Promise((res) => setTimeout(res, 150));
+    const a = document.activeElement;
+    return { redrawn: !d0.isConnected, at: a === document.body ? "BODY" : a.tagName + "[" + (a.getAttribute("data-cp") || "") + "]", same: a.getAttribute("data-cp") === "decline" && !!a.closest("#cpAsk") };
+  });
+  A("v5.65: the market's read repaints the answer card under Decline, and focus stays on Decline, never BODY", fkAsk.redrawn && fkAsk.same, fkAsk);
   /* a missing Accept is the next check's FAIL, not a crash that stops the suite (the review of links 5, 2026-11-25) */
   const accepted = await p.click('#cpAsk [data-cp="accept"]', { timeout: 5000 }).then(() => true, () => false); await settled(p);
   r = await askRead();
