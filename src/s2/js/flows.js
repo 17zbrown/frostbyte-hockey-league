@@ -265,6 +265,11 @@
         /* v5.03 (review of v4.93, trade-requests 3): a seat holder is the front office a request goes to (Rule 2.6
            paragraph 3), so the card is not offered to one; the database would ring nobody else */
         (c[0] !== "trade_request" || !(S2.session && S2.session.seat)) &&
+        /* v5.58 (commissioner, 2026-12-03, "Yes, send all", ruling R11: seat holders get no trade request card): nor while the
+           seat is unknown (js/live.js seatUnread: a page load whose seat lookup the league refused), which is not "no seat",
+           so the card fails closed until a read answers it. The database refuses a seat holder's request too
+           (guard_case_insert, Rule 2.3) */
+        (c[0] !== "trade_request" || !(S2.session && S2.session.seatUnread)) &&
         /* v4.95 (FAQ rewrite audit, item 9): a position change is open until the movement deadline (Rule 2.9 p2); after it
            the database refuses the filing (guard_position_change_deadline), so the door goes as the trade request's does */
         (c[0] !== "position_change" || !movesLocked()) &&

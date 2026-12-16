@@ -79,8 +79,9 @@
 
   /* ================================================================ sign-in ================================================================ */
   var A = S2.auth = { user: null, profile: null };
-  var authUid, applying = false, queued = null, idPatchRefused = null, notifCh = null;
-  var DEFAULTS = { user: null, profileId: null, accessToken: null, isStaff: false, isCommissioner: false, teamId: null, teamCode: null, seat: null, committees: [] };
+  var authUid, applying = false, queued = null, idPatchRefused = null, notifCh = null, retryFor = null;
+  /* v5.58 (ruling R11): seatUnread is true while the member's seat could not be read (apply), which is not "no seat" */
+  var DEFAULTS = { user: null, profileId: null, accessToken: null, isStaff: false, isCommissioner: false, teamId: null, teamCode: null, seat: null, seatUnread: false, committees: [] };
   /* Discord sends the member back to the page they started on (Supabase allows https://chelgamingleague.com/**). The root
      keeps the current site's exact origin-only address, which the allowlist has always held */
   function back() { return location.pathname === "/" ? location.origin : location.origin + location.pathname; }
@@ -229,7 +230,7 @@
     var sb = S2.ensureSb(), user = sess ? sess.user : null;
     A.user = user;
     if (!user) {
-      A.profile = null; Object.assign(S2.session, DEFAULTS, { committees: [] });
+      A.profile = null; Object.assign(S2.session, DEFAULTS, { committees: [] }); retryFor = null;   /* v5.58: the next sign-in may retry once */
       /* v5.57 (eighth review of v5.57): the last member's open sheets go with them (js/core.js S2.layer.closeFor).
          v5.57 (sixteenth review of v5.57): even when the bell's switch throws (a "notifs" listener: js/core.js S2.live.emit
          calls them unguarded). The throw skipped the close, and the last member's windows stayed open and took input for the
@@ -254,13 +255,30 @@
          to be thrown away */
       var handed = s0.profileId && s0.profileId !== user.id, first = !s0.profileId;
       Object.assign(S2.session, { user: user, profileId: user.id, accessToken: sess.access_token || null, isStaff: u.isStaff ? s0.isStaff : v.isStaff, isCommissioner: u.isCommissioner ? s0.isCommissioner : v.isCommissioner,
-        teamId: keepClub ? s0.teamId : v.team ? v.team.id : null, teamCode: keepClub ? s0.teamCode : v.team ? v.team.code : null, seat: u.seat ? s0.seat : v.seat, committees: u.committees ? s0.committees : v.committees });
+        teamId: keepClub ? s0.teamId : v.team ? v.team.id : null, teamCode: keepClub ? s0.teamCode : v.team ? v.team.code : null, seat: u.seat ? s0.seat : v.seat,
+        /* v5.58 (commissioner, 2026-12-03, "Yes, send all", ruling R11: seat holders get no trade request card): a refused seat
+           lookup with nothing shown to keep (a first sign-in, which every page load is, or another member) is not "no seat".
+           It read as none, so a seat holder was shown their club from the roster without the seat and offered the card.
+           seatUnread says the seat is unknown until a read answers it (js/flows.js S2.caseTypes offers no card meanwhile); a
+           seat kept as shown keeps its own known or unknown state */
+        seatUnread: u.seat ? !!s0.seatUnread : v.unread.seat, committees: u.committees ? s0.committees : v.committees });
       /* v5.57 (eighth review of v5.57): and the last member's open sheets close (js/core.js S2.layer.closeFor). A thread left
          open stayed over the new member's page, its Send and Remove acting as them. v5.57 (sixteenth review of v5.57): even
          when the bell's switch throws, as at a sign-out */
       if (handed) { try { notifsFor(null); } finally { S2.layer.closeFor(user.id); } }
       /* v5.57 (eleventh review of v5.57): a first sign-in names the layers opened before it landed (js/core.js S2.layer.adopt) */
       else if (first) S2.layer.adopt(user.id);
+      /* v5.58 (ruling R11): a lookup the league refused is read again once, a few seconds on, for the member it was refused
+         for: a retry, never a loop (retryFor holds the member until a sign-out, so the retry's own refusal arms nothing).
+         Without it, a player with no seat whose seat lookup was refused had no card until the next read, the token refresh
+         about an hour on. S2.refreshViewer repaints only when what the page draws changed */
+      if (retryFor !== user.id && Object.keys(v.unread).some(function (k) { return v.unread[k]; })) {
+        retryFor = user.id;
+        setTimeout(function () {
+          if (S2.session.profileId !== user.id) return;   /* signed out, or another member: their own sign-in reads them */
+          S2.refreshViewer().catch(function (e) { console.error("live.js: reading the member again after a refused lookup failed", e); });
+        }, 3000 + Math.floor(Math.random() * 4000));
+      }
       var patch = S2.discordIdentityPatch(user, A.profile);
       /* v4.97: the database refuses every self-edit by an expelled member (guard_profile_role, Rule 7.2), so the refresh is
          not sent for one */
@@ -276,6 +294,9 @@
   }
   /* what the header and the pages draw from the viewer: a run that changes none of it repaints nothing (a guest's first
      load, a refocus), and one that changes any of it repaints once, in place */
+  /* v5.58 (ruling R11): seatUnread is left out on purpose. All it decides is the trade request card, drawn when the Action
+     Center or the case form opens (js/flows.js S2.caseTypes); a repaint for it alone would rebuild the page (S2.shell) a few
+     seconds after a page load, over what the member had begun to type. A seat the retry finds changes seat, which is in */
   function viewerKey() { var s = S2.session; return [S2.state.role, s.profileId, s.teamCode, s.seat, (s.committees || []).join(","), !!(A.profile && A.profile.banned)].join("|"); }
   var painted = null, routeOwed = false;
   /* v5.57 (eighth review of v5.57): the member the page was last drawn for, which the write door checks (writeImpl). apply

@@ -1345,7 +1345,11 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
       /* eighth review of v5.57: the Discord name refresh (wc.patch) and S2.layer.closeFor are seen in the order log (calls) */
       const wc = { S2: { session: {}, ensureSb: () => sb2, discordIdentityPatch: () => wc.patch, toast() {}, layer: { closeFor: (w) => { wc.calls.push({ close: w, at: wc.S2.session.profileId }); },
         adopt: (w) => { wc.adopts.push({ adopt: w, at: wc.S2.session.profileId }); } } },   /* eleventh review of v5.57: adopts */
-        console: { warn() {}, error() {}, log() {} }, setTimeout, Promise, calls: [], adopts: [], patch: null };
+        /* v5.58 (ruling R11): apply reads a refused lookup again once, a few seconds on, through S2.refreshViewer (js/live.js,
+           outside these slices), stood in as the page has it so the real timer finds it; the retry itself is pinned in
+           tools/trade-request-seat-holders-v558.test.cjs */
+        console: { warn() {}, error() {}, log() {} }, setTimeout, Promise, calls: [], adopts: [], patch: null, retries: [] };
+      wc.S2.refreshViewer = () => { wc.retries.push(wc.S2.session.profileId); return Promise.resolve(); };
       vm.createContext(wc);
       /* fifteenth review of v5.57: drawnFor is declared, as js/live.js declares it (each slice runs strict, as the page does).
          sixteenth review of v5.57: with the names declared beside it, read from the file (liveVars) */
