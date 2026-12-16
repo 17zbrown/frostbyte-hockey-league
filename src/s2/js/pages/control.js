@@ -1135,7 +1135,12 @@
         (dl.off ? '<p class="cc-callout-s">' + WARN + "<span>The sign-up deadline is not 11:59 PM the day before the draft (Rule S2.1). Worth a look before sign-ups close.</span></p>"
           : '<p class="t-sub">' + S2.ic("check", "cc-ic") + " The deadline matches the rule: 11:59 PM the day before the draft (Rule S2.1).</p>") +
         '<div class="cc-sh-acts"><button class="btn' + (dl.off ? "" : " secondary") + '" data-cc-season="edit">Edit the date</button></div>' +
-        '<p class="t-sub">Late sign-ups are placed in rotation: every club receives one before any club receives a second.' + (s1s ? " Season 1 for scale: " + s1s.active_regs + " sign-ups stayed active, " + s1s.withdrawn_or_removed + " were withdrawn or removed." : "") + "</p>";
+        /* v5.62: this said "Late sign-ups are placed in rotation: every club receives one before any club receives a second",
+           Season 1's Rule 2.8 rotation (v3.89). The season this tab sets up is never Season 1 (M.setupSeason: an upcoming season,
+           else the current one), and from Season 2 on a late sign-up joins the training camp pool (Rule S2.3) and reaches a club
+           by a request for one game (Rule S2.5), Saturday bidding (Rule S2.6) or the commissioner's assignment (Rule S2.4, v5.60) */
+        '<p class="t-sub">Late sign-ups join the training camp pool (Rule S2.3). Clubs can request them for single games (Rule S2.5) or bid on them on a Saturday once they have played ' +
+          S2.market.bidGames() + " (Rule S2.6), and you can assign one to a club (Rule S2.4)." + (s1s ? " Season 1 for scale: " + s1s.active_regs + " sign-ups stayed active, " + s1s.withdrawn_or_removed + " were withdrawn or removed." : "") + "</p>";
     }
     else if (s.key === "draft") h += kv([["Draft", when(cal.draft_at)], ["Rounds", R.draftRounds], ["Seated before the draft", "Owner and GM; the AGM is named from the roster after it"], ["Roster", R.limit + " all season, the seats included"], ["Minimums from the draft", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"]]) +
       '<p class="t-sub">The board, the order and the lottery live in the Draft room, which opens on draft night.' + (s1 ? " Season 1 drafted on " + esc((s1.calendar.filter(function (c) { return c.key === "draft_at"; })[0] || {}).date || "") + "." : "") +
@@ -1148,8 +1153,9 @@
          then the pool (v5.34, commissioner 2026-12-11; it replaced 24 hours, first claim wins) */
       h += '<p class="t-sub">The training camp pool, waivers and the Saturday bid room run from their own pages, with each club&rsquo;s bid board in Team HQ.</p>' +
         kv([["Bid nights", (held.length ? "Saturdays " + bidDays(held) : "Saturdays after the draft") + ", 9 to 10\u00a0PM\u00a0ET"]].concat(off.length ? [["No bidding", bidDays(off) + ", holiday weeks"]] : [])
-          /* six games this season at any club, a waived player's earlier roster games included (Rule S2.5 tracks each
-             pool player's games across every club; review 2026-11-03), never only the games played from the pool */
+          /* the bid games this season at any club (mk.bid_gp: six by the 2026-11-02 ruling, three since v5.34d), a waived
+             player's earlier roster games included (Rule S2.5 tracks each pool player's games across every club; review
+             2026-11-03), never only the games played from the pool */
           .concat([["To be bid on", S2.market.bidGames().replace(/^./, function (c) { return c.toUpperCase(); }) + " played this season, at any club"],["First bid", "$750K"], ["Each raise", "Exactly $250K"], ["Two bids in a row", "Never, by one club on one player"], ["Each bid", "Starts a five-minute countdown"],
             ["Every bid", "Within the cap and the roster limit, counting bids the club leads"], ["Waivers", "One club at a time in waiver order, up to 24 hours of waiver clock, then the pool"]])) +
         /* a short read of S2.market.room (js/pages/bidding.js draws it and repaints it in place on "s2:market"), bidders

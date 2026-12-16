@@ -347,6 +347,14 @@
   }
 
   /* ---------- the closed night: the recap and the players back in the pool ---------- */
+  /* v5.62: what an unbid player keeps. Eligibility is the season's games at any club (market_pool), so nothing resets and
+     no games are owed again; this said "without six more games", the 2026-11-02 figure, after v5.34d made it three
+     (mk.bid_gp). Said only when true, as the database's recap says it (_market_post_recaps, review 2026-11-24): after the
+     last bid night before the movement deadline there is no next one */
+  function backNote(R) {
+    return nextAfter(R.night.key) ? "No bid, so they stay in the training camp pool and stay eligible for the next bid night, with no more games needed."
+      : "No bid, so they stay in the training camp pool. No bid night is left before the movement deadline, so clubs request them for single games (Rule S2.5).";
+  }
   function recapHtml(R) {
     var r = R.room; if (!r || r.state !== "closed" || !r.recap) return "";
     var rc = r.recap, back = r.lots.filter(function (l) { return l.state === "unsold"; }), vd = rc.voided || [];
@@ -359,7 +367,7 @@
           var p = M.player(s.pid);
           return "<li>" + crest(s.club) + '<span class="bd-signed-t"><button type="button" class="bd-link" data-bd-open="' + esc(s.pid) + '" data-key="rc-' + esc(s.pid) + '">' + esc(s.tag) + '</button><span class="bd-dim">' + esc(full(s.club) + (p ? ", " + posName(p.pos) : "")) + '</span></span><span class="d-num bd-signed-p">' + esc(money(s.amt)) + "</span></li>";
         }).join("") + "</ol>" : '<p class="bd-note">No club bid on anyone this night.</p>') +
-        (back.length ? '<h3 class="bd-rs-h bd-back-h">Back to the pool<span class="num">' + back.length + '</span></h3><p class="bd-note">No bid, so they stay in the training camp pool and stay eligible for the next bid night without six more games.</p><ul class="bd-back">' +
+        (back.length ? '<h3 class="bd-rs-h bd-back-h">Back to the pool<span class="num">' + back.length + '</span></h3><p class="bd-note">' + backNote(R) + '</p><ul class="bd-back">' +
           back.map(function (l) { var p = l.player; return '<li><a href="' + esc(p ? p.href : "#/camp") + '">' + esc(l.tag) + '</a><span class="bd-dim">' + esc((l.pos || "") + (l.ovr != null ? " · " + l.ovr : "")) + "</span></li>"; }).join("") +
           '</ul><a class="arrow" href="#/camp"><span>The training camp pool</span>' + S2.ic("chev") + "</a>" : "") +
         /* a lot whose player left the pool while its countdown ran: no sale, and the engine's sentence says why */

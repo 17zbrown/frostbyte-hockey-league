@@ -21,7 +21,10 @@ A("...naming the two Season 2 Saturdays", /for Season 2, no bidding event is hel
 /* v4.59 re-pin (commissioner, 2026-11-24: "Can you do the requests per game instead of per night?"): after the deadline
    clubs use requests for single games (Rule S2.5), so the sentence before the holiday rule no longer says "nightly" */
 A("...next to the sentence on which Saturdays are held", /after it, clubs use requests for single games only \(Rule S2\.5\)\. No bidding event is held on the Saturday of a week skipped/.test(s26.paragraphs[1] || ""));
-A("an unbid player carries over to the next event held, not the next Saturday", /stays eligible for the next bidding event without playing six more games\./.test(t) && !/next Saturday's event/.test(t));
+/* v5.62 re-pin: the sentence said "without playing six more games", the 2026-11-02 figure, after v5.34d made bid eligibility
+   three (3) games (commissioner, 2026-12-12); eligibility counts the season's games, so none are owed again. The carry-over
+   this check is about is unchanged (tools/s2-stale-wording-v562.test.cjs pins the new words) */
+A("an unbid player carries over to the next event held, not the next Saturday", /stays eligible for the next bidding event, with no further games required\./.test(t) && !/next Saturday's event/.test(t) && !/six more games/.test(t));
 A("the weekly opening is unchanged (the v3.95 pin)", /A bidding event opens every Saturday at 9:00 PM Eastern Time and runs for one hour\./.test(t) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 A("both formats: S2.6 has no full text of its own", !s26.full && s26.paragraphs.length === 2);
 A("the running Saturdays stay out of the book (the v4.31 pin)", !/December 19|January 9|January 16/.test(JSON.stringify(rb.chapters.find((c) => String(c.num) === "S2"))));
