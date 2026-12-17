@@ -102,6 +102,13 @@
 .td-ts { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .td-ts.live { color: var(--live-ink); }
 .td-ts-r { text-align: right; }
+/* v5.70: Twitch. The glitch is white on Twitch purple (#9146ff), brand use only: it marks a live stream or links one, and
+   Twitch purple is never the site's own color (CLAUDEwebdesign: no purple primary). It does not animate: a tile is seen
+   all game night, and the Live dot beside the mark already pulses */
+.tw-chip { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; background: #9146ff; color: #fff; }
+.tw-chip svg { width: 13px; height: 13px; }
+.td-tw.tw-chip { width: 16px; height: 16px; margin-left: 3px; border-radius: 4px; }
+.td-tw.tw-chip svg { width: 10px; height: 10px; }
 .td-mrow { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; }
 .td-mrow .crest { width: 30px; height: 30px; }
 .td-mrow .nm { font: 800 1.0625rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .02em; text-transform: uppercase;
@@ -433,6 +440,18 @@
    the club code since the line no longer sits under its crest */
 @media (max-width: 559px) { .td-room-goals { grid-column: 1 / -1; } .td-room-goals .cc { display: inline; } .td-room-main > span[aria-hidden] { display: none; } }
 .td-room-note { margin: clamp(28px, 4vw, 44px) auto 0; max-width: 62ch; text-align: center; color: var(--ink-2); font: 400 1rem/1.5 var(--font); }
+/* v5.70: Watch live, under the scoreboard: one pill per player in the game who is on air, each a link to the channel */
+.td-room-tw { display: grid; justify-items: center; gap: 12px; margin-top: clamp(24px, 3.5vw, 36px); }
+.td-room-tw-l { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
+.td-room-tw-l li { min-width: 0; max-width: 100%; }
+.td-room-tw-a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%; padding: 0 14px 0 11px; border-radius: 999px;
+  background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); font: 600 .9375rem/1.2 var(--font);
+  transition: scale var(--t-press) var(--ease-out), background-color 160ms ease; }
+.td-room-tw-a:active { scale: .97; }
+@media (hover: hover) and (pointer: fine) { .td-room-tw-a:hover { background: var(--fill); } }
+.td-room-tw-a .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-room-tw-a .cc { font: 700 .6875rem/1 var(--font); letter-spacing: .02em; color: var(--muted); }
+.td-room-tw-o { width: 14px; height: 14px; flex: none; color: var(--muted); }
 
 /* Three Stars, set large */
 .td-stars3 { list-style: none; margin: 0; padding: 0; display: grid; border-top: 2px solid var(--ink); }
@@ -589,7 +608,7 @@
 /* ---- phone layer (mobile-native): controls answer on press, never flash, never select their label, never wait 300 ms
    for a double tap. Content text (names, captions, stat lines) stays selectable. */
 .td-pin, .td-tile-link, .td-rail-b, .td-clubbtn, .td-mx, .td-room-side, .td-crumbs a, .td-nx-mu, .td-lead-who, .td-lead-more a, .td-potw-l a, .td-doors a,
-.td-meet a, .td-pw-r, .td-stars3 a, .td-st .cl a, .td-lu-l a {
+.td-meet a, .td-pw-r, .td-stars3 a, .td-st .cl a, .td-lu-l a, .td-room-tw-a {
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 /* press feedback answers on touch-down, for every row that is a link (Apple: response first) */

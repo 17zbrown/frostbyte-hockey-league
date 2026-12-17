@@ -8,7 +8,8 @@
      availability       S2.lineups.saveAvailability (js/pages/lineups.js, e2): the ONE writer; the member's own answers are
                         read back by S2.lineups.loadMine and myAnswer (av, 2026-11-24), never from the club's roster read
      Discord accounts   S2.discordAccounts, S2.linkDiscord, S2.takeDiscordSwitch (js/live.js, f), switch_discord_account
-     league profile     profiles.update (the four columns the current site lets a member edit) and set_my_jersey_number
+     league profile     profiles.update (the four columns the current site lets a member edit, and the Twitch channel since
+                        v5.70) and set_my_jersey_number
      applications       read and withdrawn through S2.forms (js/flows.js, e5); the forms themselves are e5's (data-flow)
      sign-up            read from the model (M.player(id).signup); the form is e5's
      sign in and out    S2.signIn, S2.signOut (js/live.js)
@@ -491,7 +492,8 @@
   function lprofInner() { return lprofReal(self()); }
 
   /* ---- League profile: the current site's Settings card (part_live.js CG.hubSettings, the sSaveLive save,
-     CG.myJersey, CG.jerseyHint, CG.saveMyJersey). The four columns a member may edit go through profiles.update (its id
+     CG.myJersey, CG.jerseyHint, CG.saveMyJersey). The four columns a member may edit, and since v5.70 the Twitch channel,
+     go through profiles.update (its id
      back, or S2_NO_ROWS); the jersey number goes through set_my_jersey_number, and only when the field was changed (an
      unrelated save once undid a management renumber, memory player-jersey-numbers-v378). The form is drawn once from
      the member's own row and never redrawn under the typing: a save repaints only the number, its hint and the message ---- */
@@ -537,10 +539,10 @@
     return "Your number, 1 to 99. When you join a club you wear it there if nobody else does; if somebody does, you get a free number and can change it here.";
   }
   function lprofReal(p) {
-    var foot = "Your gamertag, position and EA ID are public on your profile (Rule 1.1). Your console name is seen only by your club's management and league staff, and, while you are in the draft pool, by every club's management. A position change is a request to the league office.";
+    var foot = "Your gamertag, position and EA ID are public on your profile (Rule 1.1), and so is your Twitch channel if you add one. Your console name is seen only by your club's management and league staff, and, while you are in the draft pool, by every club's management. A position change is a request to the league office.";
     if (PF.state === "error") return group("League profile", '<div class="row"><span class="grow"><span class="title">Your league profile could not be read</span><span class="sub">' + esc(readSaid(PF.err)) + '</span></span><button class="btn secondary sm" data-ya="pf-reload">Try again</button></div>');
     if (PF.state !== "ready" || !p) return group("League profile", '<div class="row"><span class="grow sub" aria-live="polite">Reading your league profile…</span></div>');
-    var r = PF.row, plat = r.platform || "", j = jersey(p), num = j.wearing || j.chosen || "", cons = (consoleField("console") || { opts: [] }).opts;
+    var r = PF.row, plat = r.platform || "", j = jersey(p), num = j.wearing || j.chosen || "", cons = (consoleField("console") || { opts: [] }).opts, tw = M.twitch(p.id);
     var opt = function (v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(label) + "</option>"; };
     return '<section><h3 class="hqx-group-h">League profile</h3><div class="list hqx-list">' +
         /* the name on its own line, never a trailing column: a long gamertag squeezed the sentence to one word a line at 375 */
@@ -562,6 +564,10 @@
             (plat || r.platform_gamertag ? 'Your console details change only by request, decided by the league office (Rule 1.1). <button type="button" class="link" data-flow="case" data-type="ea_id_change">File a change request</button>' : "Required to sign up.") + "</p></div>" +
         '<div class="field"><label for="yxSrv">Suggested server</label><select class="input" id="yxSrv" data-pf="srv">' + opt("", "No preference", r.preferred_server || "") + S2.lobby.SERVERS.map(function (x) { return opt(x, x, r.preferred_server || ""); }).join("") + "</select>" +
           '<p class="hqx-fine">The server you play best on. Your club\'s management sees the roster\'s answers when it sets each game\'s server picks and veto (Rule 4.2). It is a suggestion, not a vote.</p></div>' +
+        /* v5.70: the member's Twitch channel (profiles.twitch), as the league read holds it (M.twitch; the own-row read stays
+           the columns tools/private-console-name-v548.test.cjs pins). A live game they play in links it (M.streams) */
+        '<div class="field"><label for="yxTw">Twitch channel</label><input class="input" id="yxTw" data-pf="tw" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="Your Twitch name" value="' + esc(tw ? tw.login : "") + '" aria-describedby="yxTwFine">' +
+          '<p class="hqx-fine" id="yxTwFine">Optional. While you are on air during one of your games, the game\'s page links your channel and its tile on Today shows the Twitch mark. The league checks with Twitch every two minutes.</p></div>' +
         '<div class="field"><label for="yxNum">Jersey number</label><input class="input" id="yxNum" data-pf="num" type="number" min="1" max="99" step="1" inputmode="numeric" placeholder="1 to 99" value="' + num + '" data-was="' + num + '">' +
           '<p class="hqx-fine" data-w="jhint">' + jerseyHint(j) + "</p></div>" +
         '<div class="hqx-actions"><button class="btn" data-ya="pf-save"' + (PF.busy ? " disabled" : "") + ">" + (PF.busy ? "Saving…" : "Save profile") + '</button></div><p class="t-foot yx-msg" role="status" aria-live="polite"></p>' +
@@ -578,15 +584,19 @@
     var f = S2.$('[data-w="pform"]'); if (!f || PF.busy) return;
     var val = function (k) { var el = S2.$('[data-pf="' + k + '"]', f); return el ? String(el.value || "").trim() : ""; };
     var ea = val("ea"), plat = val("plat"), ptag = val("tag"), srv = val("srv"), jEl = S2.$('[data-pf="num"]', f), jRaw = val("num");
+    var twRaw = val("tw"), tw = twRaw ? S2.twitchLogin(twRaw) : null, twWas = M.twitch(S2.session.profileId);
     var cons = ((consoleField("console") || { opts: [] }).opts).map(function (c) { return c[0]; });
     if (ea && ea.length < 2) return pfSay("That EA ID looks too short.", true);
     if (plat && cons.indexOf(plat) < 0) return pfSay("CGHL is played on console: pick Xbox or PlayStation.", true);
     if (ptag && ptag.length < 2) return pfSay("That " + tagLabel(plat) + " looks too short.", true);
     if (srv && S2.lobby.SERVERS.indexOf(srv) < 0) return pfSay("That server is not one the league plays on.", true);
+    if (twRaw && !tw) return pfSay("That is not a Twitch channel. Enter the name from your channel's address (twitch.tv/name): letters, numbers and underscores, up to 25.", true);
     /* a typed "7a" reads as "" in a number field: refuse it rather than take it as "clear my number" */
     if ((jEl.validity && jEl.validity.badInput) || (jRaw !== "" && !/^\d{1,2}$/.test(jRaw)) || (jRaw !== "" && (+jRaw < 1 || +jRaw > 99))) return pfSay("A jersey number is a whole number from 1 to 99.", true);
     var jNum = jRaw === "" ? null : parseInt(jRaw, 10), jSend = jRaw !== String(jEl.dataset.was || ""), uid = S2.session.profileId, p = self();
-    var set = { ea_id: ea || null, platform: plat || null, platform_gamertag: ptag || null, preferred_server: srv || null };
+    var set = { ea_id: ea || null, platform: plat || null, platform_gamertag: ptag || null, preferred_server: srv || null, twitch: tw };
+    /* a new channel, or none, is off air until the job checks it (within two minutes): a cleared one is never left live */
+    if (tw !== (twWas ? twWas.login : null)) set.live = false;
     PF.busy = true; var btn = S2.$('[data-ya="pf-save"]', f); if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
     pfSay("");
     var a = S2.write("profiles.update", { set: set, match: { id: uid } }, { sections: ["people"] }).then(function () { Object.assign(PF.row, set); return null; }, function (e) {
@@ -598,10 +608,10 @@
       PF.busy = false; if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = "Save profile"; }
       paintJersey(!!jErr);
       /* what the database now holds is the form's clean state, so the pulse's repaint is not held by a field already saved */
-      if (!pErr) ["ea", "plat", "tag", "srv"].forEach(function (k) {
+      if (!pErr) ["ea", "plat", "tag", "srv", "tw"].forEach(function (k) {
         var el = S2.$('[data-pf="' + k + '"]', f); if (!el) return;
         if (el.tagName === "SELECT") Array.prototype.forEach.call(el.options, function (o) { o.defaultSelected = o.selected; });
-        else { el.value = el.value.trim(); el.defaultValue = el.value; }
+        else { el.value = k === "tw" ? set.twitch || "" : el.value.trim(); el.defaultValue = el.value; }   /* the channel as saved, a bare name */
       });
       if (pErr && jErr) return pfSay("Your profile did not save: " + pErr + " Your number did not change either: " + jErr, true);
       if (pErr) return pfSay("Your profile did not save: " + pErr + (jSend ? " Your jersey number was saved." : ""), true);

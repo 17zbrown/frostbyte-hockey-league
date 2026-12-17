@@ -273,21 +273,23 @@
 
   /* ---------- match tiles: one piece for the results rail, the game-night band and "Also that night" ---------- */
   function tile(g, href) {
-    var st = g.state, fin = st === "final", ff = fin && g.forfeit;
+    var st = g.state, fin = st === "final", ff = fin && g.forfeit, tw = st === "live" ? streamsOf(g) : [];
     var side = function (code, score) {
       var won = fin && g.winner === code, lost = fin && g.winner && g.winner !== code;
       return '<span class="td-mrow' + (won ? " won" : lost ? " lost" : "") + '">' + M.crest(code) + '<span class="nm">' + esc(teamName(code)) + "</span>" +
         (fin ? '<span class="sc d-num">' + esc(score) + "</span>" : '<span class="rc num">' + esc(rec(code)) + "</span>") + "</span>";
     };
-    var left = st === "live" ? '<span class="td-ts live"><i class="dot-live" aria-hidden="true"></i>Live</span>' : '<span class="td-ts">' + esc(g.time) + "</span>";
+    /* v5.70: the Twitch mark beside Live while a player in this game is on air (streamsOf); the link's label says who */
+    var left = st === "live" ? '<span class="td-ts live"><i class="dot-live" aria-hidden="true"></i>Live' + (tw.length ? twChip("td-tw") : "") + "</span>" : '<span class="td-ts">' + esc(g.time) + "</span>";
     /* a live game shows its period and clock (the model's label, "2nd · 8:14"), never a minute count that keeps growing
        (audit 2026-11-09: a tab left open read "3017 min in") */
     var right = st === "live" ? (g.label !== M.STATE_LABEL.live ? '<span class="td-ts-r">' + esc(g.label) + "</span>" : "") : st === "pending" ? '<span class="td-ts-r">' + esc(M.STATE_LABEL.pending) + "</span>"
       : fin ? '<span class="td-ts-r">' + esc(ff ? "Forfeit (" + ff + ")" : g.label) + "</span>" : "";
-    var said = full(g.away) + " at " + full(g.home) + ", " + (st === "live" ? "live" : st === "upcoming" ? "starts " + g.time : st === "pending" ? "result pending" : (ff ? "forfeit by " + full(ff) : g.label) + ", " + g.as + " to " + g.hs);
+    var said = full(g.away) + " at " + full(g.home) + ", " + (st === "live" ? "live" + (tw.length ? ", " + twSaid(tw) : "") : st === "upcoming" ? "starts " + g.time : st === "pending" ? "result pending" : (ff ? "forfeit by " + full(ff) : g.label) + ", " + g.as + " to " + g.hs);
     var foot = fin ? '<span class="td-obtn">' + (g.hasBox === false ? "Result" : "Box score") + "</span>" : st === "upcoming" ? '<span class="td-obtn">Preview</span>'
       : st === "pending" ? '<span class="td-tnote">No final from EA yet</span>' : "";
-    return '<article class="td-tile ' + st + '"><a class="td-tile-link" href="' + esc(href || g.href) + '" aria-label="' + esc(said) + '"></a>' +
+    /* a live tile is a stream slot (data-st-g): the sheet read that decides its streams repaints it in place (luRead) */
+    return '<article class="td-tile ' + st + '"' + (st === "live" ? ' data-st-g="' + esc(g.id) + '"' + (href ? ' data-href="' + esc(href) + '"' : "") : "") + '><a class="td-tile-link" href="' + esc(href || g.href) + '" aria-label="' + esc(said) + '"></a>' +
       '<div class="td-tile-top">' + left + right + "</div>" + side(g.away, g.as) + side(g.home, g.hs) +
       (foot ? '<div class="td-tile-foot">' + foot + "</div>" : "") + "</article>";
   }
@@ -1125,7 +1127,10 @@
     var x = LU[g.id]; if (x && (x.wait || x.rows)) return;
     var codes = [g.away, g.home], ids = codes.map(function (c) { return S2.lobby ? S2.lobby.teamId(c) : null; });
     /* v5.65: the read lands under the reader (Try again, a player's link, the section focused by the retry): S2.keepFocus */
-    var paint = function () { S2.keepFocus(function () { S2.$$('[data-lu-g="' + g.id + '"]').forEach(function (el) { var n = M.game(g.id); if (n) { el.outerHTML = lineupsSection(n, lockOf(n), true); var f = S2.$('[data-lu-g="' + g.id + '"]'); if (f) f.classList.add("in"); } }); }); };
+    var paint = function () { S2.keepFocus(function () { S2.$$('[data-lu-g="' + g.id + '"]').forEach(function (el) { var n = M.game(g.id); if (n) { el.outerHTML = lineupsSection(n, lockOf(n), true); var f = S2.$('[data-lu-g="' + g.id + '"]'); if (f) f.classList.add("in"); } });
+      /* v5.70: the streams the sheets decide, a live tile's Twitch mark and the Game Center's Watch live row */
+      S2.$$('[data-st-g="' + g.id + '"]').forEach(function (el) { var n = M.game(g.id); if (n) el.outerHTML = el.classList.contains("td-tile") ? tile(n, el.dataset.href) : watchLive(n); });
+    }); };
     LU[g.id] = { wait: true };
     Promise.resolve().then(function () {
       var c = S2.ensureSb ? S2.ensureSb() : null;
@@ -1137,6 +1142,43 @@
       var rows = {}; codes.forEach(function (c, i) { rows[c] = ((r && r.data) || []).filter(function (x) { return x.team_id === ids[i]; })[0] || null; });
       LU[g.id] = { rows: rows };
     }).catch(function (e) { console.error("Game Center: the lineups of " + g.id + " could not be read", e); LU[g.id] = { err: e.message || String(e) }; }).then(paint);
+  }
+  /* ---------- Twitch (v5.70): the streams of a live game ---------- */
+  /* commissioner, 2026-12-17: "I could not find any streams linked to the games last night. Can you make sure that feature
+     works and is shown at the top of the matchup's page and an icon showing that there is an active twitch stream in the
+     matchup's box on the landing page?" Who is streaming is the model's one definition (M.streams). The players in a game
+     are the two clubs' locked sheets, read through the Game Center's own read (luRead, once per game and visit) and only
+     for a live game while a member with a channel is on air, so a night with nobody streaming reads nothing more. The
+     pulse re-reads people when Twitch says someone went on or off air, and the page repaints.
+     shortcut: the sheets are read once per game and visit (the pulse has no lineups domain), so a player a club swaps in
+     after the read shows their stream after a reload; re-read the sheets on a pulse domain if late changes become common */
+  function sheetsOf(g) {
+    var x = LU[g.id], out = {};
+    if (!x || x.wait) return undefined;   /* not read yet */
+    if (!x.rows) return null;             /* the read failed: the rosters stand in (M.streams) */
+    [g.away, g.home].forEach(function (c) { var r = x.rows[c]; out[c] = r ? SLOTS.map(function (sl) { return r[LU_COL[sl]]; }).filter(Boolean) : null; });
+    return out;
+  }
+  function streamsOf(g) {
+    if (g.state !== "live" || !M.anyStreaming) return [];
+    var sh = sheetsOf(g);
+    if (sh === undefined) { luRead(g); return []; }   /* nothing until the sheets are in, so a mark never shows and goes */
+    return M.streams(g, sh);
+  }
+  function twSaid(tw) { return tw.length === 1 ? tw[0].tag + " is streaming it on Twitch" : words(tw.length) + " players are streaming it on Twitch"; }
+  /* the Twitch glitch, white on Twitch purple: brand use, only on a link to a channel or the mark of one, never the site's color */
+  function twChip(cls) {
+    return '<span class="tw-chip' + (cls ? " " + cls : "") + '" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg></span>';
+  }
+  /* the Game Center's Watch live row, under the scoreboard: a link to each player in the game who is on air. A live game
+     always has the slot, empty and hidden until a stream is known, so the sheet read can fill it in place */
+  function watchLive(g) {
+    if (g.state !== "live") return "";
+    var tw = streamsOf(g);
+    return '<div class="td-room-tw" data-st-g="' + esc(g.id) + '"' + (tw.length ? ' role="group" aria-label="Watch live on Twitch"' : " hidden") + ">" + (tw.length ? '<span class="kicker">Watch live</span><ul class="td-room-tw-l">' + tw.map(function (s) {
+      return '<li><a class="td-room-tw-a" href="' + esc(s.url) + '" target="_blank" rel="noopener" aria-label="' + esc("Watch " + s.tag + ", " + full(s.club) + ", live on Twitch (opens in a new tab)") + '">' +
+        twChip() + '<span class="nm">' + esc(s.tag) + '</span><span class="cc">' + esc(s.club) + "</span>" + S2.ic("out", "td-room-tw-o") + "</a></li>";
+    }).join("") + "</ul>" : "") + "</div>";
   }
   function lineupsSection(g, lockAt, locked) {
     var lock = nb(M.etTime(lockAt) + " ET"), x = locked ? LU[g.id] : null;
@@ -1339,7 +1381,7 @@
         (S2.has("staff") ? '<a class="btn site outline td-deskbtn" href="#/desk/game/' + esc(g.id) + '">Open in Game desk</a>' : "") + "</div>" +
       '<div class="page-head td-room-ph"><span class="kicker">' + esc(M.stageText(g) + " · " + M.etLong(g.at) + " · " + nb(g.time + " ET") + (g.makeup ? " · Make-up game" : "") + (arena ? " · " + arena : "")) + "</span>" +
         '<h1 class="t-large sr" id="tdRoomH">' + esc(said) + "</h1></div>" +
-      '<div class="td-room-main">' + side(g.away) + '<div class="td-room-mid">' + mid + "</div>" + side(g.home) + goalsRow + "</div>" +
+      '<div class="td-room-main">' + side(g.away) + '<div class="td-room-mid">' + mid + "</div>" + side(g.home) + goalsRow + "</div>" + watchLive(g) +
       (note ? '<p class="td-room-note">' + esc(note) + "</p>" : "") + "</section>";
   }
   /* QA function 3 (2026-11-25): the model holds the season on screen only, so a link to another season's game (a saved

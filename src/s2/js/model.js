@@ -17,6 +17,16 @@ window.S2.clubSeasons = function (t) {
   if (!t || !Array.isArray(t.seasons)) throw new Error("s2_league: the club " + (t && t.code) + " carries no seasons (public.team_seasons, v5.11)");
   return t.seasons;
 };
+/* v5.70: a Twitch channel as a member types it or the league stores it, made a bare login: an @, a twitch.tv address
+   (with or without https://, www. or m.) and anything after the name are dropped and the rest lowercased. Null when what
+   is left is not a login: letters, digits and underscores, at most 25, the database's own check
+   (sql/2026-12-17-twitch-streams-v570.sql). The You page saves only what this returns, and for every value that check
+   lets the database hold this agrees with the twitch-live-sync job's cleanHandle (jobs/twitch-live-sync.js), so the
+   site links the channel the job asks Twitch about (tools/twitch-streams-v570.test.cjs) */
+window.S2.twitchLogin = function (raw) {
+  var h = String(raw == null ? "" : raw).trim().replace(/^@/, "").replace(/^(https?:\/\/)?(www\.|m\.)?twitch\.tv\//i, "").replace(/[/?#].*$/, "").toLowerCase();
+  return /^[a-z0-9_]{1,25}$/.test(h) ? h : null;
+};
 /* v5.11: the playoff format in words, from a season row's playoff (S2.buildModel's rows: field is seasons.playoff_field,
    a one-table playoff of the top N in points; else per_div, the two-division format). The one sentence the Control Center,
    the standings and Today print, so the copy follows the row (commissioner, 2026-12-05: "The top 4 teams in points make
@@ -471,6 +481,39 @@ window.S2.fillModel = function (D) {
      members with a roster spot, a line, a rating or a sign-up (QA nits 2026-11-25: six could not be written to) */
   M.members = arr(D.people).filter((x) => x && !GONE[x.id]).map((x) => ({ id: x.id, tag: x.gamertag || x.display_name || null, role: x.role || null })).filter((x) => x.id && x.tag)
     .sort((a, b) => String(a.tag).toLowerCase().localeCompare(String(b.tag).toLowerCase()));
+  /* v5.70: Twitch (commissioner, 2026-12-17, the day after Opening Night: "I could not find any streams linked to the games
+     last night. Can you make sure that feature works and is shown at the top of the matchup's page and an icon showing
+     that there is an active twitch stream in the matchup's box on the landing page?"). The job found the streams that
+     night; this site never read them. A member's channel is profiles.twitch (set on the You page) and profiles.live is
+     whether Twitch itself says they are on air, set every two minutes by the twitch-live-sync job, never by hand. The
+     league read carries both (people[].twitch, people[].live) and the pulse re-reads people when one flips. A deleted
+     account has neither (office_delete_member clears them) and is skipped all the same */
+  const TW = {};
+  arr(D.people).forEach((x) => {
+    const login = x && x.id && !GONE[x.id] ? S2.twitchLogin(x.twitch) : null;
+    if (login) TW[x.id] = { login: login, live: !!x.live, tag: x.gamertag || x.display_name || null };
+  });
+  M.anyStreaming = Object.keys(TW).some((k) => TW[k].live);
+  /* a member's channel as the league holds it ({login, live, tag}), or null: the You page's Twitch field reads it here */
+  M.twitch = (pid) => TW[pid] || null;
+  /* who is streaming a game, the ONE definition (the classic site's CG.liveStreamers, ruling v3.03): a stream counts only
+     while its game is live (M.gameState, puck drop to 30 minutes after) and only for a player in that game. The players
+     are a club's locked lineup sheet when the page holds it, so a Training Camp player who dresses counts and a rostered
+     player left off the sheet does not; a club whose sheet is not held (sheets null, or none on file for it) stands in
+     with its roster. sheets: {CODE: [profile ids]} from game_lineups (the Game Center's read, js/pages/today.js).
+     Each stream: {pid, tag, club, login, url}, the away club's first */
+  M.streams = (g, sheets) => {
+    if (!g || !M.anyStreaming || M.gameState(g) !== "live") return [];
+    const out = [];
+    [g.away, g.home].forEach((code) => {
+      const sheet = sheets ? sheets[code] : null;
+      (Array.isArray(sheet) ? sheet : arr(D.rosters).filter((r) => r.club === code).map((r) => r.pid)).forEach((pid) => {
+        const t = TW[pid];
+        if (t && t.live) out.push({ pid: pid, tag: tagOf(pid) || t.tag || t.login, club: code, login: t.login, url: "https://www.twitch.tv/" + t.login });
+      });
+    });
+    return out;
+  };
 
   /* ---------- standings (02) with CG.standings order, race math and power rankings ---------- */
   const PO = obj(VIEW.playoff || (rowOf(1) || {}).playoff);
@@ -1666,7 +1709,9 @@ window.S2.fillModel = function (D) {
       signups: arr(body.signups).map((r) => ({ pid: r.profile_id, tag: r.gamertag || tagOf(r.profile_id), pos: r.position, status: r.status, at: r.created_at, waived_at: r.waived_at || null })),
       draft: obj(body.draft), suspensions: arr(body.suspensions), career: obj(body.career),
       /* the league's members as the read lists them (M.members) */
-      people: arr(body.people).map((p) => ({ id: p.id, gamertag: p.gamertag || null, display_name: p.display_name || null, role: p.role || null, deleted: !!p.deleted }))   /* v5.36: deleted, Rule 1.1 */
+      people: arr(body.people).map((p) => ({ id: p.id, gamertag: p.gamertag || null, display_name: p.display_name || null, role: p.role || null,
+        twitch: p.twitch || null, live: !!p.live,   /* v5.70: the member's Twitch channel and whether it is on air (M.streams) */
+        deleted: !!p.deleted }))   /* v5.36: deleted, Rule 1.1 */
     };
   }
 
