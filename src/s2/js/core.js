@@ -1542,7 +1542,7 @@
     return on();
   }
   function focusLand(page, k) {
-    var a = document.activeElement, box = page, same = !k.ids.length, c = [], i, b, row, rows;
+    var a = document.activeElement, box = page, same = !k.ids.length, c = [], i, b, row, rows, hr;
     var nth = function (root, s, n) { var l = root.querySelectorAll(s); return l[Math.max(0, Math.min(n, l.length - 1))] || null; };
     if (a && a !== document.body && a.isConnected) return;
     if (k.id) c.push(document.getElementById(k.id));
@@ -1556,7 +1556,15 @@
       c.push(row);
     } else { c.push(nth(box, k.sel, same ? k.n : 0)); if (same && k.kind) c.push(nth(box, k.kind, k.kn)); }
     c.push(box, page);
-    for (i = 0; i < c.length; i++) if (c[i] && page.contains(c[i]) && focusTake(c[i], c[i].matches(k.sel) ? k.ti : null)) return;
+    for (i = 0; i < c.length; i++) {
+      if (!c[i] || !page.contains(c[i])) continue;
+      /* v5.66: drawn again still busy (disabled while its write runs, with aria-busy, the site's mark for a write on its way):
+         focus waits for it (busyNote, below) instead of going to its row, as its write is about to land. Only where a wait
+         can be kept (busyRoot): a part outside it (the footer's door) goes on to its row as before. A control drawn
+         disabled for good (no aria-busy) is passed over as before */
+      if (c[i].getAttribute("aria-busy") === "true" && c[i].matches(":disabled") && (hr = busyRoot()) && hr.contains(page)) { busyNote(page, k, c[i]); return; }
+      if (focusTake(c[i], c[i].matches(k.sel) ? k.ti : null)) return;
+    }
   }
   /* v5.65: a details the reader opened (an About this data, a Show all, the game desk's Restarted game?) stays open through
      a repaint, as focus does. Drawn again closed, it shut on them, the page under it rose by its height, and focus inside
@@ -1578,6 +1586,42 @@
   }
   function openLand(root, keys) {
     if (keys.length) detKeys(root).forEach(function (x) { if (!x.d.open && keys.indexOf(x.k) >= 0) x.d.open = true; });
+  }
+  /* v5.66: a control a write disables while it runs (busy) keeps the reader's place, as a repaint does. Chromium moves focus
+     off a focused control the frame after it is disabled (its focus fixup: blur and focusout fire, focus is on BODY), and
+     enabling it again does not bring focus back, so a keyboard or screen reader user who pressed the Staff Desk's Claim or
+     the Control Center's Save vote, picked a player on a ballot or pressed the game desk's Clear was back at the top of the
+     page when the league answered. S2.keepFocus never saw it: by the repaint, focus was already on BODY (the case v5.65 left open). The standing
+     rule (commissioner, 2026-08-10): "Add a seamless feel to the editor so you dont lose your spot on the page. This goes for
+     everywhere across the website."
+     Solved once here: the observer at the end of this file sees a focused control in #page or the top sheet become disabled
+     and notes it (busyNote, by focusKey). When it can take focus again, enabled where it was or drawn again by any repaint,
+     focus goes back to it (busyLook, by focusLand). Focus that goes anywhere (a page's own landing included, and a visit,
+     which puts it on #page) or a press elsewhere forgets the note, and so does the close of the sheet it was in: the
+     reader's move stands.
+     Why not aria-disabled with a guard in each handler (the control never disabled, as pickups.js's Reading the members
+     does): about seventy controls are disabled by a write today; each would need its guard and its style, one guard missed
+     sends a write twice, and each new control would have to remember. Here the native disabled still refuses the second
+     press, and every busy control, today's and the next, is covered with no change where it is drawn. The limit of the
+     native disabled: while the write runs, focus is on BODY (the browser moved it there), so a Tab then starts from the top
+     of the page, and forgets the note */
+  var held = null;   /* the busy control focus waits for: its root, its key and the element */
+  /* where a wait can be kept: the top sheet, else #page (the rest is inert under a sheet, and a closing sheet is no longer
+     the top one, so focus is never put back inside it) */
+  function busyRoot() { var top = S2.layer.top(); return top ? top.el : S2.$("#page"); }
+  function busyNote(root, k, el) { held = { root: root, k: k, el: el }; }
+  function busyLook() {
+    var a = document.activeElement, root = busyRoot(), h = held;
+    if (root && a !== root && root.contains(a) && a.matches(":disabled")) { busyNote(root, focusKey(root), a); return; }
+    if (!h) return;
+    /* a sheet opened over it, or its sheet closed; h.root may be a part inside root (S2.keepFocus's root, a sheet's row). A
+       visit needs no test here: S2.route puts focus on #page, and that focusin forgets the note. The address is never
+       compared, as pages rewrite their own (replaceState) after a write without leaving */
+    if (!root || !root.contains(h.root)) { held = null; return; }
+    if (h.el.isConnected && h.el.matches(":disabled")) return;   /* still busy where it was */
+    /* enabled where it was, or drawn again: one landing, so a place that cannot take focus is never tried again at every later
+       change of the page (a control drawn again still busy is noted again, inside focusLand) */
+    held = null; focusLand(h.root, h.k);
   }
   /* v5.63: the same keeping for a page's own in-place repaint of a part of #page: S2.keepFocus(draw) notes focus, runs
      draw(), and puts focus back. The Staff Desk's swapTo redraws #dk this way when its reads land, which every route more
@@ -1762,6 +1806,15 @@
   matchMedia("(min-width: 1180px)").addEventListener("change", function () { S2.nav.close(true); if (document.documentElement.classList.contains("menu-open")) S2.menu(false); });
   window.addEventListener("resize", function () { if (NAV.id) S2.nav.close(true); });
   window.addEventListener("scroll", S2.onScroll, { passive: true });
+  /* v5.66: the busy hold (busyLook, beside focusLand) looks again whenever a control is disabled or enabled, or markup is
+     drawn, anywhere (the root, so a sheet on the body counts too). Focus going anywhere, or a press anywhere but on the
+     control waited for, forgets it. Wired here, once, with the site's other listeners: the focus helpers also run in the
+     stand-in pages of tools/quiet-repaint-focus-v563.test.cjs and its siblings, which have no observer */
+  if (window.MutationObserver) new MutationObserver(function () {
+    try { busyLook(); } catch (e) { console.error("S2: focus could not be kept on a control busy with a write", e); }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  document.addEventListener("focusin", function () { held = null; }, true);
+  document.addEventListener("pointerdown", function (e) { if (held && !held.el.contains(e.target)) held = null; }, true);
   /* a sheet belongs to the page it opened on: leaving that page (Back, a swipe back, a link) closes it, or it stayed
      modal over the next page with #app inert and its buttons acting on the page that was left (review 2026-10-19). Keyed
      on the route NAME, so in-page hash updates and the desk's member record (#/desk/person/<id>) keep their sheets */

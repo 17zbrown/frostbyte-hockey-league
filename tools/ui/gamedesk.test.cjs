@@ -326,6 +326,36 @@ const DESK = {
   A("ea_dismiss_import gets the match id, and the list is read again before it says so", await until(p, () => /Every import is checked/.test(document.getElementById("dkGWrap").textContent)) &&
     JSON.stringify(H.writes[0]) === JSON.stringify({ rpc: "ea_dismiss_import", args: { p_match_id: "777" } }) && H.reads.filter((x) => x.name === "ea_import_issues").length === 2, H.writes);
   await done(p);
+  /* v5.66: Clear is disabled while the league clears the import, and Chromium moved focus off it to BODY at the next frame
+     (its focus fixup), where it stayed when the list was drawn again (a click; a key press lands on the next row itself) or
+     the button was enabled again (a refusal). The busy hold in js/core.js puts focus on the Clear of the import now in its
+     place, or back on the refused one. The league answers after 600 ms, so the fixup has its frame */
+  const impAt = () => p.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : a.tagName + (a.dataset && a.dataset.act ? "[" + a.dataset.act + "]" : "") + (a.closest("[data-imp]") ? " in import " + a.closest("[data-imp]").dataset.imp : ""); });
+  const impDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(F.at));
+  let issues2 = ["778", "779"].map((m) => ({ match_id: m, reason: "No league fixture matched", clubs: [EA[F.home], "555"], day: impDay, at: F.at })), clearOk = true;
+  p = await page("#/desk?tab=games&view=imports", { ans: { read: baseRead({ "rpc:ea_import_issues": () => ({ data: { unmatched: issues2, missing_stats: [] } }) }),
+    write: { ea_dismiss_import: (a) => new Promise((res) => setTimeout(() => {
+      if (!clearOk) return res({ error: { code: "42501", message: "Only statistics staff can clear an import." } });
+      issues2 = issues2.filter((x) => x.match_id !== a.p_match_id); res({ data: null }); }, 600)) } } });
+  const twoImp = await until(p, () => document.querySelectorAll('#dkImp [data-act="clear-imp"]').length === 2, null, 8000);
+  await p.click('#dkImp [data-imp="0"] [data-act="clear-imp"]');
+  await wait(250);
+  const impMid = await impAt();
+  const impOne = await until(p, () => document.querySelectorAll('#dkImp [data-act="clear-imp"]').length === 1 && !/Clearing/.test(document.getElementById("dkImp").textContent), null, 6000);
+  await wait(100);
+  r = await impAt();
+  A("v5.66: Clear, cleared after a wait: focus fell to BODY while it was busy, and is on the Clear of the import now in its place",
+    twoImp && impOne && impMid === "BODY" && r === "BUTTON[clear-imp] in import 0", { twoImp, impOne, impMid, r });
+  clearOk = false;
+  await p.focus('#dkImp [data-act="clear-imp"]'); await p.keyboard.press("Enter");
+  await wait(250);
+  const impMid2 = await impAt();
+  const impRef = await until(p, () => { const b = document.querySelector('#dkImp [data-act="clear-imp"]'); return !!b && !b.disabled && b.textContent === "Clear"; }, null, 6000);
+  await wait(100);
+  r = await impAt();
+  A("v5.66: Clear pressed from the keyboard and refused after a wait: the button is enabled again and focus is back on it, never BODY",
+    impRef && impMid2 === "BODY" && r === "BUTTON[clear-imp] in import 0" && H.writes.length === 2, { impRef, impMid2, r, writes: H.writes.length });
+  await done(p);
 
   /* i3d: the old check opened the page with no read client (the demo and fixture page); the site always has one, so the
      failure a staffer can meet is a read the league refuses, and the desk says it the same way */

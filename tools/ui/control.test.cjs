@@ -417,6 +417,37 @@ const DESK = {
     r.t.indexOf("The vote closes at " + r.want + ", when Season 2 owner applications close, and each award is then decided by itself. A tie at the top, or an award with no vote for a playoff-eligible player, comes to you.") >= 0, r.t.slice(0, 400));
   A("before the close the commissioner votes like any voter, and no award is finalized by hand", r.votes === 4 && r.fin === 0, r);
   await done(p);
+  /* v5.66: Save vote is disabled while the vote is saved, and Chromium moved focus off it to BODY at the next frame (its focus
+     fixup), where it stayed when the league answered: the ballots read again and the block drawn again (saved), or the
+     button enabled again (refused). The busy hold in js/core.js puts focus back on that award's Save vote. The league answers
+     after 700 ms, so the fixup has its frame; the first vote is saved, the second refused. On Season 1 before its close,
+     whose pool has players (Season 2's recorded pool has none, so the vote check above skips) */
+  const focusAt = (p) => p.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : a.tagName + (a.dataset && a.dataset.ccVotesave ? '[data-cc-votesave="' + a.dataset.ccVotesave + '"]' : "") + (a.id ? "#" + a.id : ""); });
+  let voteN = 0;
+  p = await page("#/control", { persona: "commissioner", season: 1, read: awardsAt(new Date(Date.now() + 7 * 864e5).toISOString()), writes: {
+    "award_ballots.upsert": () => new Promise((res) => setTimeout(() => res(voteN++ ? mock.fail("22023", "That award has been decided; the vote is closed.") : mock.ok([{ id: "b2" }])), 700)) } });
+  const cand2 = await until(p, () => !!document.querySelector('[data-cc-vote="mvp"] option[value]:not([value=""])'), null, 8000) &&
+    await p.evaluate(() => document.querySelector('[data-cc-vote="mvp"] option[value]:not([value=""])').value);
+  if (cand2) {
+    await p.selectOption('[data-cc-vote="mvp"]', cand2);
+    await p.evaluate(() => document.getElementById("ccAwards").setAttribute("data-fk-old", ""));
+    await p.focus('[data-cc-votesave="mvp"]'); await p.keyboard.press("Enter");
+    await wait(250);
+    const vMid = await focusAt(p);
+    const vDrawn = await until(p, () => { const h = document.getElementById("ccAwards"); return !!h && !h.hasAttribute("data-fk-old") && !!h.querySelector('[data-cc-votesave="mvp"]'); }, null, 8000);
+    r = await focusAt(p);
+    A("v5.66: Save vote, saved after a wait: focus fell to BODY while it was busy, and is on the award's Save vote once the block is drawn again",
+      vDrawn && vMid === "BODY" && r === 'BUTTON[data-cc-votesave="mvp"]' && calls(p).filter((c) => c.rpc === "award_ballots.upsert").length === 1, { vDrawn, vMid, r });
+    await p.selectOption('[data-cc-vote="mvp"]', cand2);
+    await p.focus('[data-cc-votesave="mvp"]'); await p.keyboard.press("Enter");
+    await wait(250);
+    const vMid2 = await focusAt(p);
+    const vRefused = await until(p, () => /Not saved: That award has been decided/.test((document.querySelector("#ccAwards [data-cc-awerr]") || {}).textContent || ""), null, 8000);
+    r = await focusAt(p);
+    A("v5.66: Save vote, refused after a wait: the league's words are shown, the button is enabled again, and focus is back on it, never BODY",
+      vRefused && vMid2 === "BODY" && r === 'BUTTON[data-cc-votesave="mvp"]' && calls(p).filter((c) => c.rpc === "award_ballots.upsert").length === 2, { vRefused, vMid2, r });
+  } else A("v5.66: the ballots offer a candidate to vote for", false, "no candidate in the Season 1 pool");
+  await done(p);
   p = await page("#/control", { persona: "commissioner", season: 1, read: awardsAt(new Date(Date.now() - 36e5).toISOString()), writes: { finalize_season_award: mock.ok("TestWinner") } });
   await until(p, () => !!document.querySelector('[data-cc-final="mvp"]'));
   r = await p.evaluate(() => ({ t: document.getElementById("ccAwards").textContent.replace(/\s+/g, " "), fin: document.querySelectorAll("#ccAwards [data-cc-final]").length, votes: document.querySelectorAll("#ccAwards [data-cc-vote]").length,
@@ -542,9 +573,22 @@ const DESK = {
     A("v5.65: the survey read again redraws the section under an X-Factor tier button, and focus stays on that button (S2.keepFocus), never BODY",
       r.fresh && r.tier && r.at === "BUTTON[blue]" && H.reads.filter((x) => x.name === "season_survey_results").length > svReads, r);
     await done(p);
-    p = await page("#/control?tab=setup", { persona: "commissioner", read: baseRead({ "rpc:season_survey_results": () => ({ data: null, error: { code: "42501", message: "SURVEY: commissioners only" } }) }) });
+    /* the first read is refused; a later one (Try again's) answers after 700 ms, for the v5.66 check below */
+    let svN = 0;
+    p = await page("#/control?tab=setup", { persona: "commissioner", read: baseRead({ "rpc:season_survey_results": () => (svN++ ? new Promise((res) => setTimeout(() => res({ data: { responses: ANS } }), 700)) :
+      { data: null, error: { code: "42501", message: "SURVEY: commissioners only" } }) }) });
     A("a refused survey read is said in the league's words, with Try again", await until(p, () => /could not be read/.test((document.getElementById("ccSvHead") || {}).textContent || ""), null, 8000) &&
       /commissioners only/.test(await txt(p, "#ccSv")) && !!(await p.$("[data-cc-svretry]")), await txt(p, "#ccSv"));
+    /* v5.66: Try again is disabled while the survey is read again, and Chromium moved focus off it to BODY at the next frame,
+       where it stayed when the answers landed (the section drawn again inside S2.keepFocus, which found nothing focused to
+       keep). The busy hold puts focus in the section drawn again */
+    await p.focus("[data-cc-svretry]"); await p.keyboard.press("Enter");
+    await wait(250);
+    const svMid = await p.evaluate(() => (document.activeElement === document.body ? "BODY" : document.activeElement.tagName));
+    const svBack = await until(p, () => /2 answers so far/.test((document.getElementById("ccSvHead") || {}).textContent || ""), null, 8000);
+    r = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + (a.getAttribute("data-v") ? "[" + a.getAttribute("data-v") + "]" : "") + (a.id ? "#" + a.id : ""), inSv: !!a.closest("#ccSv") }; });
+    A("v5.66: Try again on a refused survey read: focus fell to BODY while it was busy, and once the answers land it is in the survey section, never BODY",
+      svBack && svMid === "BODY" && r.inSv && svN === 2, { svBack, svMid, r, reads: svN });
   }
   await done(p);
   p = await page("#/control?tab=staff", { persona: "commissioner" });

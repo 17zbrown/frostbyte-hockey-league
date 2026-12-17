@@ -244,6 +244,34 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   errors.splice(eBal, errors.length - eBal, ...errors.slice(eBal).filter((e) => !/ballot could not be read|statement timeout|57014|status of [45]\d\d/i.test(e)));
   await done(p);
 
+  /* v5.66: an award's select is disabled while its vote is saved, and Chromium moved focus off it to BODY at the next frame
+     (its focus fixup), where it stayed when the league answered: the row drawn again (saved) or the select enabled again
+     (refused). The busy hold in js/core.js puts focus back on that award's select. The league answers after 700 ms, so the
+     fixup has its frame */
+  const slow = (answer) => () => new Promise((res) => setTimeout(() => res(answer), 700));
+  const balAt = () => { const a = document.activeElement; return a === document.body ? "BODY" : a.tagName + (a.dataset && a.dataset.bal ? '[data-bal="' + a.dataset.bal + '"]' : "") + (a.isConnected ? "" : " (gone)"); };
+  p = await ballot("staff", { tables: { award_ballots: [] }, writes: { "award_ballots.upsert": slow(mock.ok([{ id: "ballot-3" }])) } });
+  await p.focus('[data-bal="mvp"]');
+  await p.selectOption('[data-bal="mvp"]', pick0[0]);
+  await p.waitForTimeout(250);
+  const balMid = await p.evaluate(balAt);
+  const balSaved = await p.waitForFunction(() => /^Your vote: /.test((document.querySelector('[data-bal-say="mvp"]') || {}).textContent || ""), null, { timeout: 6000 }).then(() => true, () => false);
+  r = await p.evaluate(balAt);
+  A("v5.66: a vote saved after a wait: focus fell to BODY while the select was busy, and is on the award's select drawn again once the vote landed",
+    balSaved && balMid === "BODY" && r === 'SELECT[data-bal="mvp"]', { balSaved, balMid, r });
+  await done(p);
+  p = await ballot("staff", { tables: { award_ballots: [{ category: "mvp", profile_id: pick0[0], season_id: ids0.sid, voter_id: ids0.me }] },
+    writes: { "award_ballots.upsert": slow(mock.fail("22023", "That award has been decided; the vote is closed.")) } });
+  await p.focus('[data-bal="mvp"]');
+  await p.selectOption('[data-bal="mvp"]', pick0[1]);
+  await p.waitForTimeout(250);
+  const refMid = await p.evaluate(balAt);
+  const refSaid = await p.waitForFunction(() => /^That award has been decided/.test((document.querySelector('[data-bal-say="mvp"]') || {}).textContent || ""), null, { timeout: 6000 }).then(() => true, () => false);
+  r = await p.evaluate(balAt);
+  A("v5.66: a vote refused after a wait: the select is enabled again with the vote on file, and focus is back on it, never BODY",
+    refSaid && refMid === "BODY" && r === 'SELECT[data-bal="mvp"]' && (await p.inputValue('[data-bal="mvp"]')) === pick0[0], { refSaid, refMid, r });
+  await done(p);
+
   /* review 2026-11-23 (fixround's check on the demo ballot until 2026-11-25): at 375 px each award's name keeps its width
      and its select drops below it */
   p = await ballot("staff", { tables: { award_ballots: [] } }, 375);

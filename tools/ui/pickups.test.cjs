@@ -345,6 +345,18 @@ function writes(H) {
   await o.p.click('#puRow-r3 [data-pu="row-save"]');
   A("reassigning sends the member, and the line is matched", await until(o.p, () => /Saved Member Charlie/.test((document.getElementById("puBoxMsg") || {}).textContent || "")) &&
     calls(o.ctx).slice(-1)[0].args.p.profile_id === PC && !/unmatched/.test(await txt(o.p, "#puRow-r3")) && (await o.p.$eval('#puRow-r3 [data-f="assists"]', (x) => x.value)) === "7", await txt(o.p, "#puBoxMsg"));
+  /* v5.66: a line's Save is disabled while the line is saved, and Chromium moved focus off it to BODY at the next frame (its
+     focus fixup), where it stayed when the league refused the line and the Save was enabled again. The busy hold in
+     js/core.js puts focus back on that Save. The league answers after 600 ms, so the fixup has its frame */
+  o.H.w.stats_pickup_row = () => new Promise((res) => setTimeout(() => res(mock.fail("42501", "Only statistics staff can manage games.")), 600));
+  await o.p.focus('#puRow-r1 [data-pu="row-save"]'); await o.p.keyboard.press("Enter");
+  await wait(250);
+  const rowMid = await o.p.evaluate(() => (document.activeElement === document.body ? "BODY" : document.activeElement.tagName));
+  const rowRef = await until(o.p, () => /Not saved: Only statistics staff can manage games\./.test((document.getElementById("puBoxMsg") || {}).textContent || ""));
+  r = await o.p.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : (a.dataset.pu || a.tagName) + (a.closest("tr[data-row]") ? " in " + a.closest("tr[data-row]").id : ""); });
+  delete o.H.w.stats_pickup_row;
+  A("v5.66: a line's Save refused after a wait: focus fell to BODY while it was busy, and is back on that Save once it is enabled again",
+    rowRef && rowMid === "BODY" && r === "row-save in puRow-r1", { rowRef, rowMid, r });
 
   await o.p.fill("#puNewName", "Late Sub"); await o.p.selectOption("#puNewSide", "B"); await o.p.check("#puNewG");
   await o.p.click('#puBox [data-pu="row-add"]');

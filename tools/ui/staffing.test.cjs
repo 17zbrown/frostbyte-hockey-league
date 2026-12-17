@@ -345,17 +345,31 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
 
     console.log("## live: claim through assign_case; nothing shows as claimed before the database answers");
     L.delay(700);
-    await p.click('#dkCaseDetail [data-act="claim"]');
+    /* v5.66: pressed from the keyboard (Enter on the focused Claim), as a keyboard or screen reader user does; the click
+       handler is the same */
+    const deskAt = () => p.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : a.tagName + (a.dataset && a.dataset.act ? "[" + a.dataset.act + "]" : "") + (a.id ? "#" + a.id : ""); });
+    await p.focus('#dkCaseDetail [data-act="claim"]'); await p.keyboard.press("Enter");
     await wait(150);
+    const claimMid = await deskAt();
     A("live: while the write is out the button is busy and the case still reads unclaimed", (await p.getAttribute('#dkCaseDetail [data-act="claim"]', "aria-busy")) === "true" && /Nobody yet/.test(await txtOf(p, '#dkCaseDetail [data-swap="claimant"]')));
     await p.waitForFunction(() => /Official One/.test((document.querySelector('#dkCaseDetail [data-swap="claimant"]') || {}).textContent || ""), null, { timeout: 8000 });
+    /* v5.66: Claim is disabled while assign_case runs, and Chromium moved focus off it to BODY at the next frame (its focus
+       fixup), where it stayed when the case was drawn again: S2.keepFocus found nothing focused to keep. The busy hold in
+       js/core.js puts focus on Release, Claim's own button drawn again */
+    const claimBack = await p.waitForFunction(() => { const a = document.activeElement; return a && a.matches('#dkCaseDetail [data-act="claim"]') && /Release/.test(a.textContent); }, null, { timeout: 3000 }).then(() => true, () => false);
+    A("v5.66: Claim kept the keyboard's place through its write: focus fell to BODY while it was busy, and is on Release once the claim landed",
+      claimBack && claimMid === "BODY", { claimMid, after: await deskAt() });
     L.delay(120);
     let calls = await L.calls();
     A("live: the claim is assign_case with this staffer's own id", calls.some((c) => c.rpc === "assign_case" && c.args.p_request === "c-complaint-1" && c.args.p_assignee === L.me), calls.map((c) => c.rpc));
     A("live: claimed, the case repainted in place (the list kept its node)", await p.evaluate(() => !!document.querySelector('#dkCaseRows [data-case="c-complaint-1"]') && /Release/.test(document.querySelector('#dkCaseDetail [data-act="claim"]').textContent)));
 
-    await p.click('#dkCaseDetail [data-act="lv-review"]');
+    await p.focus('#dkCaseDetail [data-act="lv-review"]'); await p.keyboard.press("Enter");
     await p.waitForFunction(() => /In review/.test((document.querySelector('#dkCaseDetail [data-swap="status"]') || {}).textContent || ""), null, { timeout: 8000 });
+    /* v5.66: Mark in review is gone once the case is in review (it is offered on an open case only), so focus goes to the
+       case's detail, the innermost part of the page around it still drawn, never BODY */
+    const revBack = await p.waitForFunction(() => { const a = document.activeElement; return !!a && a !== document.body && !!a.closest("#dkCaseDetail"); }, null, { timeout: 3000 }).then(() => true, () => false);
+    A("v5.66: Mark in review kept the keyboard's place through its write: focus is in the case's detail once it landed, never BODY", revBack, await deskAt());
     const rev = (await L.calls()).filter((c) => c.rpc === "action_requests.update").pop();
     A("live: Mark in review is a status update with no statement (not a decision)", rev && rev.args.set.status === "reviewing" && !("response" in rev.args.set) && rev.args.match.id === "c-complaint-1", rev);
 
