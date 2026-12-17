@@ -33,7 +33,12 @@ A("5.1.1: every rostered player submits availability, and the camp clause is gon
 A("5.2 no longer says roster players come first, in either format", !/Roster players come first/.test(secs["5.2"].paragraphs.join(" ")) && !/given preference over training-camp players/.test((secs["5.2"].full || []).join(" "))
   && /is a training camp pool player who has accepted the club's request for that game \(Rule S2\.5\)/.test(secs["5.2"].paragraphs[0]) && /the lineup includes no more than three \(3\) training camp pool players and fills all six positions/.test(secs["5.2"].paragraphs[0])
   && !/whether or not an active-roster player is left out of it/.test(secs["5.2"].paragraphs.join(" ")));
-A("5.1 no longer says an available roster player comes before a camp player", !/comes before a training-camp player/.test(secs["5.1"].paragraphs.join(" ")));
+/* v5.80 (commissioner, 2026-12-17: "A team MUST play a roster player over a training camp player regardless of position as
+   long as they are available"): the precedence is a rule again, in new words (Rule 5.1 paragraph 3, and Rules S2.5 and
+   5.3), and still not a mechanic: v3.80's "remove the mechanic for it" stands, so set_game_lineup does not apply it */
+A("5.1: since v5.80 an eligible rostered player who said Available takes precedence over any pool player, in the new words; the v3.65 phrase stays gone",
+  /An eligible rostered player who has said they are available for a game nonetheless takes precedence in that game over any training camp pool player/.test(secs["5.1"].paragraphs.join(" "))
+  && !/comes before a training-camp player/.test(secs["5.1"].paragraphs.join(" ")));
 
 
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));
