@@ -1446,7 +1446,11 @@
       users: appUrl || "#/admin/users", hub: p === "staffdesk" ? "#/hub/staffdesk" : "#/hub", offers: "#/hub", ownerapp: "#/owner", staffapp: "#/staffapply",
       forum: isId ? "#/thread?id=" + encodeURIComponent(p) : "#/forums",
       /* v5.28: "The league office updated your details" (office_set_member_details) opens the member's own profile page */
-      you: "#/you"
+      you: "#/you",
+      /* v5.83 (review of v5.79, 2026-12-17): "Your turn on waivers" (_market_waiver_advance since v5.34; 12 bells by Dec 17,
+         all unread) names the training camp, where the club claims or passes. With no case here it fell to "#/hub", which
+         opens You. */
+      camp: "#/camp"
     })[view] || "#/hub";
     return S2.alias(old) || old;
   };
@@ -1454,9 +1458,12 @@
   S2.siteConfig = function (key) { var c = S2.M && S2.M.config, v = c && c.site ? c.site[key] : null; return v == null ? null : typeof v === "string" ? v : String(v); };
   /* every link_view a notification can carry: the 23 kinds production holds (read-only SELECT, 2026-11-24 evening: 17,251
      rows with a link_view, plus 1,222 with none) and the switch's other cases. v5.00 swap (i2): "teams" joins
-     (owner_remove_manager's 12 rows) */
+     (owner_remove_manager's 12 rows). v5.83: "camp" joins, the waiver turn bells, the one link_view production held that
+     this list lacked (read-only SELECT, 2026-12-17). It sits before "teams", "you", which
+     tools/member-details-v528.test.cjs reads as the end of the list. */
   S2.NOTIF_VIEWS = ["team", "game", "draft", "availability", "lineups", "lineup", "manager", "mgmtapprovals", "transactions", "automations", "preseason", "rulebook",
-    "stafftasks", "actions", "complaints", "admin", "application", "staffdesk", "users", "hub", "offers", "ownerapp", "staffapp", "forum", "discord", "teams", "you"];
+    "stafftasks", "actions", "complaints", "admin", "application", "staffdesk", "users", "hub", "offers", "ownerapp", "staffapp", "forum", "discord", "camp",
+    "teams", "you"];
   /* v5.00 (f): what a Discord sign-in sends back. Supabase answers with a bare fragment, #access_token=... on success or
      #error=...&error_description=... on failure, that is not a route. -> null, { pending: true } or { error, desc } */
   S2.authFragment = function (hash) {

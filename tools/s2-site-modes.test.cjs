@@ -275,10 +275,10 @@ console.log("\nevery old link lands on a Season 2 page");
   A("all " + old.size + " classic routes, hub pages, desks and Control Center tabs land on a page", old.size > 50 && badOld.length === 0, badOld.join(" "));
 
   /* 3) notifications: every link_view production holds (read-only SELECT, 2026-11-24 evening: 23 kinds on 17,251 rows,
-     plus 1,222 rows with no link_view) */
+     plus 1,222 rows with no link_view; 2026-12-17: "camp" joins, the waiver turn bells, which opened You until v5.83) */
   const VIEWS = ["game", "manager", "team", "application", "automations", "discord", "availability", "draft", "admin", "complaints", "staffdesk", "transactions", "actions", "hub",
-    "lineup", "ownerapp", "stafftasks", "rulebook", "users", "teams", "staffapp", "mgmtapprovals", "offers"];
-  A("the list is the " + VIEWS.length + " kinds production holds", VIEWS.length === 23 && new Set(VIEWS).size === 23);
+    "lineup", "ownerapp", "stafftasks", "rulebook", "users", "teams", "staffapp", "mgmtapprovals", "offers", "camp"];
+  A("the list is the " + VIEWS.length + " kinds production holds", VIEWS.length === 24 && new Set(VIEWS).size === 24);
   A("S2.NOTIF_VIEWS names every link_view in production, teams included (" + S2.NOTIF_VIEWS.length + ")", VIEWS.every((v) => S2.NOTIF_VIEWS.includes(v)), VIEWS.filter((v) => !S2.NOTIF_VIEWS.includes(v)).join(" "));
   const param = { team: "BOS", game: "6a1d0d6e-0000-4000-8000-000000000001", manager: "roster", application: "id=1&type=owner", admin: "6a1d0d6e-0000-4000-8000-000000000001",
     complaints: "6a1d0d6e-0000-4000-8000-000000000001", actions: "6a1d0d6e-0000-4000-8000-000000000001", hub: "schedule", lineup: "6a1d0d6e-0000-4000-8000-000000000001" };
