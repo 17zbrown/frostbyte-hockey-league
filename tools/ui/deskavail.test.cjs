@@ -22,7 +22,16 @@ const S2_BASE = process.env.S2_BASE || (() => { throw new Error("S2_BASE unset: 
    out of the club's rostered players then; each request carries its game's count of them, the marks Roster can ice a
    lineup and Available rostered player not dressed, and an accepted camp player's spot line names every rostered player
    who said Available and was not dressed, at any position, by name alone (the v5.72 line above named the camp player's
-   own group, with answers); the section's head counts the camp players dressed ahead of one. */
+   own group, with answers); the section's head counts the camp players dressed ahead of one.
+   v5.81 (commissioner, 2026-12-17, of the v5.72 line: "I want every players who marked availability to be shown, not just
+   defensemen but I also want the skipped over roster players to be shown more prominently so it is easier for staff to
+   identify which roster players were benched over a tc player"): a request whose camp player is on the filed six while a
+   rostered player who said Available is not opens with Team HQ's callout, Benched for a training camp player, naming them
+   with their positions, the whole width of the request above its title; under the spot line every other rostered player
+   not dressed follows with their answer, no answer first, then not available (a spare player of the club says no for the
+   first game), in rink order. The mark Available rostered player not dressed became the callout. Read aloud, the callout's
+   lead names its camp player (ui.css .sr), and a camp player left off a filed six while a rostered player who said Available
+   sits gets no callout and no count ahead (v5.81, review). */
 const mock = require(process.env.S2_MOCK);
 const { chromium } = require(mock.PW);
 const live = require("./desklive.cjs");
@@ -36,7 +45,8 @@ const UNIT = { C: "F", LW: "F", RW: "F", LD: "D", RD: "D", D: "D", G: "G" };
 
 /* the world, from the recorded league: the club with a roster (the harness copies one club's Season 1 roster into the
    season on screen), its pro players by group, and camp players from the season's sign-ups who are on no roster */
-function world() {
+function world(o) {
+  o = o || {};
   const base = live.league({}), spots = base.rosters.spots, club = spots[0].team, team = (c) => base.teams.find((t) => t.code === c);
   const sid = base.seasons.find((s) => s.number === base.season).id, opp = base.teams.map((t) => t.code).filter((c) => c !== club);
   const pro = (u) => spots.filter((s) => s.squad !== "tc" && UNIT[s.position] === u).map((s) => s.profile_id);
@@ -59,6 +69,12 @@ function world() {
      would draw a bold element and an entity if it were not */
   const W = { base, club, sid, team, g, F, D, G, fc, dc, join: F[3], left: D[2], fail: null, took: [], NOTE: "Closed <b>early</b> & by the sweep &amp; nothing else",
     tcN: spots.filter((s) => s.team === club && s.squad === "tc").length };
+  /* v5.81: Season 1's camp squad the copied roster carries (never one of the club's rostered players for a game), and a spare
+     rostered player of the club, in none of the lineups, who says they cannot play the first game */
+  W.tcIds = spots.filter((s) => s.team === club && s.squad === "tc").map((s) => s.profile_id);
+  const busy = [F[0], F[1], F[2], F[3], D[0], D[1], D[2], G[0]], spare = spots.find((s) => s.team === club && s.squad !== "tc" && busy.indexOf(s.profile_id) < 0);
+  if (!spare) throw new Error("deskavail: the recorded league lacks a spare rostered player");
+  W.nope = spare.profile_id;
   W.ten = [
     { profile_id: W.join, team: club, position: "RW", squad: "pro", joined_at: new Date(Date.parse(g.A.scheduled_at) + 30 * 60e3).toISOString(), left_at: null, how_in: "placed", how_out: null },
     { profile_id: W.left, team: club, position: "LD", squad: "pro", joined_at: new Date(Date.now() - 60 * DAY).toISOString(), left_at: new Date(Date.parse(g.B.scheduled_at) + 2 * HOUR).toISOString(), how_in: "drafted", how_out: "office" }
@@ -82,6 +98,9 @@ function world() {
   W.lu = [lu(g.A, { LW: fc[0], C: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] }), lu(g.P, { C: fc[1], LW: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] }),
     lu(g.B, { LW: F[2], C: F[0], RW: F[1] }),   /* v5.78: a draft, three of six; F[2] said no for B */
     lu(g.Dg, { LW: F[1], C: F[0], RW: F[2], LD: D[0], RD: D[1], G: G[0] })];   /* v5.78 (review): the night's second game filed, its first not */
+  /* v5.81 (review): the finished week's second game filed without its accepted camp player (fc[1]) or F[0], who said yes for
+     it: a camp player left off the six benched no one, whoever sits */
+  if (o.qSheet) W.lu.push(lu(g.Q, { LW: F[1], C: F[2], LD: D[0], RD: D[1], G: G[0] }));
   const av = (pid, wk, nights) => ({ id: id("d" + W.av.length), season_id: sid, profile_id: pid, week_key: wk, nights: nights, submitted_at: ts(tA - 3 * DAY), late: false });
   W.av = [];
   /* the six who answered every game of week 2: all yes for the first game; only the first two forwards for the second */
@@ -96,6 +115,7 @@ function world() {
   /* v5.80 (review): a defenseman on the club for A said yes and is not on its six, where the camp player dressed at Left
      Wing: the spot line names rostered players at any position, not the camp player's own group */
   W.av.push(av(W.left, "w2", { n1: { st: "yes", games: { [g.A.id]: "yes" } } }));
+  W.av.push(av(W.nope, "w2", { n1: { st: "no", games: { [g.A.id]: "no" } } }));   /* v5.81: the one Not available below the rest */
   W.av.push(av(W.join, "w2", { n3: { st: "yes", games: { [g.E.id]: "yes" } } }));
   W.av.push(av(F[0], "w1", { n1: { st: "yes", games: { [g.P.id]: "yes" } }, n2: { st: "yes", games: { [g.Q.id]: "yes" } } }));
   W.av.push(av(fc[1], "w1", { n1: { st: "yes", games: { [g.P.id]: "yes" } } }));
@@ -137,7 +157,10 @@ function world() {
       campH: T((q("#dkAvailCampH") || {}).textContent), campP: T((q('[aria-labelledby="dkAvailCampH"] .dk-sh p') || {}).textContent),
       days: qa(".dk-avail-day").map((d) => ({ h: T((q("h4", d) || {}).textContent), none: T((q(":scope > .t-foot", d) || {}).textContent),
         rows: qa(".row", d).map((r) => ({ title: T((q(".title", r) || {}).textContent), subs: qa(".sub", r).map((s) => T(s.textContent)), tag: T((q(".hqx-tag", r) || {}).textContent),
-          flags: qa(".hqx-flag", r).map((x) => T(x.textContent)) })) })),
+          flags: qa(".hqx-flag", r).map((x) => T(x.textContent)),
+          /* v5.81: the callout a request opens with, whether it is the request's first part, and the quieter list of the rest */
+          bench: T((q(".dk-avail-bench", r) || {}).textContent), first: !!r.firstElementChild && r.firstElementChild.classList.contains("dk-avail-bench"),
+          rest: T((q(".dk-avail-rest", r) || {}).textContent) })) })),
       /* v5.78: the lineups, a table a night: the section's head, the order of the pane's parts, and per night its games
          (head words, Team HQ's or the model's word, the link) and per spot its cells (a name or Open or No lineup on file,
          the flags, how many rows a cell spans) */
@@ -193,7 +216,7 @@ function world() {
   A("the head counts the camp players used, those ahead of an available rostered player, and the requests waiting",
     v.campH === "One camp player used, one ahead of an available rostered player, 2 requests waiting", v.campH);
   A("...and its sentence states the rule the count turns on (v5.80)", /No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six \(Rule S2\.5\)\./.test(v.campP)
-    && /any rostered player who said Available and was not dressed\.$/.test(v.campP) && !/in that group/.test(v.campP), v.campP);
+    && /with every rostered player not dressed and their answer: any who said Available come first, called out as benched for a training camp player\.$/.test(v.campP) && !/in that group/.test(v.campP), v.campP);
   A("one group per night, each named for its night", v.days.map((d) => d.h).join("|") === [n1.long, n2.long, n3.long].join("|"), v.days.map((d) => d.h));
   const d1 = v.days[0], d2 = v.days[1], d3 = v.days[2];
   A("the first night: the accepted request, then the one waiting (game order); the opponent's own request is not listed",
@@ -205,11 +228,39 @@ function world() {
      out of those it held then (the grid's count less Season 1's camp squad); a camp player on the filed six names every
      rostered player who said Available and was not dressed, at any position, where until v5.80 it named the forwards alone */
   A("the accepted row says how many of the club's rostered players said Available for its game: seven",
-    sp.length === 3 && sp[1] === "7 of the club's " + rosA + " rostered players have said Available for this game.", sp);
-  A("...where the camp player dressed, and the rostered players who said Available and were not dressed, a forward and a defenseman, in rink order, by name alone",
-    sp[2] === "Dressed at Left Wing on the club's filed lineup. Said Available and not dressed: " + tg[W.F[2]] + ", " + tg[W.left] + ".", sp[2]);
-  A("...marked: the roster could ice a lineup, and an available rostered player was not dressed",
-    d1.rows[0].flags.join() === "Roster can ice a lineup,Available rostered player not dressed", d1.rows[0].flags);
+    sp.length === 4 && sp[1] === "7 of the club's " + rosA + " rostered players have said Available for this game.", sp);
+  /* v5.81 (commissioner, 2026-12-17: "...the skipped over roster players to be shown more prominently"): the rostered players
+     who said Available and were not dressed, a forward and a defenseman, open the request in a callout, by name and position
+     in rink order; the spot line says where the camp player dressed, and no longer names them */
+  const pn = (pid) => L.p.evaluate((id) => S2.M.posName((S2.M.player(id) || {}).pos), pid);
+  tg[W.nope] = await tagOf(L, W.nope);
+  A("...where the camp player dressed, the spot line alone", sp[2] === "Dressed at Left Wing on the club's filed lineup.", sp[2]);
+  A("...the request opens with the rostered players benched for them, by name and position, a forward then a defenseman (v5.81)",
+    d1.rows[0].first && d1.rows[0].bench === "Benched for " + tg[W.fc[0]] + ", a training camp player. Said Available and not dressed: " + tg[W.F[2]] + " (" + (await pn(W.F[2])) + "), " + tg[W.left] + " (" + (await pn(W.left)) + ").", d1.rows[0].bench);
+  /* the rest, from the grid's own rows (Team HQ's rink order): on the club for the game, not on its six, not benched, not
+     Season 1's camp squad, each with no answer, then the spare player's Not available */
+  for (const pid of [W.D[0], W.D[1], W.G[0]]) tg[pid] = await tagOf(L, pid);
+  const dressed = [W.F[0], W.F[1], W.D[0], W.D[1], W.G[0]].map((pid) => tg[pid]);
+  for (const pid of W.tcIds) tg[pid] = await tagOf(L, pid);
+  const skip = new Set(dressed.concat([tg[W.F[2]], tg[W.left], tg[W.nope]], W.tcIds.map((pid) => tg[pid])));
+  const quiet = own.filter((r) => r.cells[0] !== "off" && !skip.has(r.tag)).map((r) => r.tag + " (No answer yet)").concat([tg[W.nope] + " (Not available)"]);
+  A("...then, quieter, every other rostered player not dressed, at any position: no answer first, then not available, in rink order, with Team HQ's words (v5.81)",
+    sp[3] === d1.rows[0].rest && d1.rows[0].rest === "Also not dressed: " + quiet.join(", ") + "." && quiet.length >= 3, [d1.rows[0].rest, quiet]);
+  A("...marked only that the roster could ice a lineup: the callout replaced the mark Available rostered player not dressed (v5.81)",
+    d1.rows[0].flags.join() === "Roster can ice a lineup", d1.rows[0].flags);
+  const box = await L.p.evaluate(() => { const r = document.querySelector(".dk-avail-day .row"), c = r && r.querySelector(".dk-avail-bench"), t = r && r.querySelector(".title");
+    if (!c || !t) return null; const cb = c.getBoundingClientRect(), tb = t.getBoundingClientRect(), cs = getComputedStyle(c), rs = getComputedStyle(r);
+    return { above: cb.bottom <= tb.top, wide: Math.abs(cb.width - (r.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight))) < 1.5,
+      edge: /inset/.test(cs.boxShadow), fill: cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent", alert: c.getAttribute("role"),
+      seen: (() => { const k = c.querySelector("b").cloneNode(true); k.querySelectorAll(".sr").forEach((n) => n.remove()); return k.textContent.replace(/\s+/g, " ").trim(); })(), sr: (() => { const n = c.querySelector("b .sr"); const ns = n && getComputedStyle(n); return !!ns && ns.position === "absolute" && ns.width === "1px"; })() }; });
+  A("...the callout is Team HQ's (its fill and its one inset edge), the request's whole width, above its title, and no alert (v5.81)",
+    !!box && box.above && box.wide && box.edge && box.fill && box.alert === null, box);
+  /* v5.81 (review): read aloud the callout comes first in its request, so its lead names the camp player; on screen the name
+     is the title right under it, so the lead reads as the commissioner's words alone */
+  A("...its lead names the camp player to a screen reader alone (ui.css .sr), and reads Benched for a training camp player on screen (v5.81)",
+    !!box && box.sr && box.seen === "Benched for a training camp player.", box);
+  A("the other night's requests carry no callout and no list of the rest: none was accepted onto a filed six with a rostered player benched",
+    d1.rows[1].bench === "" && d1.rows[1].rest === "" && v.days[1].rows.every((r) => r.bench === "" && r.rest === ""), [d1.rows[1], v.days[1].rows]);
   A("the waiting request has its count and no spot line or mark (two of the club's players said Available for that game)",
     d1.rows[1].subs.length === 2 && /Asked .+ ET\.$/.test(d1.rows[1].subs[0]) && d1.rows[1].subs[1] === "2 of the club's " + rosB + " rostered players have said Available for this game." && !d1.rows[1].flags.length, d1.rows[1]);
   A("a note is drawn as text, never as markup", d2.rows[0].subs[2] === W.NOTE && !(await L.p.$(".dk-avail-day .sub b")), d2.rows[0].subs);
@@ -289,9 +340,14 @@ function world() {
   A("its camp player is in the grid and on the list, where they dressed: the one rostered player who said Available dressed too, so no mark (v5.80)",
     v.rows.some((r) => r.grp === "Training camp" && r.tag === tgc) && /^1 of the club's \d+ rostered players have said Available for this game\.$/.test(v.days[0].rows[0].subs[1])
     && v.days[0].rows[0].subs[2] === "Dressed at Center on the club's filed lineup. Every rostered player who said Available is dressed." && !v.days[0].rows[0].flags.length, [v.campH, v.days[0] && v.days[0].rows]);
+  /* v5.81: nobody benched, so no callout; every other rostered player not dressed follows, none of them having answered */
+  A("...with no one benched there is no callout, and the rest follow as Not dressed, each with no answer (v5.81)",
+    v.days[0].rows[0].bench === "" && /^Not dressed: .+\.$/.test(v.days[0].rows[0].rest) && v.days[0].rows[0].subs[3] === v.days[0].rows[0].rest
+    && v.days[0].rows[0].rest.slice(13, -1).split(", ").every((x) => / \(No answer yet\)$/.test(x)), v.days[0].rows[0]);
   A("...accepted for both nights, they are one camp player used, not two (v5.80 review), and the second night's game had no sheet",
     v.campH === "One camp player used" && v.days.length === 2 && v.days[1].rows.length === 1 && v.days[1].rows[0].tag === "Accepted"
-    && v.days[1].rows[0].subs[2] === "No lineup was on file for this game." && !v.days[1].rows[0].flags.length, [v.campH, v.days]);
+    && v.days[1].rows[0].subs[2] === "No lineup was on file for this game." && !v.days[1].rows[0].flags.length
+    && v.days[1].rows[0].subs.length === 3 && v.days[1].rows[0].bench === "" && v.days[1].rows[0].rest === "", [v.campH, v.days]);
   A("its lineups (v5.78): each game carries the model's word, Final, its camp player is marked, the game with no sheet says so, and the head counts it",
     v.luH === "One game without a full lineup on file" && v.lu.length === 2 && v.lu.every((d) => d.heads.length === 1 && d.heads[0].st.join() === "Final")
     && v.lu[0].rows[1].cells[0].t === tgc && v.lu[0].rows[1].cells[0].flags.join() === "Camp, this game" && v.lu[1].rows[0].cells[0].t === "No lineup on file", [v.luH, v.lu]);
@@ -305,6 +361,20 @@ function world() {
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
   v = await paneOf(L);
   A("the link lands on the game's week and night", v.weeks.filter((o) => o.sel).map((o) => o.v).join() === "w2" && v.nights[1] && v.nights[1].on && v.caption === "Availability for " + n2.long, [v.weeks, v.nights, v.caption]);
+  A("no page error", L.errors.length === 0, L.errors);
+  await L.close();
+
+  console.log("## a camp player left off a filed six while a rostered player who said Available sits: benched for no one (v5.81, review)");
+  W = world({ qSheet: true });
+  L = await live.open(b, S2_BASE, { persona: "staff", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables });
+  await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
+  await L.p.selectOption("#dkAvailWeek", "w1");
+  await L.p.waitForFunction(() => /left a game unanswered|Everyone answered/.test((document.getElementById("dkAvailH") || {}).textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  v = await paneOf(L);
+  const qr = v.days[1] && v.days[1].rows[0];
+  A("its request says the camp player is not on the filed six, with no callout and no list of the rest",
+    !!qr && qr.tag === "Accepted" && qr.subs[2] === "Not on the club's filed lineup for this game." && qr.subs.length === 3 && qr.bench === "" && !qr.first && qr.rest === "" && !qr.flags.length, qr);
+  A("...and the head counts no camp player ahead of an available rostered player (the head and the callout read one list)", v.campH === "One camp player used", v.campH);
   A("no page error", L.errors.length === 0, L.errors);
   await L.close();
 
@@ -342,6 +412,9 @@ function world() {
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
   const ph = await L.p.evaluate(() => ({ cols: getComputedStyle(document.querySelector(".dk-avail-pick")).gridTemplateColumns.split(" ").length, over: document.documentElement.scrollWidth - window.innerWidth }));
   A("one column of pickers, and the page no wider than the phone", ph.cols === 1 && ph.over <= 0, ph);
+  const cph = await L.p.evaluate(() => { const c = document.querySelector(".dk-avail-bench"), r = c && c.closest(".row"); if (!c) return null;
+    const cb = c.getBoundingClientRect(), rb = r.getBoundingClientRect(); return { inside: cb.left >= rb.left && cb.right <= rb.right + 0.5, fits: c.scrollWidth <= c.clientWidth }; });
+  A("the callout keeps inside its request on a phone, its names wrapping (v5.81)", !!cph && cph.inside && cph.fits, cph);
   const lph = await L.p.evaluate(() => { const t = document.querySelector(".dk-lu"), w = t && t.closest(".tbl-wrap"); return w ? { x: getComputedStyle(w).overflowX, wide: t.scrollWidth, box: w.clientWidth } : null; });
   A("a night's lineup table scrolls sideways in its own box, as the grid does (v5.78)", !!lph && lph.x === "auto", lph);
   const corner = await L.p.evaluate(() => { const th = document.querySelector(".dk-lu thead th"), cs = th && getComputedStyle(th); return cs ? { pos: cs.position, left: cs.left, z: cs.zIndex } : null; });

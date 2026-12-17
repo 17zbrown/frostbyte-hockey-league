@@ -70,21 +70,27 @@ console.log("\n2. The Staff Desk names no position group and counts the club's r
 A("one list of a game's rostered players (on the club at puck drop, never a camp player), the grid's count reading it too",
   av.includes("function rosterAt(x, g) { return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== \"tc\"; }); }")
   && av.includes("dress: function (g) { return rosterAt(x, g); } });"));
-A("...those who said Available, and of them the ones not on the filed six",
-  av.includes("function availOwn(x, R, g) { var av = avFn(x, R); return rosterAt(x, g).filter(function (p) { return av(p, g) === \"yes\"; }); }")
-  && av.includes("function leftOut(x, R, g, L) { var on = {}; HQ.SLOTS.forEach(function (s) { if (L.slots[s]) on[L.slots[s]] = 1; }); return availOwn(x, R, g).filter(function (p) { return !on[p.id]; }); }"));
+/* v5.81: the ones not on the filed six, ranked (notDressed, pinned in tools/desk-benched-v581.test.cjs), and of those the ones
+   who said Available, spotOf's bench, the one list the callout draws and the head counts (review: leftOut, a second copy, is
+   gone) */
+A("...of them the ones not on the filed six, and of those the ones who said Available",
+  av.includes("return rosterAt(x, g).filter(function (p) { return !on[p.id]; }).map(function (p, i) { return { p: p, a: av(p, g), i: i }; })")
+  && av.includes("var all = notDressed(x, R, g, L), bench = all.filter(function (m) { return m.a === \"yes\"; });") && !av.includes("function availOwn(") && !av.includes("function leftOut("));
 A("...with the limit it accepts marked (a suspension at a game's time is not in the read)", /shortcut: a rostered player under suspension who said Available is counted/.test(av));
 A("no position group is named anywhere on the page, and the trade layer's v5.72 export for it is gone", !/unitWord|M\.UNIT|\.unit\b|in that group|Club forwards/.test(av) && !trade.includes("S2.trade.unitWord"));
-A("the spot line: where the camp player dressed, then the rostered players who said Available and were not dressed, each name escaped",
-  av.includes("var left = leftOut(x, R, g, L);") && av.includes("\"Said Available and not dressed: \" + left.map(function (m) { return esc(m.tag); }).join(\", \") + \".\"")
-  && av.includes("\"Every rostered player who said Available is dressed.\"") && av.includes("\"Dressed at \" + esc(M.posName(at)) + \" on the club's filed lineup. \""));
+/* v5.81: the spot line says where the camp player dressed; those who said Available and were not dressed open the request in
+   Team HQ's callout (benchHtml), by name and position */
+A("the spot line: where the camp player dressed, and the rostered players who said Available and were not dressed, each name escaped",
+  av.includes("line: \"Dressed at \" + esc(M.posName(at)) + \" on the club's filed lineup.\" + (bench.length ? \"\" : \" Every rostered player who said Available is dressed.\"),")
+  && av.includes("<b>Benched for <span class=\"sr\">' + esc(p.tag) + ', </span>a training camp player.</b> Said Available and not dressed: ' +") && av.includes("return esc(m.p.tag) + (n ? \" (\" + esc(n) + \")\" : \"\");"));
 A("every request carries its game's count (canIce's), out of the rostered players then, and says so when the read lists none",
   av.includes("ice.n + \" of the club's \" + ros.length + \" rostered players have said Available for this game.\"") && av.includes("\"The league read lists none of the club's players for this game.\""));
-A("the marks: the club could ice a lineup (Team HQ's canIce over the grid's list, one definition), and a camp player dressed ahead of one of them",
-  av.includes("var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [];") && av.includes("if (ice.ok && inPlay(R, g, q)) flags.push([\"warn\", \"Roster can ice a lineup\"]);")
-  && !/yes >= HQ\.SLOTS\.length/.test(av) && av.includes("if (overRoster(x, R, g, q)) flags.push([\"loss\", \"Available rostered player not dressed\"]);")
-  && av.includes("function overRoster(x, R, g, q) { var L = sheetOf(R, g); return q.status === \"accepted\" && !!HQ.slotOf(L, q.profile_id) && leftOut(x, R, g, L).length > 0; }"));
-A("...the first mark only where a camp player can still play or did play: a request ended unplayed is never judged by later answers (review)",
+/* v5.81: the second mark, Available rostered player not dressed, became the callout a request opens with */
+A("the marks: the club could ice a lineup (Team HQ's canIce over the grid's list, one definition); a camp player dressed ahead of one of them opens the request instead (v5.81)",
+  av.includes("var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [], sp = q.status === \"accepted\" ? spotOf(x, R, g, q) : null;") && av.includes("if (ice.ok && inPlay(R, g, q)) flags.push([\"warn\", \"Roster can ice a lineup\"]);")
+  && !/yes >= HQ\.SLOTS\.length/.test(av) && !av.includes("\"Available rostered player not dressed\"")
+  && av.includes("function overRoster(x, R, g, q) { return q.status === \"accepted\" && spotOf(x, R, g, q).bench.length > 0; }"));   /* v5.81 (review): the callout's own bench */
+A("...the mark only where a camp player can still play or did play: a request ended unplayed is never judged by later answers (review)",
   av.includes("function inPlay(R, g, q) { return g.state === \"upcoming\" ? q.status === \"pending\" || q.status === \"accepted\" : q.status === \"accepted\" && !!HQ.slotOf(sheetOf(R, g), q.profile_id); }"));
 A("the section's head counts camp players, not requests: those used and those dressed ahead of an available rostered player (review)",
   av.includes("var who = function (l) { var o = {}; l.forEach(function (q) { o[q.profile_id] = 1; }); return Object.keys(o).length; };")

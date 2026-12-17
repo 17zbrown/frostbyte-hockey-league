@@ -77,7 +77,9 @@ A("the sheets and answers are read by the club, the week's games and the season'
 A("reads are kept per member and a late answer for another member is dropped (v5.59)", av.includes("if (AV.who !== w) { AV.who = w; AV.reads = {}; }") && count(av, "if (R.p !== p || AV.who !== w0) return;") === 2);
 A("fails loud: a failed read is said (Try again), a failed re-read keeps the week and says so, never drawn as empty",
   av.includes('data-act="av-retry">Try again</button>') && av.includes("Nothing here can be read as empty until it loads.") && av.includes("What is shown may be out of date.") && av.includes("console.error(\"Staff Desk availability: the week could not be read\", e);"));
-A("player names, positions and notes are escaped before they reach HTML", av.includes("esc(p.tag)") && av.includes("esc(m.tag)") && av.includes("esc(q.note)") && av.includes("esc(p.pos)"));
+/* v5.81: the names of the rostered players not dressed are escaped where the callout and the list draw them (m.p.tag:
+   each entry of notDressed carries its player), and the position names Team HQ gives them too */
+A("player names, positions and notes are escaped before they reach HTML", av.includes("esc(p.tag)") && count(av, "esc(m.p.tag)") === 2 && av.includes("esc(q.note)") && av.includes("esc(p.pos)") && av.includes("esc(n)"));
 A("the pane's styles: the pickers side by side and stacked on a phone, the day groups; Team HQ's cell for a game off the club",
   dcss.includes(".dk-avail-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 300px));") && /@media \(max-width: 560px\) \{ \.dk-avail-pick \{ grid-template-columns: 1fr; \} \}/.test(dcss)
   && dcss.includes(".dk-avail-day { margin-top: 20px; }") && hcss.includes(".hqx-a.off::before {"));

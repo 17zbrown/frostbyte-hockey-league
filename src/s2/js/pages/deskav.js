@@ -17,6 +17,12 @@
    a camp player only for a game with fewer than six, Rule S2.5), and an accepted camp player on the filed six names
    every rostered player who said Available and was not dressed, at any position. Can ice a lineup counts any six
    (hq.js canIce).
+   v5.81, commissioner, 2026-12-17, of a camp player's line as it read before v5.80 ("Club defensemen not dressed: ..."):
+   "I want every players who marked availability to be shown, not just defensemen but I also want the skipped over roster
+   players to be shown more prominently so it is easier for staff to identify which roster players were benched over a tc
+   player". An accepted camp player on the filed six lists every rostered player not dressed for the game, at any position,
+   with their answer (notDressed), and a request whose camp player went in ahead of one who said Available opens with them,
+   by name and position, in Team HQ's callout (benchHtml).
 
    One definition of availability: Team HQ draws the grid (S2._hq.gridFor: the same cells, words and Can ice a lineup
    count, from the club's own players), names the nights and the deadline (byNight, nightSeg, dueOf), and the
@@ -98,13 +104,22 @@
   function avFn(x, R) { return function (p, g) { return tenAt(p, x.code, g.at) || guest(R, g.id, p.id) ? LU.avGame(R.av[p.id], g) : "off"; }; }
   /* v5.80: the club's rostered players for a game, on the club at its puck drop and not as a camp player: the players its
      lineup dresses before any camp player (Rule S2.5). The grid's count and its total (dress) and the training camp section
-     read this one list; of it, those who said Available for the game, and of those, the ones not on the six filed for it (sheetOf).
-     shortcut: a rostered player under suspension who said Available is counted, in the count, both marks and the names
-     not dressed (the league read's M.suspensions says only whether a suspension runs now, not which games it covers, which
-     the database's suspension_running_at decides), revisit when the read carries a suspension per game */
+     read this one list; of it, the ones not on the six filed for it (sheetOf; v5.81: notDressed, each with their answer), and
+     of those, the ones who said Available for the game (v5.81: spotOf's bench, which the callout draws and the section's head
+     counts through overRoster).
+     shortcut: a rostered player under suspension who said Available is counted, in the count, the mark, the callout (v5.81)
+     and the players not dressed (the league read's M.suspensions says only whether a suspension runs now, not which games
+     it covers, which the database's suspension_running_at decides), revisit when the read carries a suspension per game */
   function rosterAt(x, g) { return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc"; }); }
-  function availOwn(x, R, g) { var av = avFn(x, R); return rosterAt(x, g).filter(function (p) { return av(p, g) === "yes"; }); }
-  function leftOut(x, R, g, L) { var on = {}; HQ.SLOTS.forEach(function (s) { if (L.slots[s]) on[L.slots[s]] = 1; }); return availOwn(x, R, g).filter(function (p) { return !on[p.id]; }); }
+  /* v5.81: each of them not on the six filed for the game, with their answer, in the order staff read them: those who said
+     Available (each one a camp player on the six went in ahead of, Rule S2.5), then those who gave no answer, then those who
+     said they were not available, in rink order within each (ownOf) */
+  function notDressed(x, R, g, L) {
+    var on = {}, av = avFn(x, R), rank = function (a) { return a === "yes" ? 0 : a === "no" ? 2 : 1; };
+    HQ.SLOTS.forEach(function (s) { if (L.slots[s]) on[L.slots[s]] = 1; });
+    return rosterAt(x, g).filter(function (p) { return !on[p.id]; }).map(function (p, i) { return { p: p, a: av(p, g), i: i }; })
+      .sort(function (m, n) { return rank(m.a) - rank(n.a) || m.i - n.i; });
+  }
 
   /* ---------- the read ---------- */
   /* one read for the club's week: its training camp requests in every state, its filed sheets and its players' answers,
@@ -246,27 +261,48 @@
   }
   var STATE = { pending: ["Requested", "accent"], accepted: ["Accepted", "win"], declined: ["Declined", "loss"], withdrawn: ["Withdrawn", ""], closed: ["Closed", ""], lapsed: ["Lapsed", "warn"] };
   var ENDED = { withdrawn: "Withdrawn", closed: "Closed", lapsed: "Lapsed" };
-  /* where an accepted camp player dressed and, when they did, the club's rostered players who said Available for the game
-     and are not on the filed six, whatever their positions: each one the camp player went in ahead of (Rule S2.5). Until
-     v5.80 it listed the camp player's own position group alone (forwards for a forward's spot, the goaltender for the net)
-     with every answer in it, which the same day's ruling ended (commissioner, 2026-12-17: "there is no position lock, so
-     any player can play any position") */
-  function spotHtml(x, R, g, q) {
+  /* where an accepted camp player dressed and, when they did, the club's rostered players not on the filed six, whatever their
+     positions: those who said Available (bench), each one the camp player went in ahead of (Rule S2.5), and the rest with
+     their answers. Until v5.80 it listed the camp player's own position group alone (forwards for a forward's spot, the
+     goaltender for the net) with every answer in it, which the same day's ruling ended (commissioner, 2026-12-17: "there is
+     no position lock, so any player can play any position"); v5.80 named the ones who said Available alone, and v5.81 lists
+     every one, as the commissioner asked ("I want every players who marked availability to be shown"). Its bench is the one
+     list of the players benched for the camp player: the callout draws it and overRoster counts it for the section's head,
+     so the two never disagree (v5.81, review) */
+  function spotOf(x, R, g, q) {
     var L = sheetOf(R, g), at = HQ.slotOf(L, q.profile_id);
-    if (!at) return L.row ? "Not on the club's filed lineup for this game." : g.state === "upcoming" ? "No lineup is on file for this game yet." : "No lineup was on file for this game.";
-    var left = leftOut(x, R, g, L);
-    return "Dressed at " + esc(M.posName(at)) + " on the club's filed lineup. " +
-      (left.length ? "Said Available and not dressed: " + left.map(function (m) { return esc(m.tag); }).join(", ") + "." : "Every rostered player who said Available is dressed.");
+    if (!at) return { line: L.row ? "Not on the club's filed lineup for this game." : g.state === "upcoming" ? "No lineup is on file for this game yet." : "No lineup was on file for this game.", bench: [], rest: [] };
+    var all = notDressed(x, R, g, L), bench = all.filter(function (m) { return m.a === "yes"; });
+    return { line: "Dressed at " + esc(M.posName(at)) + " on the club's filed lineup." + (bench.length ? "" : " Every rostered player who said Available is dressed."),
+      bench: bench, rest: all.filter(function (m) { return m.a !== "yes"; }) };
+  }
+  /* v5.81 (the commissioner's "shown more prominently"): a request whose camp player is on the filed six while a rostered
+     player who said Available is not opens with them, by name and position in rink order, in Team HQ's own callout (hq.css
+     .hqx-callout: a quiet fill and one edge in the loss color, no banner, no icon), the whole width of the request above its
+     lines (desk.css .dk-avail-bench). Until v5.81 they were named in the spot line and marked Available rostered player not
+     dressed, under it. Read aloud, the callout comes first in its request, so its lead names the camp player to a screen
+     reader (ui.css .sr), and the names never run on from the request before it (v5.81, review) */
+  function benchHtml(bench, p) {
+    return '<div class="hqx-callout dk-avail-bench"><p class="t-sub hqx-ink"><b>Benched for <span class="sr">' + esc(p.tag) + ', </span>a training camp player.</b> Said Available and not dressed: ' +
+      bench.map(function (m) { var n = M.posName(m.p.pos); return esc(m.p.tag) + (n ? " (" + esc(n) + ")" : ""); }).join(", ") + ".</p></div>";
+  }
+  /* v5.81 (the commissioner's "I want every players who marked availability to be shown"): the rest, quieter, under the spot
+     line: no answer first, then not available, each with Team HQ's word for the answer */
+  function restHtml(sp) {
+    return (sp.bench.length ? "Also not dressed: " : "Not dressed: ") + sp.rest.map(function (m) { return esc(m.p.tag) + " (" + esc(HQ.availWord(m.a)) + ")"; }).join(", ") + ".";
   }
   /* v5.80: every request carries the count Rule S2.5 turns on, the club's rostered players who said Available for its game
      out of those it held then, marked when there were six or more (the club could ice a lineup without a camp player); an
-     accepted camp player on the filed six is marked when a rostered player who said Available is not on it. The count and
-     the first mark are Team HQ's canIce over the same list the grid's foot reads, so a game's foot and its requests agree */
-  function overRoster(x, R, g, q) { var L = sheetOf(R, g); return q.status === "accepted" && !!HQ.slotOf(L, q.profile_id) && leftOut(x, R, g, L).length > 0; }
-  /* the requests the first mark is for: one waiting or accepted for a game still to come, and one whose camp player is on the
-     filed six of a game played. Answers may change until a game's deadline and the desk reads them as they stand, so a
-     request that ended with its camp player unplayed (declined, withdrawn, closed, lapsed, or accepted and not dressed) is
-     never marked by answers that may have come after it was made.
+     accepted camp player on the filed six was marked when a rostered player who said Available is not on it, which v5.81
+     made the callout the request opens with (benchHtml), and overRoster counts them for the section's head from the same
+     bench (spotOf: empty unless the camp player is on the six). The count and the mark are Team HQ's canIce over the same
+     list the grid's foot reads, so a game's foot and its requests agree */
+  function overRoster(x, R, g, q) { return q.status === "accepted" && spotOf(x, R, g, q).bench.length > 0; }
+  /* the requests the mark is for (Roster can ice a lineup; v5.81 made the other one the callout, benchHtml): one waiting or
+     accepted for a game still to come, and one whose camp player is on the filed six of a game played. Answers may change
+     until a game's deadline and the desk reads them as they stand, so a request that ended with its camp player unplayed
+     (declined, withdrawn, closed, lapsed, or accepted and not dressed) is never marked by answers that may have come after
+     it was made.
      shortcut: such a request asked when six had already said Available carries the count but no mark (the read has no time
      for each answer, so the desk cannot tell it from one the later answers overtook), revisit if the read carries one */
   function inPlay(R, g, q) { return g.state === "upcoming" ? q.status === "pending" || q.status === "accepted" : q.status === "accepted" && !!HQ.slotOf(sheetOf(R, g), q.profile_id); }
@@ -274,14 +310,14 @@
     var s = STATE[q.status] || [String(q.status), ""], p = person(q.profile_id), times = ["Asked " + M.etDateTime(q.created_at)];
     if (q.answered_at) times.push((q.status === "declined" ? "Declined " : "Accepted ") + M.etDateTime(q.answered_at));
     if (q.ended_at && ENDED[q.status]) times.push(ENDED[q.status] + " " + M.etDateTime(q.ended_at));
-    var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [];
+    var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [], sp = q.status === "accepted" ? spotOf(x, R, g, q) : null;
     if (ice.ok && inPlay(R, g, q)) flags.push(["warn", "Roster can ice a lineup"]);
-    if (overRoster(x, R, g, q)) flags.push(["loss", "Available rostered player not dressed"]);
-    return '<div class="row"><span class="grow"><span class="title">' + esc(p.tag) + (p.pos ? ' <span class="t-foot">' + esc(p.pos) + "</span>" : "") + "</span>" +
+    return '<div class="row dk-avail-rq">' + (sp && sp.bench.length ? benchHtml(sp.bench, p) : "") +
+      '<span class="grow"><span class="title">' + esc(p.tag) + (p.pos ? ' <span class="t-foot">' + esc(p.pos) + "</span>" : "") + "</span>" +
       '<span class="sub">' + (g.home === x.code ? "vs " : "at ") + esc(HQ.opp(g, x.code)) + ", " + esc(g.time) + ". " + esc(times.join(". ")) + ".</span>" +
       '<span class="sub dk-avail-n">' + (ros.length ? ice.n + " of the club's " + ros.length + " rostered players have said Available for this game." : "The league read lists none of the club's players for this game.") + "</span>" +
       (q.note ? '<span class="sub">' + esc(q.note) + "</span>" : "") +
-      (q.status === "accepted" ? '<span class="sub dk-avail-spot">' + spotHtml(x, R, g, q) + "</span>" : "") +
+      (sp ? '<span class="sub dk-avail-spot">' + sp.line + "</span>" + (sp.rest.length ? '<span class="sub dk-avail-rest">' + restHtml(sp) + "</span>" : "") : "") +
       (flags.length ? '<span class="hqx-flags dk-avail-flags">' + flags.map(function (f) { return '<span class="hqx-flag ' + f[0] + '">' + esc(f[1]) + "</span>"; }).join("") + "</span>" : "") +
       "</span>" + HQ.tag(s[1], s[0]) + "</div>";
   }
@@ -300,7 +336,7 @@
       (over ? ", " + (over === 1 ? "one" : over) + " ahead of an available rostered player" : "") +
       (open ? ", " + (open === 1 ? "one request waiting" : open + " requests waiting") : "");
     return secHead({ id: "dkAvailCampH", k: "Training camp", h: h, sm: true, p: !rq.length ? "The " + esc(x.team.full) + " asked no training camp player to play this week's games (Rule S2.5)." :
-        "Every request the club's management made for this week's games, by night, with how many of the club's rostered players have said Available for that game, answers given after the request included. No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six (Rule S2.5). An accepted camp player shows where they dressed on the filed lineup and any rostered player who said Available and was not dressed." }) +
+        "Every request the club's management made for this week's games, by night, with how many of the club's rostered players have said Available for that game, answers given after the request included. No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six (Rule S2.5). An accepted camp player shows where they dressed on the filed lineup, with every rostered player not dressed and their answer: any who said Available come first, called out as benched for a training camp player." }) +
       (!rq.length ? "" : x.nights.map(function (n) {
         var list = rq.filter(function (q) { return n.games.some(function (g) { return g.id === q.game_id; }); });
         return '<div class="dk-avail-day"><h4 class="t-cap">' + esc(n.label) + "</h4>" +
