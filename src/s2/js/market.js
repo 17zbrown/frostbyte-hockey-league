@@ -66,6 +66,13 @@
      assign(pid, club) -> the league office's assignment of a pool player to a club (Rule S2.4, v5.60): commissioners
        only, at the opening bid (MIN) on a contract to the end of the season; office_assign_player is the door, and every
        refusal (a full roster, the cap, the minimums, a player up for bidding) is the database's own words
+     remove(pid, club) -> the league office's removal of a player from a club's roster (v5.67): commissioners only; the
+       player goes to the training camp pool (Rule S2.5) and a club left under a minimum is owed the Rule S2.4 draw.
+       office_remove_player is the door; it names the club, so a page that is behind never removes a player from a club
+       they have left, and it refuses a seat holder (Rule 2.6). Resolves data { removal_id, short, draw, salary, ... }
+     undoRemoval(removalId) -> puts the player back from that removal, on the same contract (v5.67): office_undo_removal
+       refuses once the club has no spot or cap room for them, or a later move made the removal stale. data { drawn }
+       names a replacement the draw placed in the meantime, who stays on the roster
    Waivers
      waivers() -> open ones, soonest to run out first;  waiver(pid) -> the player's latest | null
        { id, pid, player, tag, from, salary, at, until (the latest it can run), left, claimable (open), claimedBy, claimedAt,
@@ -530,6 +537,20 @@
     if (!rowOf(pid)) return no("not_in_pool", "That player is no longer in the training camp pool.");
     return dbAct("office_assign_player", { p_profile: pid, p_team: id }, ROSTER);
   }
+  /* v5.67 (commissioner, 2026-12-16: "Add the ability for commissioners to remove players from the club in the people page
+     of the staff desk."): the office's removal from the Staff Desk's People list, and its undo. Both change the rosters
+     and the pool, so the league read's roster sections and the market are read again before the page hears the answer.
+     The database checks the commissioner, the club, the seat (Rule 2.6) and, for an undo, the spot and the cap room, and
+     refuses in its own words */
+  function lRemove(pid, code) {
+    var id = idOf(code);
+    if (!pid || !id) return no("missing", "Choose the player and the club.");
+    return dbAct("office_remove_player", { p_profile: pid, p_team: id }, ROSTER);
+  }
+  function lUndoRemoval(removalId) {
+    if (!removalId) return no("missing", "There is no removal to undo.");
+    return dbAct("office_undo_removal", { p_removal: removalId }, ROSTER);
+  }
   /* v5.34: the club on turn passes, and the turn moves to the next club at once (the last club passing clears the player
      to the pool). market_waiver_pass refuses any club not on turn (hint not_your_turn); nothing on the roster changes */
   function lPass(pid, o) {
@@ -654,6 +675,7 @@
     board: lBoard, boardAdd: lBoardAdd, boardSet: lBoardSet, boardRemove: lBoardRemove, boardMove: lBoardMove, onBoard: lOnBoard,
     clubState: lClubState, room: lRoom, onLot: lOnLot, bid: lBid, recap: lRecap,
     assign: lAssign,   /* v5.60: the office's assignment from the pool (Rule S2.4) */
+    remove: lRemove, undoRemoval: lUndoRemoval,   /* v5.67: the office's removal from a club, and its undo */
     /* a commissioner chooses the club they act for, or none ("" or null: back to watching) */
     club: liveClub, setClub: function (code) { if (!(S2.session && S2.session.isCommissioner) || (code && !team(code))) return false; ACT = code ? up(code) : null; reload(); return true; },
     clubGames: lClubGames, ensure: ensure, reload: reload, watchRoom: watchRoom,

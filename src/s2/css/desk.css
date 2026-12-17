@@ -669,10 +669,10 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
    line and Assign stays at the row's end; from 700px the sub line is left to screen readers, since the columns say it.
    No motion of its own: rows press and highlight as every desk row does */
 .dk-prow.dk-camprow { grid-template-columns: 36px minmax(0, 1fr) auto; }
-.dk-camprow .title { color: inherit; text-decoration: none; }
-.dk-camprow .title::after { content: ""; position: absolute; inset: 0; }
-.dk-camprow .title:focus-visible { outline: none; }
-.dk-camprow:has(.title:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.dk-rostrow .title, .dk-camprow .title { color: inherit; text-decoration: none; }
+.dk-rostrow .title::after, .dk-camprow .title::after { content: ""; position: absolute; inset: 0; }
+.dk-rostrow .title:focus-visible, .dk-camprow .title:focus-visible { outline: none; }
+.dk-rostrow:has(.title:focus-visible), .dk-camprow:has(.title:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
 .dk-cact { position: relative; z-index: 1; }
 .dk-cpos, .dk-csign { display: none; font: 500 .8125rem/1.2 var(--font); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-phead .dk-cpos, .dk-phead .dk-csign { font: inherit; color: inherit; }
@@ -695,6 +695,17 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
 /* scoped to the Assign sheet: the Stats manager's .dk-radio choices keep their own look (review of v5.60) */
 .dk-campclubs .dk-radio:has(input:disabled) { opacity: .62; cursor: default; }
 .dk-campnote { margin-top: 10px; }
+/* v5.67: the commissioner's Rostered list ends each row in Remove, or for a seat holder the seat's name (Rule 2.6); a player
+   removed while the page is open keeps a quiet row with Undo. The Camp rows' shape (the name's link covers the row and the
+   button sits above it, the link rules above), with the People columns from 700px. No motion of its own: rows press and
+   highlight as every desk row does, and the row's words and the toast say what changed */
+.dk-prow.dk-rostrow { grid-template-columns: 36px minmax(0, 1fr) auto auto; }
+.dk-rseat { font: 500 .8125rem/1.2 var(--font); color: var(--muted); white-space: nowrap; }
+.dk-rgone .title { color: var(--muted); }
+.dk-rgone .avatar { opacity: .55; }
+@media (min-width: 700px) {
+  .dk-rost-cm .dk-phead, .dk-rost-cm .dk-prow { grid-template-columns: 36px minmax(0, 1fr) 96px 44px 48px 44px 88px; }
+}
 .dk-mdel-name { font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap; }   /* two spaces in a name show as two, the way they must be typed */
 .dk-mdel-r { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; position: relative; padding: 10px 16px; }
 .dk-mdel-r .avatar { width: 36px; height: 36px; font-size: .75rem; }

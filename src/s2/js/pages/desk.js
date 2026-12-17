@@ -825,8 +825,59 @@
   /* the name is cut with an ellipsis on one line, so it carries the full tag as its title (QA round 2) */
   function personRow(p) {
     return '<a class="dk-prow" href="#/desk/person/' + p.id + '" data-person="' + p.id + '" data-row="' + p.id + '" data-kbd-item><span class="avatar">' + esc(initials(p.tag)) + '</span><span class="dk-pname"><span class="title" title="' + esc(p.tag) + '">' + esc(p.tag) + '</span><span class="sub">' +
-      esc([p.posName, squadLabel(p), p.seat].filter(Boolean).join(" · ")) + '</span></span><span class="dk-pclub">' + M.crest(p.club) + "<span>" + esc(p.club || "None") + '</span></span><span class="num dk-pc">' + esc(p.pos || "–") +
-      '</span><span class="num dk-pc">' + (p.ovr ? p.ovr.ovr + (p.ovr.provisional ? "*" : "") : "–") + '</span><span class="num dk-pc">' + p.gp + "</span></a>";
+      esc(pSub(p)) + "</span></span>" + pCols(p) + "</a>";
+  }
+  function pSub(p) { return [p.posName, squadLabel(p), p.seat].filter(Boolean).join(" · "); }
+  /* the club, position, OVR and GP columns (v5.67: the commissioner's Rostered rows draw the same ones) */
+  function pCols(p) {
+    return '<span class="dk-pclub">' + M.crest(p.club) + "<span>" + esc(p.club || "None") + '</span></span><span class="num dk-pc">' + esc(p.pos || "–") +
+      '</span><span class="num dk-pc">' + (p.ovr ? p.ovr.ovr + (p.ovr.provisional ? "*" : "") : "–") + '</span><span class="num dk-pc">' + p.gp + "</span>";
+  }
+  /* v5.67 (commissioner, 2026-12-16: "Add the ability for commissioners to remove players from the club in the people page of
+     the staff desk."): on Rostered, for the season being played, a commissioner's rows end in Remove (office_remove_player:
+     the player goes to the training camp pool, Rule S2.5, and a club left under a minimum is owed the Rule S2.4 draw). Each
+     keeps the People row's columns, in the Camp rows' shape: the name's link covers the row and opens the member's record
+     as before, and the button sits above it. A seat holder has no Remove: the seat protects the roster spot until the club
+     editor takes them out of it (Rule 2.6), so the row names the seat instead. A player removed while the page is open keeps
+     their place in the list, says where they went, and carries Undo (office_undo_removal), which the database refuses once
+     the player has left the training camp pool or the league Discord, the club has no spot, cap room or room for its
+     minimums, or a later move made the removal stale. LV.removed holds them, and a change of member clears it (lvNow), so
+     an Undo is never offered to another member; an answer that lands after a change of member is dropped (v5.59: the
+     member who pressed owns it), and the list only repaints. One whose player is on a roster again is not drawn: the
+     roster's own row stands */
+  function rostLive() { return me().commish && M.view.season === M.currentSeason; }
+  function rostRow(p) {
+    var act = p.seat ? '<span class="dk-rseat" aria-hidden="true">' + esc(p.seat) + " seat</span>"
+      : '<button type="button" class="btn sm secondary" data-act="person-remove" data-pid="' + esc(p.id) + '" aria-label="Remove ' + esc(p.tag) + " from the " + esc(teamName(p.club)) + '">Remove</button>';
+    return '<div class="dk-prow dk-rostrow" data-pid="' + esc(p.id) + '" data-row="' + esc(p.id) + '"><span class="avatar">' + esc(initials(p.tag)) + '</span><span class="dk-pname">' +
+      '<a class="title" href="#/desk/person/' + esc(p.id) + '" data-person="' + esc(p.id) + '" data-kbd-item title="' + esc(p.tag) + '">' + esc(p.tag) + '</a><span class="sub">' + esc(pSub(p)) + "</span></span>" +
+      pCols(p) + '<span class="dk-cact">' + act + "</span></div>";
+  }
+  /* the row of a player removed while the page is open: no club now, and Undo (busy while its write is out, so a repaint
+     meanwhile never offers a second press) */
+  function goneRow(x) {
+    var p = M.player(x.pid), btn = x.busy ? '<button type="button" class="btn sm secondary" disabled aria-busy="true">Undoing…</button>'
+      : '<button type="button" class="btn sm secondary" data-act="person-undo" data-pid="' + esc(x.pid) + '" aria-label="Undo the removal of ' + esc(x.tag) + " from the " + esc(x.full) + '">Undo</button>';
+    return '<div class="dk-prow dk-rostrow dk-rgone" data-pid="' + esc(x.pid) + '" data-row="' + esc(x.pid) + '"><span class="avatar">' + esc(initials(x.tag)) + '</span><span class="dk-pname">' +
+      '<a class="title" href="#/desk/person/' + esc(x.pid) + '" data-person="' + esc(x.pid) + '" data-kbd-item title="' + esc(x.tag) + '">' + esc(x.tag) + '</a><span class="sub">' + esc("Removed from the " + x.full + " · In the training camp pool") + "</span></span>" +
+      pCols({ club: null, pos: x.pos, ovr: p ? p.ovr : null, gp: p ? p.gp : x.gp }) + '<span class="dk-cact">' + btn + "</span></div>";
+  }
+  function rostBody(q) {
+    var l = people("active", q), on = {}, gone = [], ql = q ? q.toLowerCase() : "", byTag = function (a, b) { return String(a.tag).toLowerCase().localeCompare(String(b.tag).toLowerCase()); };
+    l.forEach(function (p) { on[p.id] = 1; });
+    Object.keys(LV.removed).forEach(function (pid) {
+      var x = LV.removed[pid], now = M.player(pid);
+      if (x.season !== M.currentSeason || on[pid] || (now && now.rostered)) return;
+      if (!ql || (x.tag + " " + x.club + " " + x.full).toLowerCase().indexOf(ql) >= 0) gone.push(x);
+    });
+    /* M.players' own order (by gamertag), so a removed player's row stays where it was */
+    var rows = l.map(function (p) { return { tag: p.tag, html: rostRow(p) }; }).concat(gone.map(function (x) { return { tag: x.tag, html: goneRow(x) }; })).sort(byTag);
+    return '<section class="card pad-0 dk-rost-cm" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span>Club</span><span class="dk-pc">Pos</span><span class="dk-pc">OVR</span><span class="dk-pc">GP</span><span></span></div>' +
+      (rows.length ? S2.sbox({ key: "dkPeople-active-" + (q || ""), cls: "dk-pbox", label: "Members", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + rows.map(function (r) { return r.html; }).join("") + "</div>" })
+        : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
+      '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + people("all", "").length + " shown" + (gone.length ? ", and " + (gone.length === 1 ? "one player" : gone.length + " players") + " removed while this page has been open" : "") +
+      ". OVR with * is provisional (under " + M.SETTLE_GP + " games at that position). Remove takes a player off their club's roster: they go to the training camp pool (Rule S2.5), their contract ends, and the club and the player are told. " +
+      "A seat holder (Owner, GM or AGM) leaves the seat in the club editor first (Rule 2.6).</p></section>";
   }
   function peopleBody(f, q) {
     if (f === "staff") return '<p class="dk-lead">One staff, one group: every staffer works every part of the desk.</p><section class="card pad-0" id="dkPList"><div class="dk-rows">' +
@@ -835,12 +886,90 @@
     if (f === "suspended") return '<section class="card pad-0" id="dkPList">' + stateBox("lock", "Names stay on each person record", "Discipline in force: " + esc(lvDiscCounts()) + ". Open a member's record for their reasons and games left.") + "</section>";
     if (f === "deleted") return delBody();
     if (f === "camp" && campLive()) return campBody(q);   /* v5.60: the season's training camp pool */
+    if (f === "active" && rostLive()) return rostBody(q);   /* v5.67: the commissioner's Remove and Undo */
     var l = people(f, q);
     return '<section class="card pad-0" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span>Club</span><span class="dk-pc">Pos</span><span class="dk-pc">OVR</span><span class="dk-pc">GP</span></div>' +
       /* v5.39: the members scroll in their own box (S2.sbox), keyed by the filter and the search, so a new search opens at its
          top and a repaint keeps the spot; the count and the commissioner's files under it stay in reach */
       (l.length ? S2.sbox({ key: "dkPeople-" + f + "-" + (q || ""), cls: "dk-pbox", label: "Members", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(personRow).join("") + "</div>" }) : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody here", q ? "Search covers gamertags, club codes and club names." : "This filter has no members right now.")) +
       '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + people("all", "").length + " shown. OVR with * is provisional (under " + M.SETTLE_GP + " games at that position).</p></section>";
+  }
+  /* v5.67: the commissioner's removal from a club (rostRow). The sheet says what happens: the club, the training camp pool,
+     the contract and its cap hit, the lineups, who is told, the transactions list, and Undo; and, from the club's roster as
+     the page has it, whether the club falls under a Rule S2.4 minimum and what follows (a draw before the movement
+     deadline, a notice after it). The door's answer decides what is said once it lands */
+  var UNIT_WORDS = { F: ["forward", "forwards"], D: ["defenseman", "defensemen"], G: ["goaltender", "goaltenders"] };
+  function personRemove(pid) {
+    if (!rostLive()) return;
+    var lv = lvNow(), p = M.player(pid);
+    if (!p || !p.rostered) { S2.toast("That player is no longer on a roster. The list now shows the rosters as they are.", "err"); rostRepaint(pid, "person-remove"); return; }
+    if (p.seat) { S2.toast(p.tag + " holds the " + p.seat + " seat, which protects their roster spot. Take them out of the seat in the club editor first (Rule 2.6).", "err"); return; }
+    var tag = p.tag, code = p.club, t = M.team(code), name = t ? t.name : code, full = t ? t.full : code, notes = [];
+    var ms = S2.market.status(), cs = S2.market.clubState(code), W = UNIT_WORDS[p.unit];
+    if (cs && W && ms.draftDone && cs.active[p.unit] - 1 < cs.mins[p.unit]) {
+      var left = cs.active[p.unit] - 1;
+      notes.push("The " + name + " drop to " + S2.words(left) + " " + W[left === 1 ? 0 : 1] + ", under the minimum of " + S2.words(cs.mins[p.unit]) + ". " + (ms.movesLocked
+        ? "The movement deadline has passed, so no replacement is drawn; the club is told it is below the minimum (Rule S2.4)."
+        : "A " + W[0] + " is drawn at random from the training camp pool and placed on the club at the league minimum (Rule S2.4)."));
+    }
+    writeSheet({ title: "Remove " + tag + " from the " + name + "?", ok: "Remove from the " + name, busy: "Removing…", danger: true,
+      why: tag + " comes off the " + full + " roster now and goes to the training camp pool (Rule S2.5). Their contract" + (p.salary ? " (" + M.money(p.salary) + ")" : "") +
+        " ends and leaves the club's cap; their games and statistics stay on their record. They come off any lineup the club has filed for a game not yet played. The club and the player are told, and the move is listed with the league's transactions. " +
+        "Undo on their row puts them back on the same contract while this page is open, as long as they are still in the training camp pool and the club still has room for them; their lineups are not restored.",
+      html: notes.map(function (n) { return '<p class="t-foot dk-campnote">' + esc(n) + "</p>"; }).join(""),
+      read: function () { return { club: code }; },
+      run: function (x) {
+        return S2.market.remove(pid, x.club).then(function (r) {
+          if (!r.ok) throw new Error((r.problems[0] && r.problems[0].text) || "The league did not take that. Try again.");
+          return r;
+        });
+      },
+      done: function (r) {
+        /* v5.67 (review, 2026-12-17): writeSheet hands over the answer even after a change of member; it is the presser's */
+        if (lv !== lvNow()) { rostRepaint(pid, "person-remove"); return; }
+        var d = r && r.data, U = d && UNIT_WORDS[d.group];
+        if (!d || !d.ok || d.profile_id !== pid || !d.removal_id) { S2.toast("The league did not confirm the removal. Reload the page to see the rosters.", "err"); rostRepaint(pid, "person-remove"); return; }
+        lv.removed[pid] = { pid: pid, tag: tag, club: code, full: full, pos: d.position || p.pos, gp: p.gp, removal: d.removal_id, season: M.currentSeason, busy: false };
+        S2.toast(tag + " is off the " + full + " roster and in the training camp pool." + (d.short > 0 && U ? " The club is below the " + U[0] + " minimum: " +
+          (d.draw ? "a replacement is drawn from the pool (Rule S2.4)." : "the movement deadline has passed, so the club is told and no replacement is drawn.") : ""), "ok");
+        pSay(tag + " is removed from the " + full + ". Undo is on their row.");
+        rostRepaint(pid, "person-undo");
+      } });
+  }
+  /* Undo needs no sheet: it puts back what the commissioner just took away, and the database refuses it in its own words
+     when it no longer can (the player out of the training camp pool or the league Discord, no spot, no cap room, the
+     club's minimums, a later move). An answer after a change of member is dropped, as personRemove drops it */
+  function personUndo(pid, btn) {
+    var lv = lvNow(), x = lv.removed[pid];
+    if (!rostLive() || !x || x.busy) return;
+    x.busy = true; busyBtn(btn, true, "Undoing…");
+    var moved = function () { if (lv === lvNow()) return false; x.busy = false; rostRepaint(pid, "person-remove"); return true; };
+    var failed = function (text) { if (moved()) return; x.busy = false; S2.toast(text, "err"); pSay(text); rostRepaint(pid, "person-undo"); };
+    S2.market.undoRemoval(x.removal).then(function (r) {
+      if (moved()) return;
+      var d = r && r.data;
+      if (!r || !r.ok) { failed((r && r.problems[0] && r.problems[0].text) || "The league did not take that. Try again."); return; }
+      if (!d || !d.ok || d.profile_id !== pid || !d.spot_id) { failed("The league did not confirm the undo. Reload the page to see the rosters."); return; }
+      delete lv.removed[pid];
+      S2.toast(x.tag + " is back on the " + x.full + " roster on the same contract" + (d.jersey != null ? ", wearing #" + d.jersey : "") + "." +
+        (d.drawn ? " " + d.drawn + ", drawn to replace them, stays on the roster." : "") + " Any lineup the removal took them out of is not restored: the club files it again (after the night's lineup lock, only the league office can).", "ok");
+      pSay(x.tag + " is back on the " + x.full + " roster.");
+      rostRepaint(pid, "person-remove");
+    }, function (e) { failed((e && e.message) || "The league did not take that. Try again."); });
+  }
+  /* the list repaints in place after a removal or an undo, and the Rostered and Camp chips count again. Focus on that row's
+     button, or fallen to BODY with the row's markup, lands on the row's new button (Undo after a removal, Remove after an
+     undo); focus anywhere else stays where it was (S2.keepFocus): the search field mid-typing, another row */
+  function rostRepaint(pid, act) {
+    pfRecount("active"); pfRecount("camp");
+    var l = $("#dkPList"); if (!l || st.pfilter !== "active" || st.view !== "people") return;
+    var a = document.activeElement, r0 = a && a !== document.body && a.closest ? a.closest("[data-row]") : null;
+    var here = !a || a === document.body || (!!r0 && l.contains(r0) && r0.getAttribute("data-row") === pid && !!a.closest(".dk-cact"));
+    var draw = function () { var keep = R; R = ""; l.outerHTML = peopleBody("active", st.pq); R = keep; };
+    if (!here) { S2.keepFocus(draw); return; }
+    draw();
+    var row = $$("#dkPList [data-row]").filter(function (x) { return x.getAttribute("data-row") === pid; })[0];
+    landOn((row && ($('[data-act="' + act + '"]', row) || $("[data-person]", row))) || $('[data-pf="active"]'));
   }
   function pfCount(k) {
     return k === "staff" ? LV.staff.length : k === "suspended" ? null : k === "deleted" ? (Array.isArray(LV.mdel) ? LV.mdel.length : null)
@@ -991,6 +1120,7 @@
         var d = r && r.data, t = M.team(x.club);
         if (!d || !d.ok || d.profile_id !== pid || !d.spot_id) { S2.toast("The league did not confirm the assignment. Reload the page to see the rosters.", "err"); return; }
         S2.toast(tag + " joins the " + (t ? t.full : x.club) + " at " + M.money(d.salary) + (d.jersey != null ? ", wearing #" + d.jersey : "") + ".", "ok");
+        delete LV.removed[pid];   /* v5.67: a removal undone by assigning the player again is done with */
         pSay(tag + " is assigned to the " + (t ? t.full : x.club) + ".");
         /* the sheet has closed and focus is back on this row's Assign: the list the market's read left owed repaints now and
            lands on the row now in this one's place (campRepaint). Nothing owed means the read landed after the sheet was
@@ -1635,7 +1765,9 @@
     return { for: who, state: "idle", err: null, at: 0, G: null, flip: null, cases: null, msgs: {}, apps: null, ballots: null, amsgs: {},
       desk: null, staff: [], voters: null, cmVote: {}, reqs: null, rec: {}, run: null, det: {}, detEdit: null,
       /* v5.36: the commissioner's search of everyone on file, and the deletions that can still be undone */
-      file: null, fileById: {}, mdel: null, mdelRun: null };
+      file: null, fileById: {}, mdel: null, mdelRun: null,
+      /* v5.67: the commissioner's removals from a club while the page is open, by player, each with its Undo (rostRow) */
+      removed: {} };
   }
   var LV = lvFresh(null);
   function myId() { return (S2.session && S2.session.profileId) || null; }
@@ -2839,6 +2971,8 @@
       case "a-send": sendMsg(kb); break;
       case "front": toggleFront(t.dataset.k); break;
       case "camp-assign": campAssign(t.dataset.pid, t); break;   /* v5.60 */
+      case "person-remove": personRemove(t.dataset.pid); break;   /* v5.67 */
+      case "person-undo": personUndo(t.dataset.pid, t); break;   /* v5.67 */
     }
   }
   function onInput(e) {
