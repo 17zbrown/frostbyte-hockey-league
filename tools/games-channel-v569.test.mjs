@@ -66,19 +66,21 @@ console.log("\n# the sweep fails the run while the Server Guide hides #games, an
 {
   const chans = server(), id = (n) => chans.find((c) => c.name === n).id;
   const res = (n, title) => ({ channel_id: id(n), title, description: "", emoji: null });
-  A("#games is the room ruled always shown", JSON.stringify(I.ALWAYS_SHOWN) === JSON.stringify(["games"]));
+  /* v5.74: the commissioner ruled #rules and #news always shown too ("Unhide them too"); tools/always-shown-v574.test.mjs
+     pins those two, so the other resource pages here are rooms nobody has ruled on */
+  A("#games is a room ruled always shown", JSON.stringify(I.ALWAYS_SHOWN) === JSON.stringify(["rules", "games", "news"]));
 
-  calls = []; guide = { enabled: true, resource_channels: [res("rules", "Rulebook"), res("games", "Games, scores and standings"), res("news", "League news")] };
+  calls = []; guide = { enabled: true, resource_channels: [res("welcome", "Start here"), res("games", "Games, scores and standings"), res("website", "The website")] };
   let sum = { errors: [] };
   await I.keepAlwaysShown(chans, sum);
   const msg = (sum.errors[0] || {}).alwaysShown || "";
   A("a guide that is on and lists #games as a resource page fails the run", sum.errors.length === 1 && /#games/.test(msg), JSON.stringify(sum.errors));
   A("...saying what to do, by hand (bots cannot edit the guide)", /remove that resource page by hand/.test(msg) && /Server Guide/.test(msg));
-  A("...naming only the room ruled always shown, not #rules or #news", !/#rules|#news/.test(msg));
+  A("...naming only the room ruled always shown, not #welcome or #website", !/#welcome|#website/.test(msg));
   A("...with no dashes", !/[—–]| - /.test(msg));
   A("it only reads: one GET, no write", calls.length === 1 && calls[0].m === "GET");
 
-  guide = { enabled: true, resource_channels: [res("rules", "Rulebook"), res("news", "League news")] };
+  guide = { enabled: true, resource_channels: [res("welcome", "Start here"), res("website", "The website")] };
   sum = { errors: [] }; await I.keepAlwaysShown(chans, sum);
   A("once #games is off the guide's resources, the run is clean", sum.errors.length === 0);
   guide = { enabled: false, resource_channels: [res("games", "Games")] };

@@ -1262,14 +1262,18 @@ async function keepWelcomeGuideSwitch(sum) {
    takes a Server Guide resource page out of every channel list while the guide is on, showing it only while it is open
    from the guide, and bots can read the guide but never edit it. So a room here that the guide lists as a resource fails
    the run every sweep, naming it, until the office removes that resource page by hand (Server Settings, Onboarding,
-   Server Guide). A guide that is off, or never saved (404), hides nothing. */
-const ALWAYS_SHOWN = ["games"];
+   Server Guide). A guide that is off, or never saved (404), hides nothing.
+   v5.74 (commissioner, 2026-12-17, asked whether #rules and #news should stay hidden as resource pages: "Unhide them
+   too", that is "Remove their resource pages as well, so they always show in the channel list like #games"): #rules and
+   #news are ruled always shown as well. Their resource pages and #games's were removed that day, by hand in the browser
+   pane at the commissioner's word, so the guide has none. */
+const ALWAYS_SHOWN = ["rules", "games", "news"];
 async function keepAlwaysShown(guildChannels, sum) {
   const g = await dApi("GET", `/guilds/${GUILD}/new-member-welcome`);
   if (!g || g.__notfound || g.enabled !== true) return;
   const nameOf = Object.fromEntries((guildChannels || []).map((c) => [c.id, c.name]));
   const hidden = (g.resource_channels || []).map((r) => nameOf[String(r.channel_id)]).filter((n) => ALWAYS_SHOWN.includes(n));
-  if (hidden.length) sum.errors.push({ alwaysShown: `the Server Guide lists ${hidden.map((n) => "#" + n).join(", ")} as a resource page, so Discord takes it out of every channel list; remove that resource page by hand (Server Settings, Onboarding, Server Guide)` });
+  if (hidden.length) sum.errors.push({ alwaysShown: `the Server Guide lists ${hidden.map((n) => "#" + n).join(", ")} as a resource page, so Discord takes ${hidden.length > 1 ? "them" : "it"} out of every channel list; remove ${hidden.length > 1 ? "those resource pages" : "that resource page"} by hand (Server Settings, Onboarding, Server Guide)` });
 }
 
 /* Discord's Community settings, kept like the verification level: the rules channel, where Discord's own notices to
