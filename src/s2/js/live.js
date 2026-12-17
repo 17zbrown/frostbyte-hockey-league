@@ -414,10 +414,21 @@
      (guard_case_insert) and routes it to the league office. Drawn once per member and grounds, so a repaint never wipes
      an appeal being typed */
   var banAppealFiled = false;
+  /* v5.76: the appeal being written, kept for the member it is for ({ who, why }: from the press of Appeal, then each word
+     typed). The key below holds off a repaint that changes nothing, but the grounds edited, or a read of them that failed,
+     while the member wrote drew the screen again, and the form came back closed and empty: the appeal was gone (v5.71
+     brought focus back, not the words). The standing rule (commissioner, 2026-08-10): "Add a seamless feel to the editor so
+     you dont lose your spot on the page. This goes for everywhere across the website." So the form is drawn open again
+     with the words, the caret where it was (at, read off the field the draw replaces) and focus back in it
+     (S2.keepFocus). It is kept through a draw with no form (a failed read, until Try again reads the grounds), and dropped
+     once the appeal is filed here, when the screen goes (a sign-out, the ban lifted) and when the screen is drawn for
+     another member, who never sees it */
+  var banDraft = null;
   function banScreen() {
     var on = !!(A.profile && A.profile.banned), el = document.getElementById("banScreen");
-    if (!on) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement("div"); el.id = "banScreen"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
+    /* v5.76: the site behind the screen is inert while it is up and wakes when it goes (S2.layer.sync, js/core.js syncLayers) */
+    if (!on) { banDraft = null; if (el) { el.remove(); S2.layer.sync(); } return; }
+    if (!el) { el = document.createElement("div"); el.id = "banScreen"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); S2.layer.sync(); }
     var ap = A.profile.ban_appeal, decided = ap && (ap.status === "resolved" || ap.status === "denied");
     /* v5.57 (tenth review of v5.57): the member this screen is drawn for, whom its appeal names (opts.as), as the Inbox's
        writes do: the screen is drawn before the page (repaint), so by the page alone a draw that threw left the appeal
@@ -426,6 +437,9 @@
     var key = A.profile.id + "|" + (A.profile.ban_reason || "") + "|" + banAppealFiled + "|" + (ap ? ap.id + ap.status : "") + "|" + !!A.profile.ban_read_failed;
     if (el.dataset.drawn === key) return;
     el.dataset.drawn = key;
+    if (banDraft && banDraft.who !== pid) banDraft = null;
+    var draft = banDraft, was = S2.$("#banAppealWhy", el);
+    if (draft && was) draft.at = [was.selectionStart, was.selectionEnd];
     el.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:var(--canvas);color:var(--ink)";
     var html = '<div style="max-width:440px;text-align:center"><h2 class="t-title2">Your access has been revoked</h2><p class="t-sub" id="banGrounds">' +
       (A.profile.ban_read_failed ? "The grounds and your appeal could not be read just now. " + '<button type="button" class="btn secondary sm" id="banRetry">Try again</button>'
@@ -437,16 +451,18 @@
       (decided ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">' + S2.esc("Your appeal was " + (ap.status === "resolved" ? "granted" : "denied") + ". " + (ap.response || "")) + "</p></div>"
         : banAppealFiled || ap ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office, and a commissioner decides it (Rule 7.6).</p></div>'
         : A.profile.ban_read_failed ? ""
-        : '<div id="banAppeal" style="text-align:left;margin:16px 0" hidden><label class="t-foot" for="banAppealWhy">Your grounds for the appeal</label>' +
+        : '<div id="banAppeal" style="text-align:left;margin:16px 0"' + (draft ? "" : " hidden") + '><label class="t-foot" for="banAppealWhy">Your grounds for the appeal</label>' +
           '<textarea id="banAppealWhy" rows="5" style="width:100%;margin-top:6px" placeholder="Why the expulsion should be reversed: a factual error, a rule misapplied, or a sanction out of proportion."></textarea>' +
           '<p class="t-foot" id="banAppealErr" role="alert"></p><button type="button" class="btn" id="banAppealSend">Send the appeal</button></div>' +
-          '<button type="button" class="btn secondary" id="banAppealOpen" style="margin-right:8px">Appeal the expulsion</button>') +
+          '<button type="button" class="btn secondary" id="banAppealOpen" style="margin-right:8px"' + (draft ? " hidden" : "") + ">Appeal the expulsion</button>") +
       '<button type="button" class="btn secondary" id="banOut">Sign out</button></div>';
     /* v5.71: drawn again while the member's focus is on it (their appeal decided, or the grounds edited, as they read the
        screen), focus fell to BODY behind the screen; it goes back to the same control drawn again (Sign out), else to
        the place it was in (the grounds, #banGrounds; the appeal, #banAppeal), rooted at the screen, which lives outside
        #app */
     S2.keepFocus(function () { el.innerHTML = html; }, el);
+    var field = S2.$("#banAppealWhy", el);
+    if (field && draft) { field.value = draft.why; if (draft.at) field.setSelectionRange(draft.at[0], draft.at[1]); }
     S2.$("#banOut", el).addEventListener("click", S2.signOut);
     var retry = S2.$("#banRetry", el);
     if (retry) retry.addEventListener("click", function () {
@@ -458,13 +474,14 @@
       banFacts(sb, A.profile.id, A.profile).then(function () { retry.disabled = false; banScreen(); });
     });
     var open = S2.$("#banAppealOpen", el), box = S2.$("#banAppeal", el), send = S2.$("#banAppealSend", el);
-    if (open) open.addEventListener("click", function () { box.hidden = false; open.hidden = true; S2.$("#banAppealWhy", el).focus(); });
+    if (open) open.addEventListener("click", function () { banDraft = { who: pid, why: "" }; box.hidden = false; open.hidden = true; S2.$("#banAppealWhy", el).focus(); });
+    if (field) field.addEventListener("input", function () { banDraft = { who: pid, why: field.value }; });
     if (send) send.addEventListener("click", function () {
       var why = String(S2.$("#banAppealWhy", el).value || "").trim(), err = S2.$("#banAppealErr", el);
       if (why.length < 10) { err.textContent = "State your grounds in a sentence or two (Rule 7.6)."; return; }
       send.disabled = true; err.textContent = "";
       S2.write("action_requests.insert", { row: { profile_id: pid, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } }, { as: pid })
-        .then(function () { banAppealFiled = true; banScreen(); }, function (e) { send.disabled = false; err.textContent = e && e.message ? e.message : "The appeal was not filed. Try again."; });
+        .then(function () { banAppealFiled = true; if (banDraft && banDraft.who === pid) banDraft = null; banScreen(); }, function (e) { send.disabled = false; err.textContent = e && e.message ? e.message : "The appeal was not filed. Try again."; });
     });
   }
 

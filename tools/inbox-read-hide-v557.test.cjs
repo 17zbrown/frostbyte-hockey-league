@@ -1553,6 +1553,7 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
       const bs = { A: { profile: { id: "ME", banned: true, ban_reason: "grounds", ban_appeal: null } }, banFacts() {},
         document: { getElementById: (id) => (id === "banScreen" ? screen : null), createElement: () => mkEl(), body: { appendChild(e) { screen = e; } } },
         S2: { esc: String, signOut() {}, ensureSb() {}, $: (sel) => (kids[sel] = kids[sel] || mkEl()), keepFocus(draw) { draw(); },   /* v5.71: the screen draws inside S2.keepFocus */
+          layer: { sync() {} },   /* v5.76: the screen coming up and going puts the site behind it to sleep and wakes it (js/core.js syncLayers) */
           write(rpc, args, opts) { sent.push([rpc, args.row.profile_id, opts && opts.as].join(":")); return new Promise(() => {}); } } };
       /* sixteenth review of v5.57: with the page's member bound (drawnFor), as js/live.js runs banScreen in one scope with repaint */
       vm.createContext(bs); vm.runInContext(STRICT + "var drawnFor = \"ME\";\n" + bsSrc, bs, { filename: "live.js (banScreen)" });
@@ -1962,7 +1963,9 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
       /* what a browser delivers: nothing to an inert element or one inside it (raw: a browser without inert) */
       const send = (t, el, e, raw) => { if (!raw && (el.inert || (el.parent && el.parent.inert))) return "inert"; (el.L[t] || []).forEach((f) => f(e)); return "fired"; };
       const app = new El("main");
-      const doc = { documentElement: new El("html"), body: Object.assign(new El("body"), { appendChild() {} }), activeElement: null, createElement: (t) => new El(t), getElementById: () => app };
+      /* v5.76: getElementById answers by id, as a page does: syncLayers asks for #banScreen too (js/live.js banScreen), and
+         this page has none. Answering #app for any id read every sheet here as one under the ban screen, all of them inert */
+      const doc = { documentElement: new El("html"), body: Object.assign(new El("body"), { appendChild() {} }), activeElement: null, createElement: (t) => new El(t), getElementById: (id) => (id === "app" ? app : null) };
       const S2s = { session: { profileId: "ME" }, parse: () => ({ name: "inbox" }), reduce: { matches: false }, esc: String, ic: () => "", nav: { close() {} },
         $: (sel, root) => (root || doc.body).q(sel), rubber: (x) => x, project: (v, d) => { d = d || 0.998; return (v / 1000) * d / (1 - d); } };
       S2s.route = () => {};   /* twelfth review of v5.57: the hashchange handler routes after it closes */

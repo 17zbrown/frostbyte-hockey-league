@@ -288,6 +288,41 @@ function init(cfg) {
   r = (reqs(x, "GET", "/rest/v1/action_requests").filter((q) => /appeal_of=eq\./.test(q.q)).pop() || {}).q || "";
   A("v5.06: ...the screen asks for the appeal marked with this ban's date", /appeal_of=eq\./.test(r), r);
   await done(x);
+  /* v5.76: Tab stays on the ban screen (js/core.js syncLayers: #app, the sheets and the toasts are inert while it is up; Tab
+     walked into the site behind it), an appeal being written survives the screen drawn again (the grounds edited and read
+     again: the form came back closed and empty), and the site wakes when the ban is lifted */
+  {
+    const WHY = "The record has a factual error: I was not in that game.";
+    x = await page("#/today", { persona: "member", pageMock: true, tables: { profiles: PEOPLE(true).map((y) => (y.id === MEMBER.profileId ? Object.assign({}, y, { banned: true, ban_reason: null, banned_at: "2026-11-20T12:00:00+00:00" }) : y)) },
+      rpcs: { ban_grounds: mock.ok("Test ban") } });
+    await until(x.p, () => /Test ban/.test((document.getElementById("banScreen") || {}).textContent || ""), null, 10000);
+    const where = () => sb(x, () => { const a = document.activeElement, s = document.getElementById("banScreen");
+      return !a || a === document.body ? "BODY" : s && s.contains(a) ? "screen:" + (a.id || a.tagName) : "OUT:" + a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).replace(/ /g, ".") : ""); });
+    const walk = async (key) => { const out = []; for (let i = 0; i < 8; i++) { await x.p.keyboard.press(key); out.push(await where()); } return out; };
+    const fwd = await walk("Tab"), back = await walk("Shift+Tab");
+    r = await sb(x, () => ({ app: document.getElementById("app").inert, toasts: (document.querySelector(".toast-root") || {}).inert }));
+    A("v5.76: with the ban screen up the site behind it is inert (#app and the toasts), and Tab and Shift+Tab stay on the screen, never in the site behind it",
+      r.app === true && r.toasts === true && fwd.concat(back).every((s) => s === "BODY" || s.startsWith("screen:")) && fwd.filter((s) => s.startsWith("screen:")).length >= 4, { r, fwd, back });
+    await x.p.click("#banAppealOpen"); await x.p.fill("#banAppealWhy", WHY);
+    await sb(x, () => { const f = document.getElementById("banAppealWhy"); f.focus(); f.setSelectionRange(4, 10); });
+    /* the commissioner edits the grounds while the member writes; the member is read again (as a sign-in event does) */
+    mock.respond(x.ctx, "rpc:ban_grounds", mock.ok("Test ban, as edited by the commissioner"));
+    await sb(x, () => S2.refreshViewer());
+    const redrawn = await until(x.p, () => /as edited/.test((document.getElementById("banGrounds") || {}).textContent || ""), null, 8000);
+    r = await sb(x, () => { const f = document.getElementById("banAppealWhy"), b = document.getElementById("banAppeal"), o = document.getElementById("banAppealOpen");
+      return { value: f && f.value, sel: f && [f.selectionStart, f.selectionEnd], at: document.activeElement && document.activeElement.id, open: !!b && !b.hidden, door: !!o && o.hidden }; });
+    A("v5.76: the grounds edited while the member writes their appeal: the screen is drawn again, and the form comes back open with every word, the caret where it was and focus in it",
+      redrawn && r.value === WHY && r.sel[0] === 4 && r.sel[1] === 10 && r.at === "banAppealWhy" && r.open && r.door, r);
+    /* the commissioner lifts the ban */
+    mock.respond(x.ctx, "table:profiles", PEOPLE(true));
+    await sb(x, () => S2.refreshViewer());
+    const gone = await until(x.p, () => !document.getElementById("banScreen"), null, 8000);
+    r = await sb(x, () => ({ app: document.getElementById("app").inert, toasts: (document.querySelector(".toast-root") || {}).inert }));
+    await x.p.keyboard.press("Tab");
+    const inApp = await sb(x, () => document.getElementById("app").contains(document.activeElement));
+    A("v5.76: the ban lifted, the screen goes and the site wakes: #app and the toasts take input again, and Tab reaches the site", gone && r.app === false && r.toasts === false && inApp, { gone, r, inApp, at: await where() });
+    await done(x);
+  }
 
   console.log("## S2.write: fail loud, ids back, nothing faked");
   x = await page("#/today", { persona: "gm", rpcs: { set_my_jersey_number: mock.ok({ chosen: 19 }) } });

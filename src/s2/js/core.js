@@ -259,11 +259,18 @@
      went out instead, it named the new member: the availability queue saved the last member's answers to the new member's
      week, under the new member's account */
   S2.pressedBy = function () { return layerWho({}); };
+  /* v5.76: the ban screen (js/live.js banScreen, #banScreen on the body) is modal too, and the whole site for an expelled
+     member: while it is up, #app, every layer and the toasts are inert. Only an open sheet made the site inert, so Tab
+     walked out of the screen into the site behind it, and into a sheet or a toast's button left under it (the screen is
+     drawn over everything, so none of them could be seen). Decided here, the one place #app's inert is set: a sheet
+     closed under the screen leaves the site asleep, and the screen going leaves #app inert while a sheet is still open.
+     banScreen calls S2.layer.sync when the screen comes up and when it goes */
   function syncLayers() {
-    var app = document.getElementById("app"), on = layers.length > 0;
-    if (app) app.inert = on;
+    var app = document.getElementById("app"), on = layers.length > 0, ban = !!document.getElementById("banScreen"), toasts = S2.$(".toast-root");
+    if (app) app.inert = on || ban;
+    if (toasts) toasts.inert = ban;
     document.documentElement.classList.toggle("locked", on);
-    layers.forEach(function (l, i) { l.el.inert = i < layers.length - 1; });
+    layers.forEach(function (l, i) { l.el.inert = ban || i < layers.length - 1; });
     if (on && NAV.id) S2.nav.close(true);   /* a sheet or the palette takes over: the header menu steps aside at once */
   }
   S2.layer = {
@@ -279,6 +286,8 @@
        sheet flicked away */
     adopt: function (who) { layers.concat(leaving).forEach(function (l) { if (!l.who) l.who = who || null; }); },
     top: function () { return layers[layers.length - 1] || null; },
+    /* v5.76: the ban screen came up or went (js/live.js banScreen): what is inert is decided again (syncLayers) */
+    sync: function () { syncLayers(); },
     /* v5.57 (eighth review of v5.57): a layer belongs to the member it was opened for, as it belongs to its page (the
        hashchange below). A sign-out, or another member signing in on this browser, closes the last member's (js/live.js
        apply): an open thread stayed up over the next member's page, its Send and Remove acting as them, and stayed readable
