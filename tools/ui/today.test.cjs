@@ -70,8 +70,10 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   const b = await chromium.launch();
   const errors = [], unexpected = [];
   /* the side reads the pages make, answered empty unless a section says otherwise: the market (a profile), a member's
-     pickup lines, the Game Center's lineups and lobby codes, You's own reads */
-  const READS = { tables: { pickup_stats: [], game_lineups: [], market_waivers: [], market_pool_requests: [], market_boards: [], market_bid_nights: [], market_lots: [], market_bids: [], availability: [], owner_applications: [], staff_applications: [] },
+     pickup lines, the Game Center's lineups and lobby codes, You's own reads. Test fix (2026-12-17): Your week reads the
+     club's week through js/pages/lineups.js load, five tables (game_lineups, availability, market_pool_requests, team_lines,
+     team_line_plan); the last two were never answered, and a race hid it (the Your week check below) */
+  const READS = { tables: { pickup_stats: [], game_lineups: [], market_waivers: [], market_pool_requests: [], market_boards: [], market_bid_nights: [], market_lots: [], market_bids: [], availability: [], team_lines: [], team_line_plan: [], owner_applications: [], staff_applications: [] },
     rpcs: { statistical_title_board: mock.ok([]), market_calendar: mock.ok({}), market_pool: mock.ok([]), market_club_state: mock.ok(null), has_department: mock.ok(false), is_app_reviewer: mock.ok(false), is_any_committee_manager: mock.ok(false), staff_voter_count: mock.ok(11) } };
   /* hash: the page; o.phase: Season 2 moved to a phase (Season 1 answers ?season=1 and the archive read); o.persona; o.width;
      o.me: put the persona on a club in the phase body; o.tables, o.rpcs: more answers */
@@ -125,6 +127,14 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
     await p.click('.td-hero .td-btns a[href="#/you?tab=week"]');
     await p.waitForFunction(() => location.hash === "#/you?tab=week" && document.querySelector("#page > *"), null, { timeout: 10000 });
     A(role + ": the shortcut opens You, Your week", await p.evaluate(() => location.hash === "#/you?tab=week" && S2.parse().name === "you"));
+    /* Test fix (2026-12-17): Your week reads the member's answers and the club's week the moment it draws (js/pages/you.js
+       ensureWeek). This check used to close the page as soon as the address changed, so whether those reads went out first
+       was a race: a fast page sent team_lines and team_line_plan, which READS did not answer, to the fence, and a slow one
+       sent nothing. A bisect on Dec 17 read the race as a v5.72 regression (v5.71 and main both pass with a pause short of
+       the reads and both fail with one past them). It now waits for the week to be read and checks it drew from its reads */
+    await p.waitForFunction(() => { const w = document.querySelector('[data-w="yweek"]'); return !!w && !w.querySelector(".yx-wait"); }, null, { timeout: 10000 });
+    A(role + ": Your week reads the member's answers and the club's week and draws them, every read answered",
+      await p.evaluate(() => { const w = document.querySelector('[data-w="yweek"]'), st = S2.lineups.state(); return st.state === "ready" && !st.error && !w.querySelector('[role="alert"]'); }));
     await done(p);
   }
   p = await open("#/today", { phase: "tonight", persona: "member", me: true });
