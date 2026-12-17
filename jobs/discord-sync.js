@@ -27,7 +27,8 @@ import { fileURLToPath } from "node:url";
    member's roles should be — they can only disagree about when. */
 import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   desiredRolesFor, applyManagedRoles, managedRoleIds, STAFF_MODEL_KEY, committeesLive, committeeRoleName,
-  NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays, seasonClubs } from "../shared/roles.mjs";
+  NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays, seasonClubs,
+  DISABLED_TAGGING, CAN_TAG, taggingRoleId } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
@@ -1614,7 +1615,8 @@ const POST_DENY = new Set(["not signed up"]);
    account; what its wearers may do comes from @everyone and their other roles, exactly as before the role existed. It is
    born with no permissions and every sweep sets it back to none, so a bit added by hand is gone within two minutes, and a
    later restriction on @everyone (a bot wave) still reaches every unlinked account. Not AUTOMOD_EXEMPT either. */
-const LABEL_ROLES = new Set([NOT_SIGNED_IN]);
+/* v5.68: Disabled Tagging only takes away (no tags, syncTagging) and Can Tag only marks who may tag, so both are labels too */
+const LABEL_ROLES = new Set([NOT_SIGNED_IN, DISABLED_TAGGING, CAN_TAG]);
 const DENY_STRIP_NAMED = ATTACH_FILES | CREATE_INSTANT_INVITE;   /* named deny roles: keep EMBED */
 const DENY_GRANT_NAMED = EMBED_LINKS;                            /* the GIF picker needs the bit ON */
 /* Roles that must ALWAYS carry them: earning any of these means a real registration or a league
@@ -1633,7 +1635,8 @@ async function enforcePostingPolicy(guildRoles, teams, sum, roleId) {
   for (const r of guildRoles || []) {
     let perms;
     try { perms = BigInt(r.permissions || 0); } catch (e) { continue; }
-    const name = r.id === nsuId ? NOT_SIGNED_UP : String(r.name || "").toLowerCase();
+    /* v5.68: Disabled Tagging by its stored id too, so a hand rename keeps it a label */
+    const name = r.id === nsuId ? NOT_SIGNED_UP : (roleId && r.id === roleId[DISABLED_TAGGING]) ? DISABLED_TAGGING : String(r.name || "").toLowerCase();
     const isEveryone = r.id === GUILD;
     /* integration roles belong to their app and Discord refuses to PATCH them */
     if (r.managed) continue;
@@ -2576,6 +2579,89 @@ async function syncOnboarded(ctx, sum, outOfTime) {
   }
 }
 
+/* v5.68 (commissioner, 2026-12-17: "Players we assign that role to should not be able to tag any players or roles in any
+   channel throughout the league server."): the office gives Disabled Tagging by hand; this pass and one AutoMod rule do
+   the rest (shared/roles.mjs DISABLED_TAGGING says why it takes a second role).
+   1. Can Tag goes to every member without Disabled Tagging once past the join wait (heldAtGate: a role given sooner
+      would let a brand-new account skip the server's ten-minute wait), bots included, and comes off every member who
+      wears Disabled Tagging. One role at a time (PUT or DELETE on that role), so no other role is touched, and Disabled
+      Tagging itself never is.
+   2. The AutoMod rule "Disabled Tagging" blocks, for anyone without Can Tag, a message holding a member or role mention
+      (<@id>, <@!id>, <@&id>) or @everyone/@here, in every channel, and alerts where the invite rule alerts (#bot-logs).
+      Its exempt roles are exactly Can Tag, its exempt channels none, its patterns and actions exactly these: a hand edit
+      reverts within a sweep. Discord itself exempts Administrators.
+   3. The rule only blocks once Can Tag covers everyone it should: it is created, or switched on, by a pass that reached
+      every member and left nobody without it, and a pass that did so with someone left over switches it off (a member
+      wrongly blocked from tagging is a wrong result members see, so it fails loud in the run report instead). A pass the
+      time budget cut short changes nothing, unless the rule no longer exempts the current Can Tag role.
+   Known limits (Discord, not this code): a reply with its ping switched on still notifies the author replied to, and a
+   member past the join wait can tag nobody until the next sweep gives them Can Tag (up to two minutes). */
+const TAG_ROLE_KEY = "discord_disabled_tagging_role_id";
+const AUTOMOD_TAG_RULE = "Disabled Tagging";
+const AUTOMOD_TAG_PATTERNS = ["<@[!&]?\\d+>", "@(everyone|here)"];
+const AUTOMOD_TAG_MESSAGE = "Tagging is turned off for your account in the CGHL server. Ask the league office if you think this is a mistake.";
+async function syncTagging(ctx, sum, outOfTime, guildRoles) {
+  const { memberById, memberListOk, inputsOk, roleId } = ctx;
+  /* no full member list, or a run whose league inputs failed (reported once, as "inputs"): neither the roles nor the rule
+     change, like every managed role that run */
+  if (!(inputsOk && memberListOk)) return;
+  const off = roleId[DISABLED_TAGGING], can = roleId[CAN_TAG];
+  if (!off || !can) { sum.errors.push({ tagging: `the ${off ? "Can Tag" : "Disabled Tagging"} role is missing, so tagging was left as it is` }); return; }
+  const adminRoles = new Set((guildRoles || []).filter((r) => { try { return (BigInt(r.permissions || "0") & ADMINISTRATOR) === ADMINISTRATOR; } catch (e) { return false; } }).map((r) => r.id));
+  const now = Date.now();
+  let cut = false, missing = 0;
+  for (const [uid, mem] of memberById) {
+    const roles = mem.roles || [];
+    const want = !roles.includes(off) && !heldAtGate(mem, now);
+    if (want === roles.includes(can)) continue;
+    /* AutoMod never acts on an Administrator, so one left without Can Tag blocks nobody */
+    const counts = want && !roles.some((r) => adminRoles.has(r));
+    if (cut || outOfTime()) { cut = true; cutShort(sum, 1); if (counts) missing++; continue; }
+    try {
+      const res = await dApi(want ? "PUT" : "DELETE", `/guilds/${GUILD}/members/${uid}/roles/${can}`);
+      if (res && res.__notfound) continue;   /* the member left mid-sweep */
+      sum[want ? "canTagAdded" : "canTagRemoved"] = (sum[want ? "canTagAdded" : "canTagRemoved"] || 0) + 1;
+    } catch (e) {
+      if (want) { if (counts) missing++; }
+      else sum.errors.push({ tagging: `Can Tag did not come off a member who wears Disabled Tagging (${uid}), so they can still tag`, error: String(e.message || e) });
+    }
+  }
+  sum.canTagMissing = missing;
+
+  const rules = await dApi("GET", `/guilds/${GUILD}/auto-moderation/rules`);
+  if (!Array.isArray(rules)) throw new Error("the AutoMod rules did not read");
+  const rule = rules.find((r) => r && r.name === AUTOMOD_TAG_RULE);
+  const on = !cut ? missing === 0 : !!(rule && rule.enabled && (rule.exempt_roles || []).includes(can));
+  const inviteRule = rules.find((r) => r && r.name === AUTOMOD_LINK_RULE);
+  const alert = (inviteRule && (inviteRule.actions || []).find((a) => a.type === 2)) || null;
+  const want = {
+    trigger_metadata: { keyword_filter: [], regex_patterns: AUTOMOD_TAG_PATTERNS, allow_list: [] },
+    actions: [{ type: 1, metadata: { custom_message: AUTOMOD_TAG_MESSAGE } }].concat(alert ? [{ type: 2, metadata: { channel_id: alert.metadata && alert.metadata.channel_id } }] : []),
+    exempt_roles: [can], exempt_channels: [],
+  };
+  if (missing && !cut) sum.errors.push({ tagging: `${missing} member(s) still need Can Tag, so the Disabled Tagging rule ${rule ? "is off" : "waits"} until they have it` });
+  if (!rule) {
+    if (!on) return;
+    const made = await dApi("POST", `/guilds/${GUILD}/auto-moderation/rules`, { name: AUTOMOD_TAG_RULE, event_type: 1, trigger_type: 1, enabled: true, ...want });
+    if (!made || !made.id) throw new Error("Discord made no Disabled Tagging rule");
+    sum.taggingRule = made.id; sum.taggingRuleOn = true; sum.taggingRuleCreated = true;
+    return;
+  }
+  sum.taggingRule = rule.id; sum.taggingRuleOn = on;
+  const same = (a, b) => JSON.stringify([...(a || [])].map(String).sort()) === JSON.stringify([...(b || [])].map(String).sort());
+  const md = rule.trigger_metadata || {};
+  const actionKey = (a) => (a || []).map((x) => `${x.type}:${(x.metadata && (x.metadata.custom_message || x.metadata.channel_id)) || ""}`).sort().join("|");
+  const patch = {};
+  if (!same(md.regex_patterns, AUTOMOD_TAG_PATTERNS) || (md.keyword_filter || []).length || (md.allow_list || []).length) patch.trigger_metadata = want.trigger_metadata;
+  if (actionKey(rule.actions) !== actionKey(want.actions)) patch.actions = want.actions;
+  if (!same(rule.exempt_roles, want.exempt_roles)) patch.exempt_roles = want.exempt_roles;
+  if ((rule.exempt_channels || []).length) patch.exempt_channels = [];
+  if (rule.enabled !== on) patch.enabled = on;
+  if (!Object.keys(patch).length) return;
+  await dApi("PATCH", `/guilds/${GUILD}/auto-moderation/rules/${rule.id}`, patch);
+  sum.taggingRuleHealed = Object.keys(patch).join(",");
+}
+
 /* ---- entry points reachable by request ------------------------------------------------------
    Netlify refuses external HTTP calls to a scheduled function, so nothing here can be reached
    through THIS function's URL — the ?diag= / ?register= / ?setup= / ?reconcile= branches sat dead
@@ -3205,8 +3291,21 @@ export const ops = {
     try {
       stickers = (await guildStickers(guild)).map((s) => ({ id: s.id, name: s.name, description: s.description || null, tags: s.tags || null, available: s.available !== false }));
     } catch (e) { stickers = { error: String(e.message || e) }; }
+    /* v5.68: every AutoMod rule with its id, whether it blocks, its patterns and who is exempt (roles and rooms by name), so
+       the rules the sweep keeps (the Disabled Tagging rule among them) are checked from here. Read-only; an unreadable list
+       is reported in the answer like the stickers. */
+    let automod;
+    try {
+      const rs = await dApi("GET", `/guilds/${GUILD}/auto-moderation/rules`);
+      automod = Array.isArray(rs) ? rs.map((r) => ({ id: r.id, name: r.name, enabled: !!r.enabled, trigger: r.trigger_type,
+        patterns: (r.trigger_metadata && r.trigger_metadata.regex_patterns) || [], actions: (r.actions || []).map((a) => a.type),
+        exemptRoles: (r.exempt_roles || []).map((id) => roleName[id] || id),
+        exemptChannels: (r.exempt_channels || []).map((id) => { const c = chans.find((x) => x.id === id); return c ? c.name : id; }) }))
+        : { error: "the AutoMod rules did not read" };
+    } catch (e) { automod = { error: String(e.message || e) }; }
     return {
       stickers,
+      automod,
       stickerSlots: guild && !guild.__notfound ? STICKER_SLOTS[guild.premium_tier] || STICKER_SLOTS[0] : null,
       roles: roles.filter((r) => r.name !== "@everyone")
         .sort((a, b) => b.position - a.position)
@@ -3427,6 +3526,11 @@ export async function runSweep(opts = {}) {
   const roleObjById = Object.fromEntries(guildRoles.map((r) => [r.id, r]));
   /* v4.38: "not signed up" is the STORED role (shared/roles.mjs roleIdMap), whatever its season name says */
   const roleId = roleIdMap(guildRoles, (await sbCfgMany(["discord_not_signed_up_role_id"])).discord_not_signed_up_role_id);
+  /* v5.68: and "disabled tagging" is the stored Disabled Tagging role (TAG_ROLE_KEY), whatever its name says; two of that
+     name and none on file is none (taggingRoleId) */
+  const storedTagId = (await sbCfgMany([TAG_ROLE_KEY]))[TAG_ROLE_KEY];
+  const tagRoleId = taggingRoleId(guildRoles, storedTagId);
+  if (tagRoleId) roleId[DISABLED_TAGGING] = tagRoleId; else delete roleId[DISABLED_TAGGING];
   const guildChannels = await dApi("GET", `/guilds/${GUILD}/channels`);
   const chanNameById = Object.fromEntries(guildChannels.map((c) => [c.id, c.name]));
 
@@ -3894,12 +3998,21 @@ export async function runSweep(opts = {}) {
   const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Rookie", true],
     /* v4.73: the unlinked member's role; not mentionable (only the league office, which may mention any role, can ping it) */
     ["Not Signed In", false],
+    /* v5.68: worn by every member without Disabled Tagging (syncTagging); the AutoMod rule exempts it */
+    ["Can Tag", false],
     /* v5.05: the one role that may create invites, given to members who completed onboarding (syncOnboarded) */
     ["Verified", false]];
   /* v5.19: Restricted Free Agent exists only while a full-format season is in play (Rule 2.2): a basic season holds nobody's
      rights, so the role was deleted on the commissioner's word (2026-12-09) and comes back only when a full-format season
      starts. ROLE_PROPS below skips it while it is absent. */
   if (rightsFormat === true) ENSURE_ROLES.push(["Restricted Free Agent", true]);
+  /* v5.68: Disabled Tagging is the office's own role (made by hand on 2026-12-17), adopted by its stored id, else its one
+     name (roleIdMap), so the loop below makes it only when no role carries that name at all and never builds a second
+     one. Two of that name and no stored id is an error, and nothing is guessed. Born a label, never mentionable. */
+  const tagNamed = guildRoles.filter((r) => String(r.name || "").toLowerCase() === DISABLED_TAGGING);
+  if (!roleId[DISABLED_TAGGING] && tagNamed.length > 1) {
+    sum.errors.push({ tagging: `${tagNamed.length} roles are named Disabled Tagging and none is on file (${TAG_ROLE_KEY}): keep one, or store its id` });
+  } else ENSURE_ROLES.push(["Disabled Tagging", false]);
   /* v463 (FLIP; commissioner 2026-11-23: "only committee managers also wear their committee manager role"): under the
      committee model, one role per public.committees row, mentionable like the department roles so staff can reach a
      committee's manager. Created when missing, never deleted (a retired committee's role is the office's to reap by id). */
@@ -3910,6 +4023,10 @@ export async function runSweep(opts = {}) {
       const created = await dApi("POST", `/guilds/${GUILD}/roles`, { name, mentionable, permissions: rolePermissionsAtBirth(name, guildRoles) });
       if (created && created.id) { roleId[name.toLowerCase()] = created.id; roleNameById[created.id] = name; guildRoles.push(created); sum.rolesCreated = (sum.rolesCreated || 0) + 1; }
     } catch (e) { sum.errors.push({ role: name, error: String(e.message || e) }); }
+  }
+  /* v5.68: the Disabled Tagging role's id is kept on file, so a rename never loses it */
+  if (roleId[DISABLED_TAGGING] && roleId[DISABLED_TAGGING] !== String(storedTagId || "")) {
+    try { await sbUpsertCfg(TAG_ROLE_KEY, roleId[DISABLED_TAGGING]); } catch (e) { sum.errors.push({ taggingRoleId: String(e.message || e) }); }
   }
   // Reconcile properties on the EXISTING static roles — ENSURE_ROLES only sets them at creation,
   // so roles seeded before the intent changed drifted (Owner and AGM ended up mentionable:false,
@@ -3930,6 +4047,8 @@ export async function runSweep(opts = {}) {
     ["Not Signed In", false, false],
     /* v5.05: a permission carrier, not a rank */
     ["Verified", false, false],
+    /* v5.68: a label on nearly everyone: never a rank, never a ping */
+    ["Can Tag", false, false],
   ];
   for (const [name, mentionable, hoist] of ROLE_PROPS) {
     const rid = roleId[name.toLowerCase()];
@@ -4051,6 +4170,9 @@ export async function runSweep(opts = {}) {
   catch (e) { sum.errors.push({ unlinkedPass: String(e.message || e) }); }
   try { await syncOnboarded(ctx, sum, outOfTime); }
   catch (e) { sum.errors.push({ onboardedPass: String(e.message || e) }); }
+  /* v5.68: Can Tag, then the Disabled Tagging rule that exempts it (syncTagging) */
+  try { await syncTagging(ctx, sum, outOfTime, guildRoles); }
+  catch (e) { sum.errors.push({ tagging: String(e.message || e) }); }
   sum.elapsedMs = Date.now() - T0;
 
   console.log("discord-sync:", JSON.stringify(sum));
@@ -4086,6 +4208,11 @@ export async function runSweep(opts = {}) {
         /* v5.64: the club stickers made and renamed this run, and the stickers the reap removed (the clubs' states are in
            app_config discord_club_stickers) */
         clubStickersMade: sum.clubStickersMade || 0, clubStickersRenamed: sum.clubStickersRenamed || 0, reapedStickers: sum.reapedStickers || 0,
+        /* v5.68: the Disabled Tagging pass: Can Tag given and taken this run, members still without it, and the AutoMod
+           rule's id, whether it blocks, and what a sweep put back on it */
+        canTagAdded: sum.canTagAdded || 0, canTagRemoved: sum.canTagRemoved || 0, canTagMissing: sum.canTagMissing == null ? null : sum.canTagMissing,
+        taggingRule: sum.taggingRule || null, taggingRuleOn: sum.taggingRuleOn == null ? null : sum.taggingRuleOn,
+        taggingRuleCreated: !!sum.taggingRuleCreated, taggingRuleHealed: sum.taggingRuleHealed || null,
         /* v5.20: the buy-out pass (holders, redeemed, and a purchase waiting on a sanction it does not cover), so a waiting
            member shows on the panel instead of only in this run's response */
         buyouts: sum.buyouts || null,
@@ -4145,5 +4272,6 @@ export const _internals = { keepWelcomeGuideSwitch, PERM_NAMES_OF, ensureLayout,
   BOARD_EVERYONE_ALLOW, BOARD_EVERYONE_DENY, BOARD_POSTER_ALLOW,
   enforceReadOnlyCategories, READ_ONLY_CATEGORIES, INFO_EVERYONE_ALLOW, INFO_EVERYONE_DENY, INFO_POSTER_ALLOW, THREAD_BITS,
   CREATE_INSTANT_INVITE, POST_DENY, POST_ALLOW_STATIC, MIN_VERIFICATION_LEVEL, syncOnboarded,
+  syncTagging, TAG_ROLE_KEY, AUTOMOD_TAG_RULE, AUTOMOD_TAG_PATTERNS, AUTOMOD_TAG_MESSAGE, LABEL_ROLES,
   trackDepartures, announceDepartures, ensureDeparturesChannel, DEPART_SANITY,
   enforceMentionPolicy, MENTION_EVERYONE, MENTION_ALLOWED };
