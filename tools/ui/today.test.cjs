@@ -450,11 +450,15 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
       cols: [...document.querySelectorAll(".pfc-depth .pfc-col-h .num")].reduce((a, x) => a + +x.textContent, 0), campH: t("#pfcPcamp span"), camp: +(t("#pfcPcamp .num") || 0) }; };
   const want1 = { pro: S1.rosters.spots.filter((s) => s.team === "BOS" && s.squad !== "tc").length, tc: S1.rosters.spots.filter((s) => s.team === "BOS" && s.squad === "tc").length };
   r = await p.evaluate(clubRead);
-  A("?season=1 club About: Season 1's own roster shape, no Oct 19 and no sample clock", r.about.indexOf("Season 1 roster shape: up to 7 forwards, 5 defense and 3 goaltenders, 15 in all, per Rule 2.1") >= 0 &&
-    !/Oct 19|sample|preview/i.test(r.about) && /\(active roster and camp\)/.test(r.about), r.about);
+  /* v5.77 (commissioner, 2026-12-17, "Delete them": the rulebook states the Season 2 rules and deletes the Season 1 ones
+     Season 2 replaced): Rule 2.1 now states Season 2's roster, so a Season 1 view cites the ruling its limits came from
+     (src/s2/js/model.js, S1's source) and no rule. These two checks pinned "per Rule 2.1" and were missed in v5.77 because
+     the browser suites are not in npm test. */
+  A("?season=1 club About: Season 1's own roster shape, no Oct 19 and no sample clock", r.about.indexOf("Season 1 roster shape: up to 7 forwards, 5 defense and 3 goaltenders, 15 in all, per the commissioner's ruling of September 28, 2026") >= 0 &&
+    !/Rule 2\.1/.test(r.about) && !/Oct 19|sample|preview/i.test(r.about) && /\(active roster and camp\)/.test(r.about), r.about);
   A("?season=1 club roster: every Season 1 active in the columns and its camp as training camp, against Season 1's limits, nothing sample",
     r.cols === want1.pro && r.rosH.indexOf(want1.pro + " players on the active roster") === 0 && r.camp === want1.tc && r.campH === "Training camp" && r.pay === "Season 1 payroll" &&
-    /against Season 1 limits of 7, 5 and 3 per Rule 2\.1/.test(r.ros) && /in training camp, which had no limit/.test(r.ros) && !/sample|preview|stand in|Season 2/i.test(r.ros), { r, want1 });
+    /against Season 1 limits of 7, 5 and 3 per the commissioner's ruling of September 28, 2026/.test(r.ros) && !/Rule 2\.1/.test(r.ros) && /in training camp, which had no limit/.test(r.ros) && !/sample|preview|stand in|Season 2/i.test(r.ros), { r, want1 });
   await done(p);
   p = await open("#/club/BOS", { phase: "draft" });
   r = await p.evaluate(clubRead);
