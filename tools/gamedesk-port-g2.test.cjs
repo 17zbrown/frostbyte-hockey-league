@@ -18,6 +18,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ---------- the league the two copies read: one schedule, as the classic desk's CG.lg.schedule and the new site's S2.M ---------- */
 const T = Date.parse("2026-12-16T23:00:00Z");   /* game night one, 6 PM ET: tests never read the clock */
+/* Test fix (2026-12-17): the clock both copies read is T. The new desk's now() is Date.now(), a faithful port (the live
+   classic site's CG.now is Date.now() too, part_live.js), and its vm context was handed the real Date, so "Needs a ruling"
+   changed its answer once game night one's games were two hours old by the wall clock: from about 11:35 PM ET on Dec 16
+   it failed on every machine, and npm test stopped there for every session. The desk was right; the check assumed a
+   date. AtT gives T to Date.now() and to a Date built with no value; a Date built from a value is the real one. Both
+   contexts get it (the classic copy already reads CG.now, T, and keeps that clock if a lifted helper ever reads Date).
+   A later check of the EA door's 25 second limit must move this clock itself: under AtT the wait never runs out */
+class AtT extends Date {
+  constructor(...a) { if (a.length) super(...a); else super(T); }
+  static now() { return T; }
+}
 const ET = (iso) => Date.parse(iso);
 const etDay = (ts) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(ts);
 /* model games (S2.M.games): the new site's own shape */
@@ -37,14 +48,14 @@ function loadNew(commish) {
     fadeBox: () => {}, ghostOut: () => {}, gs: () => null, ic: () => "", landOn: () => {}, manager: () => null, me: () => ({ commish: !!commish }), mgrBadge: () => "", nextNight: () => ({}),
     plural: (k, one, many) => (k === 1 ? one : k + " " + many), secHead: () => "", st: {}, stateBox: () => "", sum: (a) => a.reduce((x, y) => x + (+y || 0), 0), tag: () => "", teamName: String, R: "" } };
   const win = { S2, addEventListener: (t) => listeners.push(t) };
-  const ctx = vm.createContext({ window: win, document: { addEventListener: (t) => listeners.push(t), activeElement: null }, location: { hash: "" }, setTimeout, Promise, Intl, Date, JSON, Math, Object, String, Array, Number, isNaN, parseInt, console });
+  const ctx = vm.createContext({ window: win, document: { addEventListener: (t) => listeners.push(t), activeElement: null }, location: { hash: "" }, setTimeout, Promise, Intl, Date: AtT, JSON, Math, Object, String, Array, Number, isNaN, parseInt, console });
   vm.runInContext(SRC, ctx, { filename: "gamedesk.js" });
   return { S2, P: S2._gamedesk.pure, listeners };
 }
 
 /* ---------- lift the classic helpers out of part_live.js by their exact names ---------- */
 function classic(names, CG) {
-  const ctx = vm.createContext({ CG, Date, JSON, Math, Object, String, Array, Intl, console });
+  const ctx = vm.createContext({ CG, Date: AtT, JSON, Math, Object, String, Array, Intl, console });
   for (const nm of names) {
     const at = LIVE.indexOf("\nCG." + nm + " = function"); if (at < 0) throw new Error("part_live.js has no CG." + nm);
     const end = LIVE.indexOf("\n};\n", at); if (end < 0) throw new Error("CG." + nm + " never closes");
@@ -207,6 +218,11 @@ A("S2.ea is the one EA door (post, status line, status paint)", typeof N.S2.ea.p
 A("its listeners are delegated once (click, change, input, toggle, focusout, hashchange)", ["click", "change", "input", "toggle", "focusout", "hashchange"].every((t) => N.listeners.indexOf(t) >= 0) && N.listeners.length === 6, N.listeners);
 const wait = N.S2._gamedesk.waiting();
 A("Needs a ruling lists the held game and the late one, never a final, a forfeit or a future game", same(wait.map((g) => g.id), ["gA", "gB", "gE"].filter((id) => { const g = MODEL.find((x) => x.id === id); return g.eaMatchId || Date.parse(g.at) < T - 2 * 3600000; })), wait.map((g) => g.id));
+/* Test fix (2026-12-17): the guard that keeps the wall clock out of both copies (AtT, beside T) */
+const CTXS = fs.readFileSync(__filename, "utf8").match(/vm\.createContext\(\{[^\n]*/g) || [];
+A("both copies read game night one's clock, never the wall clock: each vm context is handed AtT, and AtT answers T only when asked for now",
+  CTXS.length === 2 && CTXS.every((c) => /\bDate: AtT\b/.test(c) && !/[{,]\s*Date\s*[,}]/.test(c)) && AtT.now() === T && +new AtT() === T && +new AtT(ET(MODEL[0].at)) === ET(MODEL[0].at),
+  CTXS.map((c) => c.slice(0, 60)));
 N.S2.session = { user: null };
 return Promise.resolve(N.S2.ea.post("/api/ingest-stats", { leagueSessions: { clubId: "1" } })).then(() => A("with no sign-in the EA door refuses, loudly", false), (e) => A("with no sign-in the EA door refuses, loudly", /Sign in again/.test(e.message), e.message))
   .then(() => { console.log("\n" + (n - fails) + "/" + n + " checks passed"); if (fails) { console.log(fails + " FAILED"); process.exit(1); } });
