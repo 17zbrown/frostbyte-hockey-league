@@ -383,7 +383,9 @@
     var w = Math.round(host.clientWidth);
     if (!w) return;
     host.dataset.w = w;
-    DRAW[host.dataset.ccDraw](host, w);
+    /* v5.71: a resize redraws a chart under a reader whose focus is on it (each is a tab stop, read point by point with the
+       arrow keys), and focus fell to BODY; kept within the chart's host, it lands on the chart drawn again */
+    S2.keepFocus(function () { DRAW[host.dataset.ccDraw](host, w); }, host);
     if (quiet) hydrateQuiet(host);
   }
   function drawAll(root, quiet) { S2.$$("[data-cc-draw]", root).forEach(function (h) { draw(h, quiet); }); }
@@ -1644,9 +1646,12 @@
   function seatName(pid) { var p = pid && M().player(pid); return p ? p.tag : pid ? "A member" : "Empty"; }
   /* v5.12 (commissioner, 2026-12-05: "add a button in the club editer in the control center to remove front office seats"):
      a held seat shows a Remove button beside its picker; drawn by one helper so a removal repaints just that field */
+  /* v5.71: Remove is disabled while the league answers, and the busy hold (v5.66) lands focus when it does. The seat is
+     then drawn again empty, with no Remove, and the hold looked for a button in its place among all of the editor's, the
+     next seat's Remove among them; the row's id keeps the landing on this seat's row, its picker now Empty */
   function seatField(k, cur, pool) {
     pool = pool || [];
-    return '<div class="cc-seat-row"><select class="input" id="ccEdSeat' + k + '" data-cc-seat="' + k + '" data-was="' + esc(cur || "") + '">' +
+    return '<div class="cc-seat-row" id="ccEdSeatRow' + k + '"><select class="input" id="ccEdSeat' + k + '" data-cc-seat="' + k + '" data-was="' + esc(cur || "") + '">' +
       (cur ? '<option value="' + esc(cur) + '" selected>' + esc(seatName(cur)) + " (now)</option>" : '<option value="" selected>Empty</option>') +
       pool.filter(function (p) { return p.id !== cur; }).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.tag + (p.pos ? ", " + p.pos : "")) + "</option>"; }).join("") +
       (cur ? '<option value="">Vacate the seat</option>' : "") + "</select>" +
@@ -2514,7 +2519,10 @@
        count is what a repaint changes */
     var key = function (d) { var sm = d.querySelector("summary"); return sm ? sm.textContent.replace(/\d+/g, "#") : ""; };
     var opened = S2.$$("details[open]", pane).map(key);
-    pane.innerHTML = paneHtml(pane.dataset.tab, false);
+    /* v5.71: focus on a control with no data-cc-* hook (a link, a summary, a plain button), or on one whose hook is gone,
+       fell to BODY; it is kept as every widget keeps it (S2.keepFocus, rooted at the pane), and the hook's own landing
+       below still has the last word */
+    S2.keepFocus(function () { pane.innerHTML = paneHtml(pane.dataset.tab, false); }, pane);
     if (opened.length) S2.$$("details", pane).forEach(function (d) { if (opened.indexOf(key(d)) >= 0) d.open = true; });
     bindPane(root, pane, false);
     hydrateQuiet(pane);   /* its reveals show with it (S2.settle) */

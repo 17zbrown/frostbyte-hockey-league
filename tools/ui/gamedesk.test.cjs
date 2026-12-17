@@ -357,6 +357,17 @@ const DESK = {
     impRef && impMid2 === "BODY" && r === "BUTTON[clear-imp] in import 0" && H.writes.length === 2, { impRef, impMid2, r, writes: H.writes.length });
   await done(p);
 
+  /* v5.71: the import exceptions that could not be read say so with Try again, and the press redrew the list with the
+     button in it, so focus fell to BODY. Kept, it stays in the games pane */
+  let impFail = true;
+  p = await page("#/desk?tab=games&view=imports", { ans: { read: baseRead({ "rpc:ea_import_issues": () => (impFail ? { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } } : { data: { unmatched: [], missing_stats: [] } }) }) } });
+  A("v5.71: an import exceptions read the league refuses says so, with Try again", await until(p, () => !!document.querySelector('[data-gd="imp-retry"]')), await txt(p, "#dkGWrap"));
+  impFail = false; await p.focus('[data-gd="imp-retry"]'); await p.keyboard.press("Enter");
+  A("v5.71: Try again pressed from the keyboard: the list is read again and focus stays in the games pane, never BODY",
+    await until(p, () => /Every import is checked/.test(document.getElementById("dkGWrap").textContent)) && await p.evaluate(() => document.activeElement !== document.body && !!document.activeElement.closest("#dkGWrap")),
+    await p.evaluate(() => { const f = document.activeElement; return f === document.body ? "BODY" : f.tagName + "#" + f.id; }));
+  await done(p);
+
   /* i3d: the old check opened the page with no read client (the demo and fixture page); the site always has one, so the
      failure a staffer can meet is a read the league refuses, and the desk says it the same way */
   console.log("## a read the league refuses: the desk says so; it never shows an empty desk as a fact");

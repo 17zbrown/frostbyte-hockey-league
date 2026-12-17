@@ -2126,10 +2126,15 @@
   }
   function lvOpenThread(c) {
     if (!c || LV.msgs[c.id] !== undefined) return;
-    loadMsgs(c.id).then(null, function (e) { console.error("Staff Desk: the conversation could not be read", e); }).then(function () {
-      var box = $("#dkLvConv"), d = $('[data-lv-case="' + c.id + '"]');
-      if (box && d) box.innerHTML = lvThread(c);
-    });
+    loadMsgs(c.id).then(null, function (e) { console.error("Staff Desk: the conversation could not be read", e); }).then(function () { lvPaintThread(c); });
+  }
+  /* v5.71: the open case's conversation drawn again in place, once its messages are read (the first read, or Try again,
+     which the reader pressed inside it) or read again after a message was edited or deleted from its menu (focus handed
+     back to that message's menu button). Either took the focused control with it and focus fell to BODY; kept, rooted at
+     the conversation, which stays, it lands on the same control drawn again, else its nearest equal */
+  function lvPaintThread(c) {
+    var box = $("#dkLvConv"), d = $('[data-lv-case="' + c.id + '"]');
+    if (box && d) S2.keepFocus(function () { box.innerHTML = lvThread(c); }, box);
   }
   function lvCaseAct(act, kb, arg) {
     var c = caseById(st.caseId); if (!c || !isOpen(c)) return;
@@ -2299,7 +2304,10 @@
   }
   function lvPaintRecord(pid) {
     var ps = st.psheet; if (!ps || ps.p.id !== pid || ps.tab !== "discipline" || !ps.sh.el.isConnected) return;
-    var b = $("#dkPsBody", ps.sh.el); if (b) b.innerHTML = lvDiscBody(ps.p);
+    /* v5.71: drawn again when the record is read (a discipline tool's confirm closed and handed focus back to the tool's
+       button, in this body), it took that button with it and focus fell to BODY under the open sheet; kept, rooted at
+       the sheet (outside #page), it lands on the same tool drawn again */
+    var b = $("#dkPsBody", ps.sh.el); if (b) S2.keepFocus(function () { b.innerHTML = lvDiscBody(ps.p); }, ps.sh.el);
   }
   function lvRecord(pid) { return loadRecord(pid).then(null, function (e) { console.error("Staff Desk: the discipline record could not be read", e); }).then(function () { lvPaintRecord(pid); }); }
   var DSECTIONS = ["suspensions", "rosters", "signups", "teams"];
@@ -2682,9 +2690,7 @@
     var src = e.detail && e.detail.src;
     if (src === "action" && st.caseId) {
       var c = caseById(st.caseId); if (!c) return;
-      loadMsgs(c.id).then(null, function (er) { S2.toast("Saved. The conversation could not be read again: " + er.message, "err"); }).then(function () {
-        var box = $("#dkLvConv"), d = $('[data-lv-case="' + c.id + '"]'); if (box && d) box.innerHTML = lvThread(c);
-      });
+      loadMsgs(c.id).then(null, function (er) { S2.toast("Saved. The conversation could not be read again: " + er.message, "err"); }).then(function () { lvPaintThread(c); });
     } else if (src === "application") {
       var a = curApp(); if (!a) return;
       loadAppMsgs(a).then(function () { if (curApp() === a) repaintApp(["dkAConv", "dkAHist"]); }, function (er) { S2.toast("Saved. The conversation could not be read again: " + er.message, "err"); });

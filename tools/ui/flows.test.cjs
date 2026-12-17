@@ -271,6 +271,10 @@ function answers(o, reads, base) {
     await flow(p, "profile");
     A("a failed read of the profile is said, with Try again, and no empty form that could overwrite it", /Your profile on file could not be read: network/.test(await sheet(p)) && !!(await p.$(".sheet [data-retry]")) && !(await p.$("#flea")));
     readFails = false; await p.click(".sheet [data-retry]"); await p.waitForSelector("#flserver");
+    /* v5.71: Try again went with the paint that reads again (a paint that gives no focus of its own), and focus fell to BODY
+       behind the open sheet. Kept within the sheet, it lands on the sheet's Close, where the sheet's first paint puts it */
+    const fkRetry = await p.evaluate(() => { const a = document.activeElement; return { at: a === document.body ? "BODY" : a.tagName + (a.hasAttribute("data-close") ? "[data-close]" : ""), close: !!a.closest(".sheet") && a.hasAttribute("data-close") }; });
+    A("v5.71: Try again pressed: focus goes to the sheet's Close while it reads again, and stays there with the form, never BODY behind the sheet", fkRetry.close, fkRetry);
     /* v5.07 (ruling R10): the EA ID on file shows as text, not in a field; v5.29 ("Lock them too"): so do the console and console name */
     const shown = await sheet(p);
     const v = { ea: !(await p.$("#flea")) && /SavedEa/.test(shown) ? "SavedEa" : "(editable)", con: !(await p.$("#flconsole")) && /PlayStation/.test(shown) ? "PS5" : "(editable)",

@@ -306,7 +306,7 @@
   /* v5.57 (tenth review of v5.57): what a page's own surfaces name as their member (js/inbox.js S2.msgAttrs: a message row
      of Team HQ or the Staff Desk redrawn in place before the page is drawn for a new member is still the last member's) */
   S2.drawnFor = function () { return drawnFor; };
-  function repaint() {
+  function drawViewer() {
     /* a throwing page must never strand a queued session */
     try {
       /* the first session after a guessed role always routes once: an old link held for the role (S2.route) resolves now */
@@ -333,6 +333,14 @@
       painted = k; drawnFor = now;
       S2.route(true);
     } catch (e) { console.error("live.js: the repaint after sign-in failed", e); }
+  }
+  /* v5.71: the page drawn again for a changed viewer (a trade or a seat moved them, a committee or a role changed, a
+     session came or went) rebuilds #app, the header and the page, under the reader, and focus anywhere in it fell to
+     BODY: the router keeps focus only inside #page (S2.route), and by the time it ran S2.shell had already taken it. So
+     the keeping wraps the whole draw, rooted at #app. A repaint that draws nothing moves nothing (focus that did not fall
+     is left where it is), and a draw that throws is still caught in drawViewer, so focus is put back after it too */
+  function repaint() {
+    S2.keepFocus(drawViewer, document.getElementById("app"));
   }
   /* Supabase fires auth events in BURSTS (INITIAL_SESSION on subscribe, SIGNED_IN plus TOKEN_REFRESHED around a login,
      SIGNED_IN again on every refocus). Two guards, from the 2026-08-27 "the page shakes on every login" fix:
@@ -419,24 +427,35 @@
     if (el.dataset.drawn === key) return;
     el.dataset.drawn = key;
     el.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:var(--canvas);color:var(--ink)";
-    el.innerHTML = '<div style="max-width:440px;text-align:center"><h2 class="t-title2">Your access has been revoked</h2><p class="t-sub">' +
+    var html = '<div style="max-width:440px;text-align:center"><h2 class="t-title2">Your access has been revoked</h2><p class="t-sub" id="banGrounds">' +
       (A.profile.ban_read_failed ? "The grounds and your appeal could not be read just now. " + '<button type="button" class="btn secondary sm" id="banRetry">Try again</button>'
         : S2.esc(A.profile.ban_reason || "Contact the league office.")) + "</p>" +
       /* v5.03 (F5): the expulsion is appealed once (Rule 7.6): an appeal on file shows its state or its decision instead of the door */
-      (decided ? '<p class="t-sub" id="banAppealDone" role="status">' + S2.esc("Your appeal was " + (ap.status === "resolved" ? "granted" : "denied") + ". " + (ap.response || "")) + "</p>"
-        : banAppealFiled || ap ? '<p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office, and a commissioner decides it (Rule 7.6).</p>'
+      /* v5.71: the note that the appeal is filed, or decided, is drawn in the appeal's place (#banAppeal, the form's id),
+         so the member who sent it lands on the note (the busy hold and S2.keepFocus land in the id'd container still
+         there); with no such place, focus went to the screen's first button, Sign out */
+      (decided ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">' + S2.esc("Your appeal was " + (ap.status === "resolved" ? "granted" : "denied") + ". " + (ap.response || "")) + "</p></div>"
+        : banAppealFiled || ap ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office, and a commissioner decides it (Rule 7.6).</p></div>'
         : A.profile.ban_read_failed ? ""
         : '<div id="banAppeal" style="text-align:left;margin:16px 0" hidden><label class="t-foot" for="banAppealWhy">Your grounds for the appeal</label>' +
           '<textarea id="banAppealWhy" rows="5" style="width:100%;margin-top:6px" placeholder="Why the expulsion should be reversed: a factual error, a rule misapplied, or a sanction out of proportion."></textarea>' +
           '<p class="t-foot" id="banAppealErr" role="alert"></p><button type="button" class="btn" id="banAppealSend">Send the appeal</button></div>' +
           '<button type="button" class="btn secondary" id="banAppealOpen" style="margin-right:8px">Appeal the expulsion</button>') +
       '<button type="button" class="btn secondary" id="banOut">Sign out</button></div>';
+    /* v5.71: drawn again while the member's focus is on it (their appeal decided, or the grounds edited, as they read the
+       screen), focus fell to BODY behind the screen; it goes back to the same control drawn again (Sign out), else to
+       the place it was in (the grounds, #banGrounds; the appeal, #banAppeal), rooted at the screen, which lives outside
+       #app */
+    S2.keepFocus(function () { el.innerHTML = html; }, el);
     S2.$("#banOut", el).addEventListener("click", S2.signOut);
     var retry = S2.$("#banRetry", el);
     if (retry) retry.addEventListener("click", function () {
       retry.disabled = true;
       var sb = S2.ensureSb(); if (!sb || !A.profile) return;
-      banFacts(sb, A.profile.id, A.profile).then(function () { banScreen(); });
+      /* v5.71: a read that fails again draws nothing new (the same grounds key), so Try again stayed disabled for good and
+         the member could not try once more without a reload; it comes back, and focus with it (the busy hold). A read
+         that works draws the grounds, and focus lands on them (#banGrounds) */
+      banFacts(sb, A.profile.id, A.profile).then(function () { retry.disabled = false; banScreen(); });
     });
     var open = S2.$("#banAppealOpen", el), box = S2.$("#banAppeal", el), send = S2.$("#banAppealSend", el);
     if (open) open.addEventListener("click", function () { box.hidden = false; open.hidden = true; S2.$("#banAppealWhy", el).focus(); });

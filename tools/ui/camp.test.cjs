@@ -335,6 +335,20 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("the bid room says three games and never six games", /three games/i.test(r) && !/six games|six \(6\) games/i.test(r), r.slice(0, 300));
   await ctx.close();
 
+  /* v5.71: the countdown's tick drew the hero's side again every second; while the room is live it is a link (Open the bid
+     room), and a reader on it lost focus to BODY within the second. It is drawn now only when it changed */
+  console.log("## v5.71: the live bid room link in the hero keeps focus through the countdown's tick");
+  W = X.reset();
+  ({ ctx, p } = await open("gm"));
+  r = await p.evaluate(async () => {
+    const a = document.querySelector('#cpHeroSide a.cp-cd[href="#/bidding"]'); if (!a) return { none: true, side: (document.getElementById("cpHeroSide") || {}).textContent };
+    a.focus(); await new Promise((res) => setTimeout(res, 2600));
+    const f = document.activeElement;
+    return { same: f === a && a.isConnected, at: f === document.body ? "BODY" : f.tagName + " " + (f.getAttribute("href") || "") };
+  });
+  A("v5.71: the hero's Open the bid room link, focused while the room is live, is the very link two ticks later, never BODY", r.same, r);
+  await ctx.close();
+
   console.log("## a visitor, and the phone");
   W = X.reset();
   ({ ctx, p } = await open("anon"));

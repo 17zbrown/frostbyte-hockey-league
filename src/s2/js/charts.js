@@ -206,8 +206,13 @@
   function redrawAt(svg, w) {
     var t = document.createElement("template"); t.innerHTML = svg._redraw(w);
     var nu = t.content.querySelector("svg[data-chart]"); if (!nu) return svg;
-    var had = document.activeElement === svg;
-    svg.parentNode.replaceChild(nu, svg); sizes.unobserve(svg);
+    var a = document.activeElement, had = a === svg, inside = !had && svg.contains(a), box = svg.parentNode;
+    /* v5.71: a point drawn as a link inside the svg (a scatter's players) that held focus went with the svg it was drawn
+       in, and focus fell to BODY. That swap runs inside S2.keepFocus rooted at the chart's box, so focus lands on the same
+       point drawn again. The svg itself, a tab stop of its own, is focused again by had as before: its id and data-chart
+       are new at every draw, so the keeping could only land on the box, and would leave the box a tabindex */
+    if (inside) S2.keepFocus(function () { box.replaceChild(nu, svg); }, box); else box.replaceChild(nu, svg);
+    sizes.unobserve(svg);
     bind(nu); if (had) nu.focus({ preventScroll: true });
   }
   var pending = [], ptimer = 0;

@@ -106,11 +106,16 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   r = await card(p, L2);
   A("bidding again on its own top bid is the database's refusal, said in place (Rule S2.6), with no override", /You hold the top bid\. Another club must bid before you can bid on this player again \(Rule S2\.6\)/.test(r.say || "") && !r.override && /3 bids/.test(r.st), r);
   A("...and nothing was bid", lotRow(L2).bids === 3 && calls(ctx, "market_bid").length === 2);
+  /* v5.71: every market read fills the rail again, and focus on a link of the rail's with no key of its own (Edit your
+     board) fell to BODY. Kept, it lands on the same link drawn again */
+  await p.evaluate(() => { const a = S2.$('#bdRail a.arrow[href="#/hq?tab=bidding"]'); if (a) a.focus(); window.__fkRail = a && document.activeElement === a ? a : null; });
   W.bids.push(X.bid(593, lotRow(L2).id, CC, 4, 1500000, Date.now())); Object.assign(lotRow(L2), { price: 1500000, bids: 4, ends_at: X.iso(Date.now() + 300e3) });
   await pulse(p);
   r = { card: await card(p, L2), rail: await rail(p) };
   A("another club's raise lands on the next read: $1.50M, Bidder hidden, the refusal gone, Raise to $1.75M", r.card.price === "$1.50M" && /Bidder hidden · 4 bids/.test(r.card.st) && r.card.say === null && r.card.btn === "Raise to $1.75M" && !r.card.mine, r.card);
   A("the rail no longer counts a bid the club leads", /Bids you lead0/.test(r.rail.text), r.rail.text.slice(0, 200));
+  r = await p.evaluate(() => { const f = document.activeElement, a = window.__fkRail; return { had: !!a, redrawn: !!a && !a.isConnected, at: f === document.body ? "BODY" : f.tagName + " " + (f.getAttribute("href") || ""), same: f.matches('#bdRail a.arrow[href="#/hq?tab=bidding"]') }; });
+  A("v5.71: the rail filled again by the market's read under Edit your board keeps focus on that link, never BODY", r.had && r.redrawn && r.same, r);
   W.active[MINE] = 12; await pulse(p);
   await p.click('.bd-lot[data-pid="' + L1 + '"] [data-bd-bid]'); await settled(p);
   r = { card: await card(p, L1), rail: await rail(p) };

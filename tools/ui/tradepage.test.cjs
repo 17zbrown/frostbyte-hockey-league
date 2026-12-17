@@ -269,6 +269,10 @@ const TRADES = [{ id: PEND, from: "DET", to: "BOS", note: NOTE }, { id: INC, fro
   r = { ok: c.rpc === "roster_spots.update" && c.args.set.on_block === true && c.args.match.season_id === SID && c.args.match.profile_id === meIds[1] && c.approval === "owner", toast: await okToast(x) };
   A("the trade block is roster_spots.on_block for the season on screen, under Owner approval (roster_block)", r.ok && o2.action === "roster_block" && o2.queueArgs.p_profile === meIds[1] && o2.queueArgs.on_block === true, JSON.stringify({ c, o2 }));
   A("and it says so only once the league confirms it", / is on the trade block\. Every front office sees the listing\.$/.test(r.toast), r.toast);
+  /* v5.71: the answer repaints the roster under the button pressed, whose key changed with it (it now reads Take off the
+     trade block), and focus fell to BODY. Kept, it lands on that button drawn again */
+  r = await x.p.evaluate((pid) => { const f = document.activeElement; return { at: f === document.body ? "BODY" : f.tagName + "[" + (f.getAttribute("data-act") || "") + "] " + f.textContent.trim().slice(0, 40), same: f.matches('[data-act="block"][data-pid="' + pid + '"]') }; }, meIds[1]);
+  A("v5.71: the trade block's answer repaints the roster, and focus stays on the button pressed (now Take off the trade block), never BODY", r.same, JSON.stringify(r));
   /* QA core 2026-11-25 (nits 12): on an archive (the season on screen is not the current one) the doors refuse and write
      nothing; before, the block door wrote the archived season's roster row, which RLS does not stop */
   const before = calls().length;

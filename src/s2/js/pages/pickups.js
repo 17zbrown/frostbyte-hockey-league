@@ -490,7 +490,9 @@
   PARTS.puBox = function () {
     var rows = G.rows || [], g = G.g;
     var profs = '<div id="puProfsNote" tabindex="-1">' + profsNote() + "</div>";
-    return '<section class="pu-sec" id="puBox" aria-labelledby="puBoxH">' + S2.secHead({ kicker: "Box score", id: "puBoxH", h: "Player lines",
+    /* v5.71: focus: the heading takes focus (tabindex -1), as a removed line hands it there (rowDelete); without it that
+       landing did nothing, and focus fell to BODY with the row */
+    return '<section class="pu-sec" id="puBox" aria-labelledby="puBoxH">' + S2.secHead({ kicker: "Box score", id: "puBoxH", focus: true, h: "Player lines",
       p: "Link each line to the member who played it, mark goaltenders and correct the numbers. Each line saves on its own.", aside: '<span class="chip" id="puBoxN">' + esc(plural(rows.length, "line")) + "</span>" }) + profs +
       '<p class="pu-say" id="puBoxMsg" role="status"></p><div class="tbl-wrap"><table class="tbl pu-ed"><caption class="sr">Player lines of this drop-in game, editable</caption><thead><tr><th scope="col">Player</th><th scope="col"><abbr title="Goaltender">G?</abbr></th>' +
       NUM.map(function (k) { return '<th scope="col"><abbr title="' + k[2] + '">' + k[1] + "</abbr></th>"; }).join("") + '<th scope="col"><span class="sr">Save or remove</span></th></tr></thead><tbody id="puRows">' +

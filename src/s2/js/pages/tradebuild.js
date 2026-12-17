@@ -589,7 +589,11 @@
   function patchBar(host, html) {
     if (!host) return;
     var bar = S2.$(".tr-bar-a", host), was = bar && bar.style.transform;
-    host.innerHTML = html;
+    /* v5.71: the middle (its jump to the full reading) and the tray (a pick's remove, the proposal's own buttons) redraw on
+       every tick and every read; a remove pressed in the tray, or a read landing while the reader was on one of its
+       buttons, took the control with it and focus fell to BODY. Kept, rooted at the part, it lands on the same control
+       drawn again, else its nearest equal */
+    S2.keepFocus(function () { host.innerHTML = html; }, host);
     var nb = S2.$(".tr-bar-a", host); if (!bar || !nb || S2.reduce.matches) return;
     var to = nb.style.transform; nb.style.transform = was; nb.getBoundingClientRect(); nb.style.transform = to;
   }
@@ -928,8 +932,12 @@
   function paint(name, html) {
     var el = S2.$('[data-w="' + name + '"]'); if (!el) return;
     var a = document.activeElement, key = a && el.contains(a) && a !== el ? focusKey(a) : null;
-    el.innerHTML = html;
-    if (key) { var n = S2.$(key, el); if (n) n.focus({ preventScroll: true }); }
+    /* v5.71: a control with none of the keys below, or whose keyed control is gone, fell to BODY; the keying runs inside
+       S2.keepFocus, which lands it as every widget does when the keying finds nothing */
+    S2.keepFocus(function () {
+      el.innerHTML = html;
+      if (key) { var n = S2.$(key, el); if (n) n.focus({ preventScroll: true }); }
+    }, el);
   }
   function focusKey(a) {
     var k = ["data-act", "data-pid", "data-v", "data-k", "data-side", "id"].filter(function (x) { return a.hasAttribute(x); });
@@ -1100,7 +1108,9 @@
     S2.trade.door.block(pid, on).then(function (res) { ST.busy = false; S2.toast(said(res && res.queued), "ok"); repaintAll(); },
       function (e) { ST.busy = false; paintMore(pid); S2.toast(e && e.code === "S2_NO_ROWS" ? "No roster row was changed: the league's rules did not let this through. Nothing was saved." : (e && e.message) || "The league did not answer. Nothing was saved.", "err"); });
   }
-  function paintMore(pid) { var row = S2.$("#tpMore-" + CSS.escape(pid)); if (row && !row.hidden) row.firstElementChild.innerHTML = moreHtml(M.player(pid)); }
+  /* v5.71: the open row redraws when its block answer lands, under the reader still on the button they pressed; kept,
+     rooted at the row, focus lands on that button drawn again instead of BODY */
+  function paintMore(pid) { var row = S2.$("#tpMore-" + CSS.escape(pid)); if (row && !row.hidden) S2.keepFocus(function () { row.firstElementChild.innerHTML = moreHtml(M.player(pid)); }, row); }
 
   /* ---------- the offer the address names, read from the league ---------- */
   /* the offer to answer (?offer=) or to counter (?counter=), read before the page draws it */

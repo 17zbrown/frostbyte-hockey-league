@@ -289,6 +289,10 @@ const DESK = {
     A("the second press empties the seat: set_team_manager, the Owner seat, no member", await until(p, () => !document.querySelector('.sheet [data-cc-unseat="Owner"]')) && calls(p)[0] && calls(p)[0].rpc === "set_team_manager" &&
       calls(p)[0].args.p_team_code === C0 && calls(p)[0].args.p_role === "owner" && calls(p)[0].args.p_profile === null, calls(p)[0]);
     A("the editor stays open and the Owner field now reads Empty", !!(await p.$(".sheet #ccEdCity")) && (await p.$eval(".sheet #ccEdSeatOwner", (e) => e.options[e.selectedIndex].text)) === "Empty");
+    /* v5.71: Remove waits on the league disabled (the busy hold, v5.66), and the seat is drawn again empty, with no Remove:
+       focus lands on that seat's row (its picker, now Empty), never on another button of the editor */
+    A("v5.71: ...and focus lands on the Owner seat's row (#ccEdSeatRowOwner), never another button of the editor",
+      await until(p, () => !!document.activeElement && document.activeElement.id === "ccEdSeatRowOwner"), await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).replace(/ /g, ".") : "") + (a.dataset && a.dataset.x ? "[" + a.dataset.x + "]" : "") : null; }));
     A("it says who left and that they keep their roster spot", await toastSaid(p, /^Removed .+ as Owner of the .+\. They keep their roster spot \(Rule 2\.6\)\.$/));
     await done(p);
     p = await page("#/control?tab=clubs", { persona: "commissioner", read: seatedRead, writes: { set_team_manager: mock.fail("P0001", "Only a commissioner may do that") } });
@@ -297,6 +301,8 @@ const DESK = {
     await p.click('.sheet [data-cc-unseat="Owner"]'); await p.click('.sheet [data-cc-unseat="Owner"]');
     A("a refused removal says the league's words and keeps the seat and its button", await until(p, () => /The seat was not removed: Only a commissioner may do that/.test((document.querySelector(".sheet .cc-ed-err") || {}).textContent || "")) &&
       (await txt(p, '.sheet [data-cc-unseat="Owner"]')) === "Remove" && (await p.$eval(".sheet #ccEdSeatOwner", (e) => e.value)) === member);
+    A("v5.71: ...and focus is back on its Remove, enabled where it was", await until(p, () => !!document.activeElement && document.activeElement.matches('.sheet [data-cc-unseat="Owner"]')),
+      await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).replace(/ /g, ".") : "") + (a.dataset && a.dataset.x ? "[" + a.dataset.x + "]" : "") : null; }));
     await done(p);
   }
   p = await page("#/control?tab=clubs", { persona: "commissioner", read: clubRead, writes: { "teams.update": (args) => mock.ok([Object.assign({ id: args.match.id }, args.set)]) } });
@@ -342,6 +348,13 @@ const DESK = {
   await p.click('[data-cc-tab="growth"]'); await wait(400);
   A("Growth draws the members line from s2_control: " + SC.pop.days[SC.pop.days.length - 1].members + " members today", new RegExp(SC.pop.days[SC.pop.days.length - 1].members + " members").test(await txt(p, "#ccPane")) && !!(await p.$('[data-cc-draw="members"] svg')), (await txt(p, "#ccPane")).slice(0, 200));
   A("and names what s2_control does not return instead of drawing the fixture's", /Not in this read/.test(await p.evaluate(() => document.getElementById("ccPane").innerHTML)) && !/played three or more weeks/.test(await txt(p, "#ccPane")));
+  /* v5.71: a chart is a tab stop (read point by point with the arrow keys); drawn again at a new width under a reader on
+     it, focus fell to BODY. Kept within its host, it lands on the chart drawn again */
+  await p.evaluate(() => { const s = document.querySelector('[data-cc-draw="members"] svg.cc-svg'); if (s) s.focus(); window.__fkCc = s && document.activeElement === s ? s : null; });
+  await p.setViewportSize({ width: 900, height: 900 }); await wait(700);
+  r = await p.evaluate(() => { const f = document.activeElement, h = document.querySelector('[data-cc-draw="members"]'), a = window.__fkCc;
+    return { had: !!a, redrawn: !!a && !a.isConnected, at: f === document.body ? "BODY" : f.tagName + "." + (f.getAttribute("class") || ""), onChart: !!h && f === h.querySelector("svg.cc-svg") }; });
+  A("v5.71: Growth's members chart drawn again at a new width under the reader keeps focus on the chart drawn again, never BODY", r.had && r.redrawn && r.onChart, r);
   await done(p);
   p = await page("#/control?tab=system", { persona: "commissioner", read: baseRead({ "rpc:s2_control": () => ({ data: SC }), "rpc:ops_job_health": () => ({ data: null, error: { message: "commissioners only", code: "42501" } }) }) });
   A("a refused job read is said, and no job is called healthy", await until(p, () => /refused the job read \(commissioners only\)/.test((document.getElementById("ccPane") || {}).textContent || "")) && /Job health could not be read/.test(await txt(p, "#ccPane")) && !/(All \d+|\d+ of \d+) jobs healthy/.test(await txt(p, "#ccPane")), await txt(p, "#ccPane"));

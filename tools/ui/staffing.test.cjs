@@ -340,6 +340,18 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     A("live: before the flip the desk says once, in the console's info, that the Season 2 doors are not there yet", await p.evaluate(() => S2._desk.LV.flip === false));
     await openCase(L, "c-complaint-1");
     A("live: the case shows the filing, the filer and the conversation, the staff-only note marked", /Placeholder details of the filing/.test(await txtOf(p, "#dkCaseDetail")) && /Member A/.test(await txtOf(p, "#dkCaseDetail")) && (await p.$$("#dkLvThread .dk-lv-msg.note")).length === 1);
+    /* v5.71: a message edited or deleted from its menu reads the conversation again and draws it in place; the message the
+       reader was on (the menu's sheet hands focus back to it) went with the old drawing, and focus fell to BODY. Kept,
+       rooted at the conversation, it lands on that message drawn again */
+    r = await p.evaluate(async () => {
+      const m = document.querySelector("#dkLvConv [data-msg]"); if (!m) return { none: true };
+      const id = m.getAttribute("data-msg"); m.focus();
+      document.dispatchEvent(new CustomEvent("s2:msgchanged", { detail: { src: "action" } }));
+      for (let i = 0; i < 40 && m.isConnected; i++) await new Promise((res) => setTimeout(res, 100));
+      const f = document.activeElement;
+      return { redrawn: !m.isConnected, at: f === document.body ? "BODY" : f.tagName + "[" + (f.getAttribute("data-msg") || "") + "]", same: f.getAttribute("data-msg") === id && !!f.closest("#dkLvConv") };
+    });
+    A("v5.71: the case conversation read again after a message changed is drawn in place, and focus stays on the message the reader was on, never BODY", r.redrawn && r.same, r);
     A("live: a staffer with the officiating gate sees Claim, Mark in review, Assign, Resolve, Deny and Issue discipline", (await p.$$eval("#dkCaseDetail .dk-toolbar [data-act]", (l) => l.map((e) => e.dataset.act))).join() === "claim,lv-review,assign,resolve,deny,lv-disc",
       await p.$$eval("#dkCaseDetail .dk-toolbar [data-act]", (l) => l.map((e) => e.dataset.act)));
 

@@ -1496,8 +1496,11 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
     {
       /* eighth review of v5.57: the page names the member it was drawn for when it is drawn (repaint, run as written) */
       const rpSrc = L.slice(L.indexOf("  function viewerKey() {"), L.indexOf("\n  }\n", L.indexOf("  function repaint() {")) + 4);
+      /* v5.71: repaint runs its draw inside S2.keepFocus, rooted at #app; focus is not this check's subject, so the stand-in
+         runs the draw as it is given, and #app is read from a document with none */
       const rp = { S2: { state: { role: "member" }, session: { profileId: "ME", teamCode: null, seat: null, committees: [] }, applyRole() {}, shell() { rp.draws++; }, route() {},
-        layer: { closeFor(w) { rp.closes.push(w); } } },   /* eleventh review of v5.57: the windows each draw closes */
+        layer: { closeFor(w) { rp.closes.push(w); } }, keepFocus(draw) { draw(); } },   /* eleventh review of v5.57: the windows each draw closes */
+        document: { getElementById: () => null },
         A: { profile: null }, banScreen() {}, console: { error: (...a) => rp.errs.push(a.map(String).join(" ")) }, errs: [], draws: 0, closes: [] };   /* sixteenth review of v5.57: its reports */
       vm.createContext(rp); vm.runInContext(STRICT + rpSrc, rp, { filename: "live.js (repaint)" });
       const d0 = rp.drawnFor; rp.repaint(); const d1 = rp.drawnFor;
@@ -1524,7 +1527,7 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
       /* ...and on a page load: the first member's page that throws in its own draw is theirs, so a press on it once another
          member signed in is checked against them (it went by the member signed in by then) */
       const rp2 = { S2: { state: { role: "member" }, session: { profileId: "A", teamCode: null, seat: null, committees: [] }, applyRole() {}, shell() {}, route() { throw new Error("w"); },
-        layer: { closeFor(w) { rp2.closes.push(w); } } }, A: { profile: null }, banScreen() {}, console: { error() {} }, closes: [] };
+        layer: { closeFor(w) { rp2.closes.push(w); } }, keepFocus(draw) { draw(); } }, document: { getElementById: () => null }, A: { profile: null }, banScreen() {}, console: { error() {} }, closes: [] };
       vm.createContext(rp2); vm.runInContext(STRICT + rpSrc, rp2, { filename: "live.js (repaint, page load)" });
       rp2.repaint(); rp2.S2.session.profileId = "B"; const first = read(rp2);
       A("tenth review: a page that throws in its own draw after the shell is rebuilt for a new member is named theirs and stays painted, and a page load's that throws is the first member's (round 10 named the last member again, refusing the new member's own writes, and named no one on a page load)",
@@ -1549,7 +1552,7 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
       let screen = null;
       const bs = { A: { profile: { id: "ME", banned: true, ban_reason: "grounds", ban_appeal: null } }, banFacts() {},
         document: { getElementById: (id) => (id === "banScreen" ? screen : null), createElement: () => mkEl(), body: { appendChild(e) { screen = e; } } },
-        S2: { esc: String, signOut() {}, ensureSb() {}, $: (sel) => (kids[sel] = kids[sel] || mkEl()),
+        S2: { esc: String, signOut() {}, ensureSb() {}, $: (sel) => (kids[sel] = kids[sel] || mkEl()), keepFocus(draw) { draw(); },   /* v5.71: the screen draws inside S2.keepFocus */
           write(rpc, args, opts) { sent.push([rpc, args.row.profile_id, opts && opts.as].join(":")); return new Promise(() => {}); } } };
       /* sixteenth review of v5.57: with the page's member bound (drawnFor), as js/live.js runs banScreen in one scope with repaint */
       vm.createContext(bs); vm.runInContext(STRICT + "var drawnFor = \"ME\";\n" + bsSrc, bs, { filename: "live.js (banScreen)" });
@@ -1698,10 +1701,10 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
           rpc: (n) => pg.answer(n in pg.ans ? { data: pg.ans[n], error: null } : { data: 1, error: null }),
           from: (t) => { const b = { select: () => b, update: () => b, eq: () => b, or: () => b, limit: () => b, maybeSingle: () => b, then: (res, rej) => pg.answer({ data: pg.ans[t] === undefined ? null : pg.ans[t], error: null }).then(res, rej) }; return b; } };
         const c = { S2: { session: {}, state: { role: "guest" }, SECTIONS: [], SB_URL: "https://s2test.supabase.co", parse: () => ({ name: "hq" }), ensureSb: () => sb,
-            discordIdentityPatch: () => null, toast() {}, shell() { pg.shells++; }, route() {},
+            discordIdentityPatch: () => null, toast() {}, shell() { pg.shells++; }, route() {}, keepFocus(draw) { draw(); },   /* v5.71: repaint's draw runs inside S2.keepFocus */
             load: { matchViewer: () => new Promise((res) => { pg.gate = res; if (pg.waiting) { const w = pg.waiting; pg.waiting = null; w(true); } }) } },
           banScreen() {},
-          document: { addEventListener: (ev, fn) => { if (ev === "s2:boot") pg.bootFn = fn; } },
+          document: { addEventListener: (ev, fn) => { if (ev === "s2:boot") pg.bootFn = fn; }, getElementById: () => null },
           localStorage: { getItem: (k) => (pg.stored && k === "sb-s2test-auth-token" ? "{}" : null) },
           console: { warn() {}, log() {}, error: (...a) => pg.errors.push(a.map(String).join(" ")) }, setTimeout, Promise };
         vm.createContext(c);

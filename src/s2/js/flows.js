@@ -940,7 +940,10 @@
           '<div class="fl-actions"><button type="submit" class="btn"' + (last && def.review === false ? busy() : "") + ">" + (!last ? "Continue" : def.review === false ? esc(sendLabel(val(def.submit, d))) : "Review") + "</button>" +
           (step > 0 ? '<button type="button" class="btn secondary" data-back>Back</button>' : '<button type="button" class="btn secondary" data-cancel>Cancel</button>') + "</div></form>";
       }
-      root.innerHTML = html;
+      /* v5.71: a paint that gives no focus of its own (noFocus: the first paint, and the read's Reading and its answer after
+         Try again) replaced the Try again the reader had pressed, and focus fell to BODY behind the open sheet. It is kept
+         within the sheet instead, so it lands on the sheet's Close, where the sheet's own first paint puts it */
+      if (noFocus) S2.keepFocus(function () { root.innerHTML = html; }, sh.el); else root.innerHTML = html;
       if (!focusSel) sh.body.scrollTop = 0;
       if (S2.trade && !focusSel) S2.trade.hydrate(root);   /* the reading's one entrance, when a step first shows it */
       /* Back and every review Change land on the step's first field */

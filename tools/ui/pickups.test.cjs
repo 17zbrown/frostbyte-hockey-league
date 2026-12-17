@@ -370,6 +370,10 @@ function writes(H) {
   await sheetOk(o.p);
   A("removed: the door, then the read back, then the row leaves", await until(o.p, (id) => !document.getElementById("puRow-" + id) && document.querySelectorAll("#puRows tr[data-row]").length === 3, added) &&
     JSON.stringify(calls(o.ctx).slice(-1)[0].args) === JSON.stringify({ p_row_id: added }) && o.H.reads.some((x) => x.indexOf("pickup_stats?") === 0 && x.indexOf("id=eq." + added) >= 0) && /3 lines/.test(await txt(o.p, "#puBoxN")), calls(o.ctx).slice(-1));
+  /* v5.71: the Remove pressed went with its row, and the removal handed focus to the box score's heading, which could not
+     take it (no tabindex), so it stayed on BODY. The heading is drawn able to take focus */
+  A("v5.71: removed, focus goes to the box score's heading (Player lines), never BODY", await until(o.p, () => document.activeElement === document.getElementById("puBoxH")),
+    await o.p.evaluate(() => { const f = document.activeElement; return f === document.body ? "BODY" : f.tagName + "#" + f.id; }));
 
   await o.p.fill('#puMeta [data-m="score_a"]', "6");
   await o.p.fill('#puMeta [data-m="played_at"]', "2026-11-18");

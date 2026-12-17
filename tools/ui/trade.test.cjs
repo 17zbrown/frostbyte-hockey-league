@@ -518,6 +518,10 @@ async function doorSuite(b, errs) {
     sheet[key] = await p.evaluate(() => Array.from(document.querySelectorAll("#pfCmpRows .pf-bf")).map((r) => ["va", "vb"].map((s) => { const v = r.querySelector(".pf-bf-" + s), k = v.querySelector(".pf-bf-rk");
       return { win: v.classList.contains("win"), rk: k ? k.textContent : null, shown: !!k && k.getBoundingClientRect().height > 0 && getComputedStyle(k).visibility !== "hidden" }; })));
   }
+  /* v5.71: a pick from the compare search clears the results, the pressed one with them, and focus fell to BODY under the
+     sheet. It lands on the picked player's name in the comparison */
+  const fkPick = await p.evaluate(() => { const f = document.activeElement; return { at: f === document.body ? "BODY" : f.tagName + "." + (f.getAttribute("class") || ""), name: f.matches(".pf-cw-b .pf-cw-n"), tag: f.textContent }; });
+  A("v5.71: a player picked from the compare search lands focus on that player's name in the comparison, never BODY", fkPick.name && fkPick.tag === cmpTags.one, fkPick);
   await p.keyboard.press("Escape");
   const rkRe = /^(T-)?\d+(st|nd|rd|th) of \d+$/, num1 = (t) => +t.match(/\d+/)[0];
   A("compare sheet across position groups: nothing in bold, and every rank in visible words", sheet.cross.length >= 8 && sheet.cross.every((r) => r.every((c) => !c.win && c.shown && rkRe.test(c.rk))), JSON.stringify(sheet.cross.slice(0, 2)));

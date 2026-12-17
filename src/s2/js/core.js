@@ -881,7 +881,10 @@
     var host = S2.$("#stripHost"), html = call(S2.stripHtml, "the announcement strip");
     if (host && html != null && host.innerHTML !== html) {
       var had = host.contains(document.activeElement); host.innerHTML = html;
-      if (had) { var a = S2.$(".topstrip", host); if (a) a.focus({ preventScroll: true }); }
+      /* v5.71: a strip that goes while it holds focus (the calendar moved past what it announced) left nothing to land on,
+         so focus fell to BODY and the next Tab started over at the top of the document. Focus goes to the next stop, the
+         header's brand link, as the footer door's goes to the footer's first link (v5.65) */
+      if (had) { var a = S2.$(".topstrip", host) || S2.$("#navbar .brand"); if (a) a.focus({ preventScroll: true }); }
     }
     /* v5.65: the footer's Discord door keeps focus the same way, scoped to the footer (outside #page, so the router's
        keeping never saw it): a member who signs in from the door, or is read back into the server, had focus on the door
@@ -1608,7 +1611,11 @@
   var held = null;   /* the busy control focus waits for: its root, its key and the element */
   /* where a wait can be kept: the top sheet, else #page (the rest is inert under a sheet, and a closing sheet is no longer
      the top one, so focus is never put back inside it) */
-  function busyRoot() { var top = S2.layer.top(); return top ? top.el : S2.$("#page"); }
+  /* v5.71: the ban screen first while it is up (js/live.js banScreen: drawn on the body over everything, any sheet
+     included, and the whole site for an expelled member), so its Try again and Send the appeal keep the member's place
+     as a sheet's buttons do. It lives outside #page and is no sheet, so its buttons were never noted, and focus stayed on
+     BODY behind the screen when the league answered */
+  function busyRoot() { var ban = document.getElementById("banScreen"), top; if (ban) return ban; top = S2.layer.top(); return top ? top.el : S2.$("#page"); }
   function busyNote(root, k, el) { held = { root: root, k: k, el: el }; }
   function busyLook() {
     var a = document.activeElement, root = busyRoot(), h = held;

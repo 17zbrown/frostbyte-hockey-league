@@ -1017,7 +1017,9 @@
       function paint() {
         setQuery("games", { week: f.week, club: f.club || (S2.mine && S2.mine() ? "all" : "") });
         toBar();
-        list.innerHTML = gamesList(f); swapIn(list); bindList();
+        /* v5.71: Clear filters lives in the list it repaints, so a keyboard press took it away and focus fell to BODY; kept,
+           it lands on the list (#tdGList) drawn again, one Tab before its first game */
+        S2.keepFocus(function () { list.innerHTML = gamesList(f); }); swapIn(list); bindList();
         sum.textContent = gamesSum(f);   /* a screen reader hears what the filter changed in one line, never the 200-row list itself */
       }
       /* clearing repaints in place: every control returns to its default, then one paint */

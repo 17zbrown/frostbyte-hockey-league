@@ -165,6 +165,11 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   r = await p.evaluate(emptyRead);
   A("Games, Season 1's playoffs for a club with none: no games match, never 'the playoffs begin', with Clear filters as S2.empty's website button", !!outClub && r.t === "No games match" &&
     JSON.stringify(r.a) === JSON.stringify(["btn site outline", null, "Clear filters"]) && !/No playoff games yet|The playoffs begin/.test(r.text), { club: !!outClub, r });
+  /* v5.71: Clear filters lives in the list it repaints; pressed from the keyboard it went with the list, and focus fell to
+     BODY. Kept, it lands on the list drawn again (#tdGList), one Tab before its first game */
+  await p.focus(".td-gempty [data-clear]"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
+  r = await p.evaluate(() => { const f = document.activeElement; return { at: f === document.body ? "BODY" : f.tagName + "#" + f.id, inList: f.id === "tdGList" || !!f.closest("#tdGList"), games: !document.querySelector(".td-gempty") }; });
+  A("v5.71: Clear filters pressed from the keyboard shows every game and keeps focus on the games list, never BODY", r.inList && r.games, r);
   await done(p);
   p = await open("?season=1#/stats?tab=" + "skaters", { persona: "member" });
   const role1 = await p.evaluate(() => { const me = S2.mine(); return me && me.mainRole; });

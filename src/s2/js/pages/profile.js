@@ -929,6 +929,10 @@
     }
     function pick(pid) {
       var nb = pool.filter(function (l) { return l.pid === pid; })[0]; if (!nb) return;
+      /* v5.71: a pick from the search results clears the results, the pressed one with them, and focus fell to BODY under
+         the sheet. It lands on the picked player's name in the comparison instead, where the change it made is read (the
+         search field would open a phone's keyboard after a tap) */
+      var back = S2.$("#pfCmpL", body).contains(document.activeElement);
       B = nb; st.q = ""; S2.$("#pfCmpQ", body).value = ""; list();
       var whoEl = S2.$("#pfCmpWho", body), bEl = S2.$(".pf-cw-b", whoEl), tmp = document.createElement("div");
       tmp.innerHTML = who(B, "b"); bEl.replaceWith(tmp.firstChild);
@@ -943,7 +947,9 @@
         ["pf-bf-va", "pf-bf-vb"].forEach(function (c) { var o = S2.$("." + c, cur), n = S2.$("." + c, nr); o.innerHTML = n.innerHTML; o.className = n.className; });   /* innerHTML keeps the screen-reader name */
       });
       var r = S2.$("#pfCmpR", body);
-      if (r) { r.outerHTML = cmpRadar(A, B); r = S2.$("#pfCmpR", body); S2.charts.hydrate(r); S2.settle(r); if (!reduced()) r.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }   /* a new pick cross-fades; the radar does not breathe out again */
+      if (r) { r.outerHTML = cmpRadar(A, B); r = S2.$("#pfCmpR", body); S2.charts.hydrate(r); S2.settle(r); if (!reduced()) r.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }
+      var fa = document.activeElement, nm = S2.$(".pf-cw-b .pf-cw-n", body);
+      if (back && nm && (!fa || fa === document.body || !fa.isConnected)) nm.focus({ preventScroll: true });   /* a new pick cross-fades; the radar does not breathe out again */
     }
     var inp = S2.$("#pfCmpQ", body);
     inp.addEventListener("input", function () { st.q = inp.value; list(); });

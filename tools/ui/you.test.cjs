@@ -509,6 +509,24 @@ const FX = (() => {
     return out;
   });
   A("the footer's Join the Discord door goes while it has focus: focus goes to the footer's first link, never to BODY", /Join the Discord/.test(r.door || "") && r.before && r.gone && r.first, r);
+  /* v5.71: the announcement strip, when it goes while it holds focus (the calendar moved past what it announced), left
+     nothing to land on and focus fell to BODY, so the next Tab began at the top of the document. Focus goes to the next
+     stop, the header's brand link; a strip that changes keeps it on the new strip */
+  r = await p.evaluate(() => {
+    const real = S2.stripHtml, at = (a) => (a === document.body ? "BODY" : a.tagName + " " + (a.getAttribute("href") || ""));
+    S2.stripHtml = () => '<a class="topstrip" href="#/register"><span class="ts-k">Season 3</span> Sign-ups are open. <b>Sign up</b></a>'; S2.paintChrome();
+    const s = document.querySelector("#stripHost .topstrip"), out = { strip: !!s };
+    if (s) s.focus();
+    out.before = !!s && document.activeElement === s;
+    S2.stripHtml = () => '<a class="topstrip" href="#/you?tab=season"><span class="ts-k">Season 3</span> You are signed up. <b>Your sign-up</b></a>'; S2.paintChrome();
+    out.changed = at(document.activeElement); out.onNew = document.activeElement === document.querySelector('#stripHost .topstrip[href="#/you?tab=season"]');
+    S2.stripHtml = () => ""; S2.paintChrome();
+    out.gone = !document.querySelector("#stripHost .topstrip"); out.at = at(document.activeElement); out.brand = document.activeElement === document.querySelector("#navbar .brand");
+    S2.stripHtml = real; S2.paintChrome();
+    return out;
+  });
+  A("v5.71: the announcement strip changes while it has focus: focus goes to the new strip", r.strip && r.before && r.onNew, r);
+  A("v5.71: the strip goes while it has focus: focus goes to the header's brand link, the next stop, never to BODY", r.gone && r.brand, r);
   r = await p.evaluate(async () => {
     const sleep = (ms) => new Promise((res) => setTimeout(res, ms)), page = S2.$("#page"), box = document.createElement("div"), btn = '<button type="button" data-act="fk-open" data-k="1">Open</button>';
     box.id = "fkBox"; box.innerHTML = btn; page.appendChild(box); box.querySelector("button").focus();

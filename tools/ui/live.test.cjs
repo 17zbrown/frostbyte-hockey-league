@@ -158,9 +158,15 @@ function init(cfg) {
   A("the hourly token refresh re-reads quietly: fresh data and token, no repaint", r.same && profReads() - n0 === 1 && /-2$/.test(r.tok), [r, profReads() - n0]);
   /* another account: the league now answers as that account (the harness switches persona), and its session is told */
   await mock.install(x.ctx, { live: true, persona: "gm", page: false, rpcs: { season_survey_done: mock.ok(true) } });
+  /* v5.71: that repaint rebuilds #app, the header with it, and focus on the header's brand link fell to BODY (the router
+     keeps focus only inside #page, and S2.shell had taken it by then). Kept across the whole draw, it lands on the brand
+     link drawn again */
+  await sb(x, () => { const a = S2.$("#navbar .brand"); if (a) a.focus(); window.__fkBrand = a && document.activeElement === a ? a : null; });
   await tell(x, "SIGNED_IN", sessionFor("gm")); await wait(600);
   r = await sb(x, () => ({ role: S2.state.role, seat: S2.session.seat, id: S2.session.profileId, same: S2.$("#navbar") === window.__nav, hash: location.hash }));
   A("another account signing in repaints once, in place, as that account", r.role === "office" && r.seat === "gm" && r.id === GM.profileId && !r.same && r.hash === "#/standings", r);
+  r = await sb(x, () => { const f = document.activeElement, a = window.__fkBrand; return { had: !!a, redrawn: !!a && !a.isConnected, at: f === document.body ? "BODY" : f.tagName + " " + (f.getAttribute("href") || ""), brand: f === S2.$("#navbar .brand") }; });
+  A("v5.71: that repaint rebuilds the header under the reader on its brand link, and focus lands on the brand link drawn again, never BODY", r.had && r.redrawn && r.brand, r);
   await mock.install(x.ctx, { live: true, persona: "staff", page: false, rpcs: { season_survey_done: mock.ok(true) } });
   await sb(x, (a) => { S2.sb.auth._notifyAllSubscribers("SIGNED_IN", a[0]); S2.sb.auth._notifyAllSubscribers("SIGNED_IN", a[1]); }, [sessionFor("member"), sessionFor("staff")]); await wait(800);
   A("two identities in one burst: the newest wins", (await sb(x, () => S2.session.profileId)) === STAFF.profileId);
@@ -263,6 +269,11 @@ function init(cfg) {
   if (Array.isArray(r)) r = r[0];
   A("v4.93: ...and files one appeal with the league office, then says it is filed", !!r && r.type === "appeal" && r.route === "commissioner"
     && r.profile_id === MEMBER.profileId && /grounds of my appeal/.test(r.details) && !!(await sb(x, () => document.getElementById("banAppealDone"))), r);
+  /* v5.71: Send the appeal waits on the league disabled, and the busy hold (v5.66) now keeps a wait on the ban screen, which
+     is outside #page and no sheet; the screen drawn again says the appeal is filed, and focus lands on that note's place,
+     never on BODY behind the screen or on the screen's Sign out */
+  const filedOn = await until(x.p, () => !!document.activeElement && document.activeElement.id === "banAppeal", null, 4000);
+  A("v5.71: ...and focus lands on the appeal's place, now saying it is filed (#banAppeal), never BODY or Sign out", filedOn, await sb(x, () => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).replace(/ /g, ".") : "") + (a.dataset && a.dataset.x ? "[" + a.dataset.x + "]" : "") : null; }));
   await done(x);
   /* v5.06 (review of v5.03, v503-trade-appeals 0): an older appeal naming no ruling, filed before this ban (no mark), is not this
      ban's appeal: the screen reads the appeal marked with the ban's date, so the Appeal button stays */

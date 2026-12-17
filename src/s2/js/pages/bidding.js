@@ -507,21 +507,29 @@
   }
 
   /* ---------- repaint in place ---------- */
+  /* v5.71: the data-key landing runs inside S2.keepFocus, so focus on a control with no key, or whose key is gone (the lot
+     sold, the bid withdrawn), or on a part that takes no focus itself, lands on its nearest equal (the same control drawn
+     again, one of its kind, its container) instead of falling to BODY. The roots are what stays: the swapped element's
+     parent, and the filled element itself */
   function swap(el, html) {
     if (!el) return null;
     var a = document.activeElement, key = a && el.contains(a) ? a.getAttribute("data-key") : null;
     var box = document.createElement("div"); box.innerHTML = html;
     var n = box.firstElementChild; if (!n) return null;
-    el.replaceWith(n);
-    if (key) { var f = n.querySelector('[data-key="' + key + '"]'); (f || n).focus({ preventScroll: true }); }
-    else if (a && el.contains(a)) n.focus({ preventScroll: true });
+    S2.keepFocus(function () {
+      el.replaceWith(n);
+      if (key) { var f = n.querySelector('[data-key="' + key + '"]'); (f || n).focus({ preventScroll: true }); }
+      else if (a && el.contains(a)) n.focus({ preventScroll: true });
+    }, el.parentNode);
     return n;
   }
   function fill(el, html) {
     if (!el) return;
     var a = document.activeElement, key = a && el.contains(a) ? a.getAttribute("data-key") : null;
-    el.innerHTML = html;
-    if (key) { var f = el.querySelector('[data-key="' + key + '"]'); if (f) f.focus({ preventScroll: true }); }
+    S2.keepFocus(function () {
+      el.innerHTML = html;
+      if (key) { var f = el.querySelector('[data-key="' + key + '"]'); if (f) f.focus({ preventScroll: true }); }
+    }, el);
   }
   /* the motion a lot earns when it changes: the price rolls up (translateY + opacity, 200ms ease-out), a new bid flashes
      the edge once, a lot that is over cross-fades to its result. Reduced motion keeps the fades and drops the travel */

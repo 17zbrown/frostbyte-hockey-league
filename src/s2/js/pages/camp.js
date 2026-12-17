@@ -515,7 +515,11 @@
     S2.$$("#cpRoot [data-cp-until]").forEach(function (e) { e.textContent = leftWords(+e.getAttribute("data-cp-until") - t); });
     S2.$$("#cpRoot [data-cp-bar]").forEach(function (e) { e.style.transform = "scaleX(" + barFrac(+e.getAttribute("data-cp-bar") - t, +e.getAttribute("data-cp-span")).toFixed(4) + ")"; });
     var hs = S2.$("#cpHeroSide"), tl = S2.$("#cpTnLeft");
-    if (hs) hs.innerHTML = heroSide();
+    /* v5.71: while the bid room is live the hero's side is a link (Open the bid room), and this tick drew it again every
+       second, so a reader who tabbed to it lost it to BODY within the second. It is drawn only when it changed, and then
+       inside S2.keepFocus, so focus lands on the link drawn again (the countdown before the room opens is text only) */
+    var side = hs && heroSide();
+    if (hs && hs.innerHTML !== side) S2.keepFocus(function () { hs.innerHTML = side; });
     if (tl) tl.innerHTML = tnLeft(K.tonight());
   }
   function setQ() {

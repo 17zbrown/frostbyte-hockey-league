@@ -1505,7 +1505,9 @@
       case "ff-who": var fw = $("#gdFfWhy"); if (fw) D.ff.why = fw.value; D.ff.who = t.dataset.club; D.ff.err = ""; paintParts(id, ["dkRul"]); var wb = $('#dkRul [data-gd="ff-who"][data-club="' + t.dataset.club + '"]'); if (wb) wb.focus(); break;
       case "ff-go": ffGo(); break;
       case "ff-undo": reverseForfeit(); break;
-      case "imp-retry": IMP.err = null; IMP.rows = null; var gw = $("#dkGWrap"); if (gw) gw.innerHTML = gameList("imports"); break;
+      /* v5.71: the list drawn again over the Try again just pressed took it away, and focus fell to BODY; kept, it lands on
+         the list (#dkGWrap) while it reads, where the read's own repaint keeps it */
+      case "imp-retry": IMP.err = null; IMP.rows = null; var gw = $("#dkGWrap"); if (gw) S2.keepFocus(function () { gw.innerHTML = gameList("imports"); }); break;
     }
   }
   document.addEventListener("click", function (e) {

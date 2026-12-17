@@ -576,6 +576,36 @@ A("no skater line carries a goalie figure", rows.filter((r) => !r.goalie).every(
     return { above: at(ar.left + 4, th.top + 3), below: at(ar.left + 4, th.bottom - 3), right: at(th.right - 4, ar.top + ar.height / 2), heads: [...document.querySelectorAll(".pf-tbl thead button")].map((b) => Math.round(b.getBoundingClientRect().width)) }; });
   A("390: the club Stats name cell is the player link's target, and its sort headings are 44 px wide", r.above && r.below && r.right && r.heads.every((w) => w >= 44), r);
   await p.context().close();
+  /* v5.71: the league pages' own repaints keep the reader's place (memory seamless-interactions, the commissioner on 2026-08-10: "Add a seamless feel to the editor so you dont lose your spot on the page. This goes for everywhere across the website.").
+     A view's own link (it lives in the view it replaces), a chart drawn again at a new width (js/charts.js), and the play
+     style map drawn again across the phone line (league.js) */
+  console.log("## v5.71: a view's link, a chart's redraw and the map keep the reader's place");
+  p = await page("#/stats?tab=goalies");
+  r = await p.evaluate(async () => {
+    const a = document.querySelector('.lg-cta a[data-view="skaters"]'); if (!a) return { none: true };
+    a.focus(); a.click(); await new Promise((res) => setTimeout(res, 400));
+    const f = document.activeElement;
+    return { gone: !a.isConnected, at: f === document.body ? "BODY" : f.tagName + "[" + (f.getAttribute("data-v") || "") + "]", tab: f.matches('.lg-tabsbar [data-v="skaters"]'), hash: location.hash };
+  });
+  A("v5.71: the goaltenders' Skaters link pressed from the keyboard opens Skaters, and focus lands on the Skaters tab, never BODY", !r.none && r.gone && r.tab && /tab=skaters/.test(r.hash), r);
+  await p.context().close();
+  p = await page("#/stats");
+  await p.waitForSelector("#mapHost svg a");
+  r = await p.evaluate(async () => {
+    const a = document.querySelector("#mapHost svg a[href]"), svg = a.closest("svg"), href = a.getAttribute("href");
+    a.focus(); const on = document.activeElement === a;
+    document.getElementById("mapHost").style.width = "460px";   /* the chart's box narrows: the kit draws it again at its new width */
+    for (let i = 0; i < 30 && svg.isConnected; i++) await new Promise((res) => setTimeout(res, 100));
+    const f = document.activeElement;
+    return { on, href, redrawn: !svg.isConnected, at: f === document.body ? "BODY" : f.tagName + " " + (f.getAttribute("href") || ""), same: f.getAttribute("href") === href && !!f.closest("#mapHost") };
+  });
+  A("v5.71: a chart drawn again at a new width (the play style map's box narrowed) keeps focus on the same player's dot, never BODY", r.on && r.redrawn && r.same, r);
+  const dot = r.href;
+  await p.evaluate(() => { window.__fkMap = document.querySelector("#mapHost svg"); });
+  await p.setViewportSize({ width: 560, height: 900 }); await p.waitForTimeout(800);
+  r = await p.evaluate(() => { const f = document.activeElement; return { redrawn: !window.__fkMap.isConnected, at: f === document.body ? "BODY" : f.tagName + " " + (f.getAttribute("href") || ""), href: f.getAttribute("href"), inMap: !!f.closest("#mapHost") }; });
+  A("v5.71: the play style map drawn again across the phone line keeps focus on the same player's dot, never BODY", r.redrawn && r.inMap && r.href === dot, Object.assign({ dot }, r));
+  await p.context().close();
   A("no console errors on any page", errors.length === 0, errors.slice(0, 5));
   A("every read the pages made was answered (nothing unexpected reached the fence)", unexpected.length === 0, unexpected.slice(0, 5));
   await b.close();

@@ -382,7 +382,7 @@
        in a footer outside the scrolling body (moved there after the kit measures), so nothing scrolls under them */
     var sh = sheet({ title: (g.gameNo ? "Game " + g.gameNo + " · " : "") + (g.home === code ? code + " vs " + o : code + " at " + o) + " · " + g.time, label: code + " lineup " + vs(g, code) + ", " + g.date,
       back: ['[data-act="sheet"][data-g="' + gid + '"]'],
-      html: '<div class="hqx-sh" data-g="' + gid + '">' + sheetBody() + '</div><div class="hqx-sh-foot">' + sheetFoot() + "</div>", onClose: function () { OPEN = null; DRAG && endDrag(); } });
+      html: '<div class="hqx-sh" data-g="' + gid + '">' + sheetBody() + '</div><div class="hqx-sh-foot" id="luFoot">' + sheetFoot() + "</div>", onClose: function () { OPEN = null; DRAG && endDrag(); } });
     var foot = S2.$(".hqx-sh-foot", sh.el); sh.el.appendChild(foot);
     sh.el.classList.add("hqx-lineup"); sh.el.setAttribute("tabindex", "-1");   /* the dialog itself is focus's last stand-in */
     OPEN.sh = sh; OPEN.host = S2.$(".hqx-sh", sh.el); OPEN.foot = foot;
@@ -545,7 +545,11 @@
   }
   function underwayLock() { return err("This game is under way, so its lineup is closed. Who played is read from the box score (Rule 5.3)."); }
   /* ---- live doors for the open sheet ---- */
-  function busy(on) { if (!OPEN) return; OPEN.busy = on; OPEN.foot.innerHTML = sheetFoot(); }
+  /* v5.71: the foot is drawn again with its buttons busy (disabled, aria-busy) while a write runs, under the reader's
+     focus on File lineup, Save changes or Withdraw sheet. Drawn in S2.keepFocus rooted at the sheet, focus waits for the
+     button drawn again busy (the busy hold, v5.66) and lands on it when the league answers, or on the foot's button in
+     its place (#luFoot, so never a spot or a player of the sheet). Drawn bare, focus fell to BODY behind the sheet */
+  function busy(on) { if (!OPEN) return; OPEN.busy = on; S2.keepFocus(function () { OPEN.foot.innerHTML = sheetFoot(); }, OPEN.sh.el); }
   /* File lineup / Save changes: six on screen, at least half from the club; then the door */
   function fileLive() {
     var o = OPEN, code = o.code, g = o.g, L = luOf(code, g), missing = SLOTS.filter(function (s) { return !L.slots[s]; });

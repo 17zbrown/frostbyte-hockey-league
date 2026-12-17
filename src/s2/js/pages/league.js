@@ -173,7 +173,11 @@
   function bindViewLinks(root, ctl) {
     root.addEventListener("click", function (e) {
       var a = e.target.closest("a[data-view]"); if (!a || !ctl) return;
+      var had = document.activeElement === a;
       e.preventDefault(); toTabs(root); ctl.set(a.dataset.view);
+      /* v5.71: the link lives in the view it replaces, so a keyboard press took it away with that view and focus fell to
+         BODY. It lands on the chosen view's tab instead: the control that now names what is shown, one Tab before it */
+      if (had && !a.isConnected) { var tab = S2.$('.lg-tabsbar [data-v="' + CSS.escape(a.dataset.view) + '"]', root); if (tab) tab.focus({ preventScroll: true }); }
     });
   }
 
@@ -648,7 +652,9 @@
       /* the first board in place of the placeholder enters as a section does (its numbers count up); a refresh of a board
          on screen is the quiet swap. A quiet swap finishes the host's animations, which the placeholder's endless shimmer
          cannot do, so the placeholder never takes the quiet path */
-      if (host) { swap(host, titlesBlock(), !S2.$(".lg-tt-skel", host)); bindTitles(root); }
+      /* v5.71: the board drawn in place under a reader on it (a leader's link, or the Try again that asked for it) keeps
+         focus: the same link drawn again, else the board itself, never BODY */
+      if (host) { S2.keepFocus(function () { swap(host, titlesBlock(), !S2.$(".lg-tt-skel", host)); }); bindTitles(root); }
       /* the hero names the race leader on these two tabs; it is swapped only when its words change */
       var old = S2.$(".lg-hero", root), box = document.createElement("div"); box.innerHTML = sxHero(now);
       if ((now === "leaders" || now === "goalies") && old && old.textContent !== box.textContent) heroSwap(root, now);
@@ -658,7 +664,9 @@
      the model's failure, so the board drawn meanwhile is the placeholder */
   function bindTitles(root) {
     S2.$$('#ttHost [data-tb="retry"]', root).forEach(function (again) {
-      again.addEventListener("click", function () { tbLoad(root, "leaders", true); var host = S2.$("#ttHost", root); if (host) host.innerHTML = titlesBlock(); });
+      /* v5.71: the placeholder drawn over the Try again just pressed took it away, and focus fell to BODY; kept, it lands on
+         the board (#ttHost) while it reads, where the board's own repaint finds it */
+      again.addEventListener("click", function () { tbLoad(root, "leaders", true); var host = S2.$("#ttHost", root); if (host) S2.keepFocus(function () { host.innerHTML = titlesBlock(); }); });
     });
   }
   /* a shared place reads as a tie, "T2", so two players level on the board never look first and second (audit 2026-11-09;
@@ -1396,8 +1404,13 @@
   window.addEventListener("resize", function () {
     var host = document.getElementById("mapHost"), m = window.innerWidth < 600;
     if (!host || mapMode === m) { mapMode = m; return; }
-    mapMode = m; host.innerHTML = mapChart(MAP.unit); S2.charts.hydrate(host); bindMap(document);
-    var side = document.getElementById("mapSide"); if (side) side.innerHTML = mapSide();
+    mapMode = m;
+    /* v5.71: a player on the map, or in the lists beside it, is a link; redrawn across the phone line under a reader's
+       focus, it went with the drawing and focus fell to BODY. Kept, it lands on the same player drawn again */
+    S2.keepFocus(function () {
+      host.innerHTML = mapChart(MAP.unit); S2.charts.hydrate(host); bindMap(document);
+      var side = document.getElementById("mapSide"); if (side) side.innerHTML = mapSide();
+    });
   });
   /* the hero follows the tab (a deep link to Goaltenders opened on a skater's points total): each tab's lead story is its
      headline, and the tab's body opens on its content under it */

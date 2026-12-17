@@ -171,6 +171,11 @@ function tablesFor(X, staff) {
   A("after the league answers, the sheet is set and the plan says Filed", /Set: all six are on file/.test(s.text) && /Filed/.test(r.rows[X.g3]) && /2 of 3 set/.test(r.text), { t: s.text.slice(0, 120), row: r.rows[X.g3] });
   A("the page was repainted in place (the workspace node is the same)", root && await p.evaluate(() => !!S2.$(".hqx").__keep));
   A("the toast said it after the answer", (await toasts(p)).some((t) => /Lineup filed/.test(t)));
+  /* v5.71: the foot is drawn again busy under the press (File lineup disabled, aria-busy, while the league answers) inside
+     S2.keepFocus, so the busy hold (v5.66) waits on it; once the lineup is filed, focus lands on the foot's button in its
+     place, never on BODY behind the sheet or on a spot or a player of the sheet */
+  A("v5.71: File lineup keeps the press: once filed, focus is on the foot's button in its place (Withdraw sheet)",
+    await p.waitForFunction(() => !!document.activeElement && document.activeElement.matches('#luFoot [data-x="withdraw"]'), null, { timeout: 3000 }).then(() => true, () => false), await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).replace(/ /g, ".") : "") + (a.dataset && a.dataset.x ? "[" + a.dataset.x + "]" : "") : null; }));
 
   console.log("## a refusal keeps the sheet; discard; withdraw");
   const benchOne = s.bench[0];
@@ -187,6 +192,8 @@ function tablesFor(X, staff) {
   await p.click('.sheet [data-x="file"]'); await wait(400);
   s = await sheet(p);
   A("the database's refusal is shown in its own words, and the swap stays on the sheet", s.err === MSG && s.slots[swapSlot] === benchOne, { err: s.err, slot: s.slots[swapSlot] });
+  A("v5.71: ...and focus is back on Save changes, drawn again enabled in the foot",
+    await p.waitForFunction(() => !!document.activeElement && document.activeElement.matches('#luFoot [data-x="file"]'), null, { timeout: 3000 }).then(() => true, () => false), await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).replace(/ /g, ".") : "") + (a.dataset && a.dataset.x ? "[" + a.dataset.x + "]" : "") : null; }));
   await p.click('.sheet [data-x="discard"]'); await wait(300);
   s = await sheet(p);
   A("Discard puts back what is on file", JSON.stringify(s.slots) === JSON.stringify(want) && s.acts.indexOf("withdraw") >= 0, s.slots);
