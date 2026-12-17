@@ -1258,6 +1258,20 @@ async function keepWelcomeGuideSwitch(sum) {
   sum.welcomeGuide = want;
 }
 
+/* v5.69 (commissioner, 2026-12-17: "Make sure that channel is always displayed"): the rooms ruled always shown. Discord
+   takes a Server Guide resource page out of every channel list while the guide is on, showing it only while it is open
+   from the guide, and bots can read the guide but never edit it. So a room here that the guide lists as a resource fails
+   the run every sweep, naming it, until the office removes that resource page by hand (Server Settings, Onboarding,
+   Server Guide). A guide that is off, or never saved (404), hides nothing. */
+const ALWAYS_SHOWN = ["games"];
+async function keepAlwaysShown(guildChannels, sum) {
+  const g = await dApi("GET", `/guilds/${GUILD}/new-member-welcome`);
+  if (!g || g.__notfound || g.enabled !== true) return;
+  const nameOf = Object.fromEntries((guildChannels || []).map((c) => [c.id, c.name]));
+  const hidden = (g.resource_channels || []).map((r) => nameOf[String(r.channel_id)]).filter((n) => ALWAYS_SHOWN.includes(n));
+  if (hidden.length) sum.errors.push({ alwaysShown: `the Server Guide lists ${hidden.map((n) => "#" + n).join(", ")} as a resource page, so Discord takes it out of every channel list; remove that resource page by hand (Server Settings, Onboarding, Server Guide)` });
+}
+
 /* Discord's Community settings, kept like the verification level: the rules channel, where Discord's own notices to
    the server's owners and its raid and spam alerts land (#bot-logs, beside AutoMod's), the system channel and which
    system messages it shows, the default notification level and the media filter (shared/discord-layout.cjs). A room
@@ -2811,9 +2825,16 @@ const ONBOARDING_KEY = "discord_onboarding";   /* app_config: unset = never appl
 const ONBOARDING_FLOOR = { defaults: 7, sendable: 5 };   /* Discord's minimum to enable, official docs 2026-11 */
 /* v4.78, the layout (commissioner, 2026-12-01): fourteen defaults, six of them open for posting (#general-chat,
    #trash-talk, #highlight-reel, #draft-room, #drop-ins and the #league-forums forum), one over Discord's five, so locking
-   #draft-room on draft night cannot drop onboarding below the floor. #games, #league-moves, #member-departures and the
-   game voice rooms come with the answers. */
-const ONBOARDING_DEFAULTS = ["welcome", "rules", "website", "announcements", "season", "news", "draft-room",
+   #draft-room on draft night cannot drop onboarding below the floor. #league-moves, #member-departures and the game voice
+   rooms come with the answers.
+   v5.69 (commissioner, 2026-12-17: "The 'Games' channel kept reappearing then being removed, i assume by the frequent
+   discord sweeps. Make sure that channel is always displayed."): no sweep ever touched it (three days of run logs, 2,160
+   runs, no layout, onboarding or reap write; the room is the July original). Two things hid it. The Server Guide listed
+   #games as a resource page, and Discord takes a resource page out of the channel list, showing it only while it is open
+   from the guide (keepWelcomeGuideSwitch now reports that). And #games was not a default, so a member who skipped the
+   question or chose only drop-ins never had it. It is the fifteenth default now, for everyone, and the two answers no
+   longer list it. */
+const ONBOARDING_DEFAULTS = ["welcome", "rules", "website", "announcements", "season", "news", "games", "draft-room",
   "general-chat", "trash-talk", "highlight-reel", "player-faq", "league-forums", "General Voice", "drop-ins"];
 /* commissioner, 2026-11-28, choosing between the two: "Same, but question optional". A member who skips it sees the
    defaults only, until they add the rest through Browse Channels. */
@@ -2821,11 +2842,11 @@ const ONBOARDING_PROMPTS = [{
   title: "What brings you to the CGHL?", single_select: false, required: false, in_onboarding: true,
   options: [
     { title: "Playing in the league", description: "Sign up on the website, get drafted, and play on game nights.", emoji: "🏒",
-      channels: ["games", "league-moves", "Game Voice 1", "Game Voice 2", "Game Voice 3"] },
+      channels: ["league-moves", "Game Voice 1", "Game Voice 2", "Game Voice 3"] },
     { title: "Drop-in games", description: "Line up 6s and scrims any night with /join.", emoji: "🎮",
       channels: ["Game Voice 1", "Game Voice 2", "Game Voice 3"] },
     { title: "Following the league", description: "Scores, signings, and trades as they happen.", emoji: "📊",
-      channels: ["games", "league-moves", "member-departures"] },
+      channels: ["league-moves", "member-departures"] },
   ],
 }];
 /* the panel Discord shows a new member when the Server Guide is off (with the guide on, Discord hides it) */
@@ -4081,6 +4102,8 @@ export async function runSweep(opts = {}) {
   try { await ensureOnboarding(guildChannels, guildRoles, sum); } catch (e) { sum.errors.push({ onboarding: String(e.message || e) }); }
   /* v4.83: the #welcome greeting follows the Server Guide (shared/welcome-text.cjs) */
   try { await keepWelcomeGuideSwitch(sum); } catch (e) { sum.errors.push({ welcomeGuide: String(e.message || e) }); }
+  /* v5.69: #games stays in every channel list (keepAlwaysShown) */
+  try { await keepAlwaysShown(guildChannels, sum); } catch (e) { sum.errors.push({ alwaysShown: String(e.message || e) }); }
   /* after the Team Rooms category is in place: give any club still missing a role or room one
      (a club created by an approved owner application arrives with neither) */
   try { await ensureClubRooms(guildChannels, guildRoles, teams, roleId, sum); } catch (e) { sum.errors.push({ clubRooms: String(e.message || e) }); }
@@ -4253,7 +4276,7 @@ export default async () => {
 /* Exposed for tools/departures.test.mjs. The departure tracker is the one part of this file whose
    failure mode is silent and public — a false mass-departure would page the commissioners with a
    fake exodus — so it is tested directly rather than only through the whole sync. */
-export const _internals = { keepWelcomeGuideSwitch, PERM_NAMES_OF, ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
+export const _internals = { keepWelcomeGuideSwitch, keepAlwaysShown, ALWAYS_SHOWN, PERM_NAMES_OF, ensureLayout, layoutCat, findLayoutChannel, keepHookIn, keepOpen, keepPrivateFeed, enforceCommunitySettings,
   OPEN_EVERYONE_ALLOW, FEED_READER_ALLOW, FEED_READER_DENY, FEED_POSTER_ALLOW, ensureCommunityChannels, ensureInfoFeed, INFO_FEEDS,
   ensureOnboarding, applyOnboarding, buildOnboarding, onboardingDrift, everyoneMay, ONBOARDING_KEY, ONBOARDING_DEFAULTS,
   ONBOARDING_PROMPTS, ONBOARDING_FLOOR, WELCOME_SCREEN, ONBOARDING_RESTORE_GAP_MS, fetchClubLogoPng, lockAudienceChannels, readRoleIcon, enforcePostingPolicy, enforceVerificationLevel, POST_BITS,

@@ -166,7 +166,9 @@ console.log("\n— the build: names to ids, live ids kept, loud on anything it c
   throws("two channels with one name is an error, never a guess", (c) => c.push(ch("rules", 0, readOnly)), /two channels are named rules/);
   throws("below five open for posting is the July failure: refused with the count", (c) => {
     for (const n of ["trash-talk", "highlight-reel"]) c.find((x) => x.name === n).permission_overwrites = readOnly;
-  }, /needs 7 default channels with 5 open to @everyone for posting; the setup has 14 with 4/);
+  /* v5.69: fifteen defaults since #games joined them (commissioner, 2026-12-17: "Make sure that channel is always
+     displayed"); the refusal itself is unchanged */
+  }, /needs 7 default channels with 5 open to @everyone for posting; the setup has 15 with 4/);
   let noEveryone = "";
   try { I.buildOnboarding(server(), [], live, Date.now()); } catch (e) { noEveryone = String(e.message); }
   A("no @everyone role in the list is an error", /@everyone role/.test(noEveryone));
