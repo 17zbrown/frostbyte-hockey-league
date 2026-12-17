@@ -79,6 +79,11 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
     o = o || {};
     const persona = o.persona || "anon";
     const ctx = await b.newContext(o.width ? { viewport: { width: o.width, height: 812 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } });
+    /* Test fix (2026-12-17): a check that needs the reader's clock at one instant passes o.at, as the control and awards suites
+       do; timers keep running. A phase dates only the league read (generated, the model's clock), while countdowns and the
+       lineups' lock read the reader's clock (today.js now()): from the lock on Dec 16 the quiet phase's "before the lock" met
+       a locked game on every machine */
+    if (o.at) await ctx.clock.setFixedTime(new Date(o.at));
     await ctx.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-10-23T00:00:00.000Z", from: "daily" })); } catch (e) {} });
     const rpcs = Object.assign({}, READS.rpcs, o.phase ? { s2_league: (a) => mock.ok(+a.p_season === 1 ? clone(S1) : o.me ? rosterMe(phaseBody(o.phase), persona) : phaseBody(o.phase)) } : {}, o.rpcs || {});
     await mock.install(ctx, { live: true, persona, rpcs, tables: Object.assign({}, READS.tables, o.tables || {}) });
@@ -219,7 +224,7 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   A("a live match room says it is live and its puck drop, never Upcoming, a minute count or a sample mark", r.live && /^Puck drop 9:00 PM/.test(r.sub) && !/Upcoming|min in/.test(r.sub) && r.sample === 0, r);
   await done(p);
   /* the lineups (Rule 5.3): before the lock, nobody; from the lock, the clubs' filed sheets (game_lineups), read once */
-  p = await open("#/game/" + liveId, { phase: "quiet" });
+  p = await open("#/game/" + liveId, { phase: "quiet", at: phaseBody("quiet").generated });   /* the reader reads when the league was read */
   r = await p.evaluate(() => ({ h: (document.getElementById("tdLuH") || {}).textContent, bars: document.querySelectorAll(".td-lineups .td-lu-bar").length, names: document.querySelectorAll(".td-lineups .td-lu-l a").length, btn: !!document.querySelector("[data-lu]") }));
   A("before the lock the lineups say when they lock, show nobody, and offer no Show anyway", /^Lineups lock at 8:30\sPM\sET$/.test(r.h) && r.bars === 12 && r.names === 0 && !r.btn, r);
   await done(p);
