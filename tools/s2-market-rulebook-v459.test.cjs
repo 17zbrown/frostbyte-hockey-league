@@ -78,12 +78,15 @@ const NEW = {
   ],
   /* v5.30 (commissioner, 2026-12-11): the Season 2 deadline is the night's lock for every game of the night; the new wording
      is pinned here and in tools/night-lineup-deadline-v530.test.cjs */
-  "3.2": ["For Season 2, a club that has not set a full lineup of six (6) for a game by the night's lineup deadline, thirty (30) minutes before the night's first scheduled puck drop (Rule 5.3), forfeits the game; the deadline is the same for every game of the night. If neither club has set a full lineup, the game is voided. The forfeit, or the void, is ruled once, at the deadline, and a lineup filed after the deadline does not undo it. This provision applies in every stage of the season, the playoffs included (Rule S2.5)."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  "4.2": ["For Season 2, a training camp pool player who has accepted a club's request for a game also receives that game's code, at the same moment, by direct message (Rule S2.5)."],
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the lineup deadline forfeit is a standing rule, so "For Season 2, a club that has not set" became "A club that has not set" */
+  "3.2": ["A club that has not set a full lineup of six (6) for a game by the night's lineup deadline, thirty (30) minutes before the night's first scheduled puck drop (Rule 5.3), forfeits the game; the deadline is the same for every game of the night. If neither club has set a full lineup, the game is voided. The forfeit, or the void, is ruled once, at the deadline, and a lineup filed after the deadline does not undo it. This provision applies in every stage of the season, the playoffs included (Rule S2.5)."], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the pool player's code by direct message is a standing rule, so "For Season 2, a training camp pool player" became "A training camp pool player" */
+  "4.2": ["A training camp pool player who has accepted a club's request for a game also receives that game's code, at the same moment, by direct message (Rule S2.5)."],
   "5.3": [
     /* v5.30 (commissioner, 2026-12-11): the Season 2 deadline is the night's lock for every game of the night; the new wording
        is pinned here and in tools/night-lineup-deadline-v530.test.cjs */
-    "For Season 2 the lineup deadline for every game of a night is the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop: a club that has not set a full lineup of six (6) for a game by then forfeits the game (Rule 3.2), and a club may withdraw a lineup only before then.",
+    /* v5.77 (commissioner 2026-12-17, "Delete them"): the night lineup deadline is a standing rule, so "For Season 2 the lineup deadline" became "The lineup deadline" */
+    "The lineup deadline for every game of a night is the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop: a club that has not set a full lineup of six (6) for a game by then forfeits the game (Rule 3.2), and a club may withdraw a lineup only before then.",
     "A training camp pool player who has accepted the club's request for a game may be dressed in that game, provided no more than three (3) pool players are in the lineup (Rule S2.5).",
   ],
 };
@@ -107,6 +110,8 @@ const DASHES = new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]| - ");
 for (const f of Object.keys(books)) {
   console.log("\n# the rendered " + f + " book");
   Object.keys(NEW).forEach((id) => NEW[id].forEach((p) => A(f + ": Rule " + id + ": " + p.slice(0, 70), bound(books[f], id).indexOf(p) >= 0)));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the old "For Season 2" riders on these standing sentences must stay gone */
+  A(f + ": Rules 3.2, 4.2 and 5.3 carry no \"For Season 2\" rider", !/For Season 2/.test(["3.2", "4.2", "5.3"].map((id) => bound(books[f], id)).join(" ")));
   const inForce = books[f].chapters.filter((c) => !c.shelved).map((c) => JSON.stringify(c)).join(" ");
   const s2 = books[f].chapters.filter((c) => c.num === "S2").map((c) => JSON.stringify(c)).join(" ");
   STALE.forEach((t) => A(f + ": Chapter S2 no longer says \"" + t + "\"", s2.indexOf(t) < 0));
@@ -114,6 +119,7 @@ for (const f of Object.keys(books)) {
   HELD.forEach((t) => A(f + ": held, not written: \"" + t + "\"", inForce.indexOf(t) < 0));
   /* the full book shelves the basic text of sections that have a full one (0.3 already says "For Season 2" there), so the
      test is that none of the new v4.59 sentences is shelved in either format */
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 0.3 no longer says "For Season 2", but the full book still shelves 2.1's basic paragraph 1 ("For Season 2 the commissioner has set the roster"), so the "For Season 2" check below stays basic-only */
   const shelved = JSON.stringify(books[f].chapters.filter((c) => c.shelved));
   A(f + ": Appendix A reprints none of the new text", Object.keys(NEW).every((id) => NEW[id].every((p) => shelved.indexOf(JSON.stringify(p).slice(1, -1)) < 0)) && (f !== "basic" || !/For Season 2|Rule S2\./.test(shelved)));
 }

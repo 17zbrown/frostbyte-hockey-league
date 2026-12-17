@@ -67,7 +67,8 @@ console.log("\n# 4. The rulebook as it renders, and the changelog (5.52)");
   A("Rule 5.1 leaves a late answer to club management and records it late, as the message now says",
     /Availability submitted after the deadline is accepted at club management.s discretion for lineup purposes but is recorded as late by the league office\./.test(sec("5.1")));
   A("Rule 5.1 still promises the notice on the site and by Discord message", sec("5.1").includes("notifies every rostered player whose availability has not been submitted, on the site and by Discord message"));
-  A("Rule 5.3 sets Season 2 lineups night by night, due at the night's lock", sec("5.3").includes("For Season 2 the lineup deadline for every game of a night is the night's lineup lock"));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the lineup deadline is a standing mechanism, so its "For Season 2" rider is dropped: "The lineup deadline for every game of a night is the night's lineup lock" */
+  A("Rule 5.3 sets lineups night by night, due at the night's lock, as a standing rule", sec("5.3").includes("The lineup deadline for every game of a night is the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop") && !sec("5.3").includes("For Season 2 the lineup deadline"));
   const e = (ctx.CG.CONTENT.rulebook.changelog || []).find((x) => x.version === "5.52"), ej = JSON.stringify(e || {});
   A("the 5.52 changelog entry, dated 2026-12-13, says the message now points to You, Your week",
     !!e && e.dateIso === "2026-12-13" && /availability/i.test(e.summary || "") && /You, Your week/.test(e.summary || "") && Array.isArray(e.items) && e.items.length >= 2, e);

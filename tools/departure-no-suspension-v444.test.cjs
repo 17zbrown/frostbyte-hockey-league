@@ -68,8 +68,9 @@ for (const fmt of ["basic", "full"]) {
 }
 const p11 = sec("1.1").paragraphs, p72 = sec("7.2").paragraphs;
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
+/* v5.77 (commissioner 2026-12-17, "Delete them"): club camps are deleted, so "roster or training camp" became "roster", and the spot is free to fill "until the movement deadline (Rule 2.4)" */
 A("1.1.5: the club's notice warns of the removal only, and nothing suspends", /The notice names the player and the deadline and warns that a player who does not rejoin by the deadline is removed\. The club's management/.test(p11[4])
-  && /they are removed from the club's roster or training camp, and the spot is free for the club to fill\./.test(p11[4])
+  && /they are removed from the club's roster, and the spot is free for the club to fill until the movement deadline \(Rule 2\.4\)\./.test(p11[4]) && !/roster or training camp/.test(p11[4])
   && /is never removed automatically; the league office is notified instead and rules on the matter directly\./.test(p11[4]) && /a commissioner who leaves is referred to the commissioners, and a club seat/.test(p11[4]) && !/suspend/i.test(p11[4]));
 /* v5.14 (commissioner, 2026-12-05): paragraphs 8 and 9 follow it; paragraph 7 keeps its place */
 A("7.2: paragraph 7 keeps its place (eleven paragraphs since v5.20), and says how a running one is lifted", p72.length === 11 /* v5.14: nine; v5.20: ten and eleven added */

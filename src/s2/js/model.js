@@ -1048,7 +1048,8 @@ window.S2.fillModel = function (D) {
   };
   M.RULES = {
     /* floor: 14 by the v4.43 ruling (SEASONS above), prorated per player by M.playoffFloor */
-    s1: { composition: { F: 7, D: 5, G: 3, total: 15 }, source: "Rule 2.1 (set September 28, 2026)", cap: S1.salary_cap || null, floor: S1.playoff_min_gp || 16 },
+    /* v5.77 (commissioner, 2026-12-17, "Delete them"): Rule 2.1 holds only the standing composition now, so Season 1's limits cite the ruling that set them */
+    s1: { composition: { F: 7, D: 5, G: 3, total: 15 }, source: "the commissioner's ruling of September 28, 2026", cap: S1.salary_cap || null, floor: S1.playoff_min_gp || 16 },
     /* bidding: the one-sentence summary; the full rulings (2026-11-02) are in the concept rulebook's S2.6 and js/market.js.
        Commissioner, 2026-11-02: "bids always start at 750k and can only be raised by 250k at a time. a team cannot place
        two bids in a row on the same player" and "a team cannot place a bid on a player that would take them over their

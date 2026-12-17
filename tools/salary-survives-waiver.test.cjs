@@ -53,19 +53,26 @@ console.log("\n— the interpretation is on the record");
 
 console.log("\n— the rules");
 {
-  A("2.2 signs at the player's own salary", /at the salary the player was already earning/.test(sec("2.2")));
-  A("...states the principle", /A player keeps their salary for the whole season: being waived does not reduce it/.test(sec("2.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 2.2's signing of a waived player at their own salary gave way to "A player claimed off waivers carries the salary they already had" (Rule 2.5) */
+  A("2.5: a claimed player carries their own salary, and 2.2 no longer signs one", /A player claimed off waivers carries the salary they already had \(Rule S2\.5\)/.test(sec("2.5")) && !/at the salary the player was already earning/.test(sec("2.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 2.2's "being waived does not reduce it" gave way to Rule S2.5's offer at the salary the player carried, the claiming club assuming that contract in full */
+  A("...states the principle", /A waived player is offered to the other clubs one at a time, in the waiver order, at the salary they carried, and the club that claims the player assumes that contract in full\./.test(sec("S2.5")) && !/A player keeps their salary for the whole season: being waived does not reduce it/.test(sec("2.2")));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...and the cap consequence", /the club that signs the player assumes the figure the former club carried, against its own cap/.test(sec("2.2")));
-  A("...keeping the minimum only as a floor", /Where a player has no salary on record for the season, the league minimum applies as a floor/.test(sec("2.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "the club that signs the player assumes the figure" gave way to the cap test on a claim (Rule 2.5) and room for that salary (Rule S2.5) */
+  A("...and the cap consequence", /A club shall not ice a lineup, complete a trade, claim a waived player or make a bid if the move would place its payroll above the cap\./.test(sec("2.5")) && /room under the salary cap for that salary/.test(sec("S2.5")) && !/the club that signs the player assumes the figure the former club carried/.test(sec("2.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the floor belonged to the signing of a waived player, which no longer exists, so the sentence is gone from the binding text */
+  A("...and the floor for a signing with no salary on record is gone with the signing", !rb.chapters.some((c) => c.sections.some((x) => /the league minimum applies as a floor/.test(x.paragraphs.join("\n")))));
   A("...and the old forced minimum is gone", !/may sign a waived player at the league minimum salary/.test(sec("2.2")));
-  A("2.5 separates a depth placement from a waived player",
-    /a depth placement's contract carries the league minimum salary\. A waived player carries the salary they already had/.test(sec("2.5")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the depth placement's minimum gave way to the minimum for any player the league office places, beside the claimed player's own salary and the winning bid */
+  A("2.5 separates a league office placement from a claimed player and a bid",
+    /the contract of a player the league office places, for a selection a club never used \(Rule 2\.8\) or by a draw or a commissioner's assignment \(Rule S2\.4\), carries the league minimum salary\. A player claimed off waivers carries the salary they already had \(Rule S2\.5\), and a player won in a bidding event carries the amount of the winning bid \(Rule S2\.6\)\./.test(sec("2.5")) && !/a depth placement's contract/.test(sec("2.5")));
   /* v3.55 (Q1): 2.5.4 no longer describes a claim window; the salary still travels */
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("2.5's waiver line follows", /and, until the movement deadline \(Rule 2\.4\), any club may sign them at the salary they carried\./.test(sec("2.5")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "any club may sign them at the salary they carried" gave way to the waiver in waiver order, claimed as Rule S2.5 provides */
+  A("2.5's waiver line follows", /A waived player is offered to the other clubs in waiver order for up to twenty-four \(24\) hours of waiver clock and may be claimed as Rule S2\.5 provides; no club signs a waived player\./.test(sec("2.5")) && !/any club may sign them at the salary they carried/.test(sec("2.5")));
   A("a drafted player is still paid by round", /A drafted player's contract carries the salary that Rule 2\.8 fixes for the round in which the player was drafted/.test(sec("2.5")));
-  A("depth placement is still at the minimum", /placed on a club by the league office as depth at the league minimum salary/.test(sec("2.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 2.2's depth placement at the minimum gave way to the training camp pool, and a player the league office places carries the minimum (Rule 2.5) */
+  A("a league office placement is at the minimum, and 2.2 places no one as depth", /every player remaining after the draft who is not assigned to a club for a selection it never used, and every player who registers after the cutoff, joins the training camp pool \(Rules S2\.3 and S2\.5\)/.test(sec("2.2")) && /or by a draw or a commissioner's assignment \(Rule S2\.4\), carries the league minimum salary/.test(sec("2.5")) && !/as depth at the league minimum salary/.test(sec("2.2")));
   A("the increment rule is untouched", /every salary in the league is a multiple of \$250,000 above it/.test(sec("2.5")));
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.46"));
 }

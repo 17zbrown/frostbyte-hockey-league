@@ -17,8 +17,10 @@ const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.70");
 A("changelog records 3.70", !!e);
-A("1.1.5: the staff role goes; one replacement after the deadline", /also loses their league staff role, and with it any committee manager seat \(Rule S2\.8\)/.test(secs["1.1"].paragraphs[4]) && /the player's club may sign one free agent to replace them, as an exception to Rule 2\.4/.test(secs["1.1"].paragraphs[4]));
-A("2.4.1: the exception is written into the deadline", /may sign one free agent to replace that player \(Rule 1\.1\)\./.test(secs["2.4"].paragraphs[0]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the replacement signing of one free agent after the deadline gave way to the draw that restores a club below a minimum, before the deadline (Rule S2.4) */
+A("1.1.5: the staff role goes; a club below a minimum is restored by a draw, except after the deadline", /also loses their league staff role, and with it any committee manager seat \(Rule S2\.8\)/.test(secs["1.1"].paragraphs[4]) && /A club that falls below a minimum set by Rule S2\.4 because a player's sign-up is removed, whether for leaving the Discord or by the league office, is restored by a random draw from the training camp pool, except after the movement deadline \(Rule S2\.4\)\./.test(secs["1.1"].paragraphs[4]) && !/may sign one free agent to replace them/.test(secs["1.1"].paragraphs[4]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the deadline's replacement-signing exception gave way to a commissioner's removal and assignment from the pool, an emergency goaltender included (Rule S2.4) */
+A("2.4.1: the exception is written into the deadline", /except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club \(Rule S2\.4\), including an emergency goaltender for a club unable to ice a goaltender through no fault of its own\./.test(secs["2.4"].paragraphs[0]) && !/may sign one free agent to replace that player/.test(secs["2.4"].paragraphs[0]));
 A("10.1.1: dress means in the lineup, confirmed by the box score", /“dress” means to be named in a club's lineup for a game, confirmed by appearing in that game's box score/.test(secs["10.1"].paragraphs[0]));
 A("no em dashes or spaced hyphens in the 3.70 entry", !/—| - /.test(JSON.stringify(e)));
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

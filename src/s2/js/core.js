@@ -697,7 +697,8 @@
     /* News came back 2026-11-23 (the cutover list's live features: "go ahead on all of these") */
     { id: "league", t: "League", here: ["standings", "stats", "clubs", "club", "player", "news"], cols: [
       { h: "Explore the league", lead: 1, links: [{ t: "Standings", href: "#/standings" }, { t: "Stats", href: "#/stats" }, { t: "Clubs", href: "#/clubs" }, { t: "News", href: "#/news" }] },
-      { h: "Standings", links: [{ t: "Division", href: "#/standings?view=division" }, { t: "League table", href: "#/standings?view=league" },
+      /* v5.77 (commissioner, 2026-12-17, "Delete them"): one table and no divisions (Rule 8.1), so the Division view is offered only on a season that had them */
+      { h: "Standings", links: [{ t: "Division", href: "#/standings?view=division", when: function () { return !!(S2.M && S2.M.divided); } }, { t: "League table", href: "#/standings?view=league" },
         { t: "Playoff race", href: "#/standings?view=race" }, { t: "Projected playoffs", href: "#/standings?view=playoffs" }, { t: "Power rankings", href: "#/standings?view=power" }] },
       { h: "Stats", links: [{ t: "Leaders", href: "#/stats?tab=leaders" }, { t: "Skaters", href: "#/stats?tab=skaters" }, { t: "Goaltenders", href: "#/stats?tab=goalies" },
         { t: "Club stats", href: "#/stats?tab=teams" }, { t: "Players", href: "#/stats?tab=players" }, { t: "Awards", href: "#/stats?tab=awards" }] },

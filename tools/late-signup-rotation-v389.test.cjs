@@ -80,17 +80,23 @@ console.log("— the book");
 global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = (id) => rb.chapters.flatMap((c) => c.sections || []).find((x) => x.id === id);
 const p8 = sec("2.8").paragraphs[7];
+const binding = rb.chapters.flatMap((c) => c.sections || []).flatMap((x) => x.paragraphs).join("\n");
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Rule 2.8: after the first post-draft round, every placement goes round the league, every club once before any twice", /once that first round of placement after the draft is complete, the league office places every player by rotation among the clubs\. For each player, the receiving club is drawn at random from the clubs that have received the fewest placements under this rotation that season/.test(p8) && /so that every club receives one placement before any club receives a second/.test(p8));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the placement rotation gave way to one placement for unused selections and the training camp pool for every other player, late registrants included */
+A("Rule 2.8: one placement, for unused selections only; late registrants and every other unplaced player join the training camp pool, with no rotation", /after which the league office places players, once, for the selections the clubs never used\./.test(p8) && /Every registered player who is neither selected nor placed for a selection a club never used joins the training camp pool \(Rule S2\.5\)\./.test(p8) && /A player who registers after the cutoff does not enter the draft pool; that player joins the training camp pool \(Rule S2\.5\)\./.test(sec("2.8").paragraphs[3]) && !/by rotation among the clubs/.test(binding) && !/placements under this rotation/.test(binding));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Rule 2.8: passed over for no room keeps its place; an office undo within a day does not use the turn; a waiver does", /keeps its turn and is the first to receive a placement once it has room/.test(p8) && /A placement the league office undoes within a day does not use up the club's turn; a player the club later waives, or who leaves, or whom the league office removes after that, does/.test(p8));
-A("Rule 2.8: the count begins again each season", /The count begins again each season\./.test(p8));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the rotation's turns (passed over for no room, an office undo, a waiver using the turn) have no Season 2 counterpart and are gone from the binding book */
+A("Rule 2.8: no rotation turn is left (passed over, an office undo, a waiver)", !/keeps its turn and is the first to receive a placement once it has room/.test(binding) && !/does not use up the club's turn/.test(binding));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the rotation's count that began again each season went with the rotation */
+A("Rule 2.8: no rotation count is left to begin again each season", !/The count begins again each season\./.test(binding));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Chapter 0, step two: the clubs take turns", /assigns each late registrant to a club as depth, by rotation among the clubs, at the league minimum salary/.test(sec("0.3").paragraphs[1]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): step two's late registrant assigned as depth by rotation gave way to the late registrant joining the training camp pool */
+A("Chapter 0, step two: a late registrant joins the training camp pool, and no club takes a turn", /A player who registers after the cutoff, at any point in the season, remains eligible to play and joins the training camp pool rather than being drafted \(Rule S2\.5\)\./.test(sec("0.3").paragraphs[0]) && !/as depth, by rotation among the clubs/.test(sec("0.3").paragraphs.join(" ")));
 const cl = rb.changelog.find((c) => c.version === "3.89");
 A("changelog 3.89, with this season's starting counts", !!cl && /Rule 2\.8/.test(cl.summary) && cl.items.some((i) => /Boston and Vancouver 2, Utah 3/.test(i)));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("no em dash in what v3.89 added", !/—/.test(JSON.stringify(cl)) && p8.indexOf("except that, once that first round") > 0 && !/—/.test(p8.slice(p8.indexOf("except that, once that first round"))) && !/—/.test(fnSrc("raRotationHtml")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the rotation clause v3.89 added to 2.8 paragraph 8 is gone, so the paragraph is checked whole */
+A("no em dash in what v3.89 added", !/—/.test(JSON.stringify(cl)) && p8.indexOf("except that, once that first round") === -1 && !/—/.test(p8) && !/—/.test(fnSrc("raRotationHtml")));
 
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");
 process.exit(fail ? 1 : 0);

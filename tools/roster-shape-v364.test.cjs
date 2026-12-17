@@ -34,7 +34,8 @@ const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.64");
 A("changelog records 3.64", !!e);
-A("2.1.1: 7/5/3 in force, and what an over club may do", /seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders, fifteen \(15\) in all/.test(secs["2.1"].paragraphs[0]) && /it may not add a player to a group in which it exceeds the composition/.test(secs["2.1"].paragraphs[0]) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): Season 1's 7/5/3 and the over-club direction are deleted; 2.1.1 states Season 2's fifteen with minimums and no group maximum */
+A("2.1.1: Season 2's fifteen with minimums of 6/4/1 and no group maximum, so no club is over a group; 7/5/3 and the over-club direction are gone", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender, no maximum in any position group/.test(secs["2.1"].paragraphs[0]) && !/seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders, fifteen \(15\) in all/.test(secs["2.1"].paragraphs[0]) && !/A club that exceeded the composition in any position group on September 28, 2026/.test(secs["2.1"].paragraphs[0]) && !/it may not add a player to a group in which it exceeds the composition/.test(secs["2.1"].paragraphs[0]) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 A("no 'complete lines plus additional players' left in 2.1 or 10.1", !/complete lines/.test(secs["2.1"].paragraphs[0]) && !/complete lines plus additional players/.test(secs["10.1"].paragraphs[2]));
 A("no em dashes or spaced hyphens in the 3.64 entry", !/—| - /.test(JSON.stringify(e)));
 

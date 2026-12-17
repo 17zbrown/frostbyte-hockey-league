@@ -99,20 +99,26 @@ A("Team HQ counts allowances by the same test", live.indexOf('var replFrom = (CG
 console.log("\n4. Rule 2.4 and the changelog");
 global.window = global; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "2.4");
-const p3 = sec.paragraphs[3] || "";
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 extension paragraph (2.4 paragraph 4) is deleted, so the checks read Rule 2.4 whole and the binding book (Chapters 0 to 10 and S2) instead of its fourth paragraph */
+const r24 = sec.paragraphs.join(" "), book = [].concat(...rb.chapters.map((c) => c.sections || [])).map((x) => x.paragraphs.join(" ")).join(" ");
 /* v4.17 (commissioner, 2026-10-17: "No new signings after the original deadline."): the extension covers trades and the
    trade block only; tools/fa-moves-close-v417.test.cjs pins the rest of the new paragraph */
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Rule 2.4 records the Season 1 extension to 11:59 PM ET Sunday, October 18, 2026", /extended the movement deadline for Season 1 to 11:59 PM Eastern Time on Sunday, October 18, 2026, for trades and the trade block only\./.test(p3));
-A("...that placement was not extended and closed at the original deadline", /Automatic placement was not extended: it closed at the original deadline, midnight Eastern Time at the end of Friday, October 16, 2026, and the league office places no newly registered player for Season 1 after that moment\./.test(p3));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 extension is Season 1 history, deleted with no Season 2 counterpart, so the check is that it stays gone */
+A("Rule 2.4 no longer records the Season 1 extension to 11:59 PM ET Sunday, October 18, 2026 (Season 1 history is deleted)", !/extended the movement deadline for Season 1/.test(book) && !/Season 1 extension/.test(book));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 placement close is deleted with depth placement; 2.4 paragraph 2 now closes the draw of Rule S2.4 at the deadline */
+A("...nor that placement closed at the original deadline: the draw of Rule S2.4 closes at the deadline", /it is also the point at which the draw of Rule S2\.4 closes: the league office makes no draw after the deadline\./.test(r24) && !/Automatic placement was not extended/.test(book));
 /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): both have since closed, so "and remain open" is gone */
-A("...and that Season 2 registration and owner applications opened at the original deadline (no longer \"remain open\")", /Registration and owner applications for Season 2 opened at the original deadline \(Rule 1\.1\)\./.test(p3) && !/remain open/.test(p3));
-A("...with no em dash or gendered pronoun", !/[—–]/.test(p3) && !/\b(he|his|him|she|her)\b/i.test(p3));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 sentence is deleted; the standing rule in 2.4 paragraph 2 opens the following season's registration and owner applications when the deadline passes */
+A("...and that the following season's registration and owner applications open when the deadline passes (no longer \"remain open\")", /Registration and owner applications for the following season open when the deadline passes \(Rule 1\.1\)\./.test(r24) && !/Registration and owner applications for Season 2 opened at the original deadline/.test(book) && !/remain open/.test(r24));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): paragraph 4 is deleted, so the house-style check reads Rule 2.4 whole rather than an empty paragraph */
+A("...with no em dash or gendered pronoun", !/[\u2014\u2013]/.test(r24) && !/\b(he|his|him|she|her)\b/i.test(r24));
 const e = rb.changelog.find((c) => c.version === "4.16") || {};   /* by version: a later release takes changelog[0] */
 A("the changelog has its 4.16 entry, right after 4.15", e.version === "4.16" && (rb.changelog[rb.changelog.indexOf(e) + 1] || {}).version === "4.15");
 A("...naming the new deadline and the placement lock", /11:59 PM ET on Sunday, October 18/.test(e.summary || "") && (e.items || []).some((i) => /placement/.test(i)));
 A("...and the Trade Hub countdown", (e.items || []).some((i) => /Trade Hub shows a live countdown/.test(i)));
-A("Rule 2.4 no longer says an allowance lapses at the extended deadline (v4.17: replacements count from the original one)", !/lapses at the extended deadline/.test(p3) && /may sign one free agent to replace that player under this rule, before or after the extended deadline\./.test(p3));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the replacement signing is deleted with free agency (a club below a minimum is restored by the draw of Rule S2.4 until the deadline), so no allowance of either kind remains */
+A("Rule 2.4 no longer says an allowance lapses at the extended deadline (v4.17: replacements count from the original one), and the replacement signing is gone", !/lapses at the extended deadline/.test(book) && !/may sign one free agent to replace that player/.test(book));
 A("...and the changelog says so in plain words", (e.items || []).some((i) => /replacement signing a club received after the original deadline ends at the new deadline/.test(i)));
 
 console.log("\n" + (n - fail) + "/" + n + " passed");

@@ -14,6 +14,8 @@ const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"}
 const rb = JSON.parse(content.match(/CG\.CONTENT = (\{[\s\S]*?\});\n?$/)[1]).rulebook;
 const sec = (id) => { for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === id) return s.paragraphs.join(" "); throw new Error("no " + id); };
 const secFull = (id) => { for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === id) return (s.full || s.paragraphs).join(" "); throw new Error("no " + id); };
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the binding book's basic text (Chapters 0 to 10 and S2), so a deleted Season 1 sentence is checked gone everywhere */
+const book = rb.chapters.map((ch) => ch.sections.map((s) => s.paragraphs.join(" ")).join(" ")).join(" ");
 
 console.log("— round count is now a season setting (basic, v2.50)");
 A("Rule 2.8 makes the round count a season setting", /The commissioner shall determine the number of rounds for each season's draft and shall publish it to the clubs/.test(sec("2.8")));
@@ -46,7 +48,8 @@ A("...shown on the Build-the-board card too", /The draft cannot start yet<\/b> �
 console.log("— rookie bidding is gone");
 for (const id of ["0.6", "2.2", "2.5"]) A(`section ${id} no longer mentions rookie bidding`, !/rookie bidding/i.test(sec(id)));
 A("basic Rule 2.2 says there is no free-agency period and no bidding market", /The basic format has no free-agency period: no window in the calendar during which contracts are negotiated, and no open market in which a club bids for a player who is not on a roster/.test(sec("2.2")));
-A("...every leftover and late registrant is placed as depth, not signed", /is placed on a club by the league office as depth at the league minimum/.test(sec("2.2")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): depth placement is deleted; the leftover and the late registrant now join the training camp pool (Rules S2.3 and S2.5), and still nobody signs them */
+A("...every leftover and late registrant joins the training camp pool, not signed", /every player remaining after the draft who is not assigned to a club for a selection it never used, and every player who registers after the cutoff, joins the training camp pool \(Rules S2\.3 and S2\.5\)/.test(sec("2.2")) && /The basic format has no free agency and no signings/.test(sec("2.2")) && !/as depth/.test(sec("2.2")));
 A("...and there are no rights classes in the basic format", /The basic format recognizes no classes of player rights/.test(sec("2.2")) && /no player is restricted/.test(sec("2.2")));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("(full) Rule 2.2 says free agency is for ended contracts, not rookies", /Free agency is open to players whose contracts have ended and is not open to rookies: an undrafted first-year player is placed on a club by the league office/.test(secFull("2.2")));
@@ -63,12 +66,17 @@ A("the Draft Room channel topic no longer promises a bidding board", !/bidding b
 
 console.log("— post-draft placement (v2.33)");
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Rule 2.8 P7 says everyone unplaced is seated ten minutes after the draft", /a ten \(10\) minute period, after which the league office places players in two passes/.test(sec("2.8")) && /Then the league office places every registered player still without a club, in random order, at the league minimum salary/.test(sec("2.8")));
-A("...in random order, no club choosing", /in random order/.test(sec("2.8")) && /No club selects/.test(sec("2.8")));
-A("...as a one-season contract", /on a contract for the season \(Rule 2\.5\)/.test(sec("2.8")));
-A("...and guarantees nobody is left without a club (basic has no unseatable case)", /No club selects, and no registered player is left without a club/.test(sec("2.8")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the second pass (every unplaced player seated as depth) is deleted; ten minutes after the draft the league office places players once, for the selections never used, and everyone else joins the pool */
+A("Rule 2.8 P8: ten minutes after the draft the league office places players once, for the selections never used; everyone else joins the training camp pool", /a ten \(10\) minute period, after which the league office places players, once, for the selections the clubs never used\./.test(sec("2.8")) && /Every registered player who is neither selected nor placed for a selection a club never used joins the training camp pool \(Rule S2\.5\)\./.test(sec("2.8")) && !/places players in two passes/.test(sec("2.8")) && !/Then the league office places every registered player still without a club/.test(sec("2.8")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): "in random order" and "No club selects" went with the second pass; the player for a selection never used is "chosen at random", so still no club chooses */
+A("...chosen at random, no club choosing", /receives one registered player for each such selection, chosen at random from the players not selected who keep the club able to meet the minimums of Rule S2\.4/.test(sec("2.8")) && !/in random order/.test(sec("2.8")) && !/No club selects/.test(sec("2.8")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): "on a contract for the season (Rule 2.5)" went with the depth pass; Rule 2.5 gives the player placed for a selection never used a one-season contract at the league minimum */
+A("...as a one-season contract", /a term of one \(1\) season: the season in which it is signed/.test(sec("2.5")) && /the contract of a player the league office places, for a selection a club never used \(Rule 2\.8\) or by a draw or a commissioner's assignment \(Rule S2\.4\), carries the league minimum salary/.test(sec("2.5")) && !/on a contract for the season \(Rule 2\.5\)/.test(sec("2.8")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): "no registered player is left without a club" is deleted (the training camp pool holds the rest); a selection that cannot be filled now lapses (Rule S2.3) */
+A("...and a selection that cannot be filled lapses, so no player is promised a club", /A club that cannot pay the league minimum receives no player for a selection it never used, and a selection that cannot be filled lapses \(Rule S2\.3\)\./.test(sec("2.8")) && !/no registered player is left without a club/.test(book));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Rule 2.8 P3 makes the sign-up cutoff an explicit test", /A player who registers after the cutoff does not enter the pool/.test(sec("2.8")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): a late registrant is no longer placed as depth under paragraph 8; they do not enter the draft pool and join the training camp pool (Rule S2.5) */
+A("Rule 2.8 P3 makes the sign-up cutoff an explicit test", /A player who registers after the cutoff does not enter the draft pool; that player joins the training camp pool \(Rule S2\.5\)\./.test(sec("2.8")) && !/is placed on a club as depth under paragraph 8/.test(sec("2.8")));
 A("Rule 2.5 says every contract has a term of exactly one season", /a term of one \(1\) season: the season in which it is signed/.test(sec("2.5")) && /A drafted player's contract carries the salary that Rule 2\.8 fixes for the round in which the player was drafted/.test(sec("2.5")));
 A("Chapter 0.6 says there is no free-agency week at all", /The basic format has no free-agency period/.test(sec("0.6")));
 A("(full) ...as a one-season contract, unseatable reported not dropped", /The placement is a one-season contract/.test(secFull("2.8")) && /A player the league office cannot seat, because every club with room at that player's position is at its cap or roster limit, is reported to the commissioners\./.test(secFull("2.8")));

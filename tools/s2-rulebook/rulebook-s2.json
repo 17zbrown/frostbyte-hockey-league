@@ -5,7 +5,8 @@
     "v4.69 (2026-11-29): an edit may carry now, the text a later version put in force in place of its new text, with nowNote saying which ruling. The splice counts an edit as in place when its now text is present once and its old text is gone; new stays as the flip wrote it.",
     "Each edit anchors on an exact substring of one section field (paragraphs or full): it must match exactly once in that field, or the splice stops. An edit already applied (its new text present once, its old text gone) is skipped, so the splice is idempotent. Edits that change a sentence another test pins are listed in the stream h report with the assertion lines to update in the same commit.",
     "v4.70 (2026-11-30, commissioner: \"do not auto decide any owner applications. Commissioners will manually decide those\"): two spliced sentences were rewritten after the flip landed (Rule 2.6 now opens with staff, GM and AGM applications, and Rule S2.2 makes the votes advice). Their new texts here are the live wording, so the landed flip still reads as in place; the old texts are the pre-flip ones, unchanged.",
-    "Readings that the database drafts enforce but the commissioner has not ruled in words, written here because the book must say what the site enforces: any staff member may give a formal warning; a committee manager or a commissioner decides an appeal and lifts a suspension. Each is listed in the report as open with the commissioner."
+    "Readings that the database drafts enforce but the commissioner has not ruled in words, written here because the book must say what the site enforces: any staff member may give a formal warning; a committee manager or a commissioner decides an appeal and lifts a suspension. Each is listed in the report as open with the commissioner.",
+    "v5.77 (2026-12-17, commissioner: \"Delete them\"): an edit may carry gone, naming the later ruling that deleted the provision its text lived in. The splice counts such an edit as in place only while its old, new and now texts are all absent from the field (any of them surviving stops the splice), and the test checks that none of them is in force."
   ],
   "edits": [
     { "id": "1.1", "field": "paragraphs",
@@ -21,7 +22,8 @@
       "old": "in special circumstances the transactions department may make that move for a club, and the club is told.",
       "new": "in special circumstances a member of league staff may make that move for a club, and the club is told.",
       "now": "in special circumstances a member of league staff may make that move for a club, and the club is notified.",
-      "nowNote": "v4.79 (commissioner, 2026-12-01: \"I want the rulebook to sound legal, clearly understandable, direct and professional\"): the wording was revised and no rule changed. This is the text in force now in place of new; the splice counts it as in place." },
+      "nowNote": "v4.79 (commissioner, 2026-12-01: \"I want the rulebook to sound legal, clearly understandable, direct and professional\"): the wording was revised and no rule changed. This is the text in force now in place of new; the splice counts it as in place.",
+      "gone": "v5.77 (commissioner, 2026-12-17, \"Delete them\"): Season 2 has no club training camps, so the Rule 2.1 paragraph on moves between a club's active roster and its training camp, where this text lived, is deleted. The splice counts it as in place." },
     { "id": "2.3", "field": "paragraphs",
       "old": "The transactions department may resend a declined or withdrawn offer as it was, for the receiving club to accept or decline; otherwise it acts on a trade only to reverse one it finds suspicious (Rule 2.3.3).",
       "new": "League staff may resend a declined or withdrawn offer as it was, for the receiving club to accept or decline; otherwise they act on a trade only to reverse one they find suspicious (Rule 2.3.3)." },

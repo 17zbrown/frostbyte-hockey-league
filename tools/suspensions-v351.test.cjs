@@ -105,7 +105,8 @@ const sec = (id) => rb.chapters.flatMap((c) => c.sections).find((s) => s.id === 
 const s72 = sec("7.2").paragraphs.join("\n");
 A("7.2 ladder", /in steps of three \(3\), from three \(3\) to eighteen \(18\) games/.test(s72));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("7.2 since v4.25: no lock in place, no waiver by the club (v4.27)", /While the suspension runs, the player's club may move the player between its active roster and its training camp under Rule 2\.1, and may trade the player under Rule 2\.3, like any other player/.test(s72) && /The club may not waive a suspended player until the suspension is served/.test(s72) && !/locked in place/.test(s72));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no club camps, so "may move the player between its active roster and its training camp" went; the club may still trade, never waive */
+A("7.2 since v4.25: no lock in place, no waiver by the club (v4.27)", /While the suspension runs, the player's club may trade the player under Rule 2\.3, like any other player, and any club may trade for a suspended player\./.test(s72) && !/may move the player between its active roster and its training camp/.test(s72) && /The club may not waive a suspended player until the suspension is served/.test(s72) && !/locked in place/.test(s72));
 A("7.2 carries over and ends 11:59 PM", /carries into the next season/.test(s72) && /ends at 11:59 PM Eastern Time on its last day/.test(s72));
 /* v4.69 (commissioner, 2026-11-29): longer suspensions, rest-of-season suspensions and bans go to a vote of the league staff and the commissioners (Rule 7.2); this check follows the ruling */
 A("7.2 one at a time + second in season", /A member is under one suspension at a time/.test(s72) && /A second suspension in the same season presumptively runs for the remainder of that season/.test(s72));
@@ -114,7 +115,8 @@ A("7.2 public record", /public record of a suspension shows its length, its head
 A("7.6 once, routed, issuer barred", /* v4.85: a game decision is appealable too */ /Each sanction or decision may be appealed once/.test(sec("7.6").paragraphs[0]) && /never decides its appeal/.test(sec("7.6").paragraphs[1]) && !/decided by a panel/.test(sec("7.6").paragraphs[1]));
 A("7.7 new scale + timeout", /three \(3\) to eighteen \(18\) games in steps of three/.test(sec("7.7").paragraphs[1]) && /timeout in the league Discord/.test(sec("7.7").paragraphs[1]));
 A("7.7 bans entered on the site", /entered on the site by a commissioner/.test(sec("7.7").paragraphs.join(" ")));
-A("2.1.4 names the v4.25 rule (as v4.27 words it)", /A suspended player may be called up, sent down and traded like any other player, but may not be waived by their club until their suspension is served \(Rule 7\.2\)/.test(sec("2.1").paragraphs[3]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp paragraph that was 2.1.4, with its call-up and send-down clause, is deleted; the v4.25 rule is stated in 7.2 alone and 2.6.7 still points there */
+A("2.1 no longer restates the v4.25 rule with call-ups and send-downs; 2.6.7 still names it (as v4.27 words it)", !/A suspended player may be called up, sent down/.test(sec("2.1").paragraphs.join(" ")) && /waive a suspended player, whom the club itself may not waive \(Rule 7\.2\)/.test(sec("2.6").paragraphs.join(" ")));
 /* by version, never by position: a later release takes changelog[0] */
 const e351 = rb.changelog.find((c) => c.version === "3.51");
 A("v3.51 recorded", !!e351);

@@ -14,8 +14,10 @@ A("seated through _assign_team_role (one person, one seat), so the seat triggers
 A("the ruling is on the record", /'owner_appointed', 'team'/.test(sql) && /set aside by the commissioner for this appointment/.test(sql));
 global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, s = rb.chapters.flatMap((c) => c.sections || []).find((x) => x.id === "2.6");
-A("Rule 2.6 records the power, in both formats", /A commissioner appointing an Owner may set that requirement aside/.test(s.paragraphs.join(" ")) && /A commissioner appointing an Owner may set that requirement aside/.test(s.full.join(" ")));
-A("...and the office's no-clock paragraph names the exception", /The one exception is that an Owner may be appointed to a club with no room in the Owner's position group \(paragraph 3 of this rule\)/.test(s.paragraphs[6]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no position-group maximum or training camp remains, so the basic 2.6.3 keeps only "The manager stays on the active roster for as long as they hold the seat."; the full format keeps the power */
+A("Rule 2.6 records the power in the full format only; the basic text has no group room left to set aside", /The manager stays on the active roster for as long as they hold the seat\. A player is protected while they hold a management role/.test(s.paragraphs.join(" ")) && !/A commissioner appointing an Owner may set that requirement aside/.test(s.paragraphs.join(" ")) && /A commissioner appointing an Owner may set that requirement aside/.test(s.full.join(" ")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the position-group exception went with the group maximums; 2.6.7 now ends "the roster limit (Rules 2.1 and S2.4), the salary cap (Rule 2.5), and one seat for one holder." */
+A("...and the office's no-clock paragraph names no exception, since no position group has a maximum", /The limits on what a roster may hold bind the league office as they bind the club: the roster limit \(Rules 2\.1 and S2\.4\), the salary cap \(Rule 2\.5\), and one seat for one holder\.$/.test(s.paragraphs[6]) && !/The one exception is that an Owner may be appointed to a club with no room in the Owner's position group/.test(s.paragraphs.join(" ")));
 A("changelog 3.84", !!rb.changelog.find((c) => c.version === "3.84"));
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");
 process.exit(fail ? 1 : 0);

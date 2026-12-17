@@ -26,7 +26,8 @@ console.log("\n— the published rule now says what happens when a seat is vacat
 {
   const r26 = sec("2.6");
   A("it keeps the roster spot", /the person keeps their roster spot with that club/.test(r26));
-  A("...and says what that rules out", /not waived, not moved to the training camp, and not returned to any pool/.test(r26));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): with no club camps the seat rule rules out a waiver and a pool, in place of "not moved to the training camp" */
+  A("...and says what that rules out", /They are not waived and not returned to any pool\./.test(r26) && !/not moved to the training camp/.test(r26));
   A("...including the position and the number", /the same position and the same number they held the moment before/.test(r26));
   A("the salary rule is stated as the commissioner gave it",
     /cap hit becomes the league minimum, unless the seat they held carried a higher figure, in which case they retain that figure/.test(r26));

@@ -290,12 +290,15 @@
   function paneSeason(p) {
     var fl = floorOf(p), gp = fl.gp, need = Math.max(0, fl.floor - gp), t = team(p.club), lim = limitOf(p), perWeek = {};
     var ahead = clubGames(p.club).filter(function (g) { return g.state === "upcoming" && g.stage === "regular"; }), leftG = ahead.length;
-    /* Rule 5.2 caps every week, so the most a player can still add is, week by week, the fewer of that week's games and
-       the weekly limit of the squad they are on today */
+    /* Season 1's Rule 5.2 capped every week, so the most a player could still add was, week by week, the fewer of that week's
+       games and the weekly limit of the squad they were on (v5.77: Rule 5.2 now says there is no weekly limit; on a Season 1
+       view the floor head below cites no rule either, since Rule 8.3 now says twelve for every season) */
     ahead.forEach(function (g) { perWeek[g.week] = (perWeek[g.week] || 0) + 1; });
     /* Season 2 has no weekly limit (Rule S2.7, commissioner 2026-11-17): limitOf is Infinity from Season 2 on, so every
        club game is within reach */
-    var reach = Object.keys(perWeek).reduce(function (a, w) { return a + Math.min(perWeek[w], lim); }, 0), limWords = "Rule 5.2: " + (lim === 3 ? "three a week in training camp" : "six a week on the active roster");
+    var reach = Object.keys(perWeek).reduce(function (a, w) { return a + Math.min(perWeek[w], lim); }, 0), limWords = "Season 1's weekly limit: " + (lim === 3 ? "three a week in training camp" : "six a week on the active roster");
+    /* v5.77 (commissioner 2026-12-17, "Delete them"): only Season 1 had a weekly limit, and Rule 5.2 now says there is none, so
+       the words name the season rather than the rule */
     var ring = S2.charts.rings({ size: 168, stroke: 16, label: fl.floor ? "Playoff floor: " + gp + " of " + fl.floor + " games" : "Playoff floor: none required",
       rings: [{ value: fl.floor ? Math.min(1, gp / fl.floor) : 1, color: "var(--accent)", label: "Playoff floor", text: fl.floor ? gp + " of " + fl.floor : gp + " played" }] });
     /* v4.95 (FAQ rewrite audit, item 12): a member on no roster has no club to prorate from (M.playoffFloor reads a
@@ -312,7 +315,7 @@
     sub += fl.floor ? " Only games" + atGroup(fl) + ", the position group you signed up for, count toward it; a night elsewhere still counts for your statistics." : "";
     var logs = (p.roles || ["S"]).reduce(function (a, role) { return a.concat(M.log(p.id, role)); }, []).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-3).reverse();
     return '<div class="hqx-stack">' + youSummary(p) +
-      '<section class="hqx-block hqx-floor">' + head({ k: "Playoff floor · Rule 8.3", h: esc(head_), p: esc(sub) }) +
+      '<section class="hqx-block hqx-floor">' + head({ k: "Playoff floor" + (M.view.season >= 2 ? " · Rule 8.3" : ""), h: esc(head_), p: esc(sub) }) +
         '<div class="hqx-floor-b"><div class="hqx-ring">' + ring + '<span class="hqx-ring-c"><b class="d-num">' + gp + "</b><small>" + (fl.floor ? "of " + fl.floor + " games" : "played") + "</small></span></div>" +
           '<dl class="spec hqx-floor-spec"><div><dt>Played</dt><dd class="num">' + gp + "</dd></div><div><dt>Floor</dt><dd class=\"num\">" + (fl.floor || "None") + (fl.prorated && p.rostered ? " (prorated)" : "") + "</dd></div>" +
             "<div><dt>Club games left</dt><dd class=\"num\">" + leftG + "</dd></div><div><dt>Most you can add</dt><dd class=\"num\">" + reach + "</dd></div></dl></div></section>" +

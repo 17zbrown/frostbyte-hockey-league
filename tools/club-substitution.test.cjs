@@ -57,8 +57,9 @@ console.log("\n— the published rule");
     /records the substitution against that one fixture before the game is filed/.test(body));
   A("one fixture, and no effect on any other game", /recorded for a single fixture and has no effect on any other game/.test(body));
   A("a club's own EA club is never repointed", /never repointed/.test(body));
-  A("every player is still held to the roster, position, limit and lineup rules",
-    /Rule 2\.1/.test(body) && /Rule 5\.2/.test(body) && /Rule 5\.3/.test(body));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no weekly limit, so "their weekly limit under Rule 5.2" left the list, and "training-camp standing" became the accepted request (Rule S2.5) */
+  A("every player is still held to the roster, position and lineup rules (the weekly limit is deleted)",
+    /their roster standing or their accepted request for the game \(Rule S2\.5\), their position group under Rule 2\.1, and the lineup they were filed on under Rule 5\.3\./.test(body) && !/their weekly limit under Rule 5\.2/.test(body) && !/training-camp standing/.test(body));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...and a borrowed club cannot dress a player the club does not hold", /may not use the borrowed club to dress a player the substituted club does not hold/.test(body));
   A("playing under another club unannounced is not a result until the office rules", /is not a result until the league office rules on it/.test(body));

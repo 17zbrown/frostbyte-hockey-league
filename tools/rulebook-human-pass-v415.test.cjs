@@ -47,7 +47,8 @@ A("binding figures survive: the regular-season shape", /six \(6\) game-weeks, th
 /* v4.24 (commissioner, 2026-10-20): "Yes say 'the day before the draft.'" The cutoff's day changed on purpose. */
 /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("...the draft-eligibility cutoff", /11:59 PM Eastern Time on the day before the draft/.test(all) && !/11:59 PM Eastern on the day before the draft/.test(all));
-A("...the training-camp limit", /up to ten \(10\) training-camp players/.test(all));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp limit of ten became "no club training camps (Rules S2.4 and S2.5)" */
+A("...the training-camp limit, gone with the club camps: no club training camps", /no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)/.test(all) && !/up to ten \(10\) training-camp players/.test(all));
 /* v4.52 (commissioner, 2026-11-17): the floor became six games on purpose (it was thirty percent of the schedule) */
 A("...the playoff floor (twelve since v5.34)", /the playoff eligibility floor\) is twelve \(12\)/.test(all) && !/thirty percent \(30%\) of the season's regular-season schedule/.test(all));
 A("...the forfeit window", /ten \(10\) minutes/.test(all));

@@ -30,7 +30,8 @@ const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.66");
 A("changelog records 3.66", !!e);
-A("2.5.4: an office removal is a free agent", /A player the league office removes from a club's roster is a free agent on the same terms as a waived player/.test(secs["2.5"].paragraphs[3]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 2.5.4's "is a free agent on the same terms as a waived player" is deleted; the v5.67 sentence (ruling A) sends an office removal to the training camp pool without waivers */
+A("2.5.4: an office removal joins the training camp pool without waivers, and is no longer a free agent", /A player the league office removes from a club's roster in Season 2 joins the training camp pool without passing through waivers; the draw of Rule S2\.4 may place the player on another club, but not back on the club from which the player was removed\./.test(secs["2.5"].paragraphs[3]) && !/is a free agent on the same terms as a waived player/.test(secs["2.5"].paragraphs[3]));
 A("2.6.3: the old salary comes back when higher", /has that salary restored when the seat ends, if it is higher than the seat's figure/.test(secs["2.6"].paragraphs[2])); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("no em dashes or spaced hyphens in the 3.66 entry", !/—| - /.test(JSON.stringify(e)));
 

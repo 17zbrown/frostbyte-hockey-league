@@ -7,8 +7,10 @@
    The splice runs only in the flip commit, so this test splices a TEMP COPY of src/live/part3_content.js (through the
    CLI, as the flip commit will), renders it through the real CG.rulebookForFormat in both formats, and checks that every
    new phrase is in force, every stale one is gone from the whole book (Appendix A included), the held phrases arrive,
-   nothing else moved, a second run changes nothing, and a drifted book stops the splice with nothing written. It passes
-   before the flip (every edit applies to the copy) and after it (every edit is already in place).
+   nothing else moved, a second run changes nothing, and a drifted book stops the splice with nothing written. It passed
+   before the flip (every edit applied to the copy) and passes after it (every edit already in place). v5.77
+   (commissioner, 2026-12-17, "Delete them"): an edit marked gone counts as in place only while its old, new and now
+   texts are all absent, so a pre-flip book holding the deleted text no longer passes, by design.
    Run: node tools/s2-rulebook.test.cjs */
 const fs = require("fs"), path = require("path"), vm = require("vm"), os = require("os"), cp = require("child_process");
 let fail = 0, n = 0;
@@ -58,6 +60,9 @@ spec.edits.forEach((e) => {
   const fmts = e.field === "full" ? ["full"] : sec(secsA, e.id).full ? ["basic"] : ["basic", "full"];
   fmts.forEach((fmt) => {
     const text = bound(books[fmt], e.id), cur = e.now || e.new;   /* v4.69: now, where a later ruling replaced the flip's text */
+    /* v5.77: gone, where a later ruling deleted the provision itself (Rule 2.1's club training camp paragraph): none of the
+       three texts may be in force */
+    if (e.gone) { A(fmt + ": Rule " + e.id + " no longer carries the deleted \"" + cur.slice(0, 60) + "\"", [e.old, e.new, e.now].filter(Boolean).every((t) => text.indexOf(t) < 0)); return; }
     A(fmt + ": Rule " + e.id + " says \"" + cur.slice(0, 70) + "\"", text.indexOf(cur) >= 0);
     if (!cur.includes(e.old)) A(fmt + ": Rule " + e.id + " no longer says \"" + e.old.slice(0, 70) + "\"", text.indexOf(e.old) < 0);
   });

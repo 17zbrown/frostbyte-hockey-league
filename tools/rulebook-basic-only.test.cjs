@@ -36,9 +36,10 @@ console.log("\n— six places the book was FALSE, not merely out of format");
     && /No one drafts on behalf of a club\./.test(sec("0.5")) && /the selection is skipped/.test(sec("0.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("...and 2.8 agrees", /the selection is skipped and goes empty: no player is selected on the club's behalf/.test(sec("2.8")));
 
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the first pass is now the one assignment for unused selections (Rule S2.3); "rather than in its training camp" went with the camps */
   A("0.6 no longer denies the first placement pass, which fills an ACTIVE roster",
     !/The active roster remains the players the club drafted and its management\./.test(sec("0.6"))
-    && /in that pass the player is placed on the club's active roster rather than in its training camp/.test(sec("0.6")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+    && /Ten \(10\) minutes after the draft concludes, a club that finished it with an unused selection receives, for each such selection, one registered player who was not selected, drawn at random, at the league minimum salary \(Rule S2\.3\)\./.test(sec("0.6")) && !/rather than in its training camp/.test(sec("0.6")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("...and 2.8 describes that pass", /and placed on its active roster at the league minimum salary\./.test(sec("2.8")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 
   A("1.1 no longer sends a registration to a free agent pool the basic format does not have",
@@ -59,8 +60,11 @@ console.log("\n— 2.1 states the shape that is actually in force");
 {
   /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): Season 1 is over, so the 7 F / 5 D / 3 G
      composition is stated as Season 1's, and the composition in force is read from the Seasons page and Team HQ */
-  A("it states Season 1's per-group maximums (7 F / 5 D / 3 G since v3.64) and where the composition in force is read",
-    /For Season 1 the composition was seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders, fifteen \(15\) in all, set by the commissioner on September 28, 2026\./.test(sec("2.1")) &&
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): Season 1's 7 F / 5 D / 3 G sentence is deleted; 2.1 publishes minimums and states Season 2's fifteen with 6 F / 4 D / 1 G */
+  A("it states Season 2's roster (fifteen, minimums of 6 F / 4 D / 1 G, no group maximum), no longer Season 1's 7 F / 5 D / 3 G, and where the composition in force is read",
+    /The composition is published as the minimum number of forwards, defensemen and goaltenders a club must carry on its active roster, together with the total it may not exceed\./.test(sec("2.1")) &&
+    /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")) &&
+    !/For Season 1 the composition was seven \(7\) forwards/.test(all.join(" ")) &&
     /The size and composition in force appear on the Seasons page and in Team HQ\./.test(sec("2.1")) &&
     !/The composition in force is seven/.test(sec("2.1")));
   A("...and no longer leads with the full format's per-group quota",
@@ -112,9 +116,11 @@ console.log("\n— the appendix shelves only what DIFFERS");
   }
   const basic = CG.rulebookForFormat(rb, "basic");
   const a81 = basic.chapters.find((c) => c.num === "A").sections.find((s) => s.of === "8.1");
-  A("Appendix A.8.1 no longer shelves the East and West divisions",
-    !!a81 && !a81.paragraphs.some((p) => /East and West/.test(p)));
-  A("...while the divisions are still stated in force", /East and West/.test(sec("8.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the divisions left the basic 8.1, so the full format's division paragraph is now shelved as A.8.1 paragraph 4 */
+  A("Appendix A.8.1 now shelves the East and West divisions, which are no longer in force",
+    !!a81 && a81.paragraphs.some((p) => /^The league office assigns clubs to the East and West divisions/.test(p)));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the basic 8.1 ranks the clubs in a single table in place of the East and West divisions */
+  A("...while the basic 8.1 ranks the clubs in a single table, with no divisions", /^The clubs are ranked in a single table\./.test(sec("8.1")) && !/East and West/.test(sec("8.1")) && !/division/.test(sec("8.1")));
 }
 
 console.log("\n— the forfeit ruling reached the shelved text too");
@@ -123,8 +129,9 @@ console.log("\n— the forfeit ruling reached the shelved text too");
     !/A forfeited game counts toward these totals under Rule 3\.2 and cannot be undone/.test((find("5.2").full || []).join(" ")));
   A("...and carries the current one", /Ice time is the test/.test((find("5.2").full || []).join(" ")));
   A("the in-force 5.2 does too", /Ice time is the test/.test(sec("5.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "counts toward no player's weekly limit of six (6) games" became "counts as a game played for no player" */
   A("Chapter 0 answers the question a member actually asks",
-    /a forfeit in which no player took the ice counts toward no player's weekly limit of six \(6\) games on either club \(Rule 5\.2\)\./.test(sec("0.7")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */ /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+    /a forfeit in which no player took the ice counts as a game played for no player on either club \(Rule 5\.2\)\./.test(sec("0.7")) && !/weekly limit of six \(6\) games/.test(all.join(" ")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */ /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 }
 
 console.log("\n— nothing in force names a shelved institution as if it existed");

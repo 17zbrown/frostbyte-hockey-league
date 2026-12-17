@@ -80,8 +80,9 @@ A("S2.4: fifteen for the whole of Season 2, the minimums 6/4/1 (v5.43; 6/4/2 und
   /at least six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender/.test(sec("S2.4")));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("S2.7: twelve games, prorated (v5.34)", /the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games, prorated for a player first placed after opening night/.test(sec("S2.7")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 floor of fourteen (14) is deleted, so the worked examples on twelve run straight on to the re-placement sentence */
 A("8.3: twelve (v5.34), and the rounding worked on twelve", /\(the playoff eligibility floor\) is twelve \(12\), as set by the commissioner on December 11, 2026/.test(sec("8.3")) &&
-  /forty-five \(45\) of the club's fifty-four \(54\) games left needs ten \(10\)/.test(sec("8.3")) && /For Season 1 the commissioner set the floor at fourteen \(14\) games in place of that figure/.test(sec("8.3")));
+  /forty-five \(45\) of the club's fifty-four \(54\) games left needs ten \(10\)/.test(sec("8.3")) && /needs seven \(7\), since 6\.67 rounds up\. A player removed from a roster and placed again keeps the date on which they were first placed\./.test(sec("8.3")) && !/For Season 1 the commissioner set the floor at fourteen \(14\) games/.test(sec("8.3")) && !/fourteen \(14\)/.test(sec("8.3")));
 A("...and 12 x 45 / 54 is 10", 12 * 45 / 54 === 10);
 A("Rule 6.1 says what the six stands on", /A rating is held toward the middle until a player's sixth league game at that position/.test(sec("6.1")));
 A("2.1 names Season 2's twelve (and, since v4.58, its minimums)", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")));   /* v5.43: one (1) goaltender, two (2) under v5.34 */

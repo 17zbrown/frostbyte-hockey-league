@@ -39,17 +39,22 @@ console.log("— the rulebook is the authority, and it says 'beyond'");
   const secFull = (id) => { for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === id) return (s.full || s.paragraphs).join(" "); throw new Error("no " + id); };
   const r21 = sec("2.1"), r21f = secFull("2.1");
   /* v3.55 (commissioner, 2026-09-28): "Cap the Training camps at 8 players each" */
-  A("camp is carried outside the active roster, in addition to it, up to ten (v3.58)",
-    /A club may carry up to ten \(10\) training-camp players in addition to its active roster/.test(r21) &&
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp of up to ten beside the active roster became "no club training camps (Rules S2.4 and S2.5)" */
+  A("there are no club training camps, so no camp of up to ten beside the active roster (v3.58 until v5.77)",
+    /no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(r21) &&
     !/camp is unlimited/.test(r21) &&
+    !/A club may carry up to ten \(10\) training-camp players in addition to its active roster/.test(r21) &&
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /in addition to its active roster, and no player joins a camp that already holds ten, by any means\. A training-camp player's salary counts against the club's salary cap as an active player's does \(Rule 2\.5\)\./.test(r21));
+    !/in addition to its active roster, and no player joins a camp that already holds ten, by any means\./.test(r21));
   /* v3.26: the shape is still a published season setting; what changed is that 2.1 now states the
      IN-FORCE form (complete lines plus flex players) instead of leading with the full format's
      per-group quota and offering lines-plus-flex as an alternative. */
-  A("...and the active-roster shape is a season setting the commissioner publishes, per group (7 F / 5 D / 3 G since v3.64)",
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the composition published as the greatest number per group (Season 1's 7 F / 5 D / 3 G) became the minimum number per group */
+  A("...and the active-roster shape is a season setting the commissioner publishes, as minimums per group (6 F / 4 D / 1 G for Season 2; maximums, 7 F / 5 D / 3 G, from v3.64 until v5.77)",
     /commissioner shall determine, for each season, the size and composition of the active roster/.test(r21) &&
-    /The composition is published as the greatest number of forwards, defensemen and goaltenders a club may carry/.test(r21) &&
+    /The composition is published as the minimum number of forwards, defensemen and goaltenders a club must carry on its active roster, together with the total it may not exceed\./.test(r21) &&
+    !/The composition is published as the greatest number of forwards, defensemen and goaltenders a club may carry/.test(r21) &&
+    !/For Season 1 the composition was seven \(7\) forwards, five \(5\) defensemen and three \(3\) goaltenders/.test(r21) &&
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     /the forward group may hold centers, left wings and right wings in any combination/.test(r21) &&
     /the defense group may hold left and right defensemen in any combination/.test(r21) &&
@@ -136,24 +141,37 @@ console.log("\n— training-camp salaries COUNT against the cap (Rule 2.5, commi
     A("a camp salary is inside the payroll", ctx.CG.teamPayroll(lg, "X") === 14000000,
       `${ctx.CG.teamPayroll(lg, "X")}`);
   }
-  A("Rule 2.5 says a camp salary IS part of the payroll",
-    /A training-camp player's salary forms part of that payroll, even though camp is carried outside the active roster\. A club that carries a player in camp bears that player's full salary against the cap from the moment they are placed there/.test(sec("2.5")));
-  A("Rule 2.1 agrees", /salary counts against the club's salary cap as an active player's does/.test(sec("2.1")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
-  A("...and camp still does not consume an active roster spot",
-    /training-camp players in addition to its active roster/.test(sec("2.1")) && /Camp is not counted against the published composition\./.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp salary inside the payroll became a training camp pool player who counts against neither the cap nor the roster limit (Rule S2.5) */
+  A("Rule 2.5: a training camp pool player on an accepted request counts against neither the club's cap nor its roster limit, and the camp salary sentences are gone",
+    /A training camp pool player who plays for a club on an accepted request counts against neither that club's salary cap nor its roster limit \(Rule S2\.5\)\./.test(sec("2.5")) &&
+    !/A training-camp player's salary forms part of that payroll, even though camp is carried outside the active roster\./.test(sec("2.5")) &&
+    !/A club that carries a player in camp bears that player's full salary against the cap from the moment they are placed there/.test(sec("2.5")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 2.1's camp salary sentence went with the club camps; 2.1 now says there are no club training camps */
+  A("Rule 2.1 agrees: no club training camps, so no camp salary sentence", /no club training camps \(Rules S2\.4 and S2\.5\)/.test(sec("2.1")) && !/salary counts against the club's salary cap as an active player's does/.test(sec("2.1")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): camp carried outside the composition became a pool player who counts against no roster limit (Rule 2.5) */
+  A("...and a pool player still takes no roster spot (Rule 2.5), with 2.1's camp and depth sentences gone",
+    /counts against neither that club's salary cap nor its roster limit \(Rule S2\.5\)/.test(sec("2.5")) &&
+    !/training-camp players in addition to its active roster/.test(sec("2.1")) && !/Camp is not counted against the published composition\./.test(sec("2.1")));
 }
 
 console.log("\n— the rulebook carries the cap ruling, and the reversal is on the record");
 {
   const rb = JSON.parse(content.match(/CG\.CONTENT = (\{[\s\S]*?\});\n/)[1]).rulebook;
   const sec = (id) => { for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === id) return s.paragraphs.join(" "); throw new Error("no " + id); };
-  A("Rule 2.5 says a camp salary IS part of the payroll",
-    /training-camp player's salary forms part of that payroll/.test(sec("2.5")));
-  A("...and that it counts from placement, not from call-up",
-    /from the moment they are placed there/.test(sec("2.5")) &&
-    /calling the player up to the active roster does not change their cap hit/.test(sec("2.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
-  A("Rule 2.1 repeats it where camp is defined",
-    /salary counts against the club's salary cap as an active player's does/.test(sec("2.1")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+  /* the binding book: every chapter's paragraphs (Appendix A, the shelved full format, is rendered from s.full and keeps its camp text) */
+  const binding = rb.chapters.map((ch) => ch.sections.map((s) => s.paragraphs.join(" ")).join(" ")).join(" ");
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp salary inside the payroll became a pool player outside both the cap and the roster limit (Rule S2.5) */
+  A("Rule 2.5: a pool player is outside the cap, and no camp salary is part of the payroll",
+    /training camp pool player who plays for a club on an accepted request counts against neither that club's salary cap nor its roster limit/.test(sec("2.5")) &&
+    !/training-camp player's salary forms part of that payroll/.test(sec("2.5")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the camp cap hit from placement, unchanged by a call-up, went with the club camps and the call-ups (no Season 2 counterpart) */
+  A("...and the camp cap hit from placement, unchanged by a call-up, is gone from the binding book",
+    !/from the moment they are placed there/.test(binding) &&
+    !/calling the player up to the active roster does not change their cap hit/.test(binding) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 2.1 no longer defines a camp, so its camp salary sentence is gone; it says there are no club training camps */
+  A("Rule 2.1 defines no camp any more: no club training camps, and no camp salary sentence",
+    /no club training camps \(Rules S2\.4 and S2\.5\)/.test(sec("2.1")) &&
+    !/salary counts against the club's salary cap as an active player's does/.test(binding) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("no paragraph anywhere still claims the exemption",
     !rb.chapters.some((ch) => ch.sections.some((x) => {
       const t = x.paragraphs.join(" ");

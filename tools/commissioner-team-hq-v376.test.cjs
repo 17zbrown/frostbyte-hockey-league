@@ -39,8 +39,11 @@ A("the preview bar opens the club's settings", /id="cmClubEdit">Club settings<\/
 global.window = {}; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the binding book's basic text (Chapters 0 to 10 and S2), so deleted Season 1 text is checked gone everywhere */
+const book = Object.values(secs).map((s) => s.paragraphs.join(" ")).join(" ");
 const e = rb.changelog.find((c) => c.version === "3.76"), last26 = secs["2.6"].paragraphs[secs["2.6"].paragraphs.length - 1];
-A("2.6: a commissioner acts for any club with the Owner's full powers", /A commissioner may act for any club from its Team HQ with the full powers of its Owner/.test(last26) && /never queued for an Owner's approval/.test(last26) && /A commissioner may also move a player between the club's active roster and its training camp at any time, the weekly roster freeze included; the freeze binds only the club's own management \(Rule 2\.1\)\./.test(last26));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): club camps and the weekly roster freeze are deleted, so the camp-move sentence is gone; the office's 24/7 power stands as "No clock binds the league office in a club's Team HQ" and "may move, remove or edit any player at any time" */
+A("2.6: a commissioner acts for any club with the Owner's full powers", /A commissioner may act for any club from its Team HQ with the full powers of its Owner/.test(last26) && /never queued for an Owner's approval/.test(last26) && /No clock binds the league office in a club's Team HQ\./.test(last26) && /A commissioner may move, remove or edit any player at any time/.test(last26) && !/A commissioner may also move a player between the club's active roster and its training camp/.test(last26));
 A("changelog records 3.76", !!e && e.dateIso === "2026-10-01");
 A("no em dashes or spaced hyphens in the 3.76 entry or the new paragraph", !/—| - /.test(JSON.stringify(e) + last26));
 /* the user's follow-up the same day: "allow commissioners to move players on a team between active roster and
@@ -51,6 +54,7 @@ A("24/7: the freeze lets only a commissioner (or the league's own automation) th
 A("24/7: the site keeps the office's buttons in the freeze, and only the office's", /var fzOffice = fz\.on && CG\.role\(\)==="commish";/.test(hub) && /as a commissioner you can still call players up and send them down/.test(hub));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the aside "but never by its own
    call-up or send-down" restated the freeze and was removed; the freeze sentence itself carries the bar on the club */
-A("24/7: Rule 2.1 says the freeze binds only the club's management", /The freeze binds the club's own management only: a commissioner may move a player between any club's active roster and its training camp at any time, the window included/.test(secs["2.1"].paragraphs[3]) && /They are restricted only by the weekly roster freeze, which runs from Wednesday at 7:30 PM Eastern Time \(the hour availability is due under Rule 5\.1\) until midnight Eastern Time at the end of Friday, and no player may be called up or sent down in that window\./.test(secs["2.1"].paragraphs[3]) && !/but never by its own call-up or send-down/.test(secs["2.1"].paragraphs[3]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly roster freeze is deleted with club camps and has no Season 2 counterpart, so the check is that the freeze text is gone from the binding book (Chapters 0 to 10 and S2) */
+A("24/7: the weekly roster freeze and its call-ups and send-downs are gone from the binding book", !/weekly roster freeze/.test(book) && !/The freeze binds the club's own management only/.test(book) && !/no player may be called up or sent down in that window/.test(book) && !/but never by its own call-up or send-down/.test(book));
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));
 process.exit(fail ? 1 : 0);

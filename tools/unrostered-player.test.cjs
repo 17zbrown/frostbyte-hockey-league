@@ -128,13 +128,15 @@ function finish() {
      the regular season's; suspensions are checked in every game */
   A("4.2 says every completed regular-season game is checked against both rosters", /Every completed regular-season game is checked against the two clubs' rosters/.test(body));
   A("...playoff box scores are not reviewed, suspensions are checked everywhere", /Playoff box scores come from the same automatic record and are not put through this review/.test(body) && /Every game, playoffs included, is checked for a suspended player/.test(body));
-  A("...covering the player the club does not hold", /neither its active roster nor its training camp/.test(body));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): club training camps are deleted; "neither its active roster nor its training camp" became "neither on its roster nor through an accepted request for that game (Rule S2.5)" */
+  A("...covering the player the club does not hold", /for a club that holds that player neither on its roster nor through an accepted request for that game \(Rule S2\.5\)/.test(body) && !/nor its training camp/.test(body));
   A("...and the player who cannot be identified at all", /cannot be identified as a member at all/.test(body));
   A("...and that it is referred, not ruled automatically", /the league office is notified and the matter is referred to the league staff\./.test(body));
   A("...and points at Chapter 7 for the consequence", /Chapter 7/.test(body));
   /* v3.53 (audit F-4-5): the position check applies only where the lock is in force (lifted v3.40) */
   A("4.2 says positions are checked where the position lock is in force", /Where the position lock is in force \(Rule 2\.1\), a player on a club's active roster who appears in a box score at a position outside their position group/.test(body));
-  A("...naming the camp exemption", /training-camp player fills any position/.test(body));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp's "training-camp player" became the league-wide "training camp pool player" (Rule S2.5) */
+  A("...naming the training camp pool exemption", /a training camp pool player fills any position \(Rule S2\.5\)\./.test(body) && !/training-camp player fills any position/.test(body));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("...and why the check is by group", /The check is made by group, because the game does not report which side a defenseman played\./.test(body));
   /* pin that the release EXISTS, not that it is newest: "newest" breaks on every later release,

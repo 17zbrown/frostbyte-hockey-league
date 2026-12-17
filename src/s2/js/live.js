@@ -67,7 +67,8 @@
   /* v5.03 (review of v4.93, appeals-cases 4): two filings sent at once can both pass the checks and meet a unique index;
      Postgres's own words name the index, so each is said in the rule's words instead */
   var UNIQUE_SAID = { action_requests_one_appeal_per_decision: "You have already appealed this decision. Each decision may be appealed once, and an extension is a new decision you may appeal on its own (Rule 7.6).",
-    action_requests_one_forfeit_appeal: "This forfeit has already been appealed. A forfeit is appealed once, by the forfeiting club's front office (Rules 5.2 and 7.6).",
+    /* v5.77 (commissioner, 2026-12-17, "Delete them"): Rule 5.2 no longer holds the forfeit appeal; Rule 7.6 still says a decision is appealed once */
+    action_requests_one_forfeit_appeal: "This forfeit has already been appealed. A forfeit is appealed once, by the forfeiting club's front office (Rule 7.6).",
     /* v5.06: one appeal per expulsion, by the mark link_appeal sets */
     action_requests_one_expulsion_appeal: "You have already appealed this expulsion. It may be appealed once (Rule 7.6); its decision is shown on this screen." };
   function fromDb(err) {

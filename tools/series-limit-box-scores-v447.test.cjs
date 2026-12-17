@@ -48,13 +48,17 @@ console.log("the rulebook");
 const ctx = { CG: {}, window: {}, console }; vm.runInNewContext(read("src/live/part3_content.js"), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const para = rb.chapters.flatMap((c) => c.sections || []).flatMap((s) => s.paragraphs || []);
-const r83 = para.find((p) => /A playoff appearance cap applies in place of the weekly cap/.test(p)) || "";
+/* v5.77 (commissioner 2026-12-17, "Delete them"): with no weekly cap, 8.3.3 opens "A playoff appearance cap applies.", so it is found by that */
+const r83 = para.find((p) => /^A playoff appearance cap applies\. No player, whether a skater or a goaltender, /.test(p)) || "";
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly cap the playoff cap stood in place of is deleted, so no paragraph cites it */
+A("Rule 8.3's cap no longer applies in place of a weekly cap", !!r83 && !para.some((p) => /in place of the weekly cap/.test(p)));
 A("Rule 8.3 caps games played", /may play in more than four \(4\) games of a single series/.test(r83));
 A("Rule 8.3 reads the box scores and not a filed lineup", /read from the box scores/.test(r83) && /a lineup filed for a game still to be played does not count/.test(r83));
 A("Rule 8.3 states the removal and the notice", /removed automatically from every lineup filed for the remaining games of that series/.test(r83) && /Owner, General Manager and Assistant General Manager are notified on the site/.test(r83));
 A("the stale wording is gone", !para.some((p) => /may be dressed in more than four \(4\) games/.test(p)));
-const r52 = para.find((p) => /weekly appearance cap in the regular season/.test(p)) || "";
-A("Rule 5.2 already counts box scores in the regular season", /a game counts once its box score is on file with the player in it/.test(r52) && /A lineup filed for a game still to be played does/.test(r52));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 5.2's weekly cap paragraph is deleted; 10.1's "dress" carries the regular season's box-score count (Rules 8.3 and 9.1) */
+const r101 = para.find((p) => /“dress” means to be named in a club's lineup for a game/.test(p)) || "";
+A("Rule 10.1 counts a regular-season game from its box score and never a filed lineup", /confirmed by appearing in that game's box score, which is the record the league counts, so a player's games in a week or a season are the games in which the player appears, and a lineup filed for a game not yet played does not count \(Rules 8\.3 and 9\.1\)/.test(r101) && !para.some((p) => /weekly appearance cap in the regular season/.test(p)));
 const entry = rb.changelog.find((c) => c.version === "4.47");
 A("the changelog entry is there", !!entry && entry.items.length >= 3 && /box score/i.test(entry.summary));
 

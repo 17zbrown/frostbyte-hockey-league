@@ -28,10 +28,16 @@ A("the hover note reads naturally", /" games played" \+ at \+ "\. A rating is he
 global.window = {}; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
-const p3 = secs["2.1"].paragraphs[3], e = rb.changelog.find((c) => c.version === "3.75");
-A("2.1.4: a player released and signed back in the freeze returns to the squad they left", /A player a club releases during the freeze and signs back before it lifts returns to the squad they left\./.test(p3));
-A("...a management seat is a freeze exception", /a player named to a management seat from the training camp comes up to the active roster with the seat even in the window \(Rule 2\.6\)/.test(p3));
-A("...no overclaim; a series arranged to dodge the freeze may be reversed", !/a trade never serves as a call-up/.test(p3) && /may be voided or reversed \(Rule 2\.3\)/.test(p3));
+const e = rb.changelog.find((c) => c.version === "3.75");
+/* v5.77: 2.1.4, read here as paragraphs[3], was the club camp and weekly freeze paragraph until v5.77 deleted it (2.1.4 is now
+   jersey numbers), so the checks below read the binding book: every chapter's paragraphs, Appendix A being rendered from s.full */
+const binding = rb.chapters.map((ch) => ch.sections.map((s) => s.paragraphs.join(" ")).join(" ")).join(" ");
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly freeze and its released-and-signed-back sentence were deleted (no freeze, no signings), with no Season 2 counterpart */
+A("2.1.4: the freeze sentence on a player released and signed back is gone from the binding book", !/A player a club releases during the freeze and signs back before it lifts returns to the squad they left\./.test(binding) && !/weekly roster freeze/.test(binding));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the management seat freeze exception (a camp player named to a seat comes up even in the window) went with the camps and the freeze */
+A("...the management seat freeze exception is gone from the binding book", !/named to a management seat from the training camp/.test(binding) && !/comes up to the active roster with the seat even in the window/.test(binding));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the freeze-dodging series sentence went with the freeze; a trade made to circumvent the roster limits may still be voided (Rule 2.3.2) */
+A("...no overclaim; a trade made to circumvent the roster limits may still be voided (2.3.2), and the freeze-dodging sentence is gone", !/a trade never serves as a call-up/.test(binding) && /The league office may void any trade it determines was made in bad faith, including a trade intended to circumvent roster limits/.test(secs["2.3"].paragraphs[1]) && !/arranged to move a club's own player between its roster and its camp during the freeze/.test(binding));
 /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("Appendix A carries the weekly freeze", /The roster freezes each week from Wednesday at 7:30 PM Eastern Time until midnight at the end of Friday/.test(secs["2.1"].full[2]) && /outside the weekly roster freeze/.test(secs["2.1"].full[2]));
 A("changelog records 3.75", !!e && e.dateIso === "2026-09-29");

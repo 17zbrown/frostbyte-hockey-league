@@ -14,7 +14,7 @@
 (function () {
   "use strict";
   var S2 = window.S2, M = S2.M, esc = S2.esc;
-  var FLOOR = M ? M.playoffFormat.minGp : 14;    /* Rule 8.3: Season 1's games-played floor, 14 by the v4.43 ruling (Season 2's is six, v4.52) */
+  var FLOOR = M ? M.playoffFormat.minGp : 14;    /* Rule 8.3: Season 1's games-played floor, 14 by the v4.43 ruling (Season 2's was six under v4.52, twelve since v5.34) */
   var SETTLE = M ? M.SETTLE_GP : 6;              /* a rate means little before 6 games (cghl_settle_gp) */
   var MARK = { x: "Clinched a playoff spot", z: "Clinched the division", e: "Eliminated from the playoffs" };
   /* v5.11 (commissioner, 2026-12-05: "remove conferences for season 2. The top 4 teams in points make the playoffs"): a
@@ -440,7 +440,7 @@
       '<li><i class="k-tick" aria-hidden="true"></i>The total that clinches a spot outright</li><li><i class="k-tick out" aria-hidden="true"></i>Past the bar: cannot clinch alone</li></ul>';
   }
 
-  /* the projected bracket on the ink band, the match center of the page (Juventus): three clubs a division (Rule 8.1) */
+  /* the projected bracket on the ink band, the match center of the page (Juventus): three clubs a division (Season 1's Rule 8.1; since v5.77 Rule 8.1 is one table) */
   function slot(row, seed, empty) {
     if (!row) return '<div class="lg-slot tbd"><span class="lg-seed d-num">' + (seed || "") + '</span><span class="lg-slot-n"><span class="lg-slot-t">' + esc(empty || "To be decided") + "</span></span></div>";
     return '<a class="lg-slot" href="' + esc(row.href) + '"><span class="lg-seed d-num">' + seed + "</span>" + cr(row.code) +
@@ -470,7 +470,7 @@
       '<dl class="spec lg-spec">' +
         fact("Field", "Top " + word(f.field) + " in points, one table") + fact("Series", "Best of " + word(f.bestOf) + ", every round") +
         fact("Seeds", "First plays " + ordw(f.field) + " in the " + f.roundNames[0]) + fact("Starts", start ? md(start) + ", " + start.time + " ET" : "To be announced") +
-        fact("To be dressed", FLOOR + " regular-season games, prorated for a late arrival (Rule 8.3)") + fact("Fixed", "When the league office certifies the final table") +
+        fact("To be dressed", FLOOR + " regular-season games, prorated for a late arrival (Rule 8.3)") + fact("Fixed", "Automatically, when the last regular-season game is final") +
         fact("The draw", "Automatic: round 1 when the regular season ends, each later round once the one before it is decided") +
       "</dl></section>";
   }
@@ -488,7 +488,10 @@
         '<div class="lg-br-col"><span class="lg-br-k">' + esc(cap(fin.name)) + '</span><div class="lg-mu">' + slot(fin.series[0].high, 1) +
           slot(null, "", "Winner of " + (s.high ? s.high.code : "2") + " vs " + (s.low ? s.low.code : "3")) + "</div></div></div></section>";
     };
-    var band = inkBand("lg-po", secHead({ kicker: "Projected bracket", id: "hpo", title: "If the season ended today", text: esc(text), aside: arrow("#/rulebook?rule=8.1", "Rule 8.1") }) +
+    /* v5.77 (commissioner, 2026-12-17, "Delete them"): this divided bracket is Season 1's format (two divisions, a bye for each
+       first seed, a floor of fourteen), which no rule describes now: Rule 8.1 is one table, Rule 8.3 has no bye and a floor of
+       twelve. So this path cites no rule for its format, its byes or its floor; the automatic draw below is still Rule 8.3's */
+    var band = inkBand("lg-po", secHead({ kicker: "Projected bracket", id: "hpo", title: "If the season ended today", text: esc(text) }) +
       '<div class="lg-bracket">' + div(P.divisions[0]) +
         '<section class="lg-br-final" aria-label="Final"><span class="lg-br-k">' + esc(cap(P.final.name)) + '</span><span class="lg-cup" aria-hidden="true">' + S2.ic("trophy") + "</span>" +
           '<p class="d-3">East champion vs West champion</p><p class="lg-br-sub">Best of ' + word(f.bestOf) + ". The Stanley Cup goes to the winner.</p></section>" +
@@ -502,7 +505,7 @@
       '<dl class="spec lg-spec">' +
         fact("Field", "Top " + word(f.perDiv) + " in each division, " + spots + " clubs") + fact("Series", "Best of " + word(f.bestOf) + ", every round") +
         fact("First seed", "A bye through the " + f.roundNames[0]) + fact("Starts", start ? md(start) + ", " + start.time + " ET" : "To be announced") +
-        fact("To be dressed", FLOOR + " regular-season games, prorated for a late arrival (Rule 8.3)") + fact("Seeds", "Fixed when the league office certifies the final table") +
+        fact("To be dressed", FLOOR + " regular-season games, prorated for a late arrival") + fact("Seeds", "Fixed automatically when the last regular-season game is final") +
         fact("The draw", "Automatic: round 1 when the regular season ends, each later round once the one before it is decided") +
       "</dl></section>";
   }
@@ -555,7 +558,7 @@
     var P = M.standings("playoffs");
     return paras([
       v === "race" ? "Two points for any win, one for an overtime loss (" + rule("8.1") + "). The solid bar is a club&rsquo;s points today and the light bar the most it can still reach, two for each game left. The tick is the total that clinches a playoff spot whatever anyone else does; a dotted tick past the end of the light bar means the club cannot clinch on its own. The magic number is how far a club in a playoff spot is from that tick." :
-      v === "playoffs" ? esc(P.note) + " Seeds are fixed when the league office certifies the final table (" + rule("8.1") + ")." :
+      v === "playoffs" ? esc(P.note) + " Seeds are fixed automatically when the last regular-season game is final (" + rule("8.1") + ")." :
       v === "power" ? "One rating from 60 to 96 that blends record (38%), goal difference (22%), goaltending (14%), roster depth from position ratings (14%) and the last five results (12%); tap a club to see each part scored out of 100. Arrows compare with the order before the last completed week. Depth uses today&rsquo;s position ratings." : tie,
       v === "division" || (v === "league" && !M.divided) ? "The dashed playoff line sits under the " + ordw(M.cutLine.after) + " club: " + esc(M.cutLine.label.toLowerCase()) + "." : "",
       esc(source())
@@ -1156,7 +1159,7 @@
     var names = close.cup.map(function (id) { return M.player(id); }).filter(Boolean).sort(function (a, b) { return String(a.tag).toLowerCase().localeCompare(String(b.tag).toLowerCase()); });
     if (names.length !== close.cup.length) console.error("Awards: " + (close.cup.length - names.length) + " names on the Cup are not in the snapshot");
     var line = (x.l === 0 ? "Swept " : "Beat ") + (o ? o.city : x.over) + " in the final, " + x.w + "-" + x.l + ".";
-    /* the run to the Cup, round by round (Rule 8.1: a division's first seed has a bye through the opening round) */
+    /* the run to the Cup, round by round (Season 1's Rule 8.1: a division's first seed has a bye through the opening round) */
     /* v5.11: the club's division in the Cup's season (t.divs), never the season on screen's; a one-table season has no bye */
     var mine = close.table.filter(function (r) { return r.club === x.club; })[0], div = M.trophies(x.season).filter(function (d) { return (d.key === "wales_trophy" || d.key === "campbell_bowl") && d.club === x.club; })[0], dv = t.divs[x.season] || null;
     var path = [dv && mine && mine.divRank === 1 ? ["Opening round", "A bye, first in the " + dv] : null,
@@ -1381,7 +1384,7 @@
   }
   function sxAbout(t) {
     var by = {
-      leaders: ["The four statistical titles go to the best rate per game. To qualify, a player must be playoff eligible and must have played at least " + FLOOR + " games at that position: games skated for the three scoring titles, games in goal for the Goaltending Title. " + FLOOR + " is 30% of the 54-game schedule, lower for a player who joined after opening night (" + rule("9.2") + ", with the floor from " + rule("8.3") + "). The board is the league&rsquo;s own: top five per title, bars compared with the leader&rsquo;s rate.",
+      leaders: ["The four statistical titles go to the best rate per game. To qualify, a player must be playoff eligible and must have played at least " + FLOOR + " games at that position: games skated for the three scoring titles, games in goal for the Goaltending Title. " + FLOOR + " is the playoff eligibility floor, lower for a player who joined after opening night (" + rule("9.2") + (VIEW.season >= 2 ? ", with the floor from " + rule("8.3") : "") + "). The board is the league&rsquo;s own: top five per title, bars compared with the leader&rsquo;s rate.",
         "Not on the board yet lists players closest to the floor first; former players are left out because they cannot be playoff eligible.",
         "The play style map uses every game and position played. Its names beside each corner are the skaters furthest into it. Plus/minus counts even-strength and shorthanded goals on ice; a quality start is a game saved at .885 or better."],
       skaters: [VIEW.name + " regular season, every game at every position played, disconnects included. Rates (per game and percentages) need " + SETTLE + " games: when you sort by one, lines under " + SETTLE + " games drop below the rest and show in gray italics. Groups follow the position played. Giveaways run high because EA counts every lost puck.",
@@ -1389,7 +1392,7 @@
       goalies: ["Every game in goal counts, including skaters who went in net (marked Skater). GAA is goals against per game played in goal, the measure the Goaltending Title uses. A quality start is a game saved at .885 or better.",
         "DS is desperation saves, SOP is shutout periods (periods with no goal against, which a goaltender can earn in a loss) and PS% is the save percentage on penalty shots. All three are EA's own counts."],
       teams: ["Goals and special teams come from all " + FINALS + " finals. Everything else comes from the games with a box score; a forfeit without one has none, so the Box column shows how many games each club&rsquo;s figures cover. Shots, time on attack and PASS% are EA&rsquo;s own club figures, every sitting of a game added together, and a club&rsquo;s shots can run above what its players&rsquo; shots add up to. Hits, blocks, takeaways, interceptions, giveaways, penalty minutes and faceoffs add up every player line, so a club&rsquo;s FO% counts every position. Tap any heading to sort; tap it again to flip the order."],
-      players: ["Everyone in the league&rsquo;s records for " + VIEW.name + " (" + dirAll().length + "): those who played, were rostered or signed up. The labels are the league&rsquo;s player states: Management for an Owner, GM or AGM, Rostered, Signed up, Waived for a waived free agent, and Not signed up. A dashed ring on a rating means fewer than " + SETTLE + " games at that position."],
+      players: ["Everyone in the league&rsquo;s records for " + VIEW.name + " (" + dirAll().length + "): those who played, were rostered or signed up. The labels are the league&rsquo;s player states: Management for an Owner, GM or AGM, Rostered, Signed up, Waived for a player a club placed on waivers who is on no roster now (from Season 2 they join the training camp pool, " + rule("S2.5") + "), and Not signed up. A dashed ring on a rating means fewer than " + SETTLE + " games at that position."],
       awards: ["Trophies and titles are Season " + AW + "&rsquo;s as decided, read from the league&rsquo;s records. The Stanley Cup goes to the playoff champion and to every player on its roster or in its training camp when the final is decided; the Presidents&rsquo; Trophy to the most points in the regular season; the Prince of Wales Trophy and the Clarence S. Campbell Bowl to the East and West Division champions.",
         "The NHL hands out three trophies by the numbers alone, and here they count season totals the NHL&rsquo;s way: the Art Ross Trophy (points), the Maurice &ldquo;Rocket&rdquo; Richard Trophy (goals) and the William M. Jennings Trophy (the goaltender of the club that allowed the fewest goals, with 17 or more games in goal: the NHL&rsquo;s 25 of 82, scaled to the 54-game season). The league&rsquo;s own four titles go to the best rate per game (" + rule("9.2") + "). The trophies are proposed for the rulebook in " + rule("9.1") + " and " + rule("9.2") + " (the commissioner&rsquo;s rulings of November 21, 2026).",
         "Players of the Week: weeks 1 and 2 named a Skater and a Goaltender; from week 3, a Forward, a Defenseman and a Goaltender (" + rule("9.1") + ").",
@@ -1696,8 +1699,10 @@
       ["Draft", sv(a, "Draft rounds") + " rounds", sv(b, "Draft rounds") + " rounds"],
       ["Training camp"].concat(pair(function () { return "Each club keeps its own"; }, function () { return "One league-wide pool, requested game by game (Rule S2.5)"; })),   /* QA function 11: per game since 2026-11-24 (Rule S2.5), never "night by night" */
       ["Adding players"].concat(pair(function () { return "Free agency"; }, function () { return "Saturday bidding, 9 to 10 PM ET, for pool players with " + S2.market.bidGames() + " (Rule S2.6)"; })),
-      ["Waivers"].concat(pair(function () { return "A waived player is a free agent (Rule 2.2)"; }, function () { return "One club at a time in waiver order, up to 24 hours of waiver clock, then the pool (Rule S2.5)"; })),
-      ["Weekly game limit"].concat(pair(function () { return "Yes (Rule 5.2)"; }, function () { return "None (Rule S2.7)"; })),
+      /* v5.77 (commissioner 2026-12-17, "Delete them"): the rulebook no longer holds Season 1's rules, and its Rules 2.2 and 5.2
+         now say there is no free agency and no weekly limit, so the earlier season's column cites no rule */
+      ["Waivers"].concat(pair(function () { return "A waived player is a free agent"; }, function () { return "One club at a time in waiver order, up to 24 hours of waiver clock, then the pool (Rule S2.5)"; })),
+      ["Weekly game limit"].concat(pair(function () { return "Yes"; }, function () { return "None (Rule S2.7)"; })),
       ["Salary cap", sv(a, "Salary cap"), sv(b, "Salary cap")],
       ["AGM salary", sv(a, "AGM salary"), sv(b, "AGM salary")],
       ["Trade deadline", sv(a, "Trade deadline"), sv(b, "Trade deadline")],
@@ -1823,7 +1828,7 @@
       draft: ["Draft room", (Rv.draftRounds && Rv.limit ? ["The draft is " + word(Rv.draftRounds) + " rounds. Every club must have its General Manager seated before it, so the Owner, the General Manager and the " + word(Rv.draftRounds) + " picks make a club's " + word(Rv.limit) + "; the Assistant General Manager is named after it, from those players (Rules S2.3 and 2.6). The room refuses a pick that would leave a club unable to reach " + word(M.RULES.s2.min.F) + " forwards, " + word(M.RULES.s2.min.D) + " defense and " + word(M.RULES.s2.min.G) + (M.RULES.s2.min.G === 1 ? " goaltender" : " goaltenders") + " inside its " + word(M.RULES.s2.limit) + " (Rule S2.4)."] : []).concat(["Players not selected join the league-wide training camp pool (Rule S2.5).", "The room opens on draft night, " + (draft ? M.etLong(draft.at) + " at " + draft.time + " ET" : "a date still to be set") + ". Anyone can watch it live there."])],
       bidding: ["Saturday bidding", biddingCopy()],
       owner: ["Own a club", ["Every club's ownership is decided again for " + regNm + ", and a sitting Owner applies like anyone else (Rule S2.2).", "An applicant may name any three of the thirty-two NHL franchises. No application is decided before applications close on " + md(own) + "." + (shut ? " Applications are now closed." : "")]],
-      staff: ["Join the staff", ["In Season 2 the staff is one group: every staffer can work the whole Staff Desk, and each of the six committees has a manager who sets its priorities. A staff application is decided by a vote of all staff and commissioners, and it passes when more than half of them approve (Rule S2.8).", "League staff and club front offices are kept separate (Rule 2.7), and an official never rules on a game they play in or manage (Rule 3.2)."]] }[k];
+      staff: ["Join the staff", ["In Season 2 the staff is one group: every staffer can work the whole Staff Desk, and each of the six committees has a manager who sets its priorities. A staff application is decided by a vote of all staff and commissioners, and it passes when more than half of them approve (Rule S2.8).", "League staff and club front offices are kept separate (Rule 2.7), and an official never rules on a game they play in or manage (Rule 7.1)."]] }[k];
     if (!T) return;
     var sh = S2.sheet({ title: T[0], html: '<div class="lg-sheet">' + T[1].map(function (p) { return '<p class="t-body">' + linkRules(esc(p)) + "</p>"; }).join("") +
       /* every door opens something (commissioner, 2026-10-19): the forms are js/flows.js's filings and the draft room is

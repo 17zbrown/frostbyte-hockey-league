@@ -104,16 +104,25 @@ A("the Seasons page shows when signings and releases closed", live.indexOf('["Si
 console.log("\n3. Rule 2.4, the rendered book and the changelog");
 global.window = global; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, sec = [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "2.4");
-const p3 = sec.paragraphs[3] || "";
+/* v5.77: the Season 1 extension paragraph (2.4.4, read here as p3 = paragraphs[3] until v5.77) was deleted as Season 1 history, so
+   the checks below read the whole of Rule 2.4 and the binding book: every chapter's paragraphs, Appendix A being rendered from s.full */
+const s24 = sec.paragraphs.join(" "), binding = rb.chapters.map((c) => (c.sections || []).map((s) => s.paragraphs.join(" ")).join(" ")).join(" ");
+const s23 = ([].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "2.3") || { paragraphs: [] }).paragraphs.join(" ");
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("the extension covers trades and the trade block only", /extended the movement deadline for Season 1 to 11:59 PM Eastern Time on Sunday, October 18, 2026, for trades and the trade block only\./.test(p3) && !/club-initiated signings, trades and releases and for the trade block/.test(p3));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 extension for trades and the trade block was deleted, with no Season 2 counterpart */
+A("the Season 1 extension for trades and the trade block is gone from the binding book", !/Season 1 extension\./.test(binding) && !/extended the movement deadline for Season 1/.test(binding) && !/for trades and the trade block only\./.test(binding) && !/club-initiated signings, trades and releases and for the trade block/.test(binding));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("signings and releases closed at the original deadline, with the Rule 2.4 replacement exception", /Signings and releases were not extended either: they closed at the same moment, and no club may sign or waive a player for Season 1 after it, except that a club whose rostered player's sign-up is removed after the original deadline may sign one free agent to replace that player under this rule, before or after the extended deadline\./.test(p3));
-A("a trade places an arrival in camp and is refused past the roster and camp limits", /a player acquired by trade for whom the active roster or the player's position group has no place joins the training camp, and a trade that would leave either club with more players than its active roster and training camp can hold shall not be completed \(Rule 2\.1\)\./.test(p3));
-A("the cancelled offers stay cancelled", /A trade offer that closed at the original deadline remains closed and may be made again until the extended deadline/.test(p3));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): Season 1's signings and releases closing at the original deadline, with the replacement signing, became a commissioner's assignment from the pool after the deadline (Rule 2.4.1) */
+A("Season 1's signing and release close and its replacement signing are gone; after the deadline a commissioner may assign a pool player (Rule 2.4.1)", /After the deadline, rosters are frozen through the end of the playoffs, except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club \(Rule S2\.4\)/.test(sec.paragraphs[0]) && !/Signings and releases were not extended either/.test(binding) && !/may sign one free agent to replace that player/.test(binding));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): an arrival placed in camp and a trade refused past the roster and camp limits became 2.3.3's refusal of a trade that would leave a club over its roster limit */
+A("a trade is refused past the roster limit (Rule 2.3.3), and no arrival joins a camp", /each player acquired joins the acquiring club's roster, and a trade that would leave either club over its roster limit is refused \(Rule 2\.1\)\./.test(s23) && !/joins the training camp, and a trade that would leave either club with more players than its active roster and training camp can hold/.test(binding));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 offers kept closed until the extended deadline were deleted as history; 2.4.1 closes every offer still unanswered at the deadline */
+A("an offer still unanswered at the deadline closes then (2.4.1), and the Season 1 offers sentence is gone", /A trade offer still unanswered at the deadline closes then\./.test(sec.paragraphs[0]) && !/A trade offer that closed at the original deadline remains closed/.test(binding));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("the Friday trades' reversal is on record", /every trade completed on Friday, October 16, 2026, the day of the original deadline, was reversed on October 17, 2026, and its players returned to the clubs that traded them/.test(p3));
-A("no lapse sentence, no em dash, no gendered pronoun", !/lapses at the extended deadline/.test(p3) && !/[—–]/.test(p3) && !/\b(he|his|him|she|her)\b/i.test(p3));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Friday trades' reversal was deleted from the book as Season 1 history; the 4.17 changelog entry and the SQL record keep it */
+A("the Friday trades' reversal is gone from the binding book, and stays on record in the 4.17 changelog entry", !/every trade completed on Friday, October 16, 2026, the day of the original deadline, was reversed/.test(binding) && ((rb.changelog.find((c) => c.version === "4.17") || {}).items || []).some((i) => /was reversed by commissioner ruling/.test(i)));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the extension paragraph (p3) is gone, so this reads the whole of Rule 2.4 */
+A("no lapse sentence, no em dash, no gendered pronoun", !/lapses at the extended deadline/.test(s24) && !/[—–]/.test(s24) && !/\b(he|his|him|she|her)\b/i.test(s24));
 const s22 = [].concat(...rb.chapters.map((c) => c.sections || [])).find((x) => x.id === "S2.2") || { paragraphs: [] };
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 /* v4.80 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): both have since closed, so the sentence no
@@ -124,7 +133,8 @@ A("Season 2's text says registration opened at Season 1's original deadline", /^
   const K = {}; new Function("CG", pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)))(K);
   const book = K.rulebookForFormat(rb, "basic");
   const r24 = [].concat(...book.chapters.map((c) => c.sections || [])).find((x) => x.id === "2.4");
-  A("the RENDERED book carries the new paragraph and not the old one", r24 && r24.paragraphs.some((p) => /for trades and the trade block only\./.test(p)) && !r24.paragraphs.some((p) => /lapses at the extended deadline|club-initiated signings, trades and releases and for the trade block/.test(p)));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the rendered Season 1 extension paragraph became nothing; 2.4 renders the standing movement deadline (trades, waivers, waiver claims and bidding events) */
+  A("the RENDERED book carries the standing movement deadline, and neither the Season 1 extension nor the old one", r24 && r24.paragraphs.some((p) => /All player movement \(trades, waivers, waiver claims and bidding events\) closes at midnight Eastern Time at the end of the Friday of the fourth \(4th\) game-week/.test(p)) && !r24.paragraphs.some((p) => /for trades and the trade block only\./.test(p)) && !r24.paragraphs.some((p) => /lapses at the extended deadline|club-initiated signings, trades and releases and for the trade block/.test(p)));
 }
 const e = rb.changelog.find((c) => c.version === "4.17") || {};   /* by version: a later release takes changelog[0] */
 A("the changelog has its 4.17 entry, right before 4.16", e.version === "4.17" && (rb.changelog[rb.changelog.indexOf(e) + 1] || {}).version === "4.16");

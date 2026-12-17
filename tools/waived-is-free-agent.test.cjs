@@ -84,17 +84,25 @@ console.log("\n— the published rule says where he goes");
   const content = R("src/live/part3_content.js");
   const rb = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)).rulebook;
   const r22 = rb.chapters.find((c) => c.num === 2).sections.find((s) => s.id === "2.2").paragraphs;
-  A("it says a waiver makes them a free agent at that moment",
-    /A player becomes a free agent at the moment they are waived\./.test(r22[2]));
-  A("...and that they enter a pool every club can see",
-    /they enter the league's pool of free agents, where every club can see them and any club may sign them/.test(r22[2]));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): Rules 2.5 and S2.5 now say where a waived player goes; the binding book (Chapters 0 to 10 and S2) is read whole for what must stay gone */
+  const para = (id) => rb.chapters.flatMap((c) => c.sections).find((s) => s.id === id).paragraphs.join(" ");
+  const book = rb.chapters.flatMap((c) => c.sections).map((s) => s.paragraphs.join(" ")).join(" ");
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): free agency is deleted; a waiver now offers the player to the other clubs in waiver order, and no club signs them (Rules 2.5 and S2.5) */
+  A("it says a waiver offers them to the other clubs in waiver order from that moment",
+    /Waiving a player removes the player's cap hit from the club immediately\./.test(para("2.5")) && /A waived player is offered to the other clubs in waiver order for up to twenty-four \(24\) hours of waiver clock and may be claimed as Rule S2\.5 provides; no club signs a waived player\./.test(para("2.5")) && !/A player becomes a free agent at the moment they are waived\./.test(book));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the pool of free agents is deleted; a player no club claims joins the one league-wide training camp pool (Rule S2.5) */
+  A("...and that, unclaimed, they enter the league-wide training camp pool",
+    /A player whom no club claims joins the training camp pool\./.test(para("S2.5")) && /form one league-wide training camp pool/.test(para("S2.5")) && !/the league's pool of free agents/.test(book));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...and what does NOT happen to them",
-    /The player is not returned to the draft or placed on a club by the league office; they remain a free agent until a club signs them or the season ends\./.test(r22[2]));
-  A("...and that they stay there until signed", /they remain a free agent until a club signs them or the season ends/.test(r22[2]));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no Season 2 counterpart (the draw of Rule S2.4 may place a pool player on a club), so the check is that the free-agent sentence stays gone */
+  A("...and the free-agent sentence on what does NOT happen to them is gone from the binding book",
+    !/The player is not returned to the draft or placed on a club by the league office/.test(book));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no club signs a player in Season 2, so the check is that "until a club signs them" stays gone */
+  A("...and the promise that they stay a free agent until signed is gone", !/they remain a free agent until a club signs them/.test(book));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("the 'no free-agency period' line no longer reads as 'no free agents'",
-    /Free agents, and the manner in which a club signs one, are governed by the paragraph after next\./.test(r22[0]));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the free-agents sentence gave way to "other than the weekly bidding event (Rule S2.6)", and the paragraph now says there is no free agency */
+  A("the 'no free-agency period' line names the weekly bidding event as the one market, and says there is no free agency",
+    /no open market in which a club bids for a player who is not on a roster, other than the weekly bidding event \(Rule S2\.6\)\./.test(r22[0]) && /The basic format has no free agency and no signings/.test(r22[0]) && !/Free agents, and the manner in which a club signs one/.test(book));
   A("...while still ruling out a window and a bidding market",
     /no window in the calendar during which contracts are negotiated, and no open market/.test(r22[0]));
   A("the changelog records it", rb.changelog.some((e) => e.version === "3.33"));

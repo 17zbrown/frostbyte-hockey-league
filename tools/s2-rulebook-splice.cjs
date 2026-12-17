@@ -40,6 +40,15 @@ function splice(text, spec) {
     if (!Array.isArray(arr)) { errors.push(where + ": section " + e.id + " has no " + e.field); return; }
     const joined = arr.join("\n");
     const nNew = count(joined, e.new), nOld = count(joined, e.old);
+    /* v5.77 (commissioner, 2026-12-17, "Delete them"): a later ruling deleted the provision the flip's text lived in
+       (e.gone names the ruling). Such an edit is in place only while its old, new and now texts are ALL absent; any of
+       them surviving is an error, never "already in place" (the review found the applied and now clauses below would
+       otherwise accept a leftover). Checked first for that reason. */
+    if (e.gone) {
+      if (nOld || nNew || (e.now && count(joined, e.now))) errors.push(where + ": marked gone, but its text is still in the section");
+      else skipped++;
+      return;
+    }
     /* already applied: the new text once, and the old text only inside it (an edit may extend a sentence) */
     if (nNew === 1 && nOld === (e.new.includes(e.old) ? 1 : 0)) { skipped++; return; }
     /* v4.69 (2026-11-29): a later version replaced the flip's text (e.now, the text in force now, with e.nowNote naming the

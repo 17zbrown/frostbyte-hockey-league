@@ -10,6 +10,9 @@
    Pins, in the rendered book (CG.rulebookForFormat, the live site's renderer) and in the Season 2 site's copy
    (src/s2/js/rulebook.js): every new sentence in force, every replaced phrase gone, the Season 1 default untouched, the
    Appendix A trap (v3.26) still closed, and the house register.
+   v5.77 (commissioner 2026-12-17, "Delete them"): the two-division default is deleted from Chapters 0 and 8, so the single
+   table, the top four (4) and no bye are the standing text of Rules 0.8, 8.1 and 8.3 (V577 below); the Season 2 riders and
+   the Season 1 default are pinned gone, and A.8.1 now shelves the full format's East and West paragraph.
    Run: node tools/season-clubs-rulebook-v511.test.cjs */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 let fail = 0, n = 0;
@@ -41,7 +44,18 @@ const T = {
   /* v5.27 (commissioner, 2026-12-11): "Change The Ottawa Senators to the Utah Mammoth.": still eight, the Mammoth in Ottawa's place, last */
   s29a: "Season 2 is played by eight (8) clubs: the Boston Bruins, the Chicago Blackhawks, the Colorado Avalanche, the Florida Panthers, the New York Islanders, the Seattle Kraken, the St. Louis Blues and the Utah Mammoth. A club that played in Season 1 and is not among them does not play in Season 2, and its Season 1 record stands unchanged (Rule 6.1). Season 2 has no divisions or conferences: the eight (8) clubs are ranked in a single table by total points earned (Rule 8.1).",
   s29b: "At the conclusion of the regular season, the top four (4) clubs in the table qualify for the playoffs, with ties broken under Rule 8.2, and are seeded one through four in the order of the table. No club receives a bye. The playoffs are played over two (2) rounds in two (2) game-weeks: in the semi-finals the first seed meets the fourth and the second seed meets the third, and the two winners meet in the final. Each round is a best-of-seven series played within a single game-week in the 2-2-3 format of Rule 8.3, and in every series, the final included, the higher seed is the Home club for games 1, 2, 5 and 7 and the lower seed for games 3, 4 and 6. Seeding is fixed as Rule 8.1 provides and does not change between rounds, and every other provision of Chapter 8 applies unchanged."
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): p08, p81 and p83 were deleted with the Season 1 divisions; the checks
+     below pin them absent and pin V577, the standing text that replaced them */
 };
+/* v5.77: the single table, no divisions and no bye, stated as the standing rules of Rules 0.8, 8.1 and 8.3, word for word */
+const V577 = {
+  p08: "The top four (4) clubs in points qualify; there are no divisions or conferences. The postseason is played over two (2) rounds in two (2) game-weeks (Rule S2.9).",
+  p08b: "No club receives a bye: in the first round the first seed meets the fourth and the second seed meets the third, and in the second round the two winners meet in the final.",
+  p81: "The clubs are ranked in a single table. At the conclusion of the regular season, the top four (4) clubs in the table qualify for the CGHL playoffs and are seeded one through four in the order of the table. In the semi-finals the first seed meets the fourth and the second seed meets the third, and the two winners meet in the final (Rule S2.9).",
+  p83: "No club receives a bye, and in every series, the final included, the higher seed is the club seeded higher under Rule S2.9."
+};
+/* v5.77: the binding book in force (the basic format, Appendix A left out), for the checks that deleted text stays gone */
+const BOUND = books.basic.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).flatMap((s) => s.paragraphs).join("\n");
 
 console.log("# Rule S2.9: the eight clubs and the single table");
 const S2 = rb.chapters.find((c) => c.num === "S2");
@@ -57,17 +71,25 @@ const EIGHT = ["Boston Bruins", "Chicago Blackhawks", "Colorado Avalanche", "Flo
 A("the eight clubs of the rulings, each named once, and no withdrawn or replaced club (v5.17, v5.18, v5.21, v5.27)", EIGHT.every((c) => T.s29a.split(c).length === 2) && !/Carolina|Columbus|Ottawa|Senators/.test(T.s29a));
 A("no departing club is named, and no EASHL club id or other long number is printed", !/Stars|Red Wings|Penguins|Canucks|Ottawa|Senators/.test(JSON.stringify(S2)) && !/\d{5,}/.test(T.s29a + T.s29b));
 
-console.log("\n# the general rule keeps Season 1's format and points to S2.9");
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the general rule no longer keeps Season 1's divisions; it states the single table */
+console.log("\n# the general rule states the single table and points to S2.9");
 A("Rule 0.1 names the series, not a round count", sec("0.1")[1].includes(T.p01));
-A("Rule 0.8 states the Season 2 field and bracket after the default", sec("0.8")[0].endsWith("Seeding does not change between rounds. " + T.p08));
-A("...and keeps the two-division default it follows", /Six \(6\) of the league's eight \(8\) clubs qualify: the top three \(3\) in each division\./.test(sec("0.8")[0]));
-A("Rule 8.1 gains a fifth paragraph for Season 2", sec("8.1").length === 5 && sec("8.1")[4] === T.p81, sec("8.1")[4]);
-A("...and its paragraphs 1 and 4 still state the two-division format (Season 1 kept)", /top three \(3\) clubs in each division qualify for the CGHL playoffs, producing a six-club field/.test(sec("8.1")[0]) && /^The league office assigns clubs to the East and West divisions/.test(sec("8.1")[3]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 0.8 states the top four, no divisions and no bye as its own text, in place of the Season 2 rider after the default */
+A("Rule 0.8 states the Season 2 field and bracket as its standing text", sec("0.8")[0].includes(V577.p08) && sec("0.8")[0].includes(V577.p08b) && sec("0.8")[0].endsWith("Seeding does not change between rounds.") && !BOUND.includes(T.p08), sec("0.8")[0]);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the two-division default is deleted, not kept, so it is pinned gone from the binding book */
+A("...and the two-division default it followed is gone from the binding book", !/Six \(6\) of the league's eight \(8\) clubs qualify: the top three \(3\) in each division\./.test(BOUND));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 8.1 lost its division paragraph 4 and its Season 2 paragraph 5; paragraph 1 states the single table */
+A("Rule 8.1 states the single table in paragraph 1 and keeps three paragraphs", sec("8.1").length === 3 && sec("8.1")[0] === V577.p81 && !BOUND.includes(T.p81), sec("8.1")[0]);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 two-division format is deleted from 8.1 instead of kept */
+A("...and no paragraph of the binding book states the two-division format", !/top three \(3\) clubs in each division qualify for the CGHL playoffs, producing a six-club field/.test(BOUND) && !/The league office assigns clubs to the East and West divisions/.test(BOUND));
 const r81 = rb.chapters.flatMap((c) => c.sections).find((s) => s.id === "8.1");
-A("8.1 paragraph 4 still equals its full text, so Appendix A does not shelve the East and West divisions (v3.26)", r81.paragraphs[3] === r81.full[3]);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the basic 8.1 no longer carries the East and West paragraph, so only its full text (the full format) holds it */
+A("8.1's basic text has no East and West paragraph while its full text keeps one (v3.26 shelves only what differs)", r81.paragraphs.length === 3 && !r81.paragraphs.some((p) => /East and West divisions/.test(p)) && /^The league office assigns clubs to the East and West divisions/.test(r81.full[3]), r81.paragraphs);
 const a81 = (books.basic.chapters.find((c) => c.num === "A").sections.find((s) => s.of === "8.1") || { paragraphs: [] }).paragraphs.join(" ");
-A("...and A.8.1 carries no East and West sentence", !/East and West divisions/.test(a81), a81);
-A("Rule 8.3 paragraph 1 ends with the Season 2 sentence", sec("8.3")[0].endsWith("its postseason begins with the division championship in the following game-week. " + T.p83));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): A.8.1 now shelves the East and West sentence the binding 8.1 no longer carries (the full format, held in reserve) */
+A("...and A.8.1 shelves it as the full format's text, held in reserve", /The league office assigns clubs to the East and West divisions/.test(a81), a81);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 8.3.1 ends with the no-bye sentence as a standing rule; the division championship sentence and the "For Season 2" rider are gone */
+A("Rule 8.3 paragraph 1 ends with the no-bye sentence, with no division championship", sec("8.3")[0].endsWith("and is played in the next game-week. " + V577.p83) && !/division champion/.test(sec("8.3")[0]) && !BOUND.includes(T.p83), sec("8.3")[0]);
 A("...and paragraphs 3 and 4 still end with their S2.7 pointers (index-read tests line up)", /\(Rule S2\.7\)\.$/.test(sec("8.3")[2]) && /\(Rule S2\.7\)\.$/.test(sec("8.3")[3]));
 A("Rule 8.2's tiebreakers and play-in are unchanged", /head-to-head record between the tied clubs; regulation wins; goal differential across all regular-season games; goals scored; and, if still tied, a one-game play-in scheduled by the league office\./.test(sec("8.2")[0]));
 A("Rule S2.1 plays the playoffs in two game-weeks", sec("S2.1")[1].endsWith(T.s21));
@@ -81,14 +103,16 @@ const refs = (whole.match(/Rule S2\.9/g) || []).length;
 A("every Rule S2.9 reference has its section (0.8, 8.1, 8.3 and S2.1)", refs === 4 && !!bound("basic", "S2.9").id, refs);
 
 console.log("\n# the house register in the new text");
-const NEW = Object.values(T).join(" ");
+/* v5.77: the standing text of Rules 0.8, 8.1 and 8.3 (V577) is new text too, so the register checks read it as well */
+const NEW = Object.values(T).concat(Object.values(V577)).join(" ");
 A("no em or en dashes and no spaced hyphens", !/[–—]/.test(NEW) && !/ - /.test(NEW));
 A("no second person and no gendered pronouns", !/\b(you|your)\b/i.test(NEW) && !/\b(he|him|his|she|her|hers)\b/i.test(NEW));
 A("numbers in the house form", /four \(4\)/.test(T.s29b) && /two \(2\) rounds in two \(2\) game-weeks/.test(T.s29b) && /eight \(8\) clubs/.test(T.s29a)  /* v5.21: eight clubs */ && !/\b(top 4|1 v 4|2 v 3)\b/.test(NEW));
 A("American spelling",!/\b(colour|centre|defence|cancelled)\b/i.test(NEW));
 
 console.log("\n# the Season 2 site shows the same book");
-A("src/s2/js/rulebook.js carries S2.9 and the Season 2 sentences", [T.s29a, T.s29b, T.p08, T.p81, T.p83, T.s21, T.p01].every((t) => s2book.includes(JSON.stringify(t).slice(1, -1))));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 2 site's book carries the standing 0.8, 8.1 and 8.3 text in place of the three Season 2 riders */
+A("src/s2/js/rulebook.js carries S2.9 and the Season 2 sentences", [T.s29a, T.s29b, V577.p08, V577.p08b, V577.p81, V577.p83, T.s21, T.p01].every((t) => s2book.includes(JSON.stringify(t).slice(1, -1))) && [T.p08, T.p81, T.p83].every((t) => !s2book.includes(JSON.stringify(t).slice(1, -1))));
 A("...and none of the replaced phrases", !/three-round postseason/.test(s2book) && !/February 24 to 26/.test(s2book));
 
 console.log("\n# the changelog entry (the main session writes it; found by version)");

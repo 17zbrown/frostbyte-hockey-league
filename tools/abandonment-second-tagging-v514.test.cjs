@@ -24,10 +24,12 @@ for (const fmt of ["basic", "full"]) {
     && text(fmt, "1.1").includes("An account that the league office approves to replace a member's account, including a replacement for an account the member no longer controls, is not a second account under this paragraph.")
     && text(fmt, "1.1").includes("Second-tagging and account misrepresentation are disciplined under paragraph 9 of Rule 7.2."));
   const r15 = book(fmt).find((s) => s.id === "1.5");
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): 1.5.1 runs from every way a player joins a club (assignment, claim, bid, trade, draw), in place of "a signing or a trade" */
   A(fmt + ": Rule 1.5 Club abandonment: the definition, its timing, missed games excluded, management and the Owner's agreement, the report",
     !!r15 && r15.title === "Club abandonment" && text(fmt, "1.5").includes("Club abandonment is prohibited. “Club abandonment” means that a player placed on a club quits the club")
     /* v5.15 (commissioner, 2026-12-05): a seat held before the draft counts from the appointment */
-    && text(fmt, "1.5").includes("This rule applies from the player's placement on the club, by the draft, a signing or a trade, or from the member's appointment to the club's management, until the end of that season.")
+    && text(fmt, "1.5").includes("This rule applies from the player's placement on the club, by the draft, an assignment, a waiver claim, a bidding event, a trade or a draw, or from the member's appointment to the club's management, until the end of that season.")
+    && !text(fmt, "1.5").includes("by the draft, a signing or a trade")
     && text(fmt, "1.5").includes("A missed game, a late arrival or a failure to submit availability is not club abandonment")
     && text(fmt, "1.5").includes("An Owner who steps away from the club with the agreement of the other members of the club's management and of the league office has not abandoned the club.")
     && text(fmt, "1.5").includes("through the Action Center on the league's website, with the evidence it holds")

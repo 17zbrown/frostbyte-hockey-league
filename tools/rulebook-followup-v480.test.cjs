@@ -26,7 +26,8 @@ A("Rule 8.3: the spot is filled with an eligible player by the lineup lock, and 
 A("Rule S2.7: the same deadline, no puck-drop allowance, four games ends the series for the player", /must fill each open spot with an eligible player by the night's lineup lock for the game in which it arises \(Rule 3\.2\); the player may be dressed again from the fifth game\. A player removed for reaching the limit of four \(4\) games may not be added to a lineup again in that series\./.test(sec("S2.7").paragraphs[1]) && hits(/by puck drop if the lock has passed/).length === 0);
 
 console.log("\n# out-of-date statements");
-A("Season 1's composition is stated as past", /For Season 1 the composition was seven \(7\) forwards/.test(sec("2.1").paragraphs[0]) && !/The composition in force is seven/.test(sec("2.1").paragraphs[0]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): Season 1's composition is deleted instead of stated as past; 2.1.1 states the Season 2 roster and minimums */
+A("Season 1's composition is gone and Rule 2.1 states the Season 2 roster", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender/.test(sec("2.1").paragraphs[0]) && hits(/For Season 1 the composition was/).length === 0 && !/The composition in force is seven/.test(sec("2.1").paragraphs[0]));
 A("nothing says Season 2 registration or owner applications remain open", hits(/remain open \(Rule (1\.1|2\.4)\)/).length === 0 && /Rule S2\.1 sets the date on which each closes\./.test(sec("S2.2").paragraphs[0]));
 A("Chapter S2 no longer speaks of Season 1 as unfinished", !/Until Season 1 is complete|Season 1's final scheduled|If Season 1's final moves/.test(JSON.stringify(rb.chapters.find((c) => String(c.num) === "S2"))));
 A("the retired game stats desk is gone from Rule 2.6, both formats", hits(/game stats desk/).length === 0);

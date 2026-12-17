@@ -20,7 +20,9 @@ A("[full] ...and says a loan does not change the registered position and counts 
 /* BASIC format has no pre-season: the fill-first order is replaced by a depth placement */
 A("[basic] Rule 0.4 says there is no pre-season", /The basic format has no pre-season/.test(sec("0.4")));
 /* v2.73: depth is carried in training camp, outside the composition; called up, it counts like anyone else */
-A("[basic] Rule 2.1 carries depth placements in training camp, outside the composition", /is carried in the club's training camp as depth/.test(sec("2.1")) && /Camp is not counted against the published composition/.test(sec("2.1")) && /Called up to the active roster, a depth player takes one of its spots like any other player/.test(sec("2.1")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no depth placement and no club camps; a player left after the draft joins the training camp pool (Rule 2.2) */
+const all = rb.chapters.flatMap((ch) => ch.sections.flatMap((s) => s.paragraphs)).join(" ");
+A("[basic] Rule 2.2 sends the players left after the draft to the training camp pool, and no depth is carried in a club camp", /every player remaining after the draft who is not assigned to a club for a selection it never used, and every player who registers after the cutoff, joins the training camp pool \(Rules S2\.3 and S2\.5\)/.test(sec("2.2")) && /no club training camps \(Rules S2\.4 and S2\.5\)/.test(sec("2.1")) && !/is carried in the club's training camp as depth/.test(all) && !/Camp is not counted against the published composition/.test(all) && !/Called up to the active roster, a depth player/.test(all));
 const cl240 = rb.changelog.find((c) => c.version === "2.40"), cl241 = rb.changelog.find((c) => c.version === "2.41");
 A("changelog 2.40 + 2.41", !!cl240 && /fills every open roster seat before anyone goes to camp/.test(cl240.summary) && !!cl241 && /roster shape is by position group/.test(cl241.summary));
 A("...American spelling", !/practis|colour|centre|organis|defence/i.test(rb.changelog[0].summary + secFull("0.4") + secFull("2.1") + sec("0.4") + sec("2.1")));

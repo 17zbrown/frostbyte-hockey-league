@@ -21,7 +21,8 @@ const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.59");
 A("changelog records 3.59", !!e);
-A("8.3.1: home by game and the final by points", /Home club for games 1, 2, 5 and 7, and the lower seed for games 3, 4 and 6/.test(secs["8.3"].paragraphs[0]) && /the champion with more regular-season points/.test(secs["8.3"].paragraphs[0]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no division champions; the final's higher seed is the club seeded higher, seeds taken in table order (Rule 8.1), in place of the champion with more points */
+A("8.3.1: home by game and the final by the table's seeding", /Home club for games 1, 2, 5 and 7, and the lower seed for games 3, 4 and 6/.test(secs["8.3"].paragraphs[0]) && /in every series, the final included, the higher seed is the club seeded higher under Rule S2\.9\./.test(secs["8.3"].paragraphs[0]) && /are seeded one through four in the order of the table/.test(secs["8.1"].paragraphs[0]) && !/the champion with more regular-season points/.test(secs["8.3"].paragraphs[0]));
 A("0.8.1: holidays skipped in the playoffs", /A game-week containing a league-observed holiday is skipped in the postseason as in the regular season/.test(secs["0.8"].paragraphs[0]));
 A("no em dashes or spaced hyphens in the 3.59 entry", !/—| - /.test(JSON.stringify(e)));
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

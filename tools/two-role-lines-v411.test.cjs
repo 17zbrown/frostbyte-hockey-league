@@ -187,7 +187,8 @@ const lib = new Function("etFmt", "const etDayUnix = (s) => etFmt.format(new Dat
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("Rule 6.1: both lines inside one game, the game counted once in each role", /list the player under each kind played\. A player who skates in one sitting of a game restarted under Rule 4\.3 and plays goal in another keeps a skating line and an in-goal line for that game/.test(r61) &&
     /the game counts once among the player's games skated and once among the games in goal/.test(r61));
-  A("...and once as a game played under Rules 2.4, 5.2 and 8.3", /Every game at any position counts once as a game played under Rules 2\.4, 5\.2 and 8\.3, however many lines the player has in it\./.test(r61));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no weekly limit, so the game counts once under Rules 2.4, 8.3 and S2.6 in place of 2.4, 5.2 and 8.3, the floor counting only the signed-up group */
+  A("...and once as a game played under Rules 2.4, 8.3 and S2.6", /Every game at any position counts once as a game played under Rules 2\.4, 8\.3 and S2\.6, however many lines the player has in it, except that only a game played at the player's signed-up position group counts toward the playoff eligibility floor \(Rule S2\.7\)\./.test(r61) && !/Rules 2\.4, 5\.2 and 8\.3/.test(r61));
   A("...keeping the v4.08 wording", /two season lines, one from the games skated and one from the games played in goal/.test(r61) && /including a line cut short by a disconnection/.test(r61));
   A("Rule 4.3: the combined record keeps a line per role", /A player who skated in one sitting and played goal in another keeps one line for each role in that record, and the game counts once \(Rule 6\.1\)\./.test(sec("4.3").paragraphs[2]));
   const cl = rb.changelog.find((c) => c.version === "4.11");

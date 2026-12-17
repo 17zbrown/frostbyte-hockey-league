@@ -44,7 +44,8 @@ console.log("\n3. Lobby code");
   rb.chapters.forEach((ch) => ch.sections.forEach((s) => { all.push(s.title); (s.paragraphs || []).forEach((t) => all.push(t)); (s.full || []).forEach((t) => all.push(t)); }));
   A("no rule or title says game code", !/game codes?\b/i.test(all.join("\n")));
   A("Rule 4.2 is titled and worded with lobby code", secs["4.2"].title === "Private lobby codes and server selection" && /secured by a lobby code issued by the league office/.test(secs["4.2"].paragraphs[0]) && /Lobby codes are confidential\./.test(secs["4.2"].paragraphs[1]));
-  A("Rule 1.3 too", /Schedule releases and lobby codes are delivered through Discord/.test(secs["1.3"].paragraphs[0]));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): Rule 1.3 no longer says lobby codes are delivered through Discord (the club room game-night post is off since v5.44); it says "lobby codes are shown on the league's website (Rule 4.2)" */
+  A("Rule 1.3 too", /Schedule releases are delivered through Discord, lobby codes are shown on the league's website \(Rule 4\.2\)/.test(secs["1.3"].paragraphs[0]) && !/Schedule releases and lobby codes are delivered through Discord/.test(secs["1.3"].paragraphs[0]));
   A("the Control Center says lobby codes", /Lobby codes never appear here\./.test(R("src/s2/js/pages/control.js")));
 }
 

@@ -80,10 +80,13 @@ rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.54");
 A("changelog records 3.54", !!e);
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("5.2.2: hard, with the rare exception", /The league office may, in rare cases only, except one named player from the limit for one named game\./.test(secs["5.2"].paragraphs[1]) && /The limit admits no other exception\./.test(secs["5.2"].paragraphs[1]));
-A("5.2.2: the line builder outlines instead of refusing", /outlines the player in yellow where their lines may take them past their limit, and in red/.test(secs["5.2"].paragraphs[1]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 5.2.2's weekly limit and its exception gave way to "There is no weekly limit ..."; the rare exception now sits in 8.3.3, for the series cap */
+A("5.2.2: no weekly limit, and the rare exception kept for the series cap in 8.3.3", secs["5.2"].paragraphs[1] === "There is no weekly limit on the games a player, rostered or in the training camp pool, may play (Rule S2.7)." && /The league office may, in rare cases only, except one named player from the cap for one named game\./.test(secs["8.3"].paragraphs[2]) && /The cap admits no other exception\./.test(secs["8.3"].paragraphs[2]) && !/except one named player from the limit for one named game/.test(secs["5.2"].paragraphs.join(" ")));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no weekly limit, so the book no longer describes the line builder's yellow and red outlines (nothing replaced them) */
+A("5.2.2: the line builder outlines are no longer described in the book", !/outlines the player in yellow where their lines may take them past their limit, and in red/.test(Object.keys(secs).map((k) => secs[k].paragraphs.join(" ")).join(" ")));
 A("5.2.2: the em dashes are gone from the sentence it touched", !/active-roster player —/.test(secs["5.2"].paragraphs[1]));
-A("5.2.3 and 8.3.3 carry the exception", /exception included/.test(secs["5.2"].paragraphs[2]) && /exception under Rule 5\.2 applies to this cap/.test(secs["8.3"].paragraphs[2]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 5.2.3's camp cap ("exception included") is deleted, and 8.3.3 states the exception itself in place of "exception under Rule 5.2 applies to this cap" */
+A("8.3.3 carries the exception itself, for both series limits; 5.2's camp cap went with the camps", !/exception included/.test(secs["5.2"].paragraphs.join(" ")) && /An officiating official or a commissioner records the exception before the game, with a reason\. Every commissioner and the player's club are notified\. The player may then play in that game beyond the cap without the club forfeiting the game\./.test(secs["8.3"].paragraphs[2]) && /subject to the same exception \(Rule S2\.7\)/.test(secs["8.3"].paragraphs[2]) && !/exception under Rule 5\.2/.test(secs["8.3"].paragraphs[2]));
 A("no em dashes or spaced hyphens in the 3.54 entry", !/—| - /.test(JSON.stringify(e)));
 
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

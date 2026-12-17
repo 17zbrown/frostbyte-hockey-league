@@ -38,20 +38,28 @@ console.log("\n— the book");
 global.window = {}; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
+/* v5.77: the whole binding book (Chapters 0 to 10 and S2; Appendix A is the renderer's shelf and not in rb.chapters) */
+const BOOK = rb.chapters.flatMap((ch) => ch.sections.flatMap((s) => s.paragraphs)).join("\n");
 const e = rb.changelog.find((c) => c.version === "3.55");
 A("changelog records 3.55", !!e);
-A("2.1.4: camp of ten (v3.58 raised it from eight)", /up to ten \(10\) training-camp players/.test(secs["2.1"].paragraphs[3]) && !/camp is unlimited/.test(secs["2.1"].paragraphs[3]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no club training camps (2.1.1), so the camp of ten is gone from the binding book */
+A("2.1: no club training camps, so no camp of ten (v3.58) and no unlimited camp", /no club training camps \(Rules S2\.4 and S2\.5\)/.test(secs["2.1"].paragraphs[0]) && !/up to ten \(10\) training-camp players/.test(BOOK) && !/camp is unlimited/.test(BOOK));
 /* v3.72 replaced "joins ... on the active roster where it has room" with a place-for-place rule; the overflow to
    camp and the like-for-like case both survive it (tools/trade-placement-v372.test.cjs pins the rest). */
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("2.1.4: trades overflow to camp; like-for-like between full clubs does not", /a player who would be so placed joins the training camp instead/.test(secs["2.1"].paragraphs[3]) && /The front office is notified of every player a trade places in the club's camp/.test(secs["2.1"].paragraphs[3]) && /two full clubs exchanging like for like send nobody to camp/.test(secs["2.1"].paragraphs[3]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): with no club camp a trade places no one in camp; the overflow and like-for-like sentences are gone */
+A("2.1: no trade overflows to camp, and the like-for-like sentence is gone", !/a player who would be so placed joins the training camp instead/.test(BOOK) && !/The front office is notified of every player a trade places in the club's camp/.test(BOOK) && !/two full clubs exchanging like for like send nobody to camp/.test(BOOK));
 /* v5.00 swap, the staffing flip (commissioner, 2026-10-19: "we will remove the different departments"): league staff, not
    the transactions department, make the move in special circumstances */
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("2.1.4: league staff in special circumstances", /in special circumstances a member of league staff may make that move for a club, and the club is notified\./.test(secs["2.1"].paragraphs[3]));
-A("2.2.3: signing into camp", /the player joins its training camp, which must have room under Rule 2\.1/.test(secs["2.2"].paragraphs[2]));
-A("2.5.4: no waiver period, no claim", /^Waiving a player removes the player's cap hit from the club immediately\. There is no waiver period and no claim/.test(secs["2.5"].paragraphs[3]));
-A("2.5.1: sign, not claim", /complete a trade or sign a waived player/.test(secs["2.5"].paragraphs[0]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the roster to camp move league staff made in special circumstances went with the club camps */
+A("2.1: no roster to camp move by league staff is left", !/in special circumstances a member of league staff may make that move for a club/.test(BOOK));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): no signings (2.2.1), so the signing into camp of the old 2.2.3 is gone */
+A("2.2: no signings, so none lands in camp", secs["2.2"].paragraphs[0].includes("The basic format has no free agency and no signings:") && !/the player joins its training camp, which must have room under Rule 2\.1/.test(BOOK));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 2.5.4 offers a waived player in waiver order with a claim (Rule S2.5) in place of no waiver period and no claim */
+A("2.5.4: waivers in waiver order with a claim, no longer no waiver period", /^Waiving a player removes the player's cap hit from the club immediately\./.test(secs["2.5"].paragraphs[3]) && secs["2.5"].paragraphs[3].includes("A waived player is offered to the other clubs in waiver order for up to twenty-four (24) hours of waiver clock and may be claimed as Rule S2.5 provides; no club signs a waived player.") && !/There is no waiver period and no claim/.test(BOOK));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 2.5.1 holds a claim and a bid to the cap, in place of a signing */
+A("2.5.1: claim, not sign", /complete a trade, claim a waived player or make a bid/.test(secs["2.5"].paragraphs[0]) && !/sign a waived player/.test(secs["2.5"].paragraphs[0]));
 A("no em dashes or spaced hyphens in the 3.55 entry", !/—| - /.test(JSON.stringify(e)));
 
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

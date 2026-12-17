@@ -93,7 +93,9 @@ A("...no decision without one", /No filing may be approved, denied, resolved, up
 A("...the club's seats read theirs", /also shown to that club's Owner, General Manager and Assistant General Manager/.test(t14));
 A("...a complaint's statement keeps Rule 7.2's privacy", /shall not disclose a formal warning or the written grounds of a sanction/.test(t14));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("six rules point to it", ["2.3", "2.9", "5.2", "6.3", "7.1", "7.6"].every((k) => /\(Rule 1\.4\)/.test(sec(k).paragraphs.join(" ")))
+/* v5.77 (commissioner 2026-12-17, "Delete them"): 5.2's weekly forfeit appeal, decided with a statement (Rule 1.4), was deleted with the weekly limit, so five of the six rules still point to it */
+A("five rules point to it (5.2's weekly forfeit appeal went with the weekly limit)", ["2.3", "2.9", "6.3", "7.1", "7.6"].every((k) => /\(Rule 1\.4\)/.test(sec(k).paragraphs.join(" ")))
+  && !/forfeit appeal/.test(sec("5.2").paragraphs.join(" "))
   && /Staff decide the request with a final decision statement \(Rule 1\.4\)/.test((sec("2.9").full || []).join(" ")));
 for (const fmt of ["basic", "full"]) {
   const b = JSON.stringify(CG.rulebookForFormat(rb, fmt).chapters);

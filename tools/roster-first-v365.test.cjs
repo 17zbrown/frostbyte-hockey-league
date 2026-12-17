@@ -27,9 +27,12 @@ global.window = {}; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = global.CG.CONTENT.rulebook, secs = {};
 rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 A("changelog keeps 3.65 as history", !!rb.changelog.find((c) => c.version === "3.65"));
-A("5.1.1: camp players still submit availability", /Every rostered player, training-camp players included, must submit weekly availability/.test(secs["5.1"].paragraphs[0]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): club camps are deleted, so "training-camp players included" is gone; every rostered player submits availability (a pool player answers each request instead, Rule S2.5) */
+A("5.1.1: every rostered player submits availability, and the camp clause is gone", /Every rostered player must submit weekly availability/.test(secs["5.1"].paragraphs[0]) && !/training-camp players included/.test(secs["5.1"].paragraphs[0]));
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the camp paragraph (old 5.2 paragraph 3, "whether or not an active-roster player is left out of it") is deleted; 5.2 paragraph 1 admits an accepted pool player, no more than three (3) to a lineup, with no roster-first condition */
 A("5.2 no longer says roster players come first, in either format", !/Roster players come first/.test(secs["5.2"].paragraphs.join(" ")) && !/given preference over training-camp players/.test((secs["5.2"].full || []).join(" "))
-  && /whether or not an active-roster player is left out of it/.test(secs["5.2"].paragraphs[2]));
+  && /is a training camp pool player who has accepted the club's request for that game \(Rule S2\.5\)/.test(secs["5.2"].paragraphs[0]) && /the lineup includes no more than three \(3\) training camp pool players and fills all six positions/.test(secs["5.2"].paragraphs[0])
+  && !/whether or not an active-roster player is left out of it/.test(secs["5.2"].paragraphs.join(" ")));
 A("5.1 no longer says an available roster player comes before a camp player", !/comes before a training-camp player/.test(secs["5.1"].paragraphs.join(" ")));
 
 

@@ -48,14 +48,16 @@ console.log("\n— the dressing rule is group-based");
   /* v3.40 lifted the position lock and made it a season setting, so the group-dressing rule moved
      from "what is in force" to "what is in force WHEN THE LOCK IS ON", and now lives in Rule 5.2. */
   A("...the lock is a season setting now", /Whether that assignment governs where the player may be dressed is a season setting, the position lock/.test(r21));
-  A("...and it is off for Season 1", /The lock is not in force for Season 1/.test(r21));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "The lock is not in force for Season 1" became "The lock is not in force for Season 2 (Rule S2.7)." */
+  A("...and it is off for Season 2 (Rule S2.7), no longer stated for Season 1", /The lock is not in force for Season 2 \(Rule S2\.7\)\./.test(r21) && !/The lock is not in force for Season 1/.test(r21));
   A("...so any rostered player may be dressed anywhere", /any player on a club's roster may be dressed at any position/.test(r21));
   const r52 = sec("5.2");
   A("...while the group rule survives for a season that turns the lock back on",
     /a rostered forward may be dressed at any forward position, a rostered defenseman at either defense position, a goaltender only in goal/.test(r52));
-  A("...and the appearance limits were not touched by any of it",
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly appearance limits are deleted, so both "appearance limits" clauses went and 5.2 stops at "may be dressed at any position." */
+  A("...and no appearance limit is tied to the lock any more (the weekly limits are deleted)",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /the appearance limits of this rule apply to that player unchanged/.test(r52) && /the appearance limits of Rule 5\.2 were not changed by that decision/.test(r21));
+    /Where the lock is not in force, any player on the club's roster may be dressed at any position\. The league's lineup tools apply/.test(r52) && !/the appearance limits of this rule apply to that player unchanged/.test(r52) && !/the appearance limits of Rule 5\.2 were not changed by that decision/.test(r21));
   A("...and the old 'only at an assigned position' wording is gone (v4.15: in any pronoun)", !/only at (?:his|her|their|the player's|that player's|its) assigned position/.test(r21));
   A("the changelog records v2.26", rb.changelog.some((c) => c.version === "2.26" && /any position within their group/.test(c.summary)));
 }

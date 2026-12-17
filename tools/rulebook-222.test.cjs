@@ -60,13 +60,16 @@ console.log("— the rulebook says what the announcement says");
   A("...and says games in hand are not adjusted for",
     /not adjusted for games in hand/.test(sec("8.1")));
   A("...and scores a forfeit as an ordinary result", /A forfeit counts for points as an ordinary result/.test(sec("8.1")));
-  A("Rule 8.1 (basic) takes the top three in each division, a six-club field",
-    /top three \(3\) clubs in each division/.test(sec("8.1")) && /six-club field/.test(sec("8.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the basic 8.1 takes the top four of one table, in place of the top three in each division */
+  A("Rule 8.1 (basic) takes the top four of a single table, with no division field",
+    /The clubs are ranked in a single table\./.test(sec("8.1")) && /the top four \(4\) clubs in the table qualify for the CGHL playoffs/.test(sec("8.1")) &&
+    !/top three \(3\) clubs in each division/.test(sec("8.1")) && !/six-club field/.test(sec("8.1")));
   A("...and the shelved full-format text still holds the top four, eight-club field",
     /top four \(4\) clubs in each division/.test(secFull("8.1")) && /eight-club field/.test(secFull("8.1")));
   /* v3.55 (commissioner, 2026-09-28): the basic format's camp is capped at eight */
-  A("Rule 2.1 (basic, v3.55) caps training camp at ten (v3.58)",
-    /may carry up to ten \(10\) training-camp players/.test(sec("2.1")) && !/up to three \(3\) training-camp players/.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the basic 2.1 has no club training camps, so the camp of ten (v3.58) is gone */
+  A("Rule 2.1 (basic) has no club training camps, so no camp of ten",
+    /no club training camps \(Rules S2\.4 and S2\.5\)/.test(sec("2.1")) && !/may carry up to ten \(10\) training-camp players/.test(sec("2.1")) && !/up to three \(3\) training-camp players/.test(sec("2.1")));
   A("...while the shelved full-format text still caps camp at three", /up to three \(3\) training-camp players/.test(secFull("2.1")));
   A("Rule 2.4 (basic) puts the deadline at midnight Friday of the fourth game week",
     /closes at midnight Eastern Time at the end of the Friday of the fourth \(4th\) game-week/.test(sec("2.4")));

@@ -76,7 +76,8 @@ global.window = global; global.CG = {}; eval(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook;
 eval(R("src/live/part5b_public2.js").match(/CG\.rulebookForFormat = function\(rb, fmt\)\{[\s\S]*?\n\};/)[0]);
 const book = JSON.stringify(CG.rulebookForFormat(rb, "basic").chapters);
-A("8.3 states Season 1's fourteen and its prorated share", book.indexOf("For Season 1 the commissioner set the floor at fourteen (14) games in place of that figure, and a player placed after opening night that season needs the same share of fourteen (14): with forty-five (45) of fifty-four (54) games left, twelve (12), since the share is 11.67.") > -1);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): Season 1's floor of fourteen and its prorated share were deleted as Season 1 history; 8.3 states the floor in force, twelve (12), with its prorated shares */
+A("8.3 states the floor in force, twelve, and its prorated shares, and no longer Season 1's fourteen", book.indexOf("Against the figure of twelve (12), a player placed with forty-five (45) of the club's fifty-four (54) games left needs ten (10); a player placed with forty (40) left needs nine (9), since 8.89 rounds up; and a player placed with thirty (30) left needs seven (7), since 6.67 rounds up.") > -1 && book.indexOf("For Season 1 the commissioner set the floor at fourteen (14) games") < 0 && book.indexOf("needs the same share of fourteen (14)") < 0);
 /* v4.52 (commissioner, 2026-11-17): the general floor is six games, so these two now pin six where they pinned v4.01's
    thirty percent and Season 2's sixteen; Season 1's fourteen above is unchanged */
 A("...the general rule is twelve games (v5.34)", book.indexOf("(the playoff eligibility floor) is twelve (12)") > -1 && book.indexOf("is thirty percent (30%) of a club's regular-season schedule") < 0 && book.indexOf("sixteen (16) in a season of fifty-four (54) games") < 0);

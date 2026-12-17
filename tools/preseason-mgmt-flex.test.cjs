@@ -36,7 +36,8 @@ console.log("\n— the rulebook says it (rendered JSON)");
   A("[full] 5.2: the exception ends with the pre-season and a saved line will not dress into a regular-season game", /the exception ends with the pre-season, and a saved line that places a manager outside their group will not be dressed in a regular-season or playoff game/.test(secFull("5.2"))); /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("5.2: whatever is in force is applied when a lineup is filed, not only when built", /apply whatever is in force when a lineup is filed, not only when it is built/.test(sec("5.2")));
   /* BASIC format has no pre-season, so management gets no dressing exception — camp is the only one */
-  A("[basic] 2.1: while the lock is on, exactly one exception to the groups — training camp", /the sole exception is a training-camp player, who fills any position for as long as they are carried in camp/.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp player who fills any position while carried in camp became a training camp pool player who may play any position in a game they have accepted (Rule S2.5) */
+  A("[basic] 2.1: while the lock is on, exactly one exception to the groups: a training camp pool player, in a game they have accepted", /the sole exception is a training camp pool player, who may play any position in a game they have accepted \(Rule S2\.5\)\./.test(sec("2.1")) && !/who fills any position for as long as they are carried in camp/.test(sec("2.1")));
   const cl239 = rb.changelog.find((c) => c.version === "2.39");
   A("changelog 2.39", !!cl239 && /Pre-season flexibility for management/.test(cl239.summary));
   A("...American spelling", !/practis|colour|centre|organis|defence/i.test((cl239 ? cl239.summary : "") + sec("5.2") + sec("2.1") + secFull("5.2") + secFull("2.1")));

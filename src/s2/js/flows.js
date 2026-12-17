@@ -1055,8 +1055,10 @@
     /* gaps (2026-11-25): the kit's one confirm sheet (S2.confirm, as the resend door below and the trade page's answers),
        which opens on the safe button and is held open while the league answers */
     var sending = false;
+    /* v5.77 (commissioner, 2026-12-17, "Delete them"): Rule 2.1's placement (an active place for an active place, a camp place for a camp
+       place) is deleted with the club camps; Rule 2.3 holds both the placement and the reversal now */
     return S2.confirm({ title: "Reverse this trade?", ok: "Reverse the trade", cancel: "Keep it", danger: true,
-      why: [(opts.text ? opts.text + " " : "") + "Every player returns to the club that held them, placed by the same rule (Rule 2.1), and the reversal is posted to the transaction log. A trade may not be reversed once a player in it has moved again (Rule 2.3)."],
+      why: [(opts.text ? opts.text + " " : "") + "Every player returns to the club that held them and rejoins its roster (Rule 2.3), and the reversal is posted to the transaction log. A trade may not be reversed once a player in it has moved again (Rule 2.3)."],
       html: '<div class="field"><label for="rvWhy">Reasons, sent to both clubs</label><textarea class="input" id="rvWhy" rows="3" maxlength="500" placeholder="For example: a lopsided giveaway between allied clubs, not a natural deal"></textarea></div>' +
         '<p class="fl-err" role="alert" data-rv-err hidden></p>',
       onOk: function (sh) {

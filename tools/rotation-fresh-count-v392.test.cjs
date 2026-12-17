@@ -43,12 +43,15 @@ console.log("— the rulebook and changelog");
 global.CG = {}; vm.runInThisContext(R("src/live/part3_content.js"));
 const rb = CG.CONTENT.rulebook;
 const p = rb.chapters[2].sections[7].paragraphs[7];
-A("Rule 2.8 counts placements under the rotation and says earlier ones do not count",
+const binding = rb.chapters.flatMap((c) => c.sections.flatMap((s) => s.paragraphs)).join("\n");
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the placement rotation and its October 8, 2026 start have no Season 2 counterpart; 2.8 paragraph 8 now places players once, for unused selections */
+A("Rule 2.8 no longer counts placements under a rotation: one placement for unused selections, and no rotation start date",
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  /fewest placements under this rotation that season, so that every club receives one placement before any club receives a second; a placement made before the rotation took effect on October 8, 2026 is not counted\./.test(p));
+  /after which the league office places players, once, for the selections the clubs never used\./.test(p) && !/placements under this rotation/.test(binding) && !/before the rotation took effect on October 8, 2026/.test(binding));
 const cl = rb.changelog.find((c) => c.version === "3.92");
 A("changelog 3.92 says what changed", !!cl && /Rule 2\.8/.test(cl.summary) && cl.items.some((i) => /Dallas, Detroit, the Islanders, Pittsburgh and Seattle/.test(i)));
-A("no em dash in what v3.92 added", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql) && p.indexOf("except that, once that first round") > 0 && !/—/.test(p.slice(p.indexOf("except that, once that first round"))) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the anchor "with one difference" became "except that"; a missing anchor now fails instead of slicing one character */);
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the rotation clause v3.92 worded in 2.8 paragraph 8 is gone, so the paragraph is checked whole */
+A("no em dash in what v3.92 added", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql) && p.indexOf("except that, once that first round") === -1 && !/—/.test(p) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the anchor "with one difference" became "except that"; a missing anchor now fails instead of slicing one character */);
 
 console.log(fail ? "\n" + fail + " of " + n + " FAILED" : "\nall " + n + " passed");
 process.exit(fail ? 1 : 0);

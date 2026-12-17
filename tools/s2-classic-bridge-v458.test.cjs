@@ -212,15 +212,20 @@ const sec = (id) => (rb.chapters.flatMap((c) => c.sections || []).find((s) => s.
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the "so that a claim never takes a spot" reason went; the rule sentence is pinned whole */
   ["S2.5: claims open after the skipped-pick assignment (main-session decision, 2026-11-23)", "Waivers open when the draft is complete, and claims open once the assignment for skipped selections under Rule S2.3 has been made; both close at the movement deadline (Rule 2.4)."],
   ["2.1: minimums (6/4/1 since v5.43), no maximums, no club camps", "with minimums of six (6) forwards, four (4) defensemen and one (1) goaltender, no maximum in any position group and no club training camps (Rules S2.4 and S2.5)"],
-  ["2.2: no free agency or depth placement", "Season 2 has no free agency, no signings and no placement as depth"],
-  ["2.6: the Season 2 windows", "For Season 2, Rule S2.3 governs the windows"],
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the rider "Season 2 has no free agency, no signings and no placement as depth" became the standing "The basic format has no free agency and no signings", players without a club forming the pool */
+  ["2.2: no free agency or depth placement, as the standing rule: players without a club form the training camp pool", "The basic format has no free agency and no signings: a player leaves a club's roster through waivers or the league office's removal (Rule S2.4), and players without a club form the training camp pool (Rule S2.5)"],
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the rider "For Season 2, Rule S2.3 governs the windows" became the standing windows of 2.6.1 (from the active roster; the Assistant General Manager after the draft; off-season, a General Manager only) */
+  ["2.6: the Season 2 windows, as the standing rule", "the nominee must be on the club's active roster at the time of the nomination, and an Assistant General Manager is nominated only once the draft is complete (Rule S2.3). Between the end of the playoffs and the next entry draft, the Owner may nominate as General Manager anyone signed up for the coming season"],
   /* v5.00 swap, the staffing flip: "No staff role" (Season 2 has no departments) */
   ["2.7: the application conflict rule, in the db-apps wording", "No staff role is exempt from this rule. A commissioner or staff member shall not file an application to own a club, and a club's Owner, General Manager or Assistant General Manager shall not file an application to join the staff, until they step down from, or are removed from, the conflicting seat."],
   /* v4.58 review: the commissioner-approved exception as an objective test that matches the filing rule in 2.7[1] */
   ["2.7: an owner application filed after leaving the staff is not a sit-out", "The one-season wait does not apply to a member who leaves the staff before their owner application is decided."],
   ["2.7: an office member may play, with no club seat in the sentence", "A member of the league office who plays has access by virtue of the office to other clubs' filed lineups"],
   ["9.2: the voters, with no Media clause", "Individual awards are decided by a vote that the league office conducts among all rostered players and league staff. Each voter casts one vote per award"], /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  ["2.8: one pass, lapsing", "For Season 2 only the first pass is made, once, when the draft concludes"],
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the rider "For Season 2 only the first pass is made, once, when the draft concludes" became the standing one placement of 2.8.8 */
+  ["2.8: one pass, as the standing rule", "after which the league office places players, once, for the selections the clubs never used."],
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the same rider's lapse and no depth placement became 2.8.8's lapse and the training camp pool */
+  ["2.8: ...lapsing, and no depth placement: the rest join the training camp pool", "and a selection that cannot be filled lapses (Rule S2.3). Every registered player who is neither selected nor placed for a selection a club never used joins the training camp pool (Rule S2.5)."],
 ].forEach(([name, phrase]) => A(name, inForce.indexOf(JSON.stringify(phrase).slice(1, -1)) >= 0));
 [
   ["no nine rounds", "nine (9) rounds"],
@@ -234,6 +239,10 @@ const sec = (id) => (rb.chapters.flatMap((c) => c.sections || []).find((s) => s.
   ["no motive test in 2.7 (v4.58 review)", "in order to submit an owner application"],
   ["no office member holding a club seat in 2.7 (v4.58 review)", "or holds a club seat"],
   ["no Media ballot clause citing a deleted rule in 9.2 (v4.58 review)", "a Media staffer who is not rostered holds no ballot"],
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the three Season 2 riders pinned above until v5.77 are gone now that their mechanisms are standing */
+  ["no Season 2 rider on 2.2's no free agency (v5.77)", "Season 2 has no free agency, no signings and no placement as depth"],
+  ["no Season 2 rider on 2.6's windows (v5.77)", "For Season 2, Rule S2.3 governs the windows"],
+  ["no Season 2 rider on 2.8's one pass (v5.77)", "For Season 2 only the first pass is made"],
 ].forEach(([name, phrase]) => A("the rendered book: " + name, inForce.indexOf(phrase) < 0));
 A("Rule 2.6 carries no waitlist (ruled 2026-11-23), in either format's text", !/waitlist/i.test(sec("2.6")) &&
   !/waitlist/i.test(((rb.chapters.flatMap((c) => c.sections || []).find((s) => s.id === "2.6") || {}).full || []).join(" ")));

@@ -12,6 +12,8 @@ const rec = R("sql/2026-09-26-opening-week-rule-changes.sql");
 const flat = rec.replace(/\n--\s?/g, " ").replace(/\s+/g, " ");
 const rb = (function(){ const c = R("src/live/part3_content.js"); return JSON.parse(c.slice(c.indexOf("{"), c.lastIndexOf("}") + 1)).rulebook; })();
 const sec = (id) => { for (const c of rb.chapters) for (const x of c.sections) if (x.id === id) return x.paragraphs.join("\n"); return ""; };
+/* v5.77 (commissioner 2026-12-17, "Delete them"): the whole binding text, so a check can prove deleted Season 1 text is gone from every chapter */
+const book = rb.chapters.flatMap((c) => c.sections.flatMap((x) => x.paragraphs)).join("\n");
 
 console.log("\n— 1. position locks are lifted, as a setting");
 {
@@ -21,19 +23,22 @@ console.log("\n— 1. position locks are lifted, as a setting");
   A("the line creator reads it too", /if \(\(!CG\.posLocksOn \|\| CG\.posLocksOn\(\)\) && p\.squad!=="tc"/.test(hub));
   A("2.1 makes the lock a season setting",
     /Whether that assignment governs where the player may be dressed is a season setting, the position lock/.test(sec("2.1")));
-  A("...records that it is off for Season 1, with the date",
-    /The lock is not in force for Season 1; it was lifted by announcement of the league office on September 26, 2026/.test(sec("2.1")));
-  A("...and that the appearance limits survived it",
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 record (lifted September 26, 2026) gave way to "The lock is not in force for Season 2 (Rule S2.7)." */
+  A("...records that it is off for Season 2 (Rule S2.7), no longer the Season 1 lifting and its date",
+    /The lock is not in force for Season 2 \(Rule S2\.7\)\./.test(sec("2.1")) && !/The lock is not in force for Season 1/.test(book) && !/lifted by announcement of the league office on September 26, 2026/.test(book));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly limits are deleted, so "the appearance limits of Rule 5.2 were not changed" went; 5.2 now sets no weekly limit */
+  A("...and no longer ties any appearance limit to it: Rule 5.2 sets no weekly limit (Rule S2.7)",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /the appearance limits of Rule 5\.2 were not changed by that decision/.test(sec("2.1")));
+    !/the appearance limits of Rule 5\.2 were not changed by that decision/.test(book) && /There is no weekly limit on the games a player, rostered or in the training camp pool, may play \(Rule S2\.7\)\./.test(sec("5.2")));
   A("composition is now a separate question from dressing",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     /Where a club may dress each of those players is governed by the position lock of the next paragraph\./.test(sec("2.1")));
   A("5.2 conditions the group rule on the lock",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     /Where the position lock is in force \(Rule 2\.1\), position assignment operates by group/.test(sec("5.2")));
-  A("...and says the caps apply unchanged when it is off",
-    /the appearance limits of this rule apply to that player unchanged/.test(sec("5.2")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): with no weekly caps, 5.2 ends the sentence at "may be dressed at any position." in place of "the appearance limits of this rule apply to that player unchanged" */
+  A("...and says only that any rostered player may be dressed anywhere when it is off, with no caps left to apply",
+    /Where the lock is not in force, any player on the club's roster may be dressed at any position\. The league's lineup tools apply whatever is in force/.test(sec("5.2")) && !/the appearance limits of this rule apply to that player unchanged/.test(book));
   A("5.3 only reports an out-of-group box score while the lock is on",
     /who, where the position lock is in force, appears outside their position group, is reported automatically/.test(sec("5.3")));
   A("10.1 defines the position lock", /“Position lock” means the season setting/.test(sec("10.1")));
@@ -54,16 +59,21 @@ console.log("\n— 2. a trade no longer waits on three games; a waiver still doe
      and the service gate, inside the Waive button's own function; the Trade button is still outside both */
   A("...and the Trade button is outside that gate",
     /: '<button class="btn btn-ghost btn-sm" data-trade="'\+p\.id\+'">Trade<\/button>'\)\+\s*\n\s*\(function\(\)\{ if \(CG\.faMovesClosedForMe && CG\.faMovesClosedForMe\(\)\) return [^\n]*\n(?:\s*\/\*[^]*?\*\/\n\s*if \(susp && CG\.role\(\)!=="commish"\) return [^\n]*\n)?\s*var mv = \(CG\.role\(\)!=="commish" && CG\.canMovePlayer\)/.test(hub));
-  A("2.3 drops the proviso", /Outside Season 2, a traded player needs no minimum service: a club may trade a player on the day it acquires them/.test(sec("2.3")));   /* v5.34: Season 2 requires one game for the club (Rule S2.5) */
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the "Outside Season 2" no-service carve-out is deleted; 2.3 states only the one game for the club (Rule S2.5) */
+  A("2.3 states the one-game proviso of Rule S2.5, with no Season 1 carve-out", /In Season 2, a club may trade a player only after the player has played one \(1\) regular-season game for that club \(Rule S2\.5\)\./.test(sec("2.3")) && !/Outside Season 2, a traded player needs no minimum service/.test(book) && !/a club may trade a player on the day it acquires them/.test(book));   /* v5.34: Season 2 requires one game for the club (Rule S2.5) */
   A("...and the old proviso is gone", !/provided every player in the trade has appeared in three/.test(sec("2.3")));
   /* v3.41, hours later: the commissioner lifted the WAIVE minimum too, so 2.4 now restricts neither
      and survives only as a season setting sitting at zero. The trade half of this change stands. */
-  A("2.4 restricts neither move now", /neither a trade nor a waiver requires a minimum number of appearances/.test(sec("2.4")));
-  A("...and records both liftings and their order", /the trade first and the waiver the same day/.test(sec("2.4")));
-  A("...while keeping the setting for a later season", /Minimum service remains a season setting/.test(sec("2.4")) && /The figure in force under this paragraph is zero/.test(sec("2.4")));   /* v5.34: Season 2's one game for the club is Rule S2.5's own */
-  A("10.1 redefines minimum service (v3.41: a setting at zero)",
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "neither a trade nor a waiver requires a minimum number of appearances" gave way to the one game for the club since joining it */
+  A("2.4 restricts both moves now: one (1) game for the club since joining it", /Minimum service\. A club may waive or trade a player only after the player has played one \(1\) regular-season game for that club since joining it \(Rule S2\.5\)\./.test(sec("2.4")) && !/neither a trade nor a waiver requires a minimum number of appearances/.test(book));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 record of both liftings (September 26, 2026) is deleted, with no Season 2 counterpart */
+  A("...and no longer records the Season 1 liftings or their order", !/Both requirements were lifted by the league office on September 26, 2026/.test(book) && !/the trade first and the waiver the same day/.test(book));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "The figure in force under this paragraph is zero" gave way to the one game that now opens the paragraph */
+  A("...while keeping the setting for a later season", /Minimum service remains a season setting/.test(sec("2.4")) && /only after the player has played one \(1\) regular-season game for that club since joining it/.test(sec("2.4")) && !/The figure in force under this paragraph is zero/.test(book));   /* v5.34: Season 2's one game for the club is Rule S2.5's own */
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): "the figure in force is zero" became one (1) game played for the club since joining it */
+  A("10.1 redefines minimum service (v3.41: a setting at zero; v5.77: at one game for the club)",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /it is a season setting and the figure in force is zero\./.test(sec("10.1")) && !/so it restricts nothing at present/.test(sec("10.1")));
+    /“Minimum service” means the number of regular-season games a player must have played for their club since joining it before the club may trade or waive them \(Rules 2\.4 and S2\.5\); it is a season setting and the figure in force is one \(1\)\./.test(sec("10.1")) && !/the figure in force is zero/.test(book) && !/so it restricts nothing at present/.test(sec("10.1")));
   A("the record names all four callers and which two went",
     /accept_trade/.test(flat) && /guard_trade_insert/.test(flat) && /waive_player/.test(flat));
   A("...and why accept_trade was edited by text replace", /rather than by re-typing a hundred lines/.test(flat));
@@ -77,13 +87,17 @@ console.log("\n— 3. the weekly roster freeze");
   A("the roster buttons go dead in the window", /var fz = CG\.rosterFreeze \? CG\.rosterFreeze\(\) : \{ on:false \};/.test(hub) && /frozen<\/span>/.test(hub));
   A("...for both directions, from the one button", /\(p\.squad==="tc" \? "Call up" : "To camp"\)\+'<\/button>'\+/.test(hub));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("2.1 carries the freeze", /They are restricted only by the weekly roster freeze, which runs from Wednesday at 7:30 PM Eastern Time/.test(sec("2.1")));
-  A("...naming the availability hour it starts at", /the hour availability is due under Rule 5\.1/.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly roster freeze is deleted with the club camps, and nothing replaced it */
+  A("2.1 no longer carries the freeze", !/They are restricted only by the weekly roster freeze, which runs from Wednesday at 7:30 PM Eastern Time/.test(book) && !/weekly roster freeze/.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the freeze's start at the availability hour went with the freeze */
+  A("...and no longer names the availability hour it started at", !/the hour availability is due under Rule 5\.1/.test(book));
   /* v3.72: trades stay open through the freeze, so "the roster a club held when the week's first puck dropped"
      stopped being true; the reason is now that the freeze stops call-ups and send-downs, not trades. */
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...with trades and signings left open while call-ups and send-downs stop", /no player may be called up or sent down in that window\. Trades and the signing of waived players stay open during the freeze until the movement deadline \(Rules 2\.2, 2\.3 and 2\.4\)\./.test(sec("2.1")) && !/but never by its own call-up or send-down/.test(sec("2.1")));
-  A("...and the league-office door", /* v3.76: the freeze binds the club's management; a commissioner moves players at any time */ /The freeze binds the club's own management only: a commissioner may move a player between any club's active roster and its training camp at any time, the window included/.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no freeze, call-ups or signings remain; 2.3 now says only "Trades close at the movement deadline (Rule 2.4)." */
+  A("...with trades open until the movement deadline, and no call-ups, send-downs or signings left to stop", /Trades close at the movement deadline \(Rule 2\.4\)\./.test(sec("2.3")) && !/Trades stay open during the weekly roster freeze/.test(book) && !/no player may be called up or sent down in that window/.test(book) && !/Trades and the signing of waived players stay open during the freeze/.test(book) && !/but never by its own call-up or send-down/.test(sec("2.1")));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no freeze and no camp to move a player into; the door that survives is 2.6's "A commissioner may move, remove or edit any player at any time" */
+  A("...and the league-office door", /* v3.76: the freeze binds the club's management; a commissioner moves players at any time */ !/The freeze binds the club's own management only/.test(book) && !/the weekly roster freeze included; the freeze binds only the club's own management/.test(book) && /A commissioner may move, remove or edit any player at any time/.test(sec("2.6")));
   A("the record puts it on the trigger, not the two doors",
     /enforced on the TRIGGER, guard_squad_move, and not on set_roster_squad and swap_roster_squad/.test(flat));
   A("...and justifies both bypasses", /trusted_writer\(\), because the league's own automation/.test(flat));
@@ -95,9 +109,12 @@ console.log("\n— 3. the weekly roster freeze");
 console.log("\n— the caps the announcement kept");
 {
   /* v3.54 took the dashes out of this sentence (no dashes as punctuation); the rule is unchanged */
-  A("6 games for a rostered player is still the rule", /No active-roster player, skater or goaltender, may play in more than six \(6\) games in a game-week/.test(sec("5.2"))   /* v3.93: games PLAYED */);
-  A("3 games for a camp player is still the rule", /Training-camp players are subject to a cap of three \(3\) games in a game-week/.test(sec("5.2")));
-  A("...and the built site carries both", /more than six \(6\) games in a game-week/.test(html) && /cap of three \(3\) games in a game-week/.test(html));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the six-game weekly cap gave way to "There is no weekly limit on the games a player, rostered or in the training camp pool, may play (Rule S2.7)." */
+  A("no weekly limit for a rostered player is the rule now, not 6 games", /^There is no weekly limit on the games a player, rostered or in the training camp pool, may play \(Rule S2\.7\)\.$/m.test(sec("5.2")) && !/may play in more than six \(6\) games in a game-week/.test(book)   /* v3.93: games PLAYED */);
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): no club camps and no camp cap of three; the same 5.2 sentence covers the training camp pool */
+  A("no weekly limit for a training camp pool player either, not 3 games", /no weekly limit on the games a player, rostered or in the training camp pool, may play/.test(sec("5.2")) && !/Training-camp players are subject to a cap of three \(3\) games in a game-week/.test(book) && !/cap of three \(3\) games in a game-week/.test(book));
+  /* v5.77 (commissioner 2026-12-17, "Delete them"): the built site carries the no-weekly-limit sentence and neither deleted cap */
+  A("...and the built site carries the new sentence and neither cap", html.includes("There is no weekly limit on the games a player, rostered or in the training camp pool, may play (Rule S2.7).") && !/more than six \(6\) games in a game-week/.test(html) && !/cap of three \(3\) games in a game-week/.test(html));
   A("the changelog records v3.40", rb.changelog.some((e) => e.version === "3.40"));
   A("no em dash or spaced hyphen in the record", !/—/.test(rec) && !/ - /.test(rec));
 }
