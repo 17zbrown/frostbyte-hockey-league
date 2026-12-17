@@ -890,6 +890,17 @@ async function handleLeaveCmd(interaction) {
   }
   return ephemeral("The lobby was busy — try that again.");
 }
+/* v5.75 (commissioner, 2026-12-17: "If a player has the "Disabled Tagging" role, they should not be able to tag members
+   or roles at all."): /kick is the one command that names a member, and its proposal pings the player named and the
+   other captain. A proposer who wears Disabled Tagging (the role whose id the sweep keeps in app_config,
+   jobs/discord-sync.js TAG_ROLE_KEY) pings nobody: the names still show, and the other captain still sees the vote in
+   the room. A role id that cannot be read pings nobody either (fail closed). */
+const TAG_ROLE_KEY = "discord_disabled_tagging_role_id";
+function kickMentions(interaction, tagRoleId, targetId, otherCaptain) {
+  const roles = (interaction && interaction.member && interaction.member.roles) || [];
+  if (!tagRoleId || roles.includes(String(tagRoleId))) return { parse: [] };
+  return { users: [targetId, otherCaptain] };
+}
 // /kick @player (in a lobby's room channel) -> a captain proposes; the OTHER captain approves via
 // buttons. On approval the player is removed and the spot refills from the public signup sheet with
 // someone at the same position, who inherits the team slot if the draft had placed the kicked player.
@@ -899,6 +910,7 @@ async function handleKick(interaction) {
   const opt = ((interaction.data && interaction.data.options) || []).find((o) => o.name === "player");
   const targetId = opt ? String(opt.value || "") : "";
   if (!targetId) return ephemeral("Pick the player to kick: **/kick player:@name**");
+  const tagRoleId = await sbGetConfig(TAG_ROLE_KEY);   /* v5.75: kickMentions */
   for (let attempt = 0; attempt < 4; attempt++) {
     const lobby = await sbGetRoomLobbyAny(channelId);
     if (!lobby) return ephemeral("There's no active drop-in lobby in this channel. **/kick** works inside a lobby's own room.");
@@ -914,7 +926,7 @@ async function handleKick(interaction) {
         { type: 2, style: 4, label: "Approve kick", custom_id: `lfg:kickok:${lobby.id}:${targetId}` },
         { type: 2, style: 2, label: "Decline", custom_id: `lfg:kickno:${lobby.id}` },
       ] }],
-      allowed_mentions: { users: [targetId, out.otherCaptain] },
+      allowed_mentions: kickMentions(interaction, tagRoleId, targetId, out.otherCaptain),
     } });
   }
   return ephemeral("The lobby was busy — try that again.");
@@ -1006,7 +1018,7 @@ export const handler = async (event) => {
 };
 
 // Exposed for local unit tests only; Netlify invokes the named handler export.
-export const _internals = { verifySignature, applyJoin, applyLeave, applyCaptain, applyPick, applyServer,
+export const _internals = { kickMentions, TAG_ROLE_KEY, verifySignature, applyJoin, applyLeave, applyCaptain, applyPick, applyServer,
   applyKickPropose, applyKickApprove, applyKickDecline, applyDeleteVote, applyVeto, handleJoin, pickerView, handleComponent,
   startDraft, pickerView, summaryView, draftView, serverView, doneView, remainingPool, draftOrder, POS, FULL, SERVERS,
   readyToForm, selectTwelve, nameWithEa, sbEaIds, PER_POS, sbIsStatsStaff };
