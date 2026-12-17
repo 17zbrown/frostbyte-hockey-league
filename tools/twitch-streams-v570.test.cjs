@@ -182,11 +182,13 @@ function page(MM, answer) {
     && YOU.includes("Optional. While you are on air during one of your games, the game\\'s page links your channel and its tile on Today shows the Twitch mark. The league checks with Twitch every two minutes."));
   A("...filled from the league read (M.twitch), so the own-row read keeps its pinned columns", YOU.includes("tw = M.twitch(p.id);") && YOU.includes('value="\' + esc(tw ? tw.login : "") + \'"') && YOU.includes('var PF_COLS = "id,ea_id,platform,preferred_server,jersey_number,ea_player_id";'));
   A("...saved as the bare login, a value that is not a channel refused in words, an empty field clearing it",
-    YOU.includes('var twRaw = val("tw"), tw = twRaw ? S2.twitchLogin(twRaw) : null, twWas = M.twitch(S2.session.profileId);')
+    YOU.includes('var twEl = S2.$(\'[data-pf="tw"]\', f), twRaw = val("tw"), tw = twRaw ? S2.twitchLogin(twRaw) : null, twWas = twEl ? S2.twitchLogin(twEl.defaultValue) : null;')
     && YOU.includes("if (twRaw && !tw) return pfSay(\"That is not a Twitch channel. Enter the name from your channel's address (twitch.tv/name): letters, numbers and underscores, up to 25.\", true);")
-    && YOU.includes("preferred_server: srv || null, twitch: tw };"));
-  A("...a changed or cleared channel is off air until the job checks it", YOU.includes("if (tw !== (twWas ? twWas.login : null)) set.live = false;"));
-  A("...the saved field shows what the league holds, and counts as clean for the pulse's repaint", YOU.includes('["ea", "plat", "tag", "srv", "tw"].forEach(function (k) {') && YOU.includes('el.value = k === "tw" ? set.twitch || "" : el.value.trim();'));
+    && YOU.includes("preferred_server: srv || null };") && !YOU.includes("twitch: tw }"));
+  /* v5.73: the channel goes only when the member changed it from what the field showed (the base is the field, never the
+     league read: a field drawn from a read without the channel would otherwise clear it); tools/ui/you.test.cjs runs it */
+  A("...a changed or cleared channel goes, off air until the job checks it; an untouched one never goes (v5.73)", YOU.includes("if (twEl && tw !== twWas) { set.twitch = tw; set.live = false; }") && !YOU.includes("M.twitch(S2.session.profileId)"));
+  A("...the saved field shows what the league holds, and counts as clean for the pulse's repaint", YOU.includes('["ea", "plat", "tag", "srv", "tw"].forEach(function (k) {') && YOU.includes('el.value = k === "tw" ? tw || "" : el.value.trim();'));
   A("...the foot says the channel is public", YOU.includes("Your gamertag, position and EA ID are public on your profile (Rule 1.1), and so is your Twitch channel if you add one."));
   A("Privacy: the channel is named among what the league keeps from a member (the pinned start of the sentence unchanged)",
     OFFICE.includes("<b>From you:</b> your EA ID, platform and console name, your Twitch channel if you add one, season registrations,") && OFFICE.includes("Last updated December 11, 2026. Applies to chelgamingleague.com and the league Discord."));
@@ -221,6 +223,10 @@ function page(MM, answer) {
   A("...it says what changed: Twitch, the game page, the Today tile, the You page", /Twitch/.test(logT) && /game page|Game Center/.test(logT) && /Today/.test(logT) && /You page/.test(logT), logT);
   A("...and keeps the house rules: no dashes, no spaced hyphens", !!log && !DASHES.test(logT) && !/ - /.test(logT));
   A("the Season 2 site's copy carries it (src/s2/js/rulebook.js, tools/s2-rulebook-js-build.cjs)", R("src/s2/js/rulebook.js").includes('"version":"5.70"'));
+  /* v5.73: the save sends the channel only when it changes */
+  const log2 = (rb.changelog || []).find((x) => x.version === "5.73"), log2T = log2 ? [log2.summary].concat(log2.items || []).join(" ") : "";
+  A("the changelog has a 5.73 entry dated 2026-12-17: the channel is saved only when it changes", !!log2 && log2.dateIso === "2026-12-17" && /Twitch/.test(log2T) && /only when you change it/.test(log2T) && !/\u2014| - /.test(log2T), log2 && log2.summary);
+  A("...and the Season 2 site's copy carries it", R("src/s2/js/rulebook.js").includes('"version":"5.73"'));
   A("the new copy keeps the house rules: no dashes in the page, the model, the You field, the CSS or the record",
     !DASHES.test(TWB) && !DASHES.test(slice(MODEL, "  /* v5.70: Twitch (commissioner", "  M.streams = (g, sheets) => {")) && !DASHES.test(TWCSS) && !DASHES.test(SQL) && !DASHES.test(REH)
     && !DASHES.test(slice(YOU, "        /* v5.70: the member's Twitch channel", "        '<div class=\"field\"><label for=\"yxNum\"")));

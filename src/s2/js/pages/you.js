@@ -584,7 +584,7 @@
     var f = S2.$('[data-w="pform"]'); if (!f || PF.busy) return;
     var val = function (k) { var el = S2.$('[data-pf="' + k + '"]', f); return el ? String(el.value || "").trim() : ""; };
     var ea = val("ea"), plat = val("plat"), ptag = val("tag"), srv = val("srv"), jEl = S2.$('[data-pf="num"]', f), jRaw = val("num");
-    var twRaw = val("tw"), tw = twRaw ? S2.twitchLogin(twRaw) : null, twWas = M.twitch(S2.session.profileId);
+    var twEl = S2.$('[data-pf="tw"]', f), twRaw = val("tw"), tw = twRaw ? S2.twitchLogin(twRaw) : null, twWas = twEl ? S2.twitchLogin(twEl.defaultValue) : null;
     var cons = ((consoleField("console") || { opts: [] }).opts).map(function (c) { return c[0]; });
     if (ea && ea.length < 2) return pfSay("That EA ID looks too short.", true);
     if (plat && cons.indexOf(plat) < 0) return pfSay("CGHL is played on console: pick Xbox or PlayStation.", true);
@@ -594,9 +594,13 @@
     /* a typed "7a" reads as "" in a number field: refuse it rather than take it as "clear my number" */
     if ((jEl.validity && jEl.validity.badInput) || (jRaw !== "" && !/^\d{1,2}$/.test(jRaw)) || (jRaw !== "" && (+jRaw < 1 || +jRaw > 99))) return pfSay("A jersey number is a whole number from 1 to 99.", true);
     var jNum = jRaw === "" ? null : parseInt(jRaw, 10), jSend = jRaw !== String(jEl.dataset.was || ""), uid = S2.session.profileId, p = self();
-    var set = { ea_id: ea || null, platform: plat || null, platform_gamertag: ptag || null, preferred_server: srv || null, twitch: tw };
-    /* a new channel, or none, is off air until the job checks it (within two minutes): a cleared one is never left live */
-    if (tw !== (twWas ? twWas.login : null)) set.live = false;
+    var set = { ea_id: ea || null, platform: plat || null, platform_gamertag: ptag || null, preferred_server: srv || null };
+    /* v5.73: the channel goes only when the member changed it from what the field showed (drawn, or last saved), as the
+       number does (jSend), so a save of other details never rewrites or clears it. v5.70 sent it on every save, so whatever
+       the field held went back over the member's channel, even an empty field drawn from a read without it
+       (tools/ui/you.test.cjs pins the four columns a save of other details sends). A new channel, or none, is off air
+       until the job checks it (within two minutes): a cleared one is never left live */
+    if (twEl && tw !== twWas) { set.twitch = tw; set.live = false; }
     PF.busy = true; var btn = S2.$('[data-ya="pf-save"]', f); if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
     pfSay("");
     var a = S2.write("profiles.update", { set: set, match: { id: uid } }, { sections: ["people"] }).then(function () { Object.assign(PF.row, set); return null; }, function (e) {
@@ -611,7 +615,7 @@
       if (!pErr) ["ea", "plat", "tag", "srv", "tw"].forEach(function (k) {
         var el = S2.$('[data-pf="' + k + '"]', f); if (!el) return;
         if (el.tagName === "SELECT") Array.prototype.forEach.call(el.options, function (o) { o.defaultSelected = o.selected; });
-        else { el.value = k === "tw" ? set.twitch || "" : el.value.trim(); el.defaultValue = el.value; }   /* the channel as saved, a bare name */
+        else { el.value = k === "tw" ? tw || "" : el.value.trim(); el.defaultValue = el.value; }   /* the channel as the league now holds it, a bare name */
       });
       if (pErr && jErr) return pfSay("Your profile did not save: " + pErr + " Your number did not change either: " + jErr, true);
       if (pErr) return pfSay("Your profile did not save: " + pErr + (jSend ? " Your jersey number was saved." : ""), true);

@@ -318,6 +318,29 @@ const FX = (() => {
   A("a save that leaves the number alone never sends it", !last("set_my_jersey_number"), calls());
   r = await p.evaluate(() => ({ same: S2.$("#yxEa") === window.__ea && window.__ea.isConnected, msg: S2.$('[data-w="pform"] .yx-msg').textContent, clean: S2.$("#yxEa").value === S2.$("#yxEa").defaultValue }));
   A("confirmed: Profile saved, the same fields (never redrawn under the typing), now clean", r.same && /Profile saved\./.test(r.msg) && r.clean, r);
+  /* v5.73: the Twitch channel goes only when it changes, as the number does: a pasted link as the bare name, off air until
+     the job checks it; a save that leaves it alone never sends it; a cleared one goes as none; a malformed one is refused
+     before anything is sent. The field is left as it was, so the number checks below run on a clean form */
+  await p.evaluate(() => { S2.$("#yxTw").value = " https://www.twitch.tv/Some_Name/ "; });
+  await click(p, '[data-ya="pf-save"]'); await wait(500);
+  c = last("profiles.update");
+  r = await p.evaluate(() => ({ tw: S2.$("#yxTw").value, clean: S2.$("#yxTw").value === S2.$("#yxTw").defaultValue, msg: S2.$('[data-w="pform"] .yx-msg').textContent }));
+  A("a pasted channel link goes as the bare name, off air until the job checks it, beside the four columns", c && c.args.set.twitch === "some_name" && c.args.set.live === false && c.args.set.ea_id === "EaNew" && Object.keys(c.args.set).length === 6 && !last("set_my_jersey_number"), c);
+  A("and the field shows the name as saved, clean", r.tw === "some_name" && r.clean && /Profile saved\./.test(r.msg), r);
+  const nTw = calls().filter((x) => x.rpc === "profiles.update").length;
+  await click(p, '[data-ya="pf-save"]'); await wait(500);
+  c = last("profiles.update");
+  A("a save that leaves the channel alone never sends it", calls().filter((x) => x.rpc === "profiles.update").length === nTw + 1 && c && !("twitch" in c.args.set) && !("live" in c.args.set), c);
+  await p.evaluate(() => { S2.$("#yxTw").value = ""; });
+  await click(p, '[data-ya="pf-save"]'); await wait(500);
+  c = last("profiles.update");
+  A("a cleared channel goes as none, never left live", c && c.args.set.twitch === null && c.args.set.live === false, c);
+  const nBad = calls().length;
+  await p.evaluate(() => { S2.$("#yxTw").value = "not a channel!"; });
+  await click(p, '[data-ya="pf-save"]'); await wait(300);
+  r = await text(p, '[data-w="pform"] .yx-msg');
+  A("a malformed channel is refused before anything is sent", calls().length === nBad && /not a Twitch channel/.test(r || ""), r);
+  await p.evaluate(() => { const el = S2.$("#yxTw"); el.value = el.defaultValue; });
 
   await p.evaluate(() => { S2.$("#yxNum").value = "7"; });
   answer("set_my_jersey_number", (a) => ok({ chosen: a.p_number, wearing: a.p_number, team_id: X.tid }));
