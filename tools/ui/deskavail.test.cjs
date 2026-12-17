@@ -10,7 +10,12 @@ const S2_BASE = process.env.S2_BASE || (() => { throw new Error("S2_BASE unset: 
    the real site on the harness's live mode (tools/ui/desklive.cjs). The recorded league predates the Season 2 schedule, so
    the league read here gains two weeks of the first rostered club's games and two tenures (one player joins between the
    first night's two games, one leaves after that night), and the three tables the pane reads (market_pool_requests,
-   game_lineups, availability) answer from the world below. Nothing here writes to the league. */
+   game_lineups, availability) answer from the world below. Nothing here writes to the league.
+   v5.78 (commissioner, 2026-12-17: "Can you also show what the game lineups were for the completed games per day and the
+   scheduled lineups for the coming days of the week?"): between the grid and the requests, the club's filed six for each
+   of the week's games, a table a night, each game headed as the grid heads it with Team HQ's word for its sheet (or the
+   model's, once it has begun), a camp player and a player who said they could not play marked. The first night's second
+   game has three of six on file, one of them a forward who said they could not play it. */
 const mock = require(process.env.S2_MOCK);
 const { chromium } = require(mock.PW);
 const live = require("./desklive.cjs");
@@ -64,7 +69,9 @@ function world() {
   ];
   const lu = (gm, s) => ({ game_id: gm.id, team_id: tid, center: s.C || null, lw: s.LW || null, rw: s.RW || null, ld: s.LD || null, rd: s.RD || null, goalie: s.G || null,
     updated_at: ts(Date.parse(gm.scheduled_at) - 3 * HOUR), post_lock: false, post_lock_at: null, post_lock_count: 0 });
-  W.lu = [lu(g.A, { LW: fc[0], C: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] }), lu(g.P, { C: fc[1], LW: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] })];
+  W.lu = [lu(g.A, { LW: fc[0], C: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] }), lu(g.P, { C: fc[1], LW: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] }),
+    lu(g.B, { LW: F[2], C: F[0], RW: F[1] }),   /* v5.78: a draft, three of six; F[2] said no for B */
+    lu(g.Dg, { LW: F[1], C: F[0], RW: F[2], LD: D[0], RD: D[1], G: G[0] })];   /* v5.78 (review): the night's second game filed, its first not */
   const av = (pid, wk, nights) => ({ id: id("d" + W.av.length), season_id: sid, profile_id: pid, week_key: wk, nights: nights, submitted_at: ts(tA - 3 * DAY), late: false });
   W.av = [];
   /* the six who answered every game of week 2: all yes for the first game; only the first two forwards for the second */
@@ -114,6 +121,15 @@ function world() {
       campH: T((q("#dkAvailCampH") || {}).textContent), campP: T((q('[aria-labelledby="dkAvailCampH"] .dk-sh p') || {}).textContent),
       days: qa(".dk-avail-day").map((d) => ({ h: T((q("h4", d) || {}).textContent), none: T((q(":scope > .t-foot", d) || {}).textContent),
         rows: qa(".row", d).map((r) => ({ title: T((q(".title", r) || {}).textContent), subs: qa(".sub", r).map((s) => T(s.textContent)), tag: T((q(".hqx-tag", r) || {}).textContent) })) })),
+      /* v5.78: the lineups, a table a night: the section's head, the order of the pane's parts, and per night its games
+         (head words, Team HQ's or the model's word, the link) and per spot its cells (a name or Open or No lineup on file,
+         the flags, how many rows a cell spans) */
+      luH: T((q("#dkAvailLuH") || {}).textContent), luP: T((q('[aria-labelledby="dkAvailLuH"] .dk-sh p') || {}).textContent),
+      order: qa("#dkAvailBody > #dkAvailGrid, #dkAvailBody > section").map((e) => e.id || e.getAttribute("aria-labelledby")),
+      lu: qa(".dk-lu-day").map((d) => ({ h: T((q("h4", d) || {}).textContent), caption: T((q("caption", d) || {}).textContent),
+        heads: qa("thead th", d).slice(1).map((th) => ({ g: T((q(".hqx-gh", th) || {}).textContent), st: qa(".dk-lu-st .hqx-tag", th).map((x) => T(x.textContent)), href: q("a", th) ? q("a", th).getAttribute("href") : null })),
+        rows: qa("tbody tr", d).map((tr) => ({ s: T((q("th", tr) || {}).textContent), cells: qa("td", tr).map((td) => ({ t: T((q(".dk-lu-p", td) || q(".t-foot", td) || {}).textContent),
+          flags: qa(".hqx-flag", td).map((x) => T(x.textContent)), span: td.rowSpan })) })) })),
       state: T((q("#dkAvailBody .empty-state, #dkAvailBody .empty") || {}).textContent),
       retry: !!q('#dkAvailBody [data-act="av-retry"]'),
       hash: location.hash, focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null
@@ -129,7 +145,8 @@ function world() {
   let v = await paneOf(L);
   A("the rail lists Availability right after Games, as the section on screen",
     v.rail.map((x) => x.k).join() === "today,cases,games,availability,applications,people,transactions,newsroom,committees" && v.rail.filter((x) => x.cur).map((x) => x.k).join() === "availability" && v.rail[3].t === "Availability", v.rail);
-  A("the lede names the pane's work and its rules", v.lede === "Every club's availability for a week, read-only, with the training camp requests its management made for those games, by night (Rules 5.1 and S2.5).", v.lede);
+  /* v5.78: the lede names the week's lineups too (Rule 5.3), the same exact match */
+  A("the lede names the pane's work and its rules", v.lede === "Every club's week, read-only: its availability, the lineups it filed and the training camp requests its management made, by night (Rules 5.1, 5.3 and S2.5).", v.lede);
   const clubsWant = await L.p.evaluate(() => S2.M.teams.map((t) => ({ v: t.code, t: t.full })).sort((a, b) => a.t.localeCompare(b.t)));
   A("the club picker lists every club of the season by name, alphabetically, the address's club picked",
     !!v.clubs && JSON.stringify(v.clubs.map((o) => ({ v: o.v, t: o.t }))) === JSON.stringify(clubsWant) && v.clubs.filter((o) => o.sel).map((o) => o.v).join() === W.club, v.clubs);
@@ -168,6 +185,32 @@ function world() {
     d2.rows[1].tag === "Lapsed" && /Lapsed .+ ET\.$/.test(d2.rows[1].subs[0]) && d2.rows[1].subs[1] === "Not answered before the night's lineups locked.", d2.rows);
   A("the third night says it has none", d3.rows.length === 0 && d3.none === "No request for this night.", d3);
   A("the pane read the three tables for this club and week once each, the camp player's answers in a second read", W.paneReads() === 4, W.took);
+
+  console.log("## the week's lineups, a table a night (v5.78)");
+  for (const pid of [W.D[0], W.D[1], W.G[0]]) tg[pid] = await tagOf(L, pid);
+  A("the lineups sit between the grid and the camp requests", v.order.join() === "dkAvailGrid,dkAvailLuH,dkAvailCampH", v.order);
+  A("the head counts the lineups ahead not set yet: two of the week's five are set", v.luH === "3 lineups ahead not set yet", v.luH);
+  A("...and its sentence says what a game to come and a game played show, and what a mark means",
+    v.luP.indexOf("filed for each of the week's games, by night.") > 0 && /says who played \(Rule 5\.3\)/.test(v.luP) && /\(Rule S2\.5\)/.test(v.luP) && /\(Rule 5\.1\)\.$/.test(v.luP), v.luP);
+  A("one table per night, named for its night", v.lu.map((d) => d.h).join("|") === [n1.long, n2.long, n3.long].join("|") && v.lu[0].caption === "Lineups for " + n1.long, v.lu.map((d) => [d.h, d.caption]));
+  const l1 = v.lu[0], l2 = v.lu[1], l3 = v.lu[2], cell = (r, i) => (l1.rows[r] || { cells: [] }).cells[i] || {};
+  A("the first night's games head its columns as the grid heads them, each a link to its game page, with Team HQ's word for its sheet",
+    l1.heads.length === 2 && /^vs [A-Z]{2,4} ?\d{1,2}:\d{2} [AP]M$/.test(l1.heads[0].g) && /^at [A-Z]{2,4} ?\d{1,2}:\d{2} [AP]M$/.test(l1.heads[1].g)
+    && l1.heads[0].href === "#/game/" + W.g.A.id && l1.heads[1].href === "#/game/" + W.g.B.id && l1.heads[0].st.join() === "Filed" && l1.heads[1].st.join() === "Draft 3/6", l1.heads);
+  A("the spots run down the side in Team HQ's order", l1.rows.map((r) => r.s).join() === "LW,C,RW,LD,RD,G", l1.rows.map((r) => r.s));
+  A("a camp player dressed for that game is marked so, and a player who said they could not play is marked so",
+    cell(0, 0).t === tg[W.fc[0]] && (cell(0, 0).flags || []).join() === "Camp, this game" && cell(0, 1).t === tg[W.F[2]] && (cell(0, 1).flags || []).join() === "Said not available", [cell(0, 0), cell(0, 1)]);
+  A("the club's own players who said yes carry no mark, one player may dress in both games, and a spot not named reads Open",
+    cell(1, 0).t === tg[W.F[0]] && !(cell(1, 0).flags || [1]).length && cell(1, 1).t === tg[W.F[0]] && cell(3, 0).t === tg[W.D[0]] && cell(3, 1).t === "Open"
+    && cell(5, 0).t === tg[W.G[0]] && cell(5, 1).t === "Open", l1.rows);
+  /* v5.78 (review): the second night has its first game with no sheet and its second filed, so the one cell that spans the
+     first column shares the first row with the filed game's LW, and every row after holds the filed game's name alone */
+  A("a game with no sheet says so once, down its whole column, and its head reads Not filed; the night's other game keeps its own column",
+    l2.heads.map((h) => h.st.join()).join() === "Not filed,Filed" && l2.rows[0].cells.length === 2 && l2.rows[0].cells[0].t === "No lineup on file" && l2.rows[0].cells[0].span === 6
+    && l2.rows[0].cells[1].t === tg[W.F[1]] && l2.rows.slice(1).map((r) => r.cells.length === 1 ? r.cells[0].t : "?").join() === [W.F[0], W.F[2], W.D[0], W.D[1], W.G[0]].map((p) => tg[p]).join()
+    && l3.heads.length === 1 && l3.heads[0].st.join() === "Not filed" && l3.rows[0].cells[0].t === "No lineup on file", [l2, l3.heads]);
+  const al = await L.p.evaluate(() => { const th = document.querySelector(".dk-lu tbody th"); return th ? getComputedStyle(th).verticalAlign : null; });
+  A("...a spot's label sits on its name's line, at the top of its row (v5.78, review)", al === "top", al);
   await shot(L.p, "avail-1280");
 
   console.log("## the night strip redraws the grid alone, at once, and the address follows");
@@ -201,6 +244,9 @@ function world() {
   A("a finished week says who left a game unanswered (the player who joined later is not on that week's club)", v.h === "18 players left a game unanswered" && !v.rows.some((r) => r.tag === tg[W.join]), v.h);
   A("its camp player is in the grid and on the list, where they dressed",
     v.rows.some((r) => r.grp === "Training camp" && r.tag === tgc) && v.campH === "One camp player used" && v.days[0].rows[0].subs[1].indexOf("Dressed at Center on the club's filed lineup.") === 0, [v.campH, v.days[0] && v.days[0].rows]);
+  A("its lineups (v5.78): each game carries the model's word, Final, its camp player is marked, the game with no sheet says so, and the head counts it",
+    v.luH === "One game without a full lineup on file" && v.lu.length === 2 && v.lu.every((d) => d.heads.length === 1 && d.heads[0].st.join() === "Final")
+    && v.lu[0].rows[1].cells[0].t === tgc && v.lu[0].rows[1].cells[0].flags.join() === "Camp, this game" && v.lu[1].rows[0].cells[0].t === "No lineup on file", [v.luH, v.lu]);
   await shot(L.p, "avail-week1-1280");
   A("no page error, nothing unanswered", L.errors.length === 0 && L.unexpected().length === 0, [L.errors, L.unexpected()]);
   await L.close();
@@ -220,11 +266,13 @@ function world() {
   await L.p.waitForSelector('#dkAvailBody [data-act="av-retry"]', { timeout: 10000 }).catch(() => {});
   v = await paneOf(L);
   A("the failure is said with the database's words and a Try again, and no grid or list is drawn", /Couldn't read this week/.test(v.state) && /canceling statement due to statement timeout/.test(v.state) && v.retry && !v.caption && !v.days.length, v.state);
+  A("...and no lineup table either (v5.78)", !v.lu.length && !v.luH, v.lu);
   W.fail = null;
   await L.p.click('#dkAvailBody [data-act="av-retry"]');
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 8000 }).catch(() => {});
   v = await paneOf(L);
   A("Try again reads the week and draws it", v.h === "14 players still to answer" && v.days.length === 3, v.h);
+  A("...its lineups too (v5.78)", v.lu.length === 3 && v.luH === "3 lineups ahead not set yet", [v.lu.length, v.luH]);
   A("no page error beyond the failure the page reported", L.errors.length === 0, L.errors);
   await L.close();
 
@@ -246,7 +294,28 @@ function world() {
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
   const ph = await L.p.evaluate(() => ({ cols: getComputedStyle(document.querySelector(".dk-avail-pick")).gridTemplateColumns.split(" ").length, over: document.documentElement.scrollWidth - window.innerWidth }));
   A("one column of pickers, and the page no wider than the phone", ph.cols === 1 && ph.over <= 0, ph);
+  const lph = await L.p.evaluate(() => { const t = document.querySelector(".dk-lu"), w = t && t.closest(".tbl-wrap"); return w ? { x: getComputedStyle(w).overflowX, wide: t.scrollWidth, box: w.clientWidth } : null; });
+  A("a night's lineup table scrolls sideways in its own box, as the grid does (v5.78)", !!lph && lph.x === "auto", lph);
+  const corner = await L.p.evaluate(() => { const th = document.querySelector(".dk-lu thead th"), cs = th && getComputedStyle(th); return cs ? { pos: cs.position, left: cs.left, z: cs.zIndex } : null; });
+  A("...its corner stays pinned over the spots, so the game heads slide under it, never over them (v5.78, review)", !!corner && corner.pos === "sticky" && corner.left === "0px" && corner.z === "2", corner);
   await shot(L.p, "avail-390");
+  A("no page error", L.errors.length === 0, L.errors);
+  await L.close();
+
+  console.log("## a sheet's word turns at the night's lock while the page sits open: in place, with nothing written or read (v5.78, review)");
+  W = world();
+  const lockA = Date.parse(W.g.A.scheduled_at) - 30 * 60e3;   /* the first game of the night: its own lock is the night's deadline */
+  L = await live.open(b, S2_BASE, { persona: "staff", clock: lockA - 2 * 60e3, hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables });
+  await L.p.waitForSelector(".dk-lu", { timeout: 10000 }).catch(() => {});
+  const words = () => L.p.evaluate(() => { const d = document.querySelector(".dk-lu-day"); return d ? [...d.querySelectorAll(".dk-lu-st")].map((s) => s.textContent.trim()) : null; });
+  const w0 = await words(), r0 = W.paneReads();
+  await L.p.evaluate(() => { const t = document.querySelector(".dk-lu"); if (t) t.dataset.kept = "1"; });
+  A("two minutes before the night's lock: the first game Filed, the second a draft", (w0 || []).join() === "Filed,Draft 3/6", w0);
+  await L.ctx.clock.fastForward(3 * 60e3);
+  await L.p.waitForFunction(() => { const d = document.querySelector(".dk-lu-day"); return !!d && /Published/.test(d.textContent); }, null, { timeout: 5000 }).catch(() => {});
+  const w1 = await words(), kept = await L.p.evaluate(() => { const t = document.querySelector(".dk-lu"); return !!t && t.dataset.kept === "1"; });
+  A("...past it: the filed sheet reads Published, the draft Forfeit: no lineup, as Team HQ's own turn (Rules 3.2 and 5.3)", (w1 || []).join() === "Published,Forfeit: no lineup", w1);
+  A("...the words alone were rewritten, in the table already drawn, and nothing was read again", kept && W.paneReads() === r0, [kept, W.paneReads(), r0]);
   A("no page error", L.errors.length === 0, L.errors);
   await L.close();
 

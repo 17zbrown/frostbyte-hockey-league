@@ -8,6 +8,9 @@
    requests a TC or a TC has been used for that week, I want it to be shown here. Separate teams via a dropdown, and
    list the TCs for each team below the main availability graphs separated by day so it is easier to see why the TC
    took a spot from if that was the case."
+   v5.78, commissioner, 2026-12-17: "Can you also show what the game lineups were for the completed games per day and the
+   scheduled lineups for the coming days of the week?" Between the grid and the requests, the six the club filed for each of
+   the week's games, a table a night (luHtml).
 
    One definition of availability: Team HQ draws the grid (S2._hq.gridFor: the same cells, words and Can ice a lineup
    count, from the club's own players), names the nights and the answers (byNight, nightSeg, availWord, dueOf), and the
@@ -161,6 +164,72 @@
     return HQ.gridFor({ code: x.code, n: x.n, av: avFn(x, R), groups: [["Active roster", own], ["Training camp", camp.sort(M.byRink)]],
       dress: function (g) { return on(g).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc"; }); }, of: on });
   }
+  /* ---------- the week's lineups (v5.78) ---------- */
+  /* the six the club filed for each of the week's games, a table a night: the spots down the side in Team HQ's order (SLOTS),
+     the night's games across, headed as the grid heads them, each a link to its game page, where the box score says who
+     played (Rule 5.3). A game still to come carries Team HQ's word for its sheet (planState: Filed, Published, Draft, Not
+     filed, Forfeit: no lineup), a game begun the model's (Live, Result pending, Final, Final/OT, Forfeit, Voided). A name
+     carries the lineup sheet's own flags (js/pages/lineups.js slotHtml): a camp player dressed for that game alone (Rule
+     S2.5) and a player who said they were not available (Rule 5.1); one the club did not hold at puck drop says so.
+     shortcut: the rows are the week's one read, so a sheet filed while the page sits open shows when the pane next draws a
+     week read over a minute ago (the pulse has no lineups domain); re-read on a lineups pulse if staff come to watch a
+     night's sheets arrive */
+  function sheetOf(R, g) { var row = R.lu[g.id] || null, L = { row: row, slots: row ? LU.slotsOf(row) : {} }; L.filed = HQ.filledN(L) === 6; return L; }
+  function luHead(x, g, L) {
+    var o = HQ.opp(g, x.code), word = g.state === "upcoming" ? HQ.planState(g, L).tag : HQ.tag("", g.label);
+    return '<th scope="col"><a class="dk-lu-g" href="' + esc(g.href) + '"><span class="hqx-gh">' + M.crest(o) + "<span>" + (g.home === x.code ? "vs " : "at ") + esc(o) +
+      '</span><span class="num">' + esc(g.time) + '</span></span></a><span class="dk-lu-st" data-st="' + esc(g.id) + '">' + word + "</span></th>";
+  }
+  function luCell(x, R, g, L, s) {
+    var pid = L.slots[s]; if (!pid) return '<td><span class="t-foot">Open</span></td>';
+    var p = person(pid), flags = [];
+    if (!tenAt(p, x.code, g.at)) flags.push(guest(R, g.id, pid) ? ["", "Camp, this game"] : ["loss", "Not on the club for this game"]);
+    if (avFn(x, R)(p, g) === "no") flags.push(["warn", "Said not available"]);
+    return '<td><span class="dk-lu-p" title="' + esc(p.tag) + '">' + esc(p.tag) + "</span>" + (flags.length ? '<span class="hqx-flags">' + flags.map(function (f) {
+      return '<span class="hqx-flag ' + f[0] + '">' + esc(f[1]) + "</span>"; }).join("") + "</span>" : "") + "</td>";
+  }
+  /* a game with no sheet on file says so once, down its whole column */
+  function luNight(x, R, n) {
+    var sh = n.games.map(function (g) { return sheetOf(R, g); });
+    return '<div class="dk-lu-day"><h4 class="t-cap">' + esc(n.label) + '</h4><div class="hqx-surface"><div class="tbl-wrap hqx-gridwrap"><table class="tbl hqx-grid dk-lu"><caption class="sr">Lineups for ' + esc(n.label) + "</caption>" +
+      '<thead><tr><th scope="col">Spot</th>' + n.games.map(function (g, i) { return luHead(x, g, sh[i]); }).join("") + "</tr></thead><tbody>" + HQ.SLOTS.map(function (s, r) {
+        return '<tr><th scope="row">' + s + "</th>" + n.games.map(function (g, i) {
+          return sh[i].row ? luCell(x, R, g, sh[i], s) : r ? "" : '<td rowspan="' + HQ.SLOTS.length + '" class="dk-lu-none"><span class="t-foot">No lineup on file</span></td>'; }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div></div></div>";
+  }
+  /* the head says what is left to do: the lineups not yet set for the games ahead, and once the week is over, the games that
+     had no full six on file (Rule 3.2) */
+  function luHtml(x, R) {
+    var set = function (g) { return sheetOf(R, g).filed; }, up = x.w.games.filter(function (g) { return g.state === "upcoming"; });
+    var open = up.filter(function (g) { return !set(g); }).length, short = x.w.games.filter(function (g) { return g.state !== "upcoming" && !set(g); }).length;
+    var h = up.length ? (open ? plural(open, "One lineup ahead", "lineups ahead") + " not set yet" : up.length === 1 ? "The lineup for the game ahead is set" : "Every lineup ahead is set") :
+      short ? plural(short, "One game", "games") + " without a full lineup on file" : "A full lineup on file for every game";
+    return secHead({ id: "dkAvailLuH", k: "Lineups", h: h, sm: true,
+      p: "The six the " + esc(x.team.full) + " filed for each of the week's games, by night. A game still to come shows the lineup on file now, which its opponent sees from the game's lock; a game under way or over shows the lineup on file for it, and its box score, a click away on its game page, says who played (Rule 5.3). A player is marked when they were a camp player for that game alone (Rule S2.5) or had said they were not available (Rule 5.1)." }) +
+      x.nights.map(function (n) { return luNight(x, R, n); }).join("");
+  }
+  /* v5.78: a sheet's word turns with the clock and nothing written: at the night's deadline (Forfeit: no lineup), at the
+     game's lock (Published) and ten minutes after puck drop (Under way), Team HQ's lockOf. Team HQ's ticker turns its own
+     (hq.js sig); this pane keeps one timer for the next of those in the week shown and at it rewrites the words alone, in
+     place, so a night's table scrolled sideways on a phone stays where it was. Every draw ends in mount(), which arms it
+     again; a pane gone, another week shown or another member signed in ends it */
+  var TURN = 0;
+  function arm() {
+    clearTimeout(TURN); TURN = 0;
+    var x = here(), R = x && x.w ? recOf(x) : null; if (!R || R.state !== "ready") return;
+    var t = Date.now(), at = Infinity;
+    x.w.games.forEach(function (g) { if (g.state !== "upcoming") return; var k = HQ.lockOf(g); [k.due, k.lock, k.close].forEach(function (b) { if (b > t && b < at) at = b; }); });
+    if (at - t > 2147483647) return;   /* none ahead, or past the longest timer a browser keeps (it would fire at once): a later draw arms it */
+    TURN = setTimeout(function () {
+      TURN = 0; var y = $("#dkAvail") ? here() : null;
+      if (!y || !y.w || recOf(y) !== R) return;
+      y.w.games.forEach(function (g) {
+        var el = $('#dkAvail [data-st="' + g.id + '"]'), h = el && g.state === "upcoming" ? HQ.planState(g, sheetOf(R, g)).tag : "";
+        if (h && el.innerHTML !== h) el.innerHTML = h;
+      });
+      arm();
+    }, at - t);
+  }
   var STATE = { pending: ["Requested", "accent"], accepted: ["Accepted", "win"], declined: ["Declined", "loss"], withdrawn: ["Withdrawn", ""], closed: ["Closed", ""], lapsed: ["Lapsed", "warn"] };
   var ENDED = { withdrawn: "Withdrawn", closed: "Closed", lapsed: "Lapsed" };
   /* where an accepted camp player dressed and whose place it was: the club's own players in that group (forwards for a
@@ -210,7 +279,8 @@
     if (R.state === "error") return stateBox("err", "Couldn't read this week", esc((R.err && R.err.message) || "The league did not answer.") + " Nothing here can be read as empty until it loads.", '<button type="button" class="btn sm secondary" data-act="av-retry">Try again</button>');
     if (R.state !== "ready") return stateBox("muted", "Reading the week", "Reading the answers, filed lineups and training camp requests of the " + esc(x.team.full) + " for " + esc(weekLabel(x.w)) + ".");
     return headHtml(x, R) + (x.nights.length > 1 ? '<div class="hqx-tools">' + HQ.nightSeg(x.nights, x.n, "dkAvailNight") + "</div>" : "") +
-      '<div id="dkAvailGrid">' + gridHtml(x, R) + '</div><section class="dk-mt" aria-labelledby="dkAvailCampH">' + campHtml(x, R) + "</section>";
+      '<div id="dkAvailGrid">' + gridHtml(x, R) + '</div><section class="dk-mt" aria-labelledby="dkAvailLuH">' + luHtml(x, R) + "</section>" +
+      '<section class="dk-mt" aria-labelledby="dkAvailCampH">' + campHtml(x, R) + "</section>";
   }
   function pane(r) {
     var x = resolve(r.q || {});
@@ -223,6 +293,7 @@
   /* the night strip is Team HQ's segmented control; switching nights redraws the grid alone, at once (no motion: a control
      used many times a visit), and the address follows */
   function mount() {
+    arm();   /* v5.78: every draw ends here, so the next turn of a sheet's word is always armed */
     var seg = $("#dkAvailNight"); if (!seg || seg.dataset.bound) return;
     seg.dataset.bound = "1";
     S2.segmented(seg, function (v) {

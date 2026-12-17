@@ -268,7 +268,8 @@
       return (n === 1 ? "One game waits on this desk." : n ? n + " games wait on this desk." : "No game waits on this desk.") +
         " Open any game to file its sittings, rule on it or fix its box score.";
     },
-    availability: function () { return "Every club's availability for a week, read-only, with the training camp requests its management made for those games, by night (Rules 5.1 and S2.5)."; },
+    /* v5.78: the lede names the week's lineups too, the section between the grid and the requests (js/pages/deskav.js luHtml) */
+    availability: function () { return "Every club's week, read-only: its availability, the lineups it filed and the training camp requests its management made, by night (Rules 5.1, 5.3 and S2.5)."; },
     /* qa (function 25): the same flip test the pane's body (lvAppsLead) and its ballots read */
     applications: function () { return (LV.flip ? "Every staffer and commissioner votes" : "The applications reviewers vote, every staffer and commissioner on a committee seat") + ", and the applicant only ever sees the decision. Owner applications stay confidential to the league office until owners are decided."; },
     people: function () { return people("all", "").length + " people on record. Open one for their club, their lines this season and the discipline tools."; },

@@ -29,7 +29,8 @@ const trade = R("src/s2/js/trade.js"), demo = R("src/s2/demo.html"), dcss = R("s
 
 console.log("1. The wiring");
 A("the rail lists Availability right after Games", desk.includes('var PANES = [["today", "Today"], ["cases", "Cases"], ["games", "Games"], ["availability", "Availability"], ["applications", "Applications"],'));
-A("...its lede names the page's work and its rules", desk.includes('availability: function () { return "Every club\'s availability for a week, read-only, with the training camp requests its management made for those games, by night (Rules 5.1 and S2.5)."; },'));
+/* v5.78: the lede names the week's lineups too (Rule 5.3; tools/desk-lineups-v578.test.cjs), the same exact match */
+A("...its lede names the page's work and its rules", desk.includes('availability: function () { return "Every club\'s week, read-only: its availability, the lineups it filed and the training camp requests its management made, by night (Rules 5.1, 5.3 and S2.5)."; },'));
 A("...and the pane is one of the desk's panes, so paint opens it only through lvGate (the database's staff or commissioner, both reading the ban)",
   desk.includes("availability: paneAvail,") && desk.includes("lvGate(function () { return PANE_FN[v.pane](r); })") && desk.includes('if (!may("desk")) return stateBox("lock", "The Staff Desk is for league staff"'));
 A("desk.js forwards the pane, its night strip, its pickers and its Try again to js/pages/deskav.js",

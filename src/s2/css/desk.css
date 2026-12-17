@@ -943,3 +943,26 @@ select.dk-det-in { cursor: pointer; }
 .dk-avail-day > h4 { margin: 0 0 8px; }
 .dk-avail-day > .t-foot { margin: 0; }
 @media (max-width: 560px) { .dk-avail-pick { grid-template-columns: 1fr; } }
+
+/* v5.78: the week's lineups, a table a night (js/pages/deskav.js luHtml), on Team HQ's grid table: a spot a row, a game a
+   column. A name keeps to one line (its whole text stays in the page for a screen reader, and in its title), the lineup
+   sheet's flags sit under it, and a game with no sheet says so once, down its column. A game's head links to its game
+   page and underlines only where a pointer can hover; a phone scrolls a three-game night sideways, as it does the grid */
+.dk-lu-day { margin-top: 20px; }
+.dk-lu-day > h4 { margin: 0 0 8px; }
+/* v5.78 (review): a spot's label sits on its name's line, never between the name and its mark */
+.dk-lu td, .dk-lu tbody th { vertical-align: top; }
+.dk-lu td.dk-lu-none { vertical-align: middle; }
+/* v5.78: the table ends on the card's edge with no rule, as Team HQ's grid ends on its footer row: the kit drops the last
+   row's td rule, so the sticky spot heading follows (as .td-box and .dk-tx do), and a game with no sheet fills its column
+   to the last row. The spot column keeps one width on every night, so the nights' tables line up down the page */
+.dk-lu tbody tr:last-child th, .dk-lu td.dk-lu-none { border-bottom: 0; }
+/* v5.78 (review): a phone scrolls a night of three games sideways under the pinned spots, so the corner pins too and sits over
+   both, as the other house tables pin theirs (.td-box, .pf-tbl): the game heads slide under it, never over the spots */
+.dk-lu thead th:first-child { width: 5rem; left: 0; z-index: 2; }
+.dk-lu-p { display: block; max-width: 10rem; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-lu-g { color: inherit; text-decoration: none; }
+.dk-lu-st { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin-top: 6px; }
+/* v5.78 (review): the club's name underlines, never its time or the lettered tile that stands in for a missing logo (M.crest) */
+@media (hover: hover) and (pointer: fine) { .dk-lu-g:hover .hqx-gh > span:not(.num):not(.crest) { text-decoration: underline; } }
+@media (max-width: 559px) { .dk-lu-p { max-width: 6.5rem; } }

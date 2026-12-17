@@ -1848,12 +1848,19 @@
   function nightSeg(nights, n, id) {
     return '<div class="seg hqx-nightseg" id="' + id + '" aria-label="Night">' + nights.map(function (x) { return '<button data-v="' + x.night + '" aria-pressed="' + (x.night === n.night) + '">' + esc(x.short.split(",")[0] + " " + x.short.split(" ").pop()) + "</button>"; }).join("") + "</div>";
   }
-  function planRow(code, g, t) {
-    var L = luOf(code, g), st = lockState(g, t), k = lockOf(g), o = opp(g, code), f = filledN(L);
+  /* v5.78: a game's sheet in Team HQ's words, for any reader (Rules 3.2 and 5.3). L is a sheet as luOf keeps one (slots, the
+     spots named; filed, set while a full six is on file) and t the time it is read at (now when absent). planRow draws the
+     club's own; the Staff Desk's Availability page (js/pages/deskav.js) draws any club's, read-only */
+  function planState(g, L, t) {
+    var st = lockState(g, t), k = lockOf(g), f = filledN(L);
     /* commissioner, 2026-11-24: "If a team does not set their initial lineup for that game before the deadline to set the
        lineups, that team forfeits the game." v5.30: the deadline is the night's lock, k.due, for every game of the night */
     var past = (t == null ? now() : t) >= k.due, lost = past && !L.filed && g.stage !== "playoff";
-    var state = lost ? tag("loss", "Forfeit: no lineup") : st === "underway" ? tag("", "Under way") : L.filed ? tag("win", st === "locked" ? "Published" : "Filed") : f ? tag("warn", "Draft " + f + "/6") : tag("loss", "Not filed");
+    return { st: st, k: k, f: f, past: past, lost: lost,
+      tag: lost ? tag("loss", "Forfeit: no lineup") : st === "underway" ? tag("", "Under way") : L.filed ? tag("win", st === "locked" ? "Published" : "Filed") : f ? tag("warn", "Draft " + f + "/6") : tag("loss", "Not filed") };
+  }
+  function planRow(code, g, t) {
+    var L = luOf(code, g), o = opp(g, code), P = planState(g, L, t), st = P.st, k = P.k, f = P.f, past = P.past, lost = P.lost, state = P.tag;
     var when = lost ? "No lineup by the " + esc(clock(k.due)) + " deadline, so the game is forfeited (Rule 3.2)" :
       st === "open" ? (past ? (L.filed ? "Set by the " : "Not set by the ") + esc(clock(k.due)) + " deadline · locks in " + cd(k.lock) :
         "Due in " + cd(k.due) + (L.filed ? " · locks at " + esc(clock(k.lock)) : " · file it by then or forfeit")) : st === "locked" ? "Published to " + esc(o) + " · changes free until " + esc(clock(k.close)) : "Who played comes from the box score";
@@ -2099,7 +2106,7 @@
     ic: ic, inkAttrs: inkAttrs, iso: iso, keep: keep, limitOf: limitOf, lockOf: lockOf, lockState: lockState,
     luOf: luOf, luStatus: luStatus, mark: mark, me: me, minsAgo: minsAgo, money: money,
     navRow: navRow, nextInner: nextInner, nightSeg: nightSeg, noYear: noYear, now: now, opp: opp, pinFoot: pinFoot,
-    planRow: planRow, plural: plural,
+    planRow: planRow, planState: planState, plural: plural,
     readyInner: readyInner, refreshNav: refreshNav, repaint: repaint,
     seatHeld: seatHeld, setClub: setClub, sheet: sheet,
     slotOf: slotOf, soft: soft, squadOf: squadOf, stamp: stamp, startTicker: startTicker,

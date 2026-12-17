@@ -333,6 +333,9 @@ async function open(browser, base, o) {
   await mock.install(ctx, { live: true, persona: as[0], session: as[1], writes: Object.assign(writes, o.writes || {}), tables: Object.assign(tables(db, me, reads), o.tables || {}),
     rpcs: Object.assign(rpcs(db, reads, me), o.rpcs || {}) });
   await ctx.addInitScript(() => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-01" })); } catch (e) { /* storage blocked */ } });
+  /* v5.78: o.clock starts the page's clock at that instant before the site loads, running on from there, so a suite can jump it
+     past a game's lock (ctx.clock.fastForward) and see what the page armed fire (deskavail: a sheet's word turns at its lock) */
+  if (o.clock) await ctx.clock.install({ time: new Date(o.clock) });
   const p = await ctx.newPage();
   const errors = [];
   p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
