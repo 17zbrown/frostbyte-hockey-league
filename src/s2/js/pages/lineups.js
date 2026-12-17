@@ -734,6 +734,9 @@
   S2.lineups = { load: function (code) { return load(code); }, availOf: avail, saveAvailability: saveAvailability, state: function () { return { code: LV.code, state: LV.state, error: LV.err ? LV.err.message : null }; },
     /* the member's own answers (MINE): read for weeks, their state, a game's answer, and a game's week key */
     loadMine: loadMine, mineState: mineState, myAnswer: myAnswer, myLate: myLate, weekKey: weekKey,
+    /* v5.72: THE reading of a game's answer from a week row's nights, and of a game_lineups row's six, for a page that
+       reads its own rows: the Staff Desk's Availability page (js/pages/deskav.js) reads any club's week, read-only */
+    avGame: avGame, slotsOf: slotsOf,
     /* for hq.js planRow (handed to e1): a filed sheet whose screen differs from the six on file */
     unsaved: function (code, g) { var L = luOf(code, g); return !!L.saved && dirty(L); } };
   S2._lineups = { get OPEN() { return OPEN; }, afterLineupChange: afterLineupChange, fileNight: fileNight,

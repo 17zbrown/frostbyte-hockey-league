@@ -1,0 +1,256 @@
+const S2_BASE = process.env.S2_BASE || (() => { throw new Error("S2_BASE unset: run through tools/ui/run.cjs") })();
+/* v5.72 (commissioner, 2026-12-17: "In the staff desk, I would like staff to have the ability to see a read-only version of
+   every teams' availability submissions. I would also like this page to hold info on TCs that are being used. If a team
+   requests a TC or a TC has been used for that week, I want it to be shown here. Separate teams via a dropdown, and list
+   the TCs for each team below the main availability graphs separated by day so it is easier to see why the TC took a
+   spot from if that was the case."). node tools/ui/run.cjs deskavail.
+   The Staff Desk's Availability pane (js/pages/deskav.js): a club picker and a week picker, Team HQ's grid for one night at a
+   time (the night strip), and under it the club's training camp requests for the week, by night, an accepted one saying
+   where the camp player dressed and which of the club's own players in that group sat out, with their answers. The page is
+   the real site on the harness's live mode (tools/ui/desklive.cjs). The recorded league predates the Season 2 schedule, so
+   the league read here gains two weeks of the first rostered club's games and two tenures (one player joins between the
+   first night's two games, one leaves after that night), and the three tables the pane reads (market_pool_requests,
+   game_lineups, availability) answer from the world below. Nothing here writes to the league. */
+const mock = require(process.env.S2_MOCK);
+const { chromium } = require(mock.PW);
+const live = require("./desklive.cjs");
+const path = require("path");
+let fails = 0;
+const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name + (cond || more == null ? "" : "  (" + (typeof more === "string" ? more : JSON.stringify(more)).slice(0, 700) + ")")); if (!cond) fails++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const SHOTS = process.env.DESKAVAIL_SHOTS || "";   /* a folder for screenshots, when a reviewer asks for them */
+const DAY = 86400e3, HOUR = 3600e3;
+const UNIT = { C: "F", LW: "F", RW: "F", LD: "D", RD: "D", D: "D", G: "G" };
+
+/* the world, from the recorded league: the club with a roster (the harness copies one club's Season 1 roster into the
+   season on screen), its pro players by group, and camp players from the season's sign-ups who are on no roster */
+function world() {
+  const base = live.league({}), spots = base.rosters.spots, club = spots[0].team, team = (c) => base.teams.find((t) => t.code === c);
+  const sid = base.seasons.find((s) => s.number === base.season).id, opp = base.teams.map((t) => t.code).filter((c) => c !== club);
+  const pro = (u) => spots.filter((s) => s.squad !== "tc" && UNIT[s.position] === u).map((s) => s.profile_id);
+  const F = pro("F"), D = pro("D"), G = pro("G");
+  const onRoster = new Set(spots.map((s) => s.profile_id)), su = base.signups.filter((s) => !onRoster.has(s.profile_id) && s.status !== "withdrawn");
+  const fc = su.filter((s) => UNIT[s.position] === "F").map((s) => s.profile_id), dc = su.filter((s) => UNIT[s.position] === "D").map((s) => s.profile_id);
+  if (F.length < 4 || D.length < 3 || !G.length || fc.length < 2 || !dc.length) throw new Error("deskavail: the recorded league lacks the players this suite needs");
+  /* game times: a whole hour in UTC, 21:00 and 22:00 in New York for the season's winter dates (EST) */
+  const day0 = Math.floor(Date.now() / DAY) * DAY, at = (d, h) => new Date(day0 + d * DAY + (h + 5) * HOUR).toISOString();
+  const id = (n) => "00000000-0000-4000-8000-0000000000" + n;
+  const game = (n, wk, d, h, home, away, fin) => ({ id: id(n), season_id: sid, week: wk, stage: "regular", scheduled_at: at(d, h), status: fin ? "final" : "scheduled",
+    home: home, away: away, home_team_id: team(home).id, away_team_id: team(away).id, home_score: fin ? fin[0] : null, away_score: fin ? fin[1] : null,
+    voided: false, forfeit: null, forfeit_team_id: null, went_ot: false, home_shots: null, away_shots: null, limit_week: null, limits_exempt: false });
+  const g = {
+    P: game("b1", 1, -14, 21, club, opp[6], [3, 2]), Q: game("b2", 1, -13, 21, opp[0], club, [1, 4]),
+    A: game("a1", 2, 7, 21, club, opp[0]), B: game("a2", 2, 7, 22, opp[1], club),
+    C: game("a3", 2, 8, 21, club, opp[2]), Dg: game("a4", 2, 8, 22, opp[4], club), E: game("a5", 2, 9, 21, club, opp[5])
+  };
+  /* a note is the database's own words (why a request closed or lapsed), yet the page escapes it like any text: this one
+     would draw a bold element and an entity if it were not */
+  const W = { base, club, sid, team, g, F, D, G, fc, dc, join: F[3], left: D[2], fail: null, took: [], NOTE: "Closed <b>early</b> & by the sweep &amp; nothing else" };
+  W.ten = [
+    { profile_id: W.join, team: club, position: "RW", squad: "pro", joined_at: new Date(Date.parse(g.A.scheduled_at) + 30 * 60e3).toISOString(), left_at: null, how_in: "placed", how_out: null },
+    { profile_id: W.left, team: club, position: "LD", squad: "pro", joined_at: new Date(Date.now() - 60 * DAY).toISOString(), left_at: new Date(Date.parse(g.B.scheduled_at) + 2 * HOUR).toISOString(), how_in: "drafted", how_out: "office" }
+  ];
+  const tid = team(club).id, ts = (ms) => new Date(ms).toISOString();
+  const rq = (n, pid, gm, status, created, answered, ended, note, tm) => ({ id: id("c" + n), season_id: sid, game_id: gm.id, team_id: tm || tid, profile_id: pid, game_at: gm.scheduled_at,
+    created_at: ts(created), status: status, answered_at: answered ? ts(answered) : null, ended_at: ended ? ts(ended) : null, note: note || null });
+  const tA = Date.parse(g.A.scheduled_at), tC = Date.parse(g.C.scheduled_at), tP = Date.parse(g.P.scheduled_at);
+  W.rq = [
+    rq(1, fc[0], g.A, "accepted", tA - 2 * DAY, tA - DAY),
+    rq(2, dc[0], g.B, "pending", tA - DAY),
+    rq(3, fc[1], g.C, "lapsed", tC - DAY, null, tC - 30 * 60e3, "Not answered before the night's lineups locked."),
+    rq(4, dc[0], g.C, "declined", tC - 2 * DAY, tC - 1.5 * DAY, null, W.NOTE),
+    rq(5, fc[1], g.P, "accepted", tP - 2 * DAY, tP - DAY),
+    rq(6, fc[0], g.A, "pending", tA - DAY, null, null, null, team(opp[0]).id)   /* the opponent's own request: never on this club's list */
+  ];
+  const lu = (gm, s) => ({ game_id: gm.id, team_id: tid, center: s.C || null, lw: s.LW || null, rw: s.RW || null, ld: s.LD || null, rd: s.RD || null, goalie: s.G || null,
+    updated_at: ts(Date.parse(gm.scheduled_at) - 3 * HOUR), post_lock: false, post_lock_at: null, post_lock_count: 0 });
+  W.lu = [lu(g.A, { LW: fc[0], C: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] }), lu(g.P, { C: fc[1], LW: F[0], RW: F[1], LD: D[0], RD: D[1], G: G[0] })];
+  const av = (pid, wk, nights) => ({ id: id("d" + W.av.length), season_id: sid, profile_id: pid, week_key: wk, nights: nights, submitted_at: ts(tA - 3 * DAY), late: false });
+  W.av = [];
+  /* the six who answered every game of week 2: all yes for the first game; only the first two forwards for the second */
+  [F[0], F[1], F[2], D[0], D[1], G[0]].forEach((pid, i) => {
+    const gm = {}; gm[g.A.id] = "yes"; gm[g.B.id] = i < 2 ? "yes" : "no";
+    const n2 = {}; n2[g.C.id] = "yes"; n2[g.Dg.id] = "yes"; const n3 = {}; n3[g.E.id] = "yes";
+    W.av.push(av(pid, "w2", { n1: { st: "yes", games: gm }, n2: { st: "yes", games: n2 }, n3: { st: "yes", games: n3 } }));
+  });
+  W.av.push(av(fc[0], "w2", { n1: { st: "yes", games: { [g.A.id]: "yes" } } }));
+  W.av.push(av(F[0], "w1", { n1: { st: "yes", games: { [g.P.id]: "yes" } }, n2: { st: "yes", games: { [g.Q.id]: "yes" } } }));
+  W.av.push(av(fc[1], "w1", { n1: { st: "yes", games: { [g.P.id]: "yes" } } }));
+  const tweak = (b) => {
+    if (Array.isArray(b.games)) b.games = b.games.concat(Object.keys(g).map((k) => g[k]));
+    if (Array.isArray(b.tenures)) b.tenures = b.tenures.concat(W.ten);
+    return b;
+  };
+  /* each read is kept with its filters, so a check can tell the pane's reads (by club and week) from any other page's */
+  const table = (name, rows) => (q) => { W.took.push({ t: name, f: (q.filters || []).map((x) => x.join("=")).join("&") }); if (W.fail === name) return mock.fail("57014", "canceling statement due to statement timeout"); return rows(); };
+  W.rpcs = { s2_league: (a) => mock.ok(tweak(live.league(a || {}))) };
+  W.tables = { market_pool_requests: table("market_pool_requests", () => W.rq), game_lineups: table("game_lineups", () => W.lu), availability: table("availability", () => W.av) };
+  W.paneReads = () => W.took.filter((r) => (r.t === "availability" && /week_key=eq\./.test(r.f)) || (r.t !== "availability" && /team_id=eq\./.test(r.f))).length;
+  return W;
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
+  const T = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  /* what the pane shows, read off the page */
+  const paneOf = (L) => L.p.evaluate(() => {
+    const T = (s) => String(s || "").replace(/\s+/g, " ").trim(), q = (s, r) => (r || document).querySelector(s), qa = (s, r) => [...(r || document).querySelectorAll(s)];
+    const club = q("#dkAvailClub"), week = q("#dkAvailWeek"), grid = q("#dkAvailGrid table");
+    const rowsIn = (grid) => { const out = []; let grp = null; qa("tbody tr", grid).forEach((tr) => { if (tr.classList.contains("hqx-grp")) { grp = T(tr.textContent); return; }
+      out.push({ grp: grp, tag: T((q(".hqx-gtag", tr) || {}).textContent), cells: qa("td .hqx-a", tr).map((c) => c.classList.contains("off") ? "off" : c.classList.contains("yes") ? "yes" : c.classList.contains("no") ? "no" : "none"),
+        sr: qa("td .sr", tr).map((c) => T(c.textContent)) }); }); return out; };
+    return {
+      rail: qa(".dk-side a[data-pane]").map((a) => ({ k: a.dataset.pane, t: T((a.querySelector("span") || {}).textContent), cur: a.getAttribute("aria-current") === "page" })),
+      lede: T((q("#dkSub") || {}).textContent),
+      clubs: club ? qa("option", club).map((o) => ({ v: o.value, t: T(o.textContent), sel: o.selected })) : null,
+      weeks: week ? qa("option", week).map((o) => ({ v: o.value, t: T(o.textContent), sel: o.selected })) : null,
+      kicker: T((q("#dkAvailBody .kicker") || {}).textContent), h: T((q("#dkAvailH") || {}).textContent), p: T((q("#dkAvailBody .dk-sh p") || {}).textContent),
+      nights: qa("#dkAvailNight button").map((x) => ({ v: x.dataset.v, t: T(x.textContent), on: x.getAttribute("aria-pressed") === "true" })),
+      caption: grid ? T((q("caption", grid) || {}).textContent) : null,
+      cols: grid ? qa("thead th", grid).slice(1).map((th) => T(th.textContent)) : [],
+      rows: grid ? rowsIn(grid) : [],
+      foot: grid ? qa("tfoot td", grid).map((td) => ({ ok: !!q(".hqx-ice.ok", td), n: T((q(".t-foot", td) || {}).textContent) })) : [],
+      campH: T((q("#dkAvailCampH") || {}).textContent), campP: T((q('[aria-labelledby="dkAvailCampH"] .dk-sh p') || {}).textContent),
+      days: qa(".dk-avail-day").map((d) => ({ h: T((q("h4", d) || {}).textContent), none: T((q(":scope > .t-foot", d) || {}).textContent),
+        rows: qa(".row", d).map((r) => ({ title: T((q(".title", r) || {}).textContent), subs: qa(".sub", r).map((s) => T(s.textContent)), tag: T((q(".hqx-tag", r) || {}).textContent) })) })),
+      state: T((q("#dkAvailBody .empty-state, #dkAvailBody .empty") || {}).textContent),
+      retry: !!q('#dkAvailBody [data-act="av-retry"]'),
+      hash: location.hash, focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null
+    };
+  });
+  const tagOf = (L, pid) => L.p.evaluate((id) => (S2.M.player(id) || {}).tag || null, pid);
+  const label = (L, gid) => L.p.evaluate((id) => { const g = S2.M.game(id); return { long: S2.M.etLong(g.at), night: g.night, time: g.time }; }, gid);
+
+  console.log("## a staffer: the rail, the pickers, the week's head, the night strip and Team HQ's grid");
+  let W = world();
+  let L = await live.open(b, S2_BASE, { persona: "staff", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables });
+  await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
+  let v = await paneOf(L);
+  A("the rail lists Availability right after Games, as the section on screen",
+    v.rail.map((x) => x.k).join() === "today,cases,games,availability,applications,people,transactions,newsroom,committees" && v.rail.filter((x) => x.cur).map((x) => x.k).join() === "availability" && v.rail[3].t === "Availability", v.rail);
+  A("the lede names the pane's work and its rules", v.lede === "Every club's availability for a week, read-only, with the training camp requests its management made for those games, by night (Rules 5.1 and S2.5).", v.lede);
+  const clubsWant = await L.p.evaluate(() => S2.M.teams.map((t) => ({ v: t.code, t: t.full })).sort((a, b) => a.t.localeCompare(b.t)));
+  A("the club picker lists every club of the season by name, alphabetically, the address's club picked",
+    !!v.clubs && JSON.stringify(v.clubs.map((o) => ({ v: o.v, t: o.t }))) === JSON.stringify(clubsWant) && v.clubs.filter((o) => o.sel).map((o) => o.v).join() === W.club, v.clubs);
+  A("the week picker lists the club's two weeks, the next game week picked", !!v.weeks && v.weeks.map((o) => o.v).join() === "w1,w2" && v.weeks.filter((o) => o.sel).map((o) => o.v).join() === "w2" &&
+    /^Week 1, [A-Z][a-z]{2} \d{1,2} to (\d{1,2}|[A-Z][a-z]{2} \d{1,2})$/.test(v.weeks[0].t) && /^Week 2, /.test(v.weeks[1].t), v.weeks);
+  A("the head: the week, and who still owes an answer (14 of the 20 on the club that week; six answered every game)", v.kicker === v.weeks[1].t && v.h === "14 players still to answer", [v.kicker, v.h]);
+  A("...and its sentence names the deadline rule and that the page is read-only", /answers each game by .+ ET \(Rule 5\.1\)\. Read-only: the answers as the club sees them on Team HQ\./.test(v.p), v.p);
+  const n1 = await label(L, W.g.A.id), n2 = await label(L, W.g.C.id), n3 = await label(L, W.g.E.id);
+  A("the night strip has the week's three nights, the first pressed", v.nights.map((x) => x.v).join() === [n1.night, n2.night, n3.night].join() && v.nights[0].on && !v.nights[1].on, v.nights);
+  A("the grid is the first night's: its caption, and one column per game, home or away", v.caption === "Availability for " + n1.long && v.cols.length === 2 && /^vs /.test(v.cols[0]) && /^at /.test(v.cols[1]), [v.caption, v.cols]);
+  const own = v.rows.filter((r) => r.grp === "Active roster"), camp = v.rows.filter((r) => r.grp === "Training camp");
+  const tg = {}; for (const pid of [W.F[0], W.F[1], W.F[2], W.join, W.left, W.fc[0], W.dc[0]]) tg[pid] = await tagOf(L, pid);
+  const row = (pid) => v.rows.find((r) => r.tag === tg[pid]);
+  A("every player on the club that night is a row (the one who joined between the games too), and the camp player who accepted",
+    own.length === 20 && camp.length === 1 && camp[0].tag === tg[W.fc[0]] && !v.rows.some((r) => r.tag === tg[W.dc[0]]), [own.length, camp.map((r) => r.tag)]);
+  A("the answers are the club's: yes and yes, yes and no", JSON.stringify(row(W.F[0]).cells) === '["yes","yes"]' && JSON.stringify(row(W.F[2]).cells) === '["yes","no"]', [row(W.F[0]), row(W.F[2])]);
+  A("a player who joined between the games: not on the club for the first, no answer yet for the second", JSON.stringify(row(W.join).cells) === '["off","none"]' && row(W.join).sr[0] === "Not on the club for this game" && row(W.join).sr[1] === "No answer yet", row(W.join));
+  A("the camp player: their answer for the game they accepted, not on the club for the other", JSON.stringify(row(W.fc[0]).cells) === '["yes","off"]', row(W.fc[0]));
+  A("Can ice a lineup counts the club's own players: the first game iced (6 of the 19 on the club then), the second short (2 of 20)",
+    v.foot.length === 2 && v.foot[0].ok && v.foot[0].n === "6 of 19" && !v.foot[1].ok && v.foot[1].n === "2 of 20", v.foot);
+
+  console.log("## the training camp requests, by night");
+  A("the head counts the camp players used and the requests waiting", v.campH === "One camp player used, one request waiting", v.campH);
+  A("one group per night, each named for its night", v.days.map((d) => d.h).join("|") === [n1.long, n2.long, n3.long].join("|"), v.days.map((d) => d.h));
+  const d1 = v.days[0], d2 = v.days[1], d3 = v.days[2];
+  A("the first night: the accepted request, then the one waiting (game order); the opponent's own request is not listed",
+    d1.rows.length === 2 && d1.rows[0].title.indexOf(tg[W.fc[0]]) === 0 && d1.rows[0].tag === "Accepted" && d1.rows[1].title.indexOf(tg[W.dc[0]]) === 0 && d1.rows[1].tag === "Requested", d1.rows);
+  const sp = d1.rows[0].subs;
+  A("the accepted row says the game, when it was asked and accepted", /^vs [A-Z]{2,4}, \d{1,2}:\d{2} [AP]M\. Asked .+ ET\. Accepted .+ ET\.$/.test(sp[0]), sp[0]);
+  A("...where the camp player dressed, and the club's forwards who sat out, the one who said Available first",
+    sp.length === 2 && sp[1].indexOf("Dressed at Left Wing on the club's filed lineup. Club forwards not dressed: " + tg[W.F[2]] + " (Available)") === 0 &&
+    sp[1].indexOf(tg[W.F[0]] + " (") < 0 && sp[1].indexOf(tg[W.F[1]] + " (") < 0 && sp[1].indexOf(tg[W.join] + " (") < 0, sp[1]);
+  A("the waiting request has no spot line", d1.rows[1].subs.length === 1 && /Asked .+ ET\.$/.test(d1.rows[1].subs[0]), d1.rows[1].subs);
+  A("a note is drawn as text, never as markup", d2.rows[0].subs[1] === W.NOTE && !(await L.p.$(".dk-avail-day .sub b")), d2.rows[0].subs);
+  A("the second night: the declined request, then the lapsed one with the sweep's note", d2.rows.length === 2 && d2.rows[0].tag === "Declined" && /Declined .+ ET\.$/.test(d2.rows[0].subs[0]) &&
+    d2.rows[1].tag === "Lapsed" && /Lapsed .+ ET\.$/.test(d2.rows[1].subs[0]) && d2.rows[1].subs[1] === "Not answered before the night's lineups locked.", d2.rows);
+  A("the third night says it has none", d3.rows.length === 0 && d3.none === "No request for this night.", d3);
+  A("the pane read the three tables for this club and week once each, the camp player's answers in a second read", W.paneReads() === 4, W.took);
+  await shot(L.p, "avail-1280");
+
+  console.log("## the night strip redraws the grid alone, at once, and the address follows");
+  const before = W.paneReads();
+  await L.p.click('#dkAvailNight button[data-v="' + n2.night + '"]'); await wait(150);
+  v = await paneOf(L);
+  A("the second night's grid: its caption and games; the player who left after the first night is not a row",
+    v.caption === "Availability for " + n2.long && v.cols.length === 2 && !v.rows.some((r) => r.tag === tg[W.left]) && v.rows.some((r) => r.tag === tg[W.join]), [v.caption, v.rows.length]);
+  A("...the strip says so, the address carries the night, and nothing was read again", v.nights[1].on && !v.nights[0].on && v.hash.indexOf("&night=" + n2.night) > 0 && W.paneReads() === before, [v.nights, v.hash]);
+
+  console.log("## the club picker: another club, the address follows, focus stays on the picker");
+  await L.p.focus("#dkAvailClub");
+  const other = await L.p.evaluate(() => S2.M.team(S2.M.game("00000000-0000-4000-8000-0000000000a1").away).code);
+  await L.p.selectOption("#dkAvailClub", other);
+  await L.p.waitForFunction(() => /No camp player used|camp player/.test((document.getElementById("dkAvailCampH") || {}).textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  v = await paneOf(L);
+  A("the week picker now lists that club's weeks (it plays in both), its next game week picked; the address names the club",
+    v.weeks.map((o) => o.v).join() === "w1,w2" && v.weeks.filter((o) => o.sel).map((o) => o.v).join() === "w2" && v.hash.indexOf("club=" + other + "&wk=w2") > 0, [v.weeks, v.hash]);
+  A("a club the league read gives no players says so instead of an empty grid", v.h === "No players on the club this week" && /No players to show/.test(v.state), [v.h, v.state]);
+  A("its own request is on its list, and focus is still on the club picker", v.campH === "No camp player used, one request waiting" && v.days[0].rows.length === 1 && v.focus === "dkAvailClub", [v.campH, v.days, v.focus]);
+  const reads1 = W.paneReads();
+  await L.p.selectOption("#dkAvailClub", W.club); await wait(200);
+  v = await paneOf(L);
+  A("back to the first club: drawn from what was read a moment ago, with no new read", v.h === "14 players still to answer" && W.paneReads() === reads1, [v.h, W.paneReads(), reads1]);
+
+  console.log("## the week picker: a finished week");
+  await L.p.selectOption("#dkAvailWeek", "w1");
+  await L.p.waitForFunction(() => /left a game unanswered|Everyone answered/.test((document.getElementById("dkAvailH") || {}).textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  v = await paneOf(L);
+  const tgc = await tagOf(L, W.fc[1]);
+  A("a finished week says who left a game unanswered (the player who joined later is not on that week's club)", v.h === "18 players left a game unanswered" && !v.rows.some((r) => r.tag === tg[W.join]), v.h);
+  A("its camp player is in the grid and on the list, where they dressed",
+    v.rows.some((r) => r.grp === "Training camp" && r.tag === tgc) && v.campH === "One camp player used" && v.days[0].rows[0].subs[1].indexOf("Dressed at Center on the club's filed lineup.") === 0, [v.campH, v.days[0] && v.days[0].rows]);
+  await shot(L.p, "avail-week1-1280");
+  A("no page error, nothing unanswered", L.errors.length === 0 && L.unexpected().length === 0, [L.errors, L.unexpected()]);
+  await L.close();
+
+  console.log("## a staff alert's link: a game names its week and night");
+  W = world();
+  L = await live.open(b, S2_BASE, { persona: "staff", hash: "#/desk?tab=availability&club=" + W.club + "&g=" + W.g.C.id, rpcs: W.rpcs, tables: W.tables });
+  await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
+  v = await paneOf(L);
+  A("the link lands on the game's week and night", v.weeks.filter((o) => o.sel).map((o) => o.v).join() === "w2" && v.nights[1] && v.nights[1].on && v.caption === "Availability for " + n2.long, [v.weeks, v.nights, v.caption]);
+  A("no page error", L.errors.length === 0, L.errors);
+  await L.close();
+
+  console.log("## a read that fails is said, never drawn as empty, and Try again reads it");
+  W = world(); W.fail = "market_pool_requests";
+  L = await live.open(b, S2_BASE, { persona: "staff", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables, allow: /Staff Desk availability: the week could not be read/ });
+  await L.p.waitForSelector('#dkAvailBody [data-act="av-retry"]', { timeout: 10000 }).catch(() => {});
+  v = await paneOf(L);
+  A("the failure is said with the database's words and a Try again, and no grid or list is drawn", /Couldn't read this week/.test(v.state) && /canceling statement due to statement timeout/.test(v.state) && v.retry && !v.caption && !v.days.length, v.state);
+  W.fail = null;
+  await L.p.click('#dkAvailBody [data-act="av-retry"]');
+  await L.p.waitForSelector("#dkAvailGrid table", { timeout: 8000 }).catch(() => {});
+  v = await paneOf(L);
+  A("Try again reads the week and draws it", v.h === "14 players still to answer" && v.days.length === 3, v.h);
+  A("no page error beyond the failure the page reported", L.errors.length === 0, L.errors);
+  await L.close();
+
+  console.log("## a commissioner sees it; a member is kept off the desk and reads nothing of it");
+  W = world();
+  L = await live.open(b, S2_BASE, { persona: "commissioner", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables });
+  await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
+  v = await paneOf(L);
+  A("a commissioner: the same pane", v.h === "14 players still to answer" && v.campH === "One camp player used, one request waiting" && L.errors.length === 0, [v.h, L.errors]);
+  await L.close();
+  W = world();
+  L = await live.open(b, S2_BASE, { persona: "member", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables, locked: true });
+  A("a member: the staff-only page, and none of the pane's reads", !(await L.p.$("#dkAvail")) && W.paneReads() === 0, W.took);
+  await L.close();
+
+  console.log("## a phone: the pickers stack, nothing runs off the side");
+  W = world();
+  L = await live.open(b, S2_BASE, { persona: "staff", w: 390, hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables });
+  await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
+  const ph = await L.p.evaluate(() => ({ cols: getComputedStyle(document.querySelector(".dk-avail-pick")).gridTemplateColumns.split(" ").length, over: document.documentElement.scrollWidth - window.innerWidth }));
+  A("one column of pickers, and the page no wider than the phone", ph.cols === 1 && ph.over <= 0, ph);
+  await shot(L.p, "avail-390");
+  A("no page error", L.errors.length === 0, L.errors);
+  await L.close();
+
+  await b.close();
+  console.log(fails ? "\n" + fails + " FAILED" : "\nall passed");
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

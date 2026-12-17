@@ -111,7 +111,9 @@
 
   /* Committees sits below every work pane (commissioner, 2026-10-22: "move the Committees page to be below all the specific
      staff role tabs"), right above "You manage" */
-  var PANES = [["today", "Today"], ["cases", "Cases"], ["games", "Games"], ["applications", "Applications"],
+  /* v5.72: Availability sits beside Games (commissioner, 2026-12-17: "the ability to see a read-only version of every
+     teams' availability submissions"; the pane is js/pages/deskav.js) */
+  var PANES = [["today", "Today"], ["cases", "Cases"], ["games", "Games"], ["availability", "Availability"], ["applications", "Applications"],
     ["people", "People"], ["transactions", "Transactions"], ["newsroom", "Newsroom"], ["committees", "Committees"]];
   var PANE_KEYS = PANES.map(function (p) { return p[0]; });
   function paneLabel(k) { return (PANES.filter(function (p) { return p[0] === k; })[0] || PANES[0])[1]; }
@@ -266,6 +268,7 @@
       return (n === 1 ? "One game waits on this desk." : n ? n + " games wait on this desk." : "No game waits on this desk.") +
         " Open any game to file its sittings, rule on it or fix its box score.";
     },
+    availability: function () { return "Every club's availability for a week, read-only, with the training camp requests its management made for those games, by night (Rules 5.1 and S2.5)."; },
     /* qa (function 25): the same flip test the pane's body (lvAppsLead) and its ballots read */
     applications: function () { return (LV.flip ? "Every staffer and commissioner votes" : "The applications reviewers vote, every staffer and commissioner on a committee seat") + ", and the applicant only ever sees the decision. Owner applications stay confidential to the league office until owners are decided."; },
     people: function () { return people("all", "").length + " people on record. Open one for their club, their lines this season and the discipline tools."; },
@@ -2852,7 +2855,7 @@
     if (r.arg === "application") return { pane: "applications", app: r.sub || "missing" };
     return { pane: PANE_KEYS.indexOf(r.q.tab) >= 0 ? r.q.tab : "today" };
   }
-  var PANE_FN = { today: paneToday, cases: paneCases, games: paneGames, applications: paneApps, people: panePeople, committees: paneCommittees, transactions: paneTx, newsroom: paneNews };
+  var PANE_FN = { today: paneToday, cases: paneCases, games: paneGames, availability: paneAvail, applications: paneApps, people: panePeople, committees: paneCommittees, transactions: paneTx, newsroom: paneNews };
   /* qa (visual 31): a pane's title names the workspace too, so the desk's Games and the public Games page (and every other
      shared name) stay apart in the tab strip, the history list and a screen reader's window title */
   function titleFor(r) {
@@ -2885,6 +2888,7 @@
     if (!LV.run && (LV.state === "idle" || (LV.state === "ready" && Date.now() - LV.at > 60000))) loadAll().then(lvRepaint);
     if (st.view === "cases") lvOpenThread(caseById(st.caseId));
     if (st.view === "transactions") ensureTrades();
+    if (st.view === "availability") S2._deskav.mount();   /* v5.72: the night strip */
     dk.addEventListener("click", onClick);
     dk.addEventListener("keydown", onKeyLocal);
     dk.addEventListener("input", onInput);
@@ -2979,6 +2983,7 @@
       case "camp-assign": campAssign(t.dataset.pid, t); break;   /* v5.60 */
       case "person-remove": personRemove(t.dataset.pid); break;   /* v5.67 */
       case "person-undo": personUndo(t.dataset.pid, t); break;   /* v5.67 */
+      case "av-retry": S2._deskav.retry(); break;   /* v5.72: the Availability pane's Try again */
     }
   }
   function onInput(e) {
@@ -2994,7 +2999,7 @@
     /* a case reply being written survives the repaint after a claim or an assignment */
     if (e.target.id === "dkLvReply") { var ic0 = $("#dkLvInternal"); st.lvDraft = { id: st.caseId, body: e.target.value, internal: !!(ic0 && ic0.checked) }; var re = $("#dkLvReplyErr"); if (re) re.textContent = ""; }
   }
-  function onChange(e) { lvChange(e); }
+  function onChange(e) { lvChange(e); S2._deskav.change(e); }   /* v5.72: the Availability pane's club and week pickers */
   /* the box score walks like a spreadsheet: arrows move, Enter or a digit edits */
   function onKeyLocal(e) {
     if (e.key === "Enter" && e.target.id === "dkEaQ") { e.preventDefault(); eaSearch(); return; }
@@ -3068,6 +3073,7 @@
   function openResEdit() { return S2._gamedesk.openResEdit.apply(this, arguments); }
   function paneGame() { return S2._gamedesk.paneGame.apply(this, arguments); }
   function paneGames() { return S2._gamedesk.paneGames.apply(this, arguments); }
+  function paneAvail() { return S2._deskav.pane.apply(this, arguments); }   /* v5.72: js/pages/deskav.js */
   function repaintGame() { return S2._gamedesk.repaintGame.apply(this, arguments); }
   function saveResult() { return S2._gamedesk.saveResult.apply(this, arguments); }
   function undoEdit() { return S2._gamedesk.undoEdit.apply(this, arguments); }

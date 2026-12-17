@@ -1,0 +1,267 @@
+/* =====================================================================================================================
+   Staff Desk: Availability (v5.72). Every club's week, read-only, and the training camp requests its management made.
+   desk.js keeps the rail, the gate, the lede and the routing, and forwards the pane, its mount, its one change handler
+   and its Try again here, as it does for the Game desk (js/pages/gamedesk.js).
+
+   Commissioner, 2026-12-17: "In the staff desk, I would like staff to have the ability to see a read-only version of
+   every teams' availability submissions. I would also like this page to hold info on TCs that are being used. If a team
+   requests a TC or a TC has been used for that week, I want it to be shown here. Separate teams via a dropdown, and
+   list the TCs for each team below the main availability graphs separated by day so it is easier to see why the TC
+   took a spot from if that was the case."
+
+   One definition of availability: Team HQ draws the grid (S2._hq.gridFor: the same cells, words and Can ice a lineup
+   count, from the club's own players), names the nights and the answers (byNight, nightSeg, availWord, dueOf), and the
+   lineup layer reads every answer and every filed six (S2.lineups.avGame, slotsOf). Nothing here writes.
+   Who sees it: the desk's gate (desk.js lvGate: the database's is_staff() or is_commissioner(), both of which read the
+   ban), and the three tables' own row security, which answers these reads in full only to league staff, commissioners
+   and the club itself (a camp request until the night's lineup lock, Rule S2.5).
+   The rows are the players on the club at each game, from their tenures (Rule S2.4), so a past week shows the club as
+   it was: a game outside a player's time on the club reads "Not on the club for this game", never an answer owed.
+   ===================================================================================================================== */
+(function () {
+  "use strict";
+  var S2 = window.S2;
+  var DESK = S2._desk, HQ = S2._hq, LU = S2.lineups;
+  var M = DESK.M, $ = DESK.$, esc = DESK.esc, plural = DESK.plural, secHead = DESK.secHead, stateBox = DESK.stateBox;
+
+  /* what is on screen and what was read. The address carries the club, week and night
+     (#/desk?tab=availability&club=BOS&wk=w1&night=2026-12-16), so a reload and Back land on them; a staff alert's link
+     names a game instead (g=<id>) for its week and night. Reads are kept per club and week for the member signed in
+     (v5.59: a read answers only the member it was asked for; another sign-in starts over) */
+  var AV = { code: null, wk: null, night: null, who: null, reads: {} };
+  function who() { return (S2.session && S2.session.profileId) || null; }
+  function reads() { var w = who(); if (AV.who !== w) { AV.who = w; AV.reads = {}; } return AV.reads; }
+  function seasonId() { var s = M.control && M.control.season(M.view.season); return (s && s.settings && s.settings.id) || null; }
+  /* the ONE read door (js/live.js S2.rd): an empty answer always means the league answered empty */
+  function rd(q) { return S2.rd(q, { list: true, offline: "Not connected to the league, so this week's availability cannot be read. Reload the page and try again." }); }
+
+  /* ---------- clubs, weeks and nights ---------- */
+  function clubs() { return M.teams.slice().sort(function (a, b) { return a.full.localeCompare(b.full); }); }
+  /* the club's weeks in order, each with its games, keyed as availability is stored (js/pages/lineups.js weekKey) */
+  function weeksOf(code) {
+    var out = [], at = {};
+    HQ.clubGames(code).slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }).forEach(function (g) {
+      var k = LU.weekKey(g); if (!(k in at)) { at[k] = out.length; out.push({ key: k, games: [] }); } out[at[k]].games.push(g);
+    });
+    return out;
+  }
+  function weekLabel(w) {
+    var a = w.games[0], b = w.games[w.games.length - 1], d1 = M.etMonthDay(a.at), d2 = M.etMonthDay(b.at);
+    var name = a.stage === "playoff" ? "Playoff week " : a.stage === "preseason" ? "Pre-season week " : "Week ";
+    return name + a.week + ", " + (d1 === d2 ? d1 : d1 + " to " + (d1.split(" ")[0] === d2.split(" ")[0] ? d2.split(" ")[1] : d2));
+  }
+  /* the club, week and night on screen: the address first, then what was on screen, then the club's next game week (Team
+     HQ's weekGames) or else its last, and in it the first night with a game still to play */
+  function resolve(q) {
+    var list = clubs(), has = function (c) { return list.some(function (t) { return t.code === c; }); };
+    var g = q.g ? M.game(q.g) : null, code = String(q.club || "").toUpperCase();
+    if (!has(code)) code = g && has(g.home) ? g.home : has(AV.code) ? AV.code : list[0] ? list[0].code : null;
+    if (!code) return null;
+    var ws = weeksOf(code), mine = g && (g.home === code || g.away === code) ? g : null;
+    var wk = mine ? LU.weekKey(mine) : q.wk || (code === AV.code ? AV.wk : null), w = ws.filter(function (x) { return x.key === wk; })[0];
+    if (!w) { var up = HQ.weekGames(code)[0]; w = (up && ws.filter(function (x) { return x.key === LU.weekKey(up); })[0]) || ws[ws.length - 1] || null; }
+    var nights = w ? HQ.byNight(w.games) : [], night = mine ? mine.night : q.night || (code === AV.code && w && w.key === AV.wk ? AV.night : null);
+    var n = nights.filter(function (x) { return x.night === night; })[0] ||
+      nights.filter(function (x) { return x.games.some(function (y) { return y.state === "upcoming"; }); })[0] || nights[0] || null;
+    AV.code = code; AV.wk = w ? w.key : null; AV.night = n ? n.night : null;
+    return { code: code, team: M.team(code), ws: ws, w: w, nights: nights, n: n };
+  }
+  function here() { return resolve({ club: AV.code, wk: AV.wk, night: AV.night }); }
+  function address() { return "#/desk?tab=availability&club=" + AV.code + (AV.wk ? "&wk=" + AV.wk : "") + (AV.night ? "&night=" + AV.night : ""); }
+
+  /* ---------- who was on the club ---------- */
+  /* on the club at a game: a tenure at the club that began by puck drop and had not ended by it (Rule S2.4). A player the
+     roster lists with no tenure at the club at all (a tenure read behind the roster) counts as on it, as Team HQ draws them */
+  function tenAt(p, code, at) {
+    var t = Date.parse(at), ts = (p.tenures || []).filter(function (x) { return x.club === code; });
+    if (!ts.length) return p.rostered && p.club === code ? { squad: p.squad } : null;
+    return ts.filter(function (x) { return Date.parse(x.from) <= t && (!x.to || Date.parse(x.to) > t); })[0] || null;
+  }
+  function ownOf(code, games) { return M.players.filter(function (p) { return games.some(function (g) { return tenAt(p, code, g.at); }); }).sort(M.byRink); }
+  /* a camp player the league read may not list (no sign-up, line or rating) is named from the members list */
+  function person(pid) {
+    var p = M.player(pid); if (p) return p;
+    var m = M.members.filter(function (x) { return x.id === pid; })[0];
+    return { id: pid, tag: m ? m.tag : "A member", pos: "", unit: null, num: null, tenures: [] };
+  }
+  function guest(R, gid, pid) { return R.rq.some(function (q) { return q.status === "accepted" && q.game_id === gid && q.profile_id === pid; }); }
+  /* a player's answer for a game, or "off" for a game they were neither on the club for nor accepted as a camp player */
+  function avFn(x, R) { return function (p, g) { return tenAt(p, x.code, g.at) || guest(R, g.id, p.id) ? LU.avGame(R.av[p.id], g) : "off"; }; }
+
+  /* ---------- the read ---------- */
+  /* one read for the club's week: its training camp requests in every state, its filed sheets and its players' answers,
+     then the answers of a camp player who accepted, when the club has one. Fails loud: a week that could not be read is
+     never drawn as empty, and a failed re-read keeps what was drawn and says so */
+  function recOf(x) { var S = reads(), k = x.code + "|" + x.w.key; return S[k] || (S[k] = { key: k, state: "idle", at: 0, p: null, err: null, rq: [], lu: {}, av: {} }); }
+  /* read when the pane draws, unless this week was read in the last minute (a camp request's change re-reads it at once) */
+  function ensure(x) {
+    if (!x || !x.w) return;
+    var R = recOf(x);
+    if (R.p || (R.state === "ready" && Date.now() - R.at < 60000)) return;
+    load(x, R);
+  }
+  function load(x, R) {
+    var sid = seasonId(), tid = S2.lobby.teamId(x.code), ids = x.w.games.map(function (g) { return g.id; }), wk = x.w.key, w0 = AV.who;
+    /* a failure keeps a week already drawn and says so; a week never drawn shows the failure with Try again */
+    var failed = function (e) {
+      console.error("Staff Desk availability: the week could not be read", e);
+      if (R.state === "ready") S2.toast("This week's availability could not be read again: " + e.message + " What is shown may be out of date.", "err");
+      else { R.state = "error"; R.err = e; }
+      repaint(R.key);
+    };
+    if (!sid || !tid) return failed(new Error("This club or season has no league record to read availability from."));
+    if (R.state !== "ready") R.state = "loading";
+    var own = ownOf(x.code, x.w.games).map(function (p) { return p.id; });
+    var avOf = function (pids) { return pids.length ? rd(function (c) { return c.from("availability").select("profile_id,nights").eq("season_id", sid).eq("week_key", wk).in("profile_id", pids); }) : Promise.resolve([]); };
+    var p = R.p = Promise.all([
+      rd(function (c) { return c.from("market_pool_requests").select("id,game_id,profile_id,status,created_at,answered_at,ended_at,note").eq("team_id", tid).in("game_id", ids); }),
+      rd(function (c) { return c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids); }),
+      avOf(own)
+    ]).then(function (y) {
+      var camp = [];
+      y[0].forEach(function (q) { if (q.status === "accepted" && own.indexOf(q.profile_id) < 0 && camp.indexOf(q.profile_id) < 0) camp.push(q.profile_id); });
+      return avOf(camp).then(function (more) { return [y[0], y[1], y[2].concat(more)]; });
+    }).then(function (y) {
+      if (R.p !== p || AV.who !== w0) return;   /* a newer read replaced it, or another member signed in */
+      R.rq = y[0]; R.lu = {}; y[1].forEach(function (row) { R.lu[row.game_id] = row; });
+      R.av = {}; y[2].forEach(function (a) { R.av[a.profile_id] = Object.assign(R.av[a.profile_id] || {}, a.nights || {}); });
+      R.state = "ready"; R.err = null; R.at = Date.now(); R.p = null;
+      repaint(R.key);
+    }, function (e) {
+      if (R.p !== p || AV.who !== w0) return;
+      R.p = null;
+      failed(e);
+    });
+  }
+
+  /* ---------- drawing ---------- */
+  function clubSelect(x) {
+    return '<div class="field"><label for="dkAvailClub">Club</label><select class="input" id="dkAvailClub">' + clubs().map(function (t) {
+      return '<option value="' + esc(t.code) + '"' + (t.code === x.code ? " selected" : "") + ">" + esc(t.full) + "</option>"; }).join("") + "</select></div>";
+  }
+  function weekSelect(x) {
+    return '<div class="field" id="dkAvailWk"><label for="dkAvailWeek">Week</label><select class="input" id="dkAvailWeek"' + (x.ws.length ? "" : " disabled") + ">" + x.ws.map(function (w) {
+      return '<option value="' + esc(w.key) + '"' + (x.w && w.key === x.w.key ? " selected" : "") + ">" + esc(weekLabel(w)) + "</option>"; }).join("") + "</select></div>";
+  }
+  /* the head says what Team HQ's says of the week: who still owes an answer (once the week is over, who left one blank) */
+  function headHtml(x, R) {
+    var own = ownOf(x.code, x.w.games), av = avFn(x, R), live = x.w.games.some(function (g) { return g.state === "upcoming"; });
+    var owed = own.filter(function (p) { return x.w.games.some(function (g) { return av(p, g) === null; }); }).length;
+    return secHead({ id: "dkAvailH", k: esc(weekLabel(x.w)),
+      h: !own.length ? "No players on the club this week" : owed ? plural(owed, "One player", "players") + (live ? " still to answer" : " left a game unanswered") : live ? "Everyone has answered" : "Everyone answered",
+      p: "Every player on the " + esc(x.team.full) + " answers each game by " + esc(HQ.stamp(HQ.dueOf(x.w.games))) + " (Rule 5.1). Read-only: the answers as the club sees them on Team HQ. Availability informs the lineup; it does not bind it." });
+  }
+  /* one night's grid, Team HQ's own: the club's players at that night's games, then the camp players who accepted one */
+  function gridHtml(x, R) {
+    var own = ownOf(x.code, x.n.games), seen = {}, camp = [];
+    own.forEach(function (p) { seen[p.id] = 1; });
+    R.rq.forEach(function (q) { if (q.status === "accepted" && !seen[q.profile_id] && x.n.games.some(function (g) { return g.id === q.game_id; })) { seen[q.profile_id] = 1; camp.push(person(q.profile_id)); } });
+    if (!own.length && !camp.length) return stateBox("muted", "No players to show", "The league read lists no player on the " + esc(x.team.full) + " for the games of " + esc(x.n.label) + ".");
+    var on = function (g) { return own.filter(function (p) { return tenAt(p, x.code, g.at); }); };
+    return HQ.gridFor({ code: x.code, n: x.n, av: avFn(x, R), groups: [["Active roster", own], ["Training camp", camp.sort(M.byRink)]],
+      dress: function (g) { return on(g).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc"; }); }, of: on });
+  }
+  var STATE = { pending: ["Requested", "accent"], accepted: ["Accepted", "win"], declined: ["Declined", "loss"], withdrawn: ["Withdrawn", ""], closed: ["Closed", ""], lapsed: ["Lapsed", "warn"] };
+  var ENDED = { withdrawn: "Withdrawn", closed: "Closed", lapsed: "Lapsed" };
+  /* where an accepted camp player dressed and whose place it was: the club's own players in that group (forwards for a
+     forward's slot, defense, the goaltender) on the club at puck drop and not on the filed six, with their answers, those
+     who said Available first. Before a sheet is filed nobody has dressed, so it lists the group's answers */
+  function spotHtml(x, R, g, q, p) {
+    var row = R.lu[g.id] || null, L = { slots: row ? LU.slotsOf(row) : {} }, at = HQ.slotOf(L, q.profile_id), unit = at ? M.UNIT[at] : p.unit || M.UNIT[p.pos] || null;
+    var lead = at ? "Dressed at " + M.posName(at) + " on the club's filed lineup." : row ? "Not on the club's filed lineup for this game." : "No lineup is on file for this game yet.";
+    if (!unit) return esc(lead);
+    var dressed = {}, av = avFn(x, R), rank = { yes: 0, "null": 1, no: 2 };
+    HQ.SLOTS.forEach(function (s) { if (L.slots[s]) dressed[L.slots[s]] = 1; });
+    var mates = ownOf(x.code, [g]).filter(function (m) { return m.unit === unit && !dressed[m.id] && tenAt(m, x.code, g.at).squad !== "tc"; })
+      .sort(function (a, b) { return rank[String(av(a, g))] - rank[String(av(b, g))]; })
+      .map(function (m) { return esc(m.tag) + " (" + esc(HQ.availWord(av(m, g))) + ")"; });
+    var word = S2.trade.unitWord(unit, 2);
+    if (row) return esc(lead) + " " + (mates.length ? "Club " + word + " not dressed: " + mates.join(", ") + "." : "Every club " + S2.trade.unitWord(unit, 1) + " dressed.");
+    return esc(lead) + (mates.length ? " The club's " + word + ": " + mates.join(", ") + "." : "");
+  }
+  function campRow(x, R, g, q) {
+    var s = STATE[q.status] || [String(q.status), ""], p = person(q.profile_id), times = ["Asked " + M.etDateTime(q.created_at)];
+    if (q.answered_at) times.push((q.status === "declined" ? "Declined " : "Accepted ") + M.etDateTime(q.answered_at));
+    if (q.ended_at && ENDED[q.status]) times.push(ENDED[q.status] + " " + M.etDateTime(q.ended_at));
+    return '<div class="row"><span class="grow"><span class="title">' + esc(p.tag) + (p.pos ? ' <span class="t-foot">' + esc(p.pos) + "</span>" : "") + "</span>" +
+      '<span class="sub">' + (g.home === x.code ? "vs " : "at ") + esc(HQ.opp(g, x.code)) + ", " + esc(g.time) + ". " + esc(times.join(". ")) + ".</span>" +
+      (q.note ? '<span class="sub">' + esc(q.note) + "</span>" : "") +
+      (q.status === "accepted" ? '<span class="sub dk-avail-spot">' + spotHtml(x, R, g, q, p) + "</span>" : "") + "</span>" + HQ.tag(s[1], s[0]) + "</div>";
+  }
+  /* below the grid, by night (the commissioner's "separated by day"): every request the club made for the week's games.
+     Its head takes the desk's step down (sm): a part of the week above it, not a second page */
+  function campHtml(x, R) {
+    var gs = {}; x.w.games.forEach(function (g) { gs[g.id] = g; });
+    var rq = R.rq.filter(function (q) { return gs[q.game_id]; }).sort(function (a, b) { return Date.parse(gs[a.game_id].at) - Date.parse(gs[b.game_id].at) || Date.parse(a.created_at) - Date.parse(b.created_at); });
+    var used = rq.filter(function (q) { return q.status === "accepted"; }).length, open = rq.filter(function (q) { return q.status === "pending"; }).length;
+    var h = (used ? plural(used, "One camp player", "camp players") + " used" : rq.length ? "No camp player used" : "No training camp requests") +
+      (open ? ", " + (open === 1 ? "one request waiting" : open + " requests waiting") : "");
+    return secHead({ id: "dkAvailCampH", k: "Training camp", h: h, sm: true, p: !rq.length ? "The " + esc(x.team.full) + " asked no training camp player to play this week's games (Rule S2.5)." :
+        "Every request the club's management made for this week's games, by night. An accepted camp player shows where they dressed on the filed lineup and which of the club's own players in that group sat out, with their answers (Rule S2.5)." }) +
+      (!rq.length ? "" : x.nights.map(function (n) {
+        var list = rq.filter(function (q) { return n.games.some(function (g) { return g.id === q.game_id; }); });
+        return '<div class="dk-avail-day"><h4 class="t-cap">' + esc(n.label) + "</h4>" +
+          (list.length ? '<div class="list">' + list.map(function (q) { return campRow(x, R, gs[q.game_id], q); }).join("") + "</div>" : '<p class="t-foot">No request for this night.</p>') + "</div>";
+      }).join(""));
+  }
+  function bodyHtml(x) {
+    if (!x.w) return stateBox("muted", "No games on the schedule", "The " + esc(x.team.full) + " have no games on the " + esc(M.view.name) + " schedule yet, so there is no availability to read.");
+    var R = recOf(x);
+    if (R.state === "error") return stateBox("err", "Couldn't read this week", esc((R.err && R.err.message) || "The league did not answer.") + " Nothing here can be read as empty until it loads.", '<button type="button" class="btn sm secondary" data-act="av-retry">Try again</button>');
+    if (R.state !== "ready") return stateBox("muted", "Reading the week", "Reading the answers, filed lineups and training camp requests of the " + esc(x.team.full) + " for " + esc(weekLabel(x.w)) + ".");
+    return headHtml(x, R) + (x.nights.length > 1 ? '<div class="hqx-tools">' + HQ.nightSeg(x.nights, x.n, "dkAvailNight") + "</div>" : "") +
+      '<div id="dkAvailGrid">' + gridHtml(x, R) + '</div><section class="dk-mt" aria-labelledby="dkAvailCampH">' + campHtml(x, R) + "</section>";
+  }
+  function pane(r) {
+    var x = resolve(r.q || {});
+    if (!x) return stateBox("err", "No clubs to show", "The league read lists no club for " + esc(M.view.name) + ", so there is no availability to read. Reload the page; if it stays, check the season's clubs in the Control Center.");
+    ensure(x);
+    return '<div class="' + DESK.R + '" id="dkAvail"><div class="dk-avail-pick">' + clubSelect(x) + weekSelect(x) + '</div><div id="dkAvailBody">' + bodyHtml(x) + "</div></div>";
+  }
+
+  /* ---------- in place: a read landing, a club, week or night picked ---------- */
+  /* the night strip is Team HQ's segmented control; switching nights redraws the grid alone, at once (no motion: a control
+     used many times a visit), and the address follows */
+  function mount() {
+    var seg = $("#dkAvailNight"); if (!seg || seg.dataset.bound) return;
+    seg.dataset.bound = "1";
+    S2.segmented(seg, function (v) {
+      AV.night = v; history.replaceState(history.state, "", address());
+      var x = here(), host = $("#dkAvailGrid"); if (host && x && x.w && recOf(x).state === "ready") host.innerHTML = gridHtml(x, recOf(x));
+    });
+  }
+  function repaint(key) {
+    var root = $("#dkAvail"), host = $("#dkAvailBody"); if (!root || !host || AV.code + "|" + AV.wk !== key) return;
+    S2.keepFocus(function () { host.innerHTML = bodyHtml(here()); }, root);
+    mount();
+  }
+  /* a picked club or week redraws what it changes and leaves the picker that has focus alone */
+  function change(e) {
+    var id = e.target.id; if (id !== "dkAvailClub" && id !== "dkAvailWeek") return false;
+    if (id === "dkAvailClub") { AV.code = e.target.value; AV.wk = null; } else AV.wk = e.target.value;
+    AV.night = null;
+    var x = here(); history.replaceState(history.state, "", address());
+    if (!x) return true;
+    ensure(x);
+    var wk = $("#dkAvailWk"), host = $("#dkAvailBody");
+    if (id === "dkAvailClub" && wk) wk.outerHTML = weekSelect(x);
+    if (host) host.innerHTML = bodyHtml(x);
+    mount();
+    return true;
+  }
+  function retry() {
+    var x = here(); if (!x || !x.w) return;
+    var R = recOf(x); if (R.p) return;
+    R.state = "idle"; R.err = null; load(x, R);
+    repaint(R.key);
+  }
+  /* the pulse: a camp request made, answered, withdrawn or swept (market) re-reads the week on screen. A roster or score
+     change reaches this pane through the league read, which repaints the desk */
+  S2.live.on("market", function () {
+    if (DESK.st.view !== "availability" || !$("#dkAvailBody")) return;
+    var x = here(); if (!x || !x.w) return;
+    var R = recOf(x); if (!R.p && R.state === "ready") load(x, R);
+  });
+
+  S2._deskav = { pane: pane, mount: mount, change: change, retry: retry };
+})();

@@ -936,3 +936,10 @@ select.dk-det-in { cursor: pointer; }
 .dk-lv-err + [data-lv-apply] { margin-top: 10px; }
 /* i3d (g5): the Games pane points statistics staff at the pickup tools */
 .dk-gpu { margin: 16px 0 0; }
+/* v5.72: the Availability pane (js/pages/deskav.js). The club and week pickers sit side by side above Team HQ's grid and
+   stack on a phone; each night's training camp requests sit under a quiet day label, one list per night */
+.dk-avail-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 12px; margin: 0 0 28px; }
+.dk-avail-day { margin-top: 20px; }
+.dk-avail-day > h4 { margin: 0 0 8px; }
+.dk-avail-day > .t-foot { margin: 0; }
+@media (max-width: 560px) { .dk-avail-pick { grid-template-columns: 1fr; } }

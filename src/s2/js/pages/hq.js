@@ -1186,9 +1186,11 @@
       bar("Games with enough available players", ice, n.games.length, "") +
       bar("Players who answered every game this week", answered, all, "Availability is due " + stamp(dueOf(wk)) + " (Rule 5.1)") + "</div></section>";
   }
-  function canIce(code, g) {
-    var r = M.roster(code), n = { F: 0, D: 0, G: 0 };
-    (r ? r.active : []).forEach(function (p) { if (availOf(p, g) === "yes" && p.unit) n[p.unit]++; });
+  /* v5.72: av and list let the Staff Desk's Availability page (js/pages/deskav.js) count any club's week with its own read
+     of the answers and the players on the club at that game; Team HQ passes neither and counts its own club as before */
+  function canIce(code, g, av, list) {
+    var r = M.roster(code), n = { F: 0, D: 0, G: 0 }; av = av || availOf;
+    (list || (r ? r.active : [])).forEach(function (p) { if (av(p, g) === "yes" && p.unit) n[p.unit]++; });
     return { n: n, ok: n.F >= 3 && n.D >= 2 && n.G >= 1 };
   }
   /* No-show forfeits, for the club's own management (commissioner, 2026-11-02: "I would like the team management to know how
@@ -1876,14 +1878,24 @@
   }
   function gridInner() {
     var code = club(), n = curNight(byNight(weekGames(code))), rv = rosterView(code); if (!n || !rv) return "";
-    var cell = function (p, g) { var a = availOf(p, g); return '<td><span class="hqx-a ' + (a || "none") + '" title="' + availWord(a) + '">' + (a === "yes" ? S2.ic("check") : a === "no" ? S2.ic("x") : "") + '<span class="sr">' + availWord(a) + "</span></span></td>"; };
+    return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; }, of: function () { return rv.all; } });
+  }
+  /* v5.72: the grid for one night, for any reader. o.code the club, o.n the night (byNight), o.groups [heading, players] in
+     order, o.av(p, g) a player's answer (availOf when absent; "off" for a game the player was not on the club for, which the
+     Staff Desk's past weeks show), o.dress(g) the players a lineup for g can use (what the yes count and Can ice a lineup
+     read) and o.of(g) the players the yes count is out of. Team HQ draws its own club through gridInner; the Staff Desk's
+     Availability page (js/pages/deskav.js) draws any club's week, read-only, in the same markup */
+  function gridFor(o) {
+    var code = o.code, n = o.n, av = o.av || availOf, OFF = "Not on the club for this game";
+    var cell = function (p, g) { var a = av(p, g); if (a === "off") return '<td><span class="hqx-a off" title="' + OFF + '"><span class="sr">' + OFF + "</span></span></td>";
+      return '<td><span class="hqx-a ' + (a || "none") + '" title="' + availWord(a) + '">' + (a === "yes" ? S2.ic("check") : a === "no" ? S2.ic("x") : "") + '<span class="sr">' + availWord(a) + "</span></span></td>"; };
     var row = function (p) { return '<tr><th scope="row"><span class="hqx-gname"><span class="num hqx-gnum">' + (p.num != null ? p.num : "") + '</span><span class="hqx-gtag" title="' + esc(p.tag) + '">' + esc(p.tag) + '</span><span class="t-foot">' + esc(p.pos) + "</span></span></th>" + n.games.map(function (g) { return cell(p, g); }).join("") + "</tr>"; };
     var grp = function (h, list) { return list.length ? '<tr class="hqx-grp"><th scope="rowgroup" colspan="' + (n.games.length + 1) + '">' + esc(h) + "</th></tr>" + list.map(row).join("") : ""; };
-    var yes = n.games.map(function (g) { return rv.pro.filter(function (p) { return availOf(p, g) === "yes"; }).length; });
+    var yes = n.games.map(function (g) { return o.dress(g).filter(function (p) { return av(p, g) === "yes"; }).length; });
     return '<div class="hqx-surface"><div class="tbl-wrap hqx-gridwrap"><table class="tbl hqx-grid"><caption class="sr">Availability for ' + esc(n.label) + "</caption><thead><tr><th scope=\"col\">Player</th>" +
       n.games.map(function (g) { return '<th scope="col"><span class="hqx-gh">' + M.crest(opp(g, code)) + '<span>' + (g.home === code ? "vs " : "at ") + esc(opp(g, code)) + '</span><span class="num">' + esc(g.time) + "</span></span></th>"; }).join("") + "</tr></thead><tbody>" +
-      grp("Active roster", rv.pro) + grp("Training camp", rv.tc) + "</tbody><tfoot><tr><th scope=\"row\">Can ice a lineup</th>" +
-      n.games.map(function (g, i) { var c = canIce(code, g); return '<td><span class="hqx-ice ' + (c.ok ? "ok" : "short") + '">' + S2.ic(c.ok ? "check" : "x") + '<span class="sr">' + (c.ok ? "Yes" : "Short") + '</span></span><span class="t-foot num">' + yes[i] + " of " + rv.all.length + "</span></td>"; }).join("") +
+      o.groups.map(function (x) { return grp(x[0], x[1]); }).join("") + "</tbody><tfoot><tr><th scope=\"row\">Can ice a lineup</th>" +
+      n.games.map(function (g, i) { var c = canIce(code, g, av, o.dress(g)); return '<td><span class="hqx-ice ' + (c.ok ? "ok" : "short") + '">' + S2.ic(c.ok ? "check" : "x") + '<span class="sr">' + (c.ok ? "Yes" : "Short") + '</span></span><span class="t-foot num">' + yes[i] + " of " + o.of(g).length + "</span></td>"; }).join("") +
       "</tr></tfoot></table></div></div>";
   }
   /* ---------- one ticker for every countdown and every lock that passes while you watch ---------- */
@@ -2080,10 +2092,10 @@
   function withdrawSheet() { return S2._you.withdrawSheet.apply(this, arguments); }
   function youMeta() { return S2._you.youMeta.apply(this, arguments); }
   S2._hq = { M: M, SLOTS: SLOTS, ST: ST, about: about, after: after, archErr: archErr, atGroup: atGroup, availOf: availOf, minsInForce: minsInForce,
-    availWord: availWord, blockLive: blockLive, blockSaid: blockSaid, byNight: byNight, cal: cal, calText: calText, cd: cd, clock: clock,
+    availWord: availWord, blockLive: blockLive, blockSaid: blockSaid, byNight: byNight, cal: cal, calText: calText, canIce: canIce, cd: cd, clock: clock,
     closeOnLinks: closeOnLinks, club: club, clubGames: clubGames, curNight: curNight, dateBlock: dateBlock,
     dueOf: dueOf, empty: empty, esc: esc, fail: fail, filledN: filledN,
-    floorOf: floorOf, frame: frame, head: head, hqMeta: hqMeta,
+    floorOf: floorOf, frame: frame, gridFor: gridFor, head: head, hqMeta: hqMeta,
     ic: ic, inkAttrs: inkAttrs, iso: iso, keep: keep, limitOf: limitOf, lockOf: lockOf, lockState: lockState,
     luOf: luOf, luStatus: luStatus, mark: mark, me: me, minsAgo: minsAgo, money: money,
     navRow: navRow, nextInner: nextInner, nightSeg: nightSeg, noYear: noYear, now: now, opp: opp, pinFoot: pinFoot,

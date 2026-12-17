@@ -486,6 +486,7 @@
   function units(list) { return list.reduce(function (a, p) { if (p && p.unit) a[p.unit]++; a.total++; return a; }, { F: 0, D: 0, G: 0, total: 0 }); }
   var UNIT_WORD = { F: ["forward", "forwards"], D: ["defenseman", "defensemen"], G: ["goaltender", "goaltenders"] };
   function unitWord(u, n) { return UNIT_WORD[u][n === 1 ? 0 : 1]; }
+  S2.trade.unitWord = unitWord;   /* v5.72: the Staff Desk's Availability page names a position group with it (js/pages/deskav.js) */
   /* a club before and after under the Season 2 rules (Rule S2.4, audit 2026-11-09): the active roster by unit against
      the Season 2 minimums and the season's roster limit, the active payroll and the room under the season's cap. After is
      the plan's (check.after), so the reading and the check can never disagree */
