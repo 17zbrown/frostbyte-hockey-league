@@ -1848,8 +1848,10 @@
      "Teams must not waive inactive players but should report them" (the league office handles inactive players; see
      BRIEF.md, privacy) */
   function biddingCopy() {
+    /* v5.80 (commissioner, 2026-12-17: "A team MUST play a roster player over a training camp player regardless of position
+       as long as they are available"): the first paragraph says when a request is allowed and who plays first (Rule S2.5) */
     var bn = bidNights(), held = bn.filter(function (b) { return !b.skipped; }), off = bn.filter(function (b) { return b.skipped; });
-    return ["Players without a club roster spot form one league-wide training camp pool. A club requests an available pool player for one of its games and the player accepts or declines it; the first acceptance wins, a pool player plays for one club a night, and at least half of every lineup comes from the club's own roster (Rule S2.5).",
+    return ["Players without a club roster spot form one league-wide training camp pool. A club requests an available pool player for one of its games and the player accepts or declines it; the first acceptance wins, a pool player plays for one club a night, and at least half of every lineup comes from the club's own roster. A club may ask only for a game in which fewer than six of its rostered players said Available, and each of them who did plays before any pool player, whatever their positions (Rule S2.5).",
       /* v5.34 (commissioner, 2026-12-11): one club at a time in waiver order, 24 hours of waiver clock stopped 10 PM to 8 AM ET */
       "A rostered player joins the pool only through waivers. They are offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to 24 hours of waiver clock (stopped from " + (S2.market ? S2.market.WAIVER_QUIET : "10 PM to 8 AM ET") + "). The club on turn may claim them at their salary with an open roster spot and room under the cap, and a claim wins at once; a club that claims goes to the back of the line. A player must play one game for a club before it may waive or trade them. A club never waives a player for being inactive; it reports them to the league office instead (Rule S2.5).",
       String(M.RULES.s2.bidding).replace(/\.?$/, "."),

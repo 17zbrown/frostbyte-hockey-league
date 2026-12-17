@@ -64,6 +64,11 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   r = await p.evaluate(() => [...document.querySelectorAll(".sheet .cp-game .title")].map((x) => x.textContent));
   A("Request opens the club's own games tonight from the schedule, with their opponents, one request each",
     JSON.stringify(r) === JSON.stringify(["Game 1 · 9:00 PM vs " + cityA, "Game 2 · 9:35 PM vs " + cityB, "Game 3 · 10:10 PM vs " + cityC]), r);
+  /* v5.80 (commissioner, 2026-12-17: "A team MUST play a roster player over a training camp player regardless of position
+     as long as they are available"): the sheet says when a request is allowed (Rule S2.5) */
+  r = await p.evaluate(() => (document.querySelector(".cp-gsheet .t-sub, .sheet .t-sub") || {}).textContent || "");
+  A("...and says a club asks only for a game with fewer than six of its rostered players available, who all play first, at any position (v5.80)",
+    r.indexOf("Ask only for a game in which fewer than six of " + myCity + "'s rostered players said Available: each of them who did plays before any camp player, whatever their positions (") > 0, r);
   await p.click('.sheet [data-cg="request"][data-game="1"]'); await settled(p);
   r = await p.evaluate(() => ({ line: document.querySelector('.sheet .cp-game[data-game="1"] .sub').textContent, wd: !!document.querySelector('.sheet [data-cg="release"][data-game="1"]') }));
   let c = calls(ctx, "market_pool_request");
@@ -177,6 +182,8 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("How the pool works says per game, first acceptance, one club a night, three and three, the withdrawals, the lapse, the permission slip", /A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night/.test(r) &&
     /up to three different camp players a night and three in any one game/.test(r) && /Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock/.test(r) &&
     /one-game permission slip, with no roster spot, contract or cap figure/.test(r) && !/marks themselves available/.test(r), r.length);
+  A("...and that a club asks only for a game with fewer than six of its rostered players available, every one of whom plays before a camp player (v5.80, Rule S2.5)",
+    /and the same club may ask for more of its games\. A club may ask only for a game in which fewer than six of its rostered players said Available, and each of them who did plays before any camp player, whatever their positions\. A club uses up to three/.test(r), r.length);
   /* v4.95 (FAQ rewrite audit, item 7): the channel is #training-camp since v4.78; the night's lock, not "when lineups lock" */
   A("and says who sees a request, and that #training-camp is private to staff, management and the pool, where only a site request counts", /until the night's lock only the requesting club and the staff see who asked, and after it everyone does/.test(r) && /#training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts/.test(r) && !/#free-agency/.test(r) && /one automatic post at the movement deadline\./.test(r) && !/proposed/.test(r), r.length);
   A("and the bid ladder in the season's own figures", /Bids open at \$750K and rise by exactly \$250K/.test(r), r.length);

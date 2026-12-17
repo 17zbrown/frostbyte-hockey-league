@@ -1181,17 +1181,24 @@
     var bar = function (label, a, b, note) { return '<div class="hqx-ready-r"><div class="hqx-ready-t"><span class="hqx-ink">' + esc(label) + '</span><span class="num hqx-b">' + a + ' <span class="t-foot">of ' + b + "</span></span></div>" +
       '<div class="hqx-meter"><i style="width:' + (a / Math.max(1, b) * 100).toFixed(1) + '%"></i></div>' + (note ? '<span class="t-foot">' + esc(note) + "</span>" : "") + "</div>"; };
     return '<section class="hqx-block">' + head({ size: "d-2 sec-h-sm", k: "Lineup readiness", h: esc(ice + " of " + plural(n.games.length, "game") + " can ice a lineup"),
-        p: "From the players who said Available: three forwards, two defense and a goaltender for each game." }) +
+        p: "From the players who said Available: any six for each game, at any position, goal included (Rule 5.2). A camp player may be requested only for a game with fewer than six (Rule S2.5)." }) +
       '<div class="hqx-bars">' + bar("Sheets filed for " + n.short.split(",")[0], filed, n.games.length, "Each sheet locks 30 minutes before its puck drop (Rule 5.3)") +
       bar("Games with enough available players", ice, n.games.length, "") +
       bar("Players who answered every game this week", answered, all, "Availability is due " + stamp(dueOf(wk)) + " (Rule 5.1)") + "</div></section>";
   }
   /* v5.72: av and list let the Staff Desk's Availability page (js/pages/deskav.js) count any club's week with its own read
-     of the answers and the players on the club at that game; Team HQ passes neither and counts its own club as before */
+     of the answers and the players on the club at that game; Team HQ passes neither and counts its own club as before.
+     v5.80 (commissioner, 2026-12-17: "remember, there is no position lock, so any player can play any position at the end
+     of the day, so even if both team goalies do no have availability to play, someone else on the roster can still play
+     goalie"): a club can ice a lineup when any six (6) of the players it can dress said Available, at whatever positions
+     (Rule 5.2), and only a club that cannot may ask for a camp player (Rule S2.5; the same day: "A team MUST play a roster
+     player over a training camp player regardless of position as long as they are available"). Until v5.80 it asked for
+     three forwards, two defense and a goaltender, which called a club with its goaltenders out short of a lineup. n is the
+     count of those who said Available, the number the grid's foot shows */
   function canIce(code, g, av, list) {
-    var r = M.roster(code), n = { F: 0, D: 0, G: 0 }; av = av || availOf;
-    (list || (r ? r.active : [])).forEach(function (p) { if (av(p, g) === "yes" && p.unit) n[p.unit]++; });
-    return { n: n, ok: n.F >= 3 && n.D >= 2 && n.G >= 1 };
+    var r = M.roster(code); av = av || availOf;
+    var n = (list || (r ? r.active : [])).filter(function (p) { return av(p, g) === "yes"; }).length;
+    return { n: n, ok: n >= SLOTS.length };
   }
   /* No-show forfeits, for the club's own management (commissioner, 2026-11-02: "I would like the team management to know how
      many of their own club games have been no-show forfeits."). A no-show forfeit is a forfeit with no box score: the
@@ -1881,28 +1888,31 @@
   function gridHead(code) {
     var wk = weekGames(code), rv = rosterView(code), missing = rv ? rv.pro.filter(function (p) { return wk.some(function (g) { return !availOf(p, g); }); }).length : 0;
     return head({ k: "Availability · Week " + (wk[0] ? wk[0].week : ""), h: missing ? plural(missing, "player") + " still to answer" : "Everyone has answered",
-      p: "Every rostered player answers each game by " + esc(stamp(dueOf(wk))) + " (Rule 5.1). Availability informs the lineup; it does not bind it." });
+      /* v5.80: the rule of the commissioner's 2026-12-17 ruling quoted at canIce */
+      p: "Every rostered player answers each game by " + esc(stamp(dueOf(wk))) + " (Rule 5.1). Availability informs the lineup, and no camp player plays while a player who said Available sits, whatever their position (Rule S2.5)." });
   }
   function gridInner() {
     var code = club(), n = curNight(byNight(weekGames(code))), rv = rosterView(code); if (!n || !rv) return "";
-    return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; }, of: function () { return rv.all; } });
+    return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; } });
   }
   /* v5.72: the grid for one night, for any reader. o.code the club, o.n the night (byNight), o.groups [heading, players] in
      order, o.av(p, g) a player's answer (availOf when absent; "off" for a game the player was not on the club for, which the
      Staff Desk's past weeks show), o.dress(g) the players a lineup for g can use (what the yes count and Can ice a lineup
-     read) and o.of(g) the players the yes count is out of. Team HQ draws its own club through gridInner; the Staff Desk's
-     Availability page (js/pages/deskav.js) draws any club's week, read-only, in the same markup */
+     read) and, until v5.80, o.of(g) the players the yes count was out of. Team HQ draws its own club through gridInner;
+     the Staff Desk's Availability page (js/pages/deskav.js) draws any club's week, read-only, in the same markup.
+     v5.80: the foot's total is o.dress(g) too, the list canIce counts, so its count and its total are one list and the Staff
+     Desk's requests give the same total for a game; o.of(g) (every player on the club then) is gone, which counted a camp
+     squad in the total but never in the count */
   function gridFor(o) {
     var code = o.code, n = o.n, av = o.av || availOf, OFF = "Not on the club for this game";
     var cell = function (p, g) { var a = av(p, g); if (a === "off") return '<td><span class="hqx-a off" title="' + OFF + '"><span class="sr">' + OFF + "</span></span></td>";
       return '<td><span class="hqx-a ' + (a || "none") + '" title="' + availWord(a) + '">' + (a === "yes" ? S2.ic("check") : a === "no" ? S2.ic("x") : "") + '<span class="sr">' + availWord(a) + "</span></span></td>"; };
     var row = function (p) { return '<tr><th scope="row"><span class="hqx-gname"><span class="num hqx-gnum">' + (p.num != null ? p.num : "") + '</span><span class="hqx-gtag" title="' + esc(p.tag) + '">' + esc(p.tag) + '</span><span class="t-foot">' + esc(p.pos) + "</span></span></th>" + n.games.map(function (g) { return cell(p, g); }).join("") + "</tr>"; };
     var grp = function (h, list) { return list.length ? '<tr class="hqx-grp"><th scope="rowgroup" colspan="' + (n.games.length + 1) + '">' + esc(h) + "</th></tr>" + list.map(row).join("") : ""; };
-    var yes = n.games.map(function (g) { return o.dress(g).filter(function (p) { return av(p, g) === "yes"; }).length; });
     return '<div class="hqx-surface"><div class="tbl-wrap hqx-gridwrap"><table class="tbl hqx-grid"><caption class="sr">Availability for ' + esc(n.label) + "</caption><thead><tr><th scope=\"col\">Player</th>" +
       n.games.map(function (g) { return '<th scope="col"><span class="hqx-gh">' + M.crest(opp(g, code)) + '<span>' + (g.home === code ? "vs " : "at ") + esc(opp(g, code)) + '</span><span class="num">' + esc(g.time) + "</span></span></th>"; }).join("") + "</tr></thead><tbody>" +
       o.groups.map(function (x) { return grp(x[0], x[1]); }).join("") + "</tbody><tfoot><tr><th scope=\"row\">Can ice a lineup</th>" +
-      n.games.map(function (g, i) { var c = canIce(code, g, av, o.dress(g)); return '<td><span class="hqx-ice ' + (c.ok ? "ok" : "short") + '">' + S2.ic(c.ok ? "check" : "x") + '<span class="sr">' + (c.ok ? "Yes" : "Short") + '</span></span><span class="t-foot num">' + yes[i] + " of " + o.of(g).length + "</span></td>"; }).join("") +
+      n.games.map(function (g) { var d = o.dress(g), c = canIce(code, g, av, d); return '<td><span class="hqx-ice ' + (c.ok ? "ok" : "short") + '">' + S2.ic(c.ok ? "check" : "x") + '<span class="sr">' + (c.ok ? "Yes" : "Short") + '</span></span><span class="t-foot num">' + c.n + " of " + d.length + "</span></td>"; }).join("") +
       "</tr></tfoot></table></div></div>";
   }
   /* ---------- one ticker for every countdown and every lock that passes while you watch ---------- */

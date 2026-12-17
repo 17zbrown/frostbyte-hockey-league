@@ -15,7 +15,14 @@ const S2_BASE = process.env.S2_BASE || (() => { throw new Error("S2_BASE unset: 
    scheduled lineups for the coming days of the week?"): between the grid and the requests, the club's filed six for each
    of the week's games, a table a night, each game headed as the grid heads it with Team HQ's word for its sheet (or the
    model's, once it has begun), a camp player and a player who said they could not play marked. The first night's second
-   game has three of six on file, one of them a forward who said they could not play it. */
+   game has three of six on file, one of them a forward who said they could not play it.
+   v5.80 (commissioner, 2026-12-17: "remember, there is no position lock, so any player can play any position" and "A team
+   MUST play a roster player over a training camp player regardless of position as long as they are available"): Can ice
+   a lineup counts any six who said Available (the third night's game, its goaltender out and six skaters in, ices one),
+   out of the club's rostered players then; each request carries its game's count of them, the marks Roster can ice a
+   lineup and Available rostered player not dressed, and an accepted camp player's spot line names every rostered player
+   who said Available and was not dressed, at any position, by name alone (the v5.72 line above named the camp player's
+   own group, with answers); the section's head counts the camp players dressed ahead of one. */
 const mock = require(process.env.S2_MOCK);
 const { chromium } = require(mock.PW);
 const live = require("./desklive.cjs");
@@ -50,7 +57,8 @@ function world() {
   };
   /* a note is the database's own words (why a request closed or lapsed), yet the page escapes it like any text: this one
      would draw a bold element and an entity if it were not */
-  const W = { base, club, sid, team, g, F, D, G, fc, dc, join: F[3], left: D[2], fail: null, took: [], NOTE: "Closed <b>early</b> & by the sweep &amp; nothing else" };
+  const W = { base, club, sid, team, g, F, D, G, fc, dc, join: F[3], left: D[2], fail: null, took: [], NOTE: "Closed <b>early</b> & by the sweep &amp; nothing else",
+    tcN: spots.filter((s) => s.team === club && s.squad === "tc").length };
   W.ten = [
     { profile_id: W.join, team: club, position: "RW", squad: "pro", joined_at: new Date(Date.parse(g.A.scheduled_at) + 30 * 60e3).toISOString(), left_at: null, how_in: "placed", how_out: null },
     { profile_id: W.left, team: club, position: "LD", squad: "pro", joined_at: new Date(Date.now() - 60 * DAY).toISOString(), left_at: new Date(Date.parse(g.B.scheduled_at) + 2 * HOUR).toISOString(), how_in: "drafted", how_out: "office" }
@@ -58,14 +66,16 @@ function world() {
   const tid = team(club).id, ts = (ms) => new Date(ms).toISOString();
   const rq = (n, pid, gm, status, created, answered, ended, note, tm) => ({ id: id("c" + n), season_id: sid, game_id: gm.id, team_id: tm || tid, profile_id: pid, game_at: gm.scheduled_at,
     created_at: ts(created), status: status, answered_at: answered ? ts(answered) : null, ended_at: ended ? ts(ended) : null, note: note || null });
-  const tA = Date.parse(g.A.scheduled_at), tC = Date.parse(g.C.scheduled_at), tP = Date.parse(g.P.scheduled_at);
+  const tA = Date.parse(g.A.scheduled_at), tC = Date.parse(g.C.scheduled_at), tP = Date.parse(g.P.scheduled_at), tQ = Date.parse(g.Q.scheduled_at), tDg = Date.parse(g.Dg.scheduled_at);
   W.rq = [
     rq(1, fc[0], g.A, "accepted", tA - 2 * DAY, tA - DAY),
     rq(2, dc[0], g.B, "pending", tA - DAY),
     rq(3, fc[1], g.C, "lapsed", tC - DAY, null, tC - 30 * 60e3, "Not answered before the night's lineups locked."),
     rq(4, dc[0], g.C, "declined", tC - 2 * DAY, tC - 1.5 * DAY, null, W.NOTE),
     rq(5, fc[1], g.P, "accepted", tP - 2 * DAY, tP - DAY),
-    rq(6, fc[0], g.A, "pending", tA - DAY, null, null, null, team(opp[0]).id)   /* the opponent's own request: never on this club's list */
+    rq(6, fc[0], g.A, "pending", tA - DAY, null, null, null, team(opp[0]).id),   /* the opponent's own request: never on this club's list */
+    rq(7, fc[1], g.Q, "accepted", tQ - 2 * DAY, tQ - DAY),   /* v5.80 (review): the same camp player for the finished week's second night, no sheet filed */
+    rq(8, dc[0], g.Dg, "pending", tDg - DAY)   /* v5.80 (review): waiting, for a game six rostered players said yes for: the request the mark is for */
   ];
   const lu = (gm, s) => ({ game_id: gm.id, team_id: tid, center: s.C || null, lw: s.LW || null, rw: s.RW || null, ld: s.LD || null, rd: s.RD || null, goalie: s.G || null,
     updated_at: ts(Date.parse(gm.scheduled_at) - 3 * HOUR), post_lock: false, post_lock_at: null, post_lock_count: 0 });
@@ -75,12 +85,18 @@ function world() {
   const av = (pid, wk, nights) => ({ id: id("d" + W.av.length), season_id: sid, profile_id: pid, week_key: wk, nights: nights, submitted_at: ts(tA - 3 * DAY), late: false });
   W.av = [];
   /* the six who answered every game of week 2: all yes for the first game; only the first two forwards for the second */
+  /* v5.80: night 3's one game (E) has its goaltender out (no) and the player who joined in the week in, six skaters who said
+     yes, a lineup under the no position lock ruling of 2026-12-17 ("someone else on the roster can still play goalie") */
   [F[0], F[1], F[2], D[0], D[1], G[0]].forEach((pid, i) => {
     const gm = {}; gm[g.A.id] = "yes"; gm[g.B.id] = i < 2 ? "yes" : "no";
-    const n2 = {}; n2[g.C.id] = "yes"; n2[g.Dg.id] = "yes"; const n3 = {}; n3[g.E.id] = "yes";
+    const n2 = {}; n2[g.C.id] = "yes"; n2[g.Dg.id] = "yes"; const n3 = {}; n3[g.E.id] = i === 5 ? "no" : "yes";
     W.av.push(av(pid, "w2", { n1: { st: "yes", games: gm }, n2: { st: "yes", games: n2 }, n3: { st: "yes", games: n3 } }));
   });
   W.av.push(av(fc[0], "w2", { n1: { st: "yes", games: { [g.A.id]: "yes" } } }));
+  /* v5.80 (review): a defenseman on the club for A said yes and is not on its six, where the camp player dressed at Left
+     Wing: the spot line names rostered players at any position, not the camp player's own group */
+  W.av.push(av(W.left, "w2", { n1: { st: "yes", games: { [g.A.id]: "yes" } } }));
+  W.av.push(av(W.join, "w2", { n3: { st: "yes", games: { [g.E.id]: "yes" } } }));
   W.av.push(av(F[0], "w1", { n1: { st: "yes", games: { [g.P.id]: "yes" } }, n2: { st: "yes", games: { [g.Q.id]: "yes" } } }));
   W.av.push(av(fc[1], "w1", { n1: { st: "yes", games: { [g.P.id]: "yes" } } }));
   const tweak = (b) => {
@@ -120,7 +136,8 @@ function world() {
       foot: grid ? qa("tfoot td", grid).map((td) => ({ ok: !!q(".hqx-ice.ok", td), n: T((q(".t-foot", td) || {}).textContent) })) : [],
       campH: T((q("#dkAvailCampH") || {}).textContent), campP: T((q('[aria-labelledby="dkAvailCampH"] .dk-sh p') || {}).textContent),
       days: qa(".dk-avail-day").map((d) => ({ h: T((q("h4", d) || {}).textContent), none: T((q(":scope > .t-foot", d) || {}).textContent),
-        rows: qa(".row", d).map((r) => ({ title: T((q(".title", r) || {}).textContent), subs: qa(".sub", r).map((s) => T(s.textContent)), tag: T((q(".hqx-tag", r) || {}).textContent) })) })),
+        rows: qa(".row", d).map((r) => ({ title: T((q(".title", r) || {}).textContent), subs: qa(".sub", r).map((s) => T(s.textContent)), tag: T((q(".hqx-tag", r) || {}).textContent),
+          flags: qa(".hqx-flag", r).map((x) => T(x.textContent)) })) })),
       /* v5.78: the lineups, a table a night: the section's head, the order of the pane's parts, and per night its games
          (head words, Team HQ's or the model's word, the link) and per spot its cells (a name or Open or No lineup on file,
          the flags, how many rows a cell spans) */
@@ -165,24 +182,43 @@ function world() {
   A("the answers are the club's: yes and yes, yes and no", JSON.stringify(row(W.F[0]).cells) === '["yes","yes"]' && JSON.stringify(row(W.F[2]).cells) === '["yes","no"]', [row(W.F[0]), row(W.F[2])]);
   A("a player who joined between the games: not on the club for the first, no answer yet for the second", JSON.stringify(row(W.join).cells) === '["off","none"]' && row(W.join).sr[0] === "Not on the club for this game" && row(W.join).sr[1] === "No answer yet", row(W.join));
   A("the camp player: their answer for the game they accepted, not on the club for the other", JSON.stringify(row(W.fc[0]).cells) === '["yes","off"]', row(W.fc[0]));
-  A("Can ice a lineup counts the club's own players: the first game iced (6 of the 19 on the club then), the second short (2 of 20)",
-    v.foot.length === 2 && v.foot[0].ok && v.foot[0].n === "6 of 19" && !v.foot[1].ok && v.foot[1].n === "2 of 20", v.foot);
+  /* v5.80: out of the club's rostered players then, the list it counts (19 and 20 on the club, less Season 1's camp squad the
+     fixture's copied roster carries), the totals each game's requests give below */
+  const rosA = 19 - W.tcN, rosB = 20 - W.tcN;
+  A("Can ice a lineup counts the club's own players: the first game iced (6 of its rostered players then), the second short (2)",
+    v.foot.length === 2 && v.foot[0].ok && v.foot[0].n === "7 of " + rosA && !v.foot[1].ok && v.foot[1].n === "2 of " + rosB, v.foot);
 
   console.log("## the training camp requests, by night");
-  A("the head counts the camp players used and the requests waiting", v.campH === "One camp player used, one request waiting", v.campH);
+  /* v5.80: and the camp players dressed while a rostered player who said Available was not (Rule S2.5) */
+  A("the head counts the camp players used, those ahead of an available rostered player, and the requests waiting",
+    v.campH === "One camp player used, one ahead of an available rostered player, 2 requests waiting", v.campH);
+  A("...and its sentence states the rule the count turns on (v5.80)", /No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six \(Rule S2\.5\)\./.test(v.campP)
+    && /any rostered player who said Available and was not dressed\.$/.test(v.campP) && !/in that group/.test(v.campP), v.campP);
   A("one group per night, each named for its night", v.days.map((d) => d.h).join("|") === [n1.long, n2.long, n3.long].join("|"), v.days.map((d) => d.h));
   const d1 = v.days[0], d2 = v.days[1], d3 = v.days[2];
   A("the first night: the accepted request, then the one waiting (game order); the opponent's own request is not listed",
     d1.rows.length === 2 && d1.rows[0].title.indexOf(tg[W.fc[0]]) === 0 && d1.rows[0].tag === "Accepted" && d1.rows[1].title.indexOf(tg[W.dc[0]]) === 0 && d1.rows[1].tag === "Requested", d1.rows);
   const sp = d1.rows[0].subs;
   A("the accepted row says the game, when it was asked and accepted", /^vs [A-Z]{2,4}, \d{1,2}:\d{2} [AP]M\. Asked .+ ET\. Accepted .+ ET\.$/.test(sp[0]), sp[0]);
-  A("...where the camp player dressed, and the club's forwards who sat out, the one who said Available first",
-    sp.length === 2 && sp[1].indexOf("Dressed at Left Wing on the club's filed lineup. Club forwards not dressed: " + tg[W.F[2]] + " (Available)") === 0 &&
-    sp[1].indexOf(tg[W.F[0]] + " (") < 0 && sp[1].indexOf(tg[W.F[1]] + " (") < 0 && sp[1].indexOf(tg[W.join] + " (") < 0, sp[1]);
-  A("the waiting request has no spot line", d1.rows[1].subs.length === 1 && /Asked .+ ET\.$/.test(d1.rows[1].subs[0]), d1.rows[1].subs);
-  A("a note is drawn as text, never as markup", d2.rows[0].subs[1] === W.NOTE && !(await L.p.$(".dk-avail-day .sub b")), d2.rows[0].subs);
-  A("the second night: the declined request, then the lapsed one with the sweep's note", d2.rows.length === 2 && d2.rows[0].tag === "Declined" && /Declined .+ ET\.$/.test(d2.rows[0].subs[0]) &&
-    d2.rows[1].tag === "Lapsed" && /Lapsed .+ ET\.$/.test(d2.rows[1].subs[0]) && d2.rows[1].subs[1] === "Not answered before the night's lineups locked.", d2.rows);
+  /* v5.80 (commissioner, 2026-12-17: "A team MUST play a roster player over a training camp player regardless of position as
+     long as they are available"): each request says how many of the club's rostered players have said Available for its game,
+     out of those it held then (the grid's count less Season 1's camp squad); a camp player on the filed six names every
+     rostered player who said Available and was not dressed, at any position, where until v5.80 it named the forwards alone */
+  A("the accepted row says how many of the club's rostered players said Available for its game: seven",
+    sp.length === 3 && sp[1] === "7 of the club's " + rosA + " rostered players have said Available for this game.", sp);
+  A("...where the camp player dressed, and the rostered players who said Available and were not dressed, a forward and a defenseman, in rink order, by name alone",
+    sp[2] === "Dressed at Left Wing on the club's filed lineup. Said Available and not dressed: " + tg[W.F[2]] + ", " + tg[W.left] + ".", sp[2]);
+  A("...marked: the roster could ice a lineup, and an available rostered player was not dressed",
+    d1.rows[0].flags.join() === "Roster can ice a lineup,Available rostered player not dressed", d1.rows[0].flags);
+  A("the waiting request has its count and no spot line or mark (two of the club's players said Available for that game)",
+    d1.rows[1].subs.length === 2 && /Asked .+ ET\.$/.test(d1.rows[1].subs[0]) && d1.rows[1].subs[1] === "2 of the club's " + rosB + " rostered players have said Available for this game." && !d1.rows[1].flags.length, d1.rows[1]);
+  A("a note is drawn as text, never as markup", d2.rows[0].subs[2] === W.NOTE && !(await L.p.$(".dk-avail-day .sub b")), d2.rows[0].subs);
+  A("the second night: the declined request, then the lapsed one with the sweep's note, then the later game's waiting one", d2.rows.length === 3 && d2.rows[0].tag === "Declined" && /Declined .+ ET\.$/.test(d2.rows[0].subs[0]) &&
+    d2.rows[1].tag === "Lapsed" && /Lapsed .+ ET\.$/.test(d2.rows[1].subs[0]) && d2.rows[1].subs[2] === "Not answered before the night's lineups locked.", d2.rows);
+  A("...both asked for a game six rostered players said Available for, and neither is marked: neither camp player played, and the answers may have come after the request (v5.80)",
+    d2.rows.slice(0, 2).every((r) => /^6 of the club's \d+ rostered players have said Available for this game\.$/.test(r.subs[1]) && !r.flags.length), d2.rows);
+  A("...and the waiting request for the later game, which six said yes for, is marked: the club can ice a lineup without a camp player (v5.80 review)",
+    d2.rows[2].tag === "Requested" && /^6 of the club's \d+ rostered players have said Available for this game\.$/.test(d2.rows[2].subs[1]) && d2.rows[2].flags.join() === "Roster can ice a lineup", d2.rows[2]);
   A("the third night says it has none", d3.rows.length === 0 && d3.none === "No request for this night.", d3);
   A("the pane read the three tables for this club and week once each, the camp player's answers in a second read", W.paneReads() === 4, W.took);
 
@@ -220,6 +256,13 @@ function world() {
   A("the second night's grid: its caption and games; the player who left after the first night is not a row",
     v.caption === "Availability for " + n2.long && v.cols.length === 2 && !v.rows.some((r) => r.tag === tg[W.left]) && v.rows.some((r) => r.tag === tg[W.join]), [v.caption, v.rows.length]);
   A("...the strip says so, the address carries the night, and nothing was read again", v.nights[1].on && !v.nights[0].on && v.hash.indexOf("&night=" + n2.night) > 0 && W.paneReads() === before, [v.nights, v.hash]);
+  await L.p.click('#dkAvailNight button[data-v="' + n3.night + '"]'); await wait(150);
+  v = await paneOf(L);
+  A("v5.80: the third night's game, its goaltender out and six skaters in, can ice a lineup (no position lock, Rule 5.2)",
+    v.foot.length === 1 && v.foot[0].ok && v.foot[0].n === "6 of " + rosA && JSON.stringify(row(W.G[0]).cells) === '["no"]' && JSON.stringify(row(W.join).cells) === '["yes"]',
+    [v.foot, row(W.G[0]), row(W.join)]);
+  await L.p.click('#dkAvailNight button[data-v="' + n2.night + '"]'); await wait(150);
+  v = await paneOf(L);
 
   console.log("## the club picker: another club, the address follows, focus stays on the picker");
   await L.p.focus("#dkAvailClub");
@@ -231,6 +274,7 @@ function world() {
     v.weeks.map((o) => o.v).join() === "w1,w2" && v.weeks.filter((o) => o.sel).map((o) => o.v).join() === "w2" && v.hash.indexOf("club=" + other + "&wk=w2") > 0, [v.weeks, v.hash]);
   A("a club the league read gives no players says so instead of an empty grid", v.h === "No players on the club this week" && /No players to show/.test(v.state), [v.h, v.state]);
   A("its own request is on its list, and focus is still on the club picker", v.campH === "No camp player used, one request waiting" && v.days[0].rows.length === 1 && v.focus === "dkAvailClub", [v.campH, v.days, v.focus]);
+  A("...and with no players in the read for it, its count says so rather than counting none of none (v5.80)", v.days[0].rows[0].subs[1] === "The league read lists none of the club's players for this game.", v.days[0].rows[0].subs);
   const reads1 = W.paneReads();
   await L.p.selectOption("#dkAvailClub", W.club); await wait(200);
   v = await paneOf(L);
@@ -242,8 +286,12 @@ function world() {
   v = await paneOf(L);
   const tgc = await tagOf(L, W.fc[1]);
   A("a finished week says who left a game unanswered (the player who joined later is not on that week's club)", v.h === "18 players left a game unanswered" && !v.rows.some((r) => r.tag === tg[W.join]), v.h);
-  A("its camp player is in the grid and on the list, where they dressed",
-    v.rows.some((r) => r.grp === "Training camp" && r.tag === tgc) && v.campH === "One camp player used" && v.days[0].rows[0].subs[1].indexOf("Dressed at Center on the club's filed lineup.") === 0, [v.campH, v.days[0] && v.days[0].rows]);
+  A("its camp player is in the grid and on the list, where they dressed: the one rostered player who said Available dressed too, so no mark (v5.80)",
+    v.rows.some((r) => r.grp === "Training camp" && r.tag === tgc) && /^1 of the club's \d+ rostered players have said Available for this game\.$/.test(v.days[0].rows[0].subs[1])
+    && v.days[0].rows[0].subs[2] === "Dressed at Center on the club's filed lineup. Every rostered player who said Available is dressed." && !v.days[0].rows[0].flags.length, [v.campH, v.days[0] && v.days[0].rows]);
+  A("...accepted for both nights, they are one camp player used, not two (v5.80 review), and the second night's game had no sheet",
+    v.campH === "One camp player used" && v.days.length === 2 && v.days[1].rows.length === 1 && v.days[1].rows[0].tag === "Accepted"
+    && v.days[1].rows[0].subs[2] === "No lineup was on file for this game." && !v.days[1].rows[0].flags.length, [v.campH, v.days]);
   A("its lineups (v5.78): each game carries the model's word, Final, its camp player is marked, the game with no sheet says so, and the head counts it",
     v.luH === "One game without a full lineup on file" && v.lu.length === 2 && v.lu.every((d) => d.heads.length === 1 && d.heads[0].st.join() === "Final")
     && v.lu[0].rows[1].cells[0].t === tgc && v.lu[0].rows[1].cells[0].flags.join() === "Camp, this game" && v.lu[1].rows[0].cells[0].t === "No lineup on file", [v.luH, v.lu]);
@@ -281,7 +329,7 @@ function world() {
   L = await live.open(b, S2_BASE, { persona: "commissioner", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables });
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 10000 }).catch(() => {});
   v = await paneOf(L);
-  A("a commissioner: the same pane", v.h === "14 players still to answer" && v.campH === "One camp player used, one request waiting" && L.errors.length === 0, [v.h, L.errors]);
+  A("a commissioner: the same pane", v.h === "14 players still to answer" && v.campH === "One camp player used, one ahead of an available rostered player, 2 requests waiting" && L.errors.length === 0, [v.h, L.errors]);
   await L.close();
   W = world();
   L = await live.open(b, S2_BASE, { persona: "member", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables, locked: true });

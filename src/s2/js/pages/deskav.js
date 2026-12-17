@@ -11,9 +11,15 @@
    v5.78, commissioner, 2026-12-17: "Can you also show what the game lineups were for the completed games per day and the
    scheduled lineups for the coming days of the week?" Between the grid and the requests, the six the club filed for each of
    the week's games, a table a night (luHtml).
+   v5.80, commissioner, 2026-12-17: "A team MUST play a roster player over a training camp player regardless of position
+   as long as they are available", and the same day: "there is no position lock, so any player can play any position".
+   Each training camp request says how many of the club's rostered players said Available for its game (a club asks for
+   a camp player only for a game with fewer than six, Rule S2.5), and an accepted camp player on the filed six names
+   every rostered player who said Available and was not dressed, at any position. Can ice a lineup counts any six
+   (hq.js canIce).
 
    One definition of availability: Team HQ draws the grid (S2._hq.gridFor: the same cells, words and Can ice a lineup
-   count, from the club's own players), names the nights and the answers (byNight, nightSeg, availWord, dueOf), and the
+   count, from the club's own players), names the nights and the deadline (byNight, nightSeg, dueOf), and the
    lineup layer reads every answer and every filed six (S2.lineups.avGame, slotsOf). Nothing here writes.
    Who sees it: the desk's gate (desk.js lvGate: the database's is_staff() or is_commissioner(), both of which read the
    ban), and the three tables' own row security, which answers these reads in full only to league staff, commissioners
@@ -90,6 +96,15 @@
   function guest(R, gid, pid) { return R.rq.some(function (q) { return q.status === "accepted" && q.game_id === gid && q.profile_id === pid; }); }
   /* a player's answer for a game, or "off" for a game they were neither on the club for nor accepted as a camp player */
   function avFn(x, R) { return function (p, g) { return tenAt(p, x.code, g.at) || guest(R, g.id, p.id) ? LU.avGame(R.av[p.id], g) : "off"; }; }
+  /* v5.80: the club's rostered players for a game, on the club at its puck drop and not as a camp player: the players its
+     lineup dresses before any camp player (Rule S2.5). The grid's count and its total (dress) and the training camp section
+     read this one list; of it, those who said Available for the game, and of those, the ones not on the six filed for it (sheetOf).
+     shortcut: a rostered player under suspension who said Available is counted, in the count, both marks and the names
+     not dressed (the league read's M.suspensions says only whether a suspension runs now, not which games it covers, which
+     the database's suspension_running_at decides), revisit when the read carries a suspension per game */
+  function rosterAt(x, g) { return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc"; }); }
+  function availOwn(x, R, g) { var av = avFn(x, R); return rosterAt(x, g).filter(function (p) { return av(p, g) === "yes"; }); }
+  function leftOut(x, R, g, L) { var on = {}; HQ.SLOTS.forEach(function (s) { if (L.slots[s]) on[L.slots[s]] = 1; }); return availOwn(x, R, g).filter(function (p) { return !on[p.id]; }); }
 
   /* ---------- the read ---------- */
   /* one read for the club's week: its training camp requests in every state, its filed sheets and its players' answers,
@@ -152,7 +167,7 @@
     var owed = own.filter(function (p) { return x.w.games.some(function (g) { return av(p, g) === null; }); }).length;
     return secHead({ id: "dkAvailH", k: esc(weekLabel(x.w)),
       h: !own.length ? "No players on the club this week" : owed ? plural(owed, "One player", "players") + (live ? " still to answer" : " left a game unanswered") : live ? "Everyone has answered" : "Everyone answered",
-      p: "Every player on the " + esc(x.team.full) + " answers each game by " + esc(HQ.stamp(HQ.dueOf(x.w.games))) + " (Rule 5.1). Read-only: the answers as the club sees them on Team HQ. Availability informs the lineup; it does not bind it." });
+      p: "Every player on the " + esc(x.team.full) + " answers each game by " + esc(HQ.stamp(HQ.dueOf(x.w.games))) + " (Rule 5.1). Read-only: the answers as the club sees them on Team HQ. No camp player may play while one of the club's rostered players who said Available sits, whatever their position (Rule S2.5)." });
   }
   /* one night's grid, Team HQ's own: the club's players at that night's games, then the camp players who accepted one */
   function gridHtml(x, R) {
@@ -160,9 +175,8 @@
     own.forEach(function (p) { seen[p.id] = 1; });
     R.rq.forEach(function (q) { if (q.status === "accepted" && !seen[q.profile_id] && x.n.games.some(function (g) { return g.id === q.game_id; })) { seen[q.profile_id] = 1; camp.push(person(q.profile_id)); } });
     if (!own.length && !camp.length) return stateBox("muted", "No players to show", "The league read lists no player on the " + esc(x.team.full) + " for the games of " + esc(x.n.label) + ".");
-    var on = function (g) { return own.filter(function (p) { return tenAt(p, x.code, g.at); }); };
     return HQ.gridFor({ code: x.code, n: x.n, av: avFn(x, R), groups: [["Active roster", own], ["Training camp", camp.sort(M.byRink)]],
-      dress: function (g) { return on(g).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc"; }); }, of: on });
+      dress: function (g) { return rosterAt(x, g); } });
   }
   /* ---------- the week's lineups (v5.78) ---------- */
   /* the six the club filed for each of the week's games, a table a night: the spots down the side in Team HQ's order (SLOTS),
@@ -232,41 +246,61 @@
   }
   var STATE = { pending: ["Requested", "accent"], accepted: ["Accepted", "win"], declined: ["Declined", "loss"], withdrawn: ["Withdrawn", ""], closed: ["Closed", ""], lapsed: ["Lapsed", "warn"] };
   var ENDED = { withdrawn: "Withdrawn", closed: "Closed", lapsed: "Lapsed" };
-  /* where an accepted camp player dressed and whose place it was: the club's own players in that group (forwards for a
-     forward's slot, defense, the goaltender) on the club at puck drop and not on the filed six, with their answers, those
-     who said Available first. Before a sheet is filed nobody has dressed, so it lists the group's answers */
-  function spotHtml(x, R, g, q, p) {
-    var row = R.lu[g.id] || null, L = { slots: row ? LU.slotsOf(row) : {} }, at = HQ.slotOf(L, q.profile_id), unit = at ? M.UNIT[at] : p.unit || M.UNIT[p.pos] || null;
-    var lead = at ? "Dressed at " + M.posName(at) + " on the club's filed lineup." : row ? "Not on the club's filed lineup for this game." : "No lineup is on file for this game yet.";
-    if (!unit) return esc(lead);
-    var dressed = {}, av = avFn(x, R), rank = { yes: 0, "null": 1, no: 2 };
-    HQ.SLOTS.forEach(function (s) { if (L.slots[s]) dressed[L.slots[s]] = 1; });
-    var mates = ownOf(x.code, [g]).filter(function (m) { return m.unit === unit && !dressed[m.id] && tenAt(m, x.code, g.at).squad !== "tc"; })
-      .sort(function (a, b) { return rank[String(av(a, g))] - rank[String(av(b, g))]; })
-      .map(function (m) { return esc(m.tag) + " (" + esc(HQ.availWord(av(m, g))) + ")"; });
-    var word = S2.trade.unitWord(unit, 2);
-    if (row) return esc(lead) + " " + (mates.length ? "Club " + word + " not dressed: " + mates.join(", ") + "." : "Every club " + S2.trade.unitWord(unit, 1) + " dressed.");
-    return esc(lead) + (mates.length ? " The club's " + word + ": " + mates.join(", ") + "." : "");
+  /* where an accepted camp player dressed and, when they did, the club's rostered players who said Available for the game
+     and are not on the filed six, whatever their positions: each one the camp player went in ahead of (Rule S2.5). Until
+     v5.80 it listed the camp player's own position group alone (forwards for a forward's spot, the goaltender for the net)
+     with every answer in it, which the same day's ruling ended (commissioner, 2026-12-17: "there is no position lock, so
+     any player can play any position") */
+  function spotHtml(x, R, g, q) {
+    var L = sheetOf(R, g), at = HQ.slotOf(L, q.profile_id);
+    if (!at) return L.row ? "Not on the club's filed lineup for this game." : g.state === "upcoming" ? "No lineup is on file for this game yet." : "No lineup was on file for this game.";
+    var left = leftOut(x, R, g, L);
+    return "Dressed at " + esc(M.posName(at)) + " on the club's filed lineup. " +
+      (left.length ? "Said Available and not dressed: " + left.map(function (m) { return esc(m.tag); }).join(", ") + "." : "Every rostered player who said Available is dressed.");
   }
+  /* v5.80: every request carries the count Rule S2.5 turns on, the club's rostered players who said Available for its game
+     out of those it held then, marked when there were six or more (the club could ice a lineup without a camp player); an
+     accepted camp player on the filed six is marked when a rostered player who said Available is not on it. The count and
+     the first mark are Team HQ's canIce over the same list the grid's foot reads, so a game's foot and its requests agree */
+  function overRoster(x, R, g, q) { var L = sheetOf(R, g); return q.status === "accepted" && !!HQ.slotOf(L, q.profile_id) && leftOut(x, R, g, L).length > 0; }
+  /* the requests the first mark is for: one waiting or accepted for a game still to come, and one whose camp player is on the
+     filed six of a game played. Answers may change until a game's deadline and the desk reads them as they stand, so a
+     request that ended with its camp player unplayed (declined, withdrawn, closed, lapsed, or accepted and not dressed) is
+     never marked by answers that may have come after it was made.
+     shortcut: such a request asked when six had already said Available carries the count but no mark (the read has no time
+     for each answer, so the desk cannot tell it from one the later answers overtook), revisit if the read carries one */
+  function inPlay(R, g, q) { return g.state === "upcoming" ? q.status === "pending" || q.status === "accepted" : q.status === "accepted" && !!HQ.slotOf(sheetOf(R, g), q.profile_id); }
   function campRow(x, R, g, q) {
     var s = STATE[q.status] || [String(q.status), ""], p = person(q.profile_id), times = ["Asked " + M.etDateTime(q.created_at)];
     if (q.answered_at) times.push((q.status === "declined" ? "Declined " : "Accepted ") + M.etDateTime(q.answered_at));
     if (q.ended_at && ENDED[q.status]) times.push(ENDED[q.status] + " " + M.etDateTime(q.ended_at));
+    var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [];
+    if (ice.ok && inPlay(R, g, q)) flags.push(["warn", "Roster can ice a lineup"]);
+    if (overRoster(x, R, g, q)) flags.push(["loss", "Available rostered player not dressed"]);
     return '<div class="row"><span class="grow"><span class="title">' + esc(p.tag) + (p.pos ? ' <span class="t-foot">' + esc(p.pos) + "</span>" : "") + "</span>" +
       '<span class="sub">' + (g.home === x.code ? "vs " : "at ") + esc(HQ.opp(g, x.code)) + ", " + esc(g.time) + ". " + esc(times.join(". ")) + ".</span>" +
+      '<span class="sub dk-avail-n">' + (ros.length ? ice.n + " of the club's " + ros.length + " rostered players have said Available for this game." : "The league read lists none of the club's players for this game.") + "</span>" +
       (q.note ? '<span class="sub">' + esc(q.note) + "</span>" : "") +
-      (q.status === "accepted" ? '<span class="sub dk-avail-spot">' + spotHtml(x, R, g, q, p) + "</span>" : "") + "</span>" + HQ.tag(s[1], s[0]) + "</div>";
+      (q.status === "accepted" ? '<span class="sub dk-avail-spot">' + spotHtml(x, R, g, q) + "</span>" : "") +
+      (flags.length ? '<span class="hqx-flags dk-avail-flags">' + flags.map(function (f) { return '<span class="hqx-flag ' + f[0] + '">' + esc(f[1]) + "</span>"; }).join("") + "</span>" : "") +
+      "</span>" + HQ.tag(s[1], s[0]) + "</div>";
   }
   /* below the grid, by night (the commissioner's "separated by day"): every request the club made for the week's games.
      Its head takes the desk's step down (sm): a part of the week above it, not a second page */
   function campHtml(x, R) {
     var gs = {}; x.w.games.forEach(function (g) { gs[g.id] = g; });
     var rq = R.rq.filter(function (q) { return gs[q.game_id]; }).sort(function (a, b) { return Date.parse(gs[a.game_id].at) - Date.parse(gs[b.game_id].at) || Date.parse(a.created_at) - Date.parse(b.created_at); });
-    var used = rq.filter(function (q) { return q.status === "accepted"; }).length, open = rq.filter(function (q) { return q.status === "pending"; }).length;
+    /* v5.80: camp players, not requests: a player accepted for two of the club's games is one camp player used, and one ahead
+       of an available rostered player however many games it was (Rule S2.5 lets a club ask the same player for more of its
+       games); until v5.80 the count of used was the count of accepted requests */
+    var who = function (l) { var o = {}; l.forEach(function (q) { o[q.profile_id] = 1; }); return Object.keys(o).length; };
+    var used = who(rq.filter(function (q) { return q.status === "accepted"; })), open = rq.filter(function (q) { return q.status === "pending"; }).length;
+    var over = who(rq.filter(function (q) { return overRoster(x, R, gs[q.game_id], q); }));
     var h = (used ? plural(used, "One camp player", "camp players") + " used" : rq.length ? "No camp player used" : "No training camp requests") +
+      (over ? ", " + (over === 1 ? "one" : over) + " ahead of an available rostered player" : "") +
       (open ? ", " + (open === 1 ? "one request waiting" : open + " requests waiting") : "");
     return secHead({ id: "dkAvailCampH", k: "Training camp", h: h, sm: true, p: !rq.length ? "The " + esc(x.team.full) + " asked no training camp player to play this week's games (Rule S2.5)." :
-        "Every request the club's management made for this week's games, by night. An accepted camp player shows where they dressed on the filed lineup and which of the club's own players in that group sat out, with their answers (Rule S2.5)." }) +
+        "Every request the club's management made for this week's games, by night, with how many of the club's rostered players have said Available for that game, answers given after the request included. No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six (Rule S2.5). An accepted camp player shows where they dressed on the filed lineup and any rostered player who said Available and was not dressed." }) +
       (!rq.length ? "" : x.nights.map(function (n) {
         var list = rq.filter(function (q) { return n.games.some(function (g) { return g.id === q.game_id; }); });
         return '<div class="dk-avail-day"><h4 class="t-cap">' + esc(n.label) + "</h4>" +

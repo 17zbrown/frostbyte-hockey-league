@@ -53,13 +53,18 @@ A("a camp request's change re-reads the week on screen (the market pulse)", av.i
 console.log("\n2. One definition, read-only, readable columns");
 A("every answer is read by the lineup layer (avGame) and every filed six by its slotsOf, exported for this page",
   lu.includes("avGame: avGame, slotsOf: slotsOf,") && av.includes("LU.avGame(R.av[p.id], g)") && av.includes("LU.slotsOf(row)"));
+/* v5.80: the foot's total is the dress list too (the list canIce counts), so Team HQ passes no "of" list any more */
 A("the grid is Team HQ's own (gridFor), and Team HQ draws its grid through the same function, from the same lists as before",
-  hq.includes("function gridFor(o) {") && hq.includes('return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; }, of: function () { return rv.all; } });')
+  hq.includes("function gridFor(o) {") && hq.includes('return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; } });')
   && /S2\._hq = \{[\s\S]*gridFor: gridFor[\s\S]*\}/.test(hq) && /canIce: canIce/.test(hq) && av.includes("return HQ.gridFor({"));
 A("Can ice a lineup counts as Team HQ counts it, over the players the caller dresses", hq.includes("function canIce(code, g, av, list) {"));
-A("the words for an answer, the deadline and the nights are Team HQ's (availWord, dueOf, stamp, byNight)",
-  av.includes("HQ.availWord(av(m, g))") && av.includes("HQ.stamp(HQ.dueOf(x.w.games))") && av.includes("HQ.byNight(w.games)") && !/"No answer yet"|"Not available"/.test(av));
-A("a position group is named with the trade layer's unitWord, exported once", trade.includes("S2.trade.unitWord = unitWord;") && av.includes("S2.trade.unitWord(unit, 2)"));
+/* v5.80: the spot line names no answer word and no position group since the commissioner's 2026-12-17 rulings ("there is no
+   position lock"; "A team MUST play a roster player over a training camp player regardless of position as long as they are
+   available"): it names the rostered players who said Available and were not dressed (tools/desk-tc-rulings-v580.test.cjs) */
+A("the words for the deadline and the nights are Team HQ's (dueOf, stamp, byNight), the answers' the grid's (gridFor)",
+  av.includes("HQ.stamp(HQ.dueOf(x.w.games))") && av.includes("HQ.byNight(w.games)") && av.includes("HQ.gridFor({") && !/"No answer yet"|"Not available"/.test(av));
+A("v5.80: no position group is named on the page, and the trade layer's v5.72 export for it is gone",
+  !/unitWord|M\.UNIT|\.unit\b/.test(av) && !trade.includes("S2.trade.unitWord"));
 A("the page writes nothing: no door, no insert, update, upsert, delete or RPC", !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(av));
 A("its reads go through the one read door (S2.rd), with offline words", av.includes("return S2.rd(q, { list: true, offline: ") && count(av, "rd(function (c) {") === 3);
 const grant = (R("sql/2026-11-24-s2-pool-requests-v459.sql").match(/grant select \(([^)]+)\)\s+on public\.market_pool_requests/) || [, ""])[1].split(",").map((x) => x.trim());
