@@ -153,6 +153,42 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   A("every winner on the board links to the player", r.recLinks.length === 7 && r.recLinks.every((h) => /^#\/player\//.test(h)), r.recLinks);
   A("the voted awards are named once, and said not yet awarded", r.note === "Four more are decided by vote: Most Valuable Player, Best Goaltender, Best Defenseman and Rookie of the Year (Rule 9.2). Season 1’s have not been awarded yet.", r.note);
   A("nothing is sample (every trophy is real), and the Oct 19 race wording is gone", r.sample === 0 && !r.stale, r);
+  /* v5.92 (2026-12-17; the commissioner asked for the week count to be fixed: "Fix it here". The wording is this change's,
+     not a ruling): the total of weeks shows only for a closed season with two weeks or more; with none named the title
+     and the hero say so in words; no empty list of earlier weeks. The same page drawn again through its own reads: Season
+     1 (closed) cut to none, one and two weeks; then a running season, where M.seasonClose and M.trophies read nothing as
+     Season 2's do while it is played (so the tab's season is the one on screen, with no Cup), with two weeks and with
+     none; then every read put back */
+  r = await p.evaluate(async () => {
+    const M = S2.M, H = M.honors, keep = { byWeek: H.potwSeasonByWeek, season: H.potwSeason, potw: H.potw, close: M.seasonClose, trophies: M.trophies }, out = {};
+    const sec = () => document.querySelector('[aria-labelledby="hpotw"]');
+    const redraw = async () => {
+      const old = sec(); if (old) old.setAttribute("data-was", "1");
+      S2.route(true);
+      for (let i = 0; i < 200 && !(sec() && !sec().hasAttribute("data-was")); i++) await new Promise((res) => setTimeout(res, 25));
+      const s = sec(); if (!s || s.hasAttribute("data-was")) return null;
+      const q = (x) => s.querySelector(x), h1 = document.querySelector(".lg-hero h1");
+      return { h: ((document.getElementById("hpotw") || {}).textContent || "").trim(), p: ((q(".sec-head p") || {}).textContent || "").trim(),
+        wk: q(".lg-wk") ? q(".lg-wk").textContent : null, rest: s.querySelectorAll(".lg-wk-n").length, ol: !!q(".lg-weeks"), hero: h1 ? h1.textContent.trim() : null };
+    };
+    const cut = (n) => { H.potwSeasonByWeek = function (aw) { return keep.byWeek.call(H, aw).slice(0, n); }; };
+    try {
+      for (const n of [0, 1, 2]) { cut(n); out["closed" + n] = await redraw(); }
+      M.seasonClose = function () { return null; }; M.trophies = function () { return []; };
+      cut(2); out.running2 = await redraw();
+      cut(0); H.potwSeason = function () { return []; }; H.potw = []; out.running0 = await redraw();
+    } finally { H.potwSeasonByWeek = keep.byWeek; H.potwSeason = keep.season; H.potw = keep.potw; M.seasonClose = keep.close; M.trophies = keep.trophies; }
+    out.back = await redraw();
+    return out;
+  });
+  const ends91 = (s) => /\(Rule 9\.1\)\.$/.test(s || ""), noTotal = (s) => !/weeks? of the regular season/.test(s || "");
+  A("closed, no week named: the paragraph ends at Rule 9.1, no total, no week heading, no empty list", !!r.closed0 && ends91(r.closed0.p) && noTotal(r.closed0.p) && r.closed0.wk === null && r.closed0.rest === 0 && !r.closed0.ol, r.closed0);
+  A("closed, one week: no total either, the Week 1 heading says it; no empty list under it", !!r.closed1 && ends91(r.closed1.p) && noTotal(r.closed1.p) && r.closed1.wk === "Week 1" && r.closed1.rest === 0 && !r.closed1.ol, r.closed1);
+  A("closed, two weeks: the total, in words, and the earlier week listed", !!r.closed2 && /\(Rule 9\.1\)\. All two weeks of the regular season\.$/.test(r.closed2.p) && r.closed2.wk === "Week 2" && r.closed2.rest === 1 && r.closed2.ol, r.closed2);
+  A("running, two weeks: no total while the season is played (it is not all of them)", !!r.running2 && ends91(r.running2.p) && noTotal(r.running2.p) && r.running2.wk === "Week 2" && r.running2.rest === 1 && r.running2.ol, r.running2);
+  A("running, none named: the title says so in words, never a zero count", !!r.running0 && r.running0.h === "None named yet" && ends91(r.running0.p) && r.running0.wk === null && !r.running0.ol, r.running0);
+  A("...and the hero says when the first come, in Today's words", !!r.running0 && r.running0.hero === "The first awards come after Week 1", r.running0 && r.running0.hero);
+  A("...and put back: the season's six weeks again, under the Cup's hero", !!r.back && /All six weeks of the regular season\.$/.test(r.back.p) && r.back.wk === "Week 6" && r.back.rest === 5 && r.back.ol && /win the Stanley Cup$/.test(r.back.hero || ""), r.back);
   await done(p);
 
   /* v5.00 swap (i3b, 2026-11-25): the ballot is the league's (award_ballots, the classic CG.AFTER.awards door). The write mock

@@ -35,6 +35,9 @@
     NHL: "National Hockey League", EA: "EA Sports", "EA ID": "EA Sports account name", EASHL: "EA Sports Hockey League", ID: "Identifier",
     /* v5.09 (review of v5.03): the rulebook's changelog names the FAQ guides and their PDFs */
     FAQ: "Frequently asked questions", PDF: "Portable Document Format",
+    /* v5.92: Rule 9.4 names the Playoff MVP since v5.88 (the Awards desk), and tools/ui/abbr.test.cjs found it printed on the
+       rulebook page with no name (that suite is not part of npm test, so v5.88 shipped without it) */
+    MVP: "Most Valuable Player",
     OT: "Overtime", ET: "Eastern Time", "6v6": "Six on six", Wk: "Week", VM: "Virtual machine", DM: "Direct message", PSN: "PlayStation Network", PS5: "PlayStation 5", XSX: "Xbox Series X",
     /* v5.00 swap (e6, one book): the published rulebook and its version history, now on the rulebook page word for word. The
        EA builds Rule 4.5 bans by position, in the book's own names, then the rest the book and its release notes print */

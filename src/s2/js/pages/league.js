@@ -1372,17 +1372,25 @@
         text: "The league's titles go to the best rate per game among playoff-eligible players (" + rule("9.2") + "). Beside them, the NHL's three trophies decided by the numbers count season totals, the NHL's way." }) +
         recBoard(AW) + '<p class="lg-rec-note">Four more are decided by vote: Most Valuable Player, Best Goaltender, Best Defenseman and Rookie of the Year (' + rule("9.2") + "). " + votedNote(AW) + "</p></section>" : "") +
       ballotSec() + officeSec() +
-      '<section class="lg-sec" aria-labelledby="hpotw">' + secHead({ kicker: "Players of the Week", id: "hpotw", title: pw && pw.n > 1 ? pw.p.tag + ", " + word(pw.n) + " times" : plural(M.honors.potwSeason(AW).length, "Player of the Week", "Players of the Week"),
+      '<section class="lg-sec" aria-labelledby="hpotw">' + secHead({ kicker: "Players of the Week", id: "hpotw", title: pw && pw.n > 1 ? pw.p.tag + ", " + word(pw.n) + " times" : pw ? plural(M.honors.potwSeason(AW).length, "Player of the Week", "Players of the Week") : "None named yet",
         /* v5.88 (Rule 9.1, commissioner 2026-12-17: "Your pick, else automatic"): from Season 2 on, the league office's pick */
+        /* v5.92 (2026-12-17; the commissioner asked for this count to be fixed: "Fix it here". The wording is this change's,
+           not a ruling): the paragraph ended with "All", the number of weeks named in words and "weeks of the regular season"
+           at any count. That read wrong with no week named and after the first naming, and was false from the second while
+           the season ran on, since the tab shows the running season once it has a final (AW, sync). The total now shows only
+           for a season that has closed (M.seasonClose) with two weeks or more; in a running season the Week N heading says
+           how far it has come. With none named the title says so in words (health crawl 7's rule, in sxLead's players hero)
+           and no empty list of earlier weeks is drawn: its top rule hung there alone */
         text: (M.officePicks(AW) ? "Named every Monday at 10 AM ET from players with at least three games that week, every one at that position: the league office's pick from the top five, else the first place ("
-          : "Named automatically every Monday from the record: at least three games that week, every one at that position (") + rule("9.1") + "). All " + word(weeks.length) + " weeks of the regular season." }) +
+          : "Named automatically every Monday from the record: at least three games that week, every one at that position (") + rule("9.1") + ")." +
+          (weeks.length > 1 && M.seasonClose(AW) ? " All " + word(weeks.length) + " weeks of the regular season." : "") }) +
       (latest ? '<h3 class="lg-wk d-3">Week ' + latest.week + '</h3><div class="lineup lg-potw">' + inOrder(latest.picks).map(function (p) {
         return '<a class="lineup-card lg-potw-c" href="' + esc(p.href) + '">' + cr(p.club, "xl") + '<span class="kicker">' + esc(p.label) + '</span><span class="d-2 lg-potw-t">' + esc(p.tag) + '</span><span class="lg-potw-l">' + esc(p.line) + "</span></a>";
       }).join("") + "</div>" : "") +
-      '<ol class="lg-weeks">' + weeks.slice(1).map(function (w) {
+      (weeks.length > 1 ? '<ol class="lg-weeks">' + weeks.slice(1).map(function (w) {
         return '<li><span class="lg-wk-n d-3">Week ' + w.week + '</span><span class="lg-wk-p">' + inOrder(w.picks).map(function (p) {
           return '<a href="' + esc(p.href) + '">' + cr(p.club) + '<span><span class="lg-wk-k">' + esc(p.label) + "</span>" + esc(p.tag) + "</span></a>"; }).join("") + "</span></li>";
-      }).join("") + "</ol></section>" +
+      }).join("") + "</ol>" : "") + "</section>" +
       (stars.length ? '<section class="lg-sec" aria-labelledby="hstars">' + secHead({ kicker: "Three Stars", id: "hstars", title: s1 ? s1.tag + " has " + plural(s1.n[0], "first star", "first stars") : "Three Stars board",
         text: "Three Stars are picked for every game with a box score. The board counts three points for a first star, two for a second and one for a third, and runs " + esc(STARS_K) + "." }) +
       '<ol class="lg-stars">' + stars.map(function (s, i) {
@@ -1482,7 +1490,9 @@
         cta: arrow(M.team(cup.club).href + "?tab=history", M.team(cup.club).city + "'s honors") };
       var times = {}; M.honors.potw.forEach(function (p) { times[p.id] = times[p.id] || { p: p, n: 0 }; times[p.id].n++; });
       var most = Object.keys(times).map(function (k) { return times[k]; }).sort(function (a, b) { return b.n - a.n; })[0];
-      return { title: most && most.n > 1 ? most.p.tag + ", Player of the Week " + word(most.n) + " times" : plural(M.honors.potw.length, "Player of the Week", "Players of the Week") + " so far",
+      /* v5.92: with none named the headline says when the first come, in Today's words (today.js potwSection), not a zero
+         count of Players of the Week so far (health crawl 7's rule) */
+      return { title: most && most.n > 1 ? most.p.tag + ", Player of the Week " + word(most.n) + " times" : most ? plural(M.honors.potw.length, "Player of the Week", "Players of the Week") + " so far" : "The first awards come after Week 1",
         lede: M.officePicks(VIEW.season) ? "Players of the Week are named every Monday at 10 AM ET from players with at least three games that week, every one at that position: the league office's pick from the top five, else the first place."
           : "Players of the Week are named automatically every Monday from the record: at least three games that week, every one at that position.", cta: arrow("#/rulebook?rule=9.1", "Rule 9.1") };
     }
