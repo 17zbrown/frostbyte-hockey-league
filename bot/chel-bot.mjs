@@ -231,13 +231,18 @@ setInterval(() => H.beat({ extra: {
     roleRetried: RS.sum.retried, roleDropped: RS.sum.dropped, roleTimedOut: RS.sum.timedOut,
     clubNoticesLive, clubNotices: CLUB.sum.announced, clubNoticesFailed: CLUB.sum.failed,
     clubNoticesUnconfirmed: CLUB.sum.unconfirmed, clubNoticesUnstamped: CLUB.sum.stampFailed, clubNoticeErrors: CLUB.sum.errors,
-    dmsLive, dmsSent: DMS.sum.sent, dmsRefused: DMS.sum.refused, dmsUnconfirmed: DMS.sum.unconfirmed, dmErrors: DMS.sum.errors },
+    dmsLive, dmsSent: DMS.sum.sent, dmsRefused: DMS.sum.refused, dmsUnconfirmed: DMS.sum.unconfirmed, dmErrors: DMS.sum.errors,
+    dmsStale: DMS.sum.stale },   // v5.93: DMs past their stale_at, recorded and not sent
   lanes: LANES })
   .catch((e) => console.error("heartbeat failed:", e.message)), 60_000);
 
 for (const sig of ["SIGTERM", "SIGINT"]) {
   process.on(sig, async () => {
     console.log(`gateway-bot: ${sig} — shutting down`);
+    /* v5.93: a DM between its claim and Discord's answer is stranded if the process exits under it (a later process
+       stamps it unconfirmed ten minutes on). Stop claiming and give the sends under way up to 5 s; systemd waits 90. */
+    try { const left = await DMS.drain(5000); if (left) console.warn(`gateway-bot: ${left} DM send(s) still under way at exit`); }
+    catch (e) { console.error("gateway-bot: DM drain failed:", e.message); }
     try { await client.destroy(); } catch {}
     process.exit(0);
   });

@@ -9,7 +9,18 @@
 // cannot both send it. A provable refusal (a 4xx: the member has DMs closed, 50007, or left the
 // server) releases the claim, stamps send_error and is NOT retried — a closed door does not open
 // on the fifth knock, and the site notification written in the same transaction still reaches him.
-// A 5xx or a timeout is an unknown outcome: the claim is kept and the row is marked unconfirmed.
+// A 5xx or a timeout on the message POST is an unknown outcome: the claim is kept and the row is marked unconfirmed.
+//
+// v5.93 (review of v5.79, 2026-12-17: four gaps, none seen in 1,044 DMs, each a silent loss or a wrong DM when it lands):
+//   - A row can carry stale_at, the time it stops being true (a waiver turn DM: the turn's end). Past it the row is
+//     stamped send_error 'stale: ...' and not sent, so a DM queued while this process was down never arrives after its
+//     turn is over. Counted in sum.stale (the heartbeat's dmsStale).
+//   - A held claim nobody in this process is sending, on a row ORPHAN_MS old, belongs to a process that stopped between
+//     the claim and Discord's answer. It is stamped unconfirmed and noted. Before, every later catch-up got 409 and
+//     skipped it in silence, forever, and it kept its slot in the catch-up's 100-row page.
+//   - Only the message POST can deliver anything. A 5xx, timeout or network error opening the DM channel posted nothing,
+//     so it is deferred like a 429 (claim released, retried by a later sweep), not marked unconfirmed for good.
+//   - drain(): on SIGTERM no new claim is taken and the sends under way get a few seconds to finish (bot/chel-bot.mjs).
 import { timedFetch, withRetries, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
 
@@ -22,7 +33,11 @@ export function createDms(env, opts = {}) {
   const { SB_URL, SB_KEY, BOT } = env;
   const SB_MS = opts.sbTimeoutMs ?? SB_TIMEOUT_MS;
   const D_MS = opts.discordTimeoutMs ?? DISCORD_TIMEOUT_MS;
-  const sum = { sent: 0, skipped: 0, refused: 0, deferred: 0, failed: 0, unconfirmed: 0, stampFailed: 0, errors: 0, lastErrorAt: null, lastError: null };
+  /* v5.93: a held claim on a row this old, with no send of it under way here, is orphaned. A send takes seconds. Ten
+     minutes, not the watchdog's fifteen: the 5-minute catch-up then stamps an orphan before automation_watchdog's DM
+     backlog section (rows waiting over 15 minutes) can page for the same row; the stamp's own note() pages instead. */
+  const ORPHAN_MS = opts.orphanMs ?? 10 * 60 * 1000;
+  const sum = { sent: 0, skipped: 0, refused: 0, deferred: 0, failed: 0, unconfirmed: 0, stale: 0, stampFailed: 0, errors: 0, lastErrorAt: null, lastError: null };
   const errors = [];
   const note = (e) => {
     const msg = String((e && e.message) || e).slice(0, 180);
@@ -63,21 +78,33 @@ export function createDms(env, opts = {}) {
        null, so the next catch-up tries again instead of the row being excluded forever. */
     const e = new Error(`${method} ${path} -> rate-limited after retries`); e.retry = true; throw e;
   }
+  /* v5.93: "held" (409) is told apart from a failed claim, because send() must decide whether the holder is gone */
   async function claim(ref) {
     const r = await timedFetch(`${SB_URL}/rest/v1/discord_post_log`, { method: "POST", headers: { ...sbHead(), Prefer: "return=minimal" }, body: JSON.stringify({ kind: "dm", ref }) }, SB_MS);
-    if (r.status === 201) return true;
-    if (r.status === 409) return false;
+    if (r.status === 201) return "claimed";
+    if (r.status === 409) return "held";
     note(new Error(`claim ${ref} -> ${r.status}`));
-    return false;
+    return "failed";
   }
   async function release(ref) {
     try { await timedFetch(`${SB_URL}/rest/v1/discord_post_log?kind=eq.dm&ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE", headers: { ...sbHead(), Prefer: "return=minimal" } }, SB_MS); }
     catch (e) { note(e); }
   }
   const stamp = (rowId, body) => sbPatch(`discord_dms?id=eq.${encodeURIComponent(rowId)}`, body);
+  /* v5.93: a stamp that lands only on a row still waiting (neither sent nor refused), and says whether it landed. The
+     row in hand may be older than the table: a send that finished after it was read must not be overwritten. */
+  async function stampPending(rowId, body) {
+    const r = await timedFetch(`${SB_URL}/rest/v1/discord_dms?id=eq.${encodeURIComponent(rowId)}&sent_at=is.null&send_error=is.null&select=id`,
+      { method: "PATCH", headers: { ...sbHead(), Prefer: "return=representation" }, body: JSON.stringify(body) }, SB_MS);
+    if (!r.ok) throw new Error(`PATCH discord_dms ${rowId} -> ${r.status}`);
+    const rows = await r.json();
+    return Array.isArray(rows) && rows.length > 0;
+  }
   const unstamped = new Map();   // ref -> row id: Discord has it, sent_at does not
   const unconfirmed = new Set(); // ref: outcome unknown, claim held, never re-sent
+  const inflight = new Set();    // v5.93: ref: claimed by this process, its send not finished
   const dmChannels = new Map();  // discord_id -> DM channel id (Discord returns the same channel every time)
+  let stopping = false;          // v5.93: set by drain(); no new claim after it
 
   async function send(row) {
     const ref = row && row.id ? "dm:" + row.id : null;
@@ -89,45 +116,92 @@ export function createDms(env, opts = {}) {
         try { await stamp(row.id, { sent_at: new Date().toISOString(), send_error: null }); unstamped.delete(ref); return "stamped-late"; }
         catch (e) { note(e); return "unstamped"; }
       }
-      if (!(await claim(ref))) { sum.skipped++; return "claimed-elsewhere"; }
-      try {
-        let ch = dmChannels.get(row.discord_id);
-        if (!ch) { const c = await discord("POST", "/users/@me/channels", { recipient_id: row.discord_id }); ch = c.id; dmChannels.set(row.discord_id, ch); }
-        await discord("POST", `/channels/${ch}/messages`, { content: String(row.content).slice(0, 1990), allowed_mentions: { parse: [] } });
-      } catch (e) {
-        const msg = String(e.message || e).slice(0, 200);
-        if (e.retry) {
-          await release(ref);
-          sum.deferred++;
-          note(new Error(`${ref}: ${msg} — left for the next sweep`));
-          return "deferred";
-        }
-        if (e.provable) {
-          /* the door is closed (DMs off, left the server): record it, hand the claim back, do not knock again */
-          await release(ref);
-          sum.refused++;
-          try { await stamp(row.id, { send_error: msg }); } catch (e2) { note(e2); }
-          return "refused";
-        }
-        unconfirmed.add(ref);
-        sum.unconfirmed++;
-        note(new Error(`${ref}: delivery unconfirmed (${msg}) — claim kept, not re-sent`));
-        try { await stamp(row.id, { send_error: `unconfirmed: ${msg}`.slice(0, 200) }); } catch { /* observability only */ }
-        return "unconfirmed";
-      }
-      sum.sent++;
-      try { await withRetries(() => stamp(row.id, { sent_at: new Date().toISOString(), send_error: null })); }
-      catch (e) {
-        unstamped.set(ref, row.id);
-        sum.stampFailed++;
-        note(new Error(`${ref}: delivered but sent_at would not write (${String(e.message || e).slice(0, 120)}) — claim kept`));
-        return "sent-unstamped";
-      }
-      return "sent";
+      if (stopping) { sum.skipped++; return "stopping"; }
+      const got = await claim(ref);
+      if (got === "held") return await orphaned(row, ref);
+      if (got !== "claimed") { sum.skipped++; return "claim-failed"; }
+      inflight.add(ref);
+      try { return await deliver(row, ref); } finally { inflight.delete(ref); }
     } catch (e) { sum.failed++; note(e); return "error"; }
   }
 
-  /* anything unsent and unrefused after a couple of minutes: a realtime event that never arrived, a restart mid-send */
+  /* v5.93: someone holds this row's claim. A claim is taken right before a send and kept only by a send that delivered
+     or may have delivered, so when no send of it is under way here and the row is ORPHAN_MS old, its sender stopped
+     between the claim and Discord's answer (a restart mid-send, a crash). Whether Discord has it is unknown, so it is
+     never re-sent: it is stamped unconfirmed and noted, which pages through the heartbeat and takes it out of the
+     catch-up. Anything younger, or under way here (a catch-up overlapping the live queue), is left alone. */
+  async function orphaned(row, ref) {
+    if (inflight.has(ref) || !(Date.now() - Date.parse(row.created_at) >= ORPHAN_MS)) { sum.skipped++; return "claimed-elsewhere"; }
+    if (!(await stampPending(row.id, { send_error: "unconfirmed: claimed by a process that stopped before it finished" }))) {
+      sum.skipped++; return "already";   // settled since it was read: sent, refused or stamped by the send that held it
+    }
+    sum.unconfirmed++;
+    note(new Error(`${ref}: claimed by a process that stopped before it finished; marked unconfirmed, not re-sent`));
+    return "orphaned";
+  }
+
+  /* the claimed row: open the member's DM channel, post, stamp */
+  async function deliver(row, ref) {
+    /* v5.93: past its stale_at the DM is no longer true (a waiver turn that has ended): record that and send nothing.
+       Checked after the claim, so a row whose claim an earlier process still holds (it may have been delivered) is
+       never called "not sent". The claim goes back, as for a refusal: nothing was sent. */
+    if (row.stale_at && Date.parse(row.stale_at) <= Date.now()) {
+      await release(ref);
+      sum.stale++;
+      try { await stampPending(row.id, { send_error: `stale: not sent, it expired at ${row.stale_at}`.slice(0, 200) }); } catch (e) { note(e); }
+      return "stale";
+    }
+    let posting = false;   // v5.93: only the message POST can deliver; a failure before it posted nothing
+    try {
+      let ch = dmChannels.get(row.discord_id);
+      if (!ch) { const c = await discord("POST", "/users/@me/channels", { recipient_id: row.discord_id }); ch = c.id; dmChannels.set(row.discord_id, ch); }
+      posting = true;
+      await discord("POST", `/channels/${ch}/messages`, { content: String(row.content).slice(0, 1990), allowed_mentions: { parse: [] } });
+    } catch (e) {
+      const msg = String(e.message || e).slice(0, 200);
+      /* a 429, or (v5.93) a 5xx, timeout or network error opening the DM channel: nothing was posted, so not yet */
+      if (e.retry || (!posting && !e.provable)) {
+        await release(ref);
+        sum.deferred++;
+        note(new Error(`${ref}: ${msg}, left for the next sweep`));
+        return "deferred";
+      }
+      if (e.provable) {
+        /* the door is closed (DMs off, left the server): record it, hand the claim back, do not knock again */
+        await release(ref);
+        sum.refused++;
+        try { await stamp(row.id, { send_error: msg }); } catch (e2) { note(e2); }
+        return "refused";
+      }
+      unconfirmed.add(ref);
+      sum.unconfirmed++;
+      note(new Error(`${ref}: delivery unconfirmed (${msg}), claim kept, not re-sent`));
+      try { await stamp(row.id, { send_error: `unconfirmed: ${msg}`.slice(0, 200) }); } catch { /* observability only */ }
+      return "unconfirmed";
+    }
+    sum.sent++;
+    try { await withRetries(() => stamp(row.id, { sent_at: new Date().toISOString(), send_error: null })); }
+    catch (e) {
+      unstamped.set(ref, row.id);
+      sum.stampFailed++;
+      note(new Error(`${ref}: delivered but sent_at would not write (${String(e.message || e).slice(0, 120)}), claim kept`));
+      return "sent-unstamped";
+    }
+    return "sent";
+  }
+
+  /* v5.93: on SIGTERM (update.sh restarts this process for every push that touches bot/ or shared/): take no new claim,
+     and give the sends under way up to ms to get Discord's answer and stamp it. Answers how many are still under way;
+     any that are left become orphans, which a later process stamps unconfirmed (see orphaned). */
+  async function drain(ms = 5000) {
+    stopping = true;
+    const end = Date.now() + ms;
+    while (inflight.size && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+    return inflight.size;
+  }
+
+  /* anything unsent and unrefused after a couple of minutes: a realtime event that never arrived, a restart before the
+     claim. A restart after it leaves the claim held: send() stamps that row once it is ORPHAN_MS old (v5.93). */
   async function catchUp(minAgeMs = opts.catchUpAgeMs ?? 2 * 60 * 1000) {
     const before = new Date(Date.now() - minAgeMs).toISOString();
     let rows = [];
@@ -156,5 +230,5 @@ export function createDms(env, opts = {}) {
     return run;
   }
   async function catchUpQueued(minAgeMs){ return catchUp(minAgeMs); }
-  return { send: enqueue, sendNow: send, catchUp: catchUpQueued, sum, errors };
+  return { send: enqueue, sendNow: send, catchUp: catchUpQueued, drain, sum, errors };
 }
