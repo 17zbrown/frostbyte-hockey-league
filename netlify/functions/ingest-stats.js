@@ -1594,7 +1594,11 @@ async function leagueBoxRows(game, clubByTeam, cache = new Map()) {
    whichever single profile carried the name or the persona, on any club, so a copied EA ID or a persona written by hand took
    another player's lines, and learnPersonas then stamped that persona for good. A line that fails the check is left
    unlinked (profile_id null, name and persona kept) and the statistics staff are told; review_game_records flags it again
-   as an unidentified player when the game is final. A failed check fails the build loudly: nothing is credited unchecked */
+   as an unidentified player when the game is final. A failed check fails the build loudly: nothing is credited unchecked.
+   v5.90: the review's training camp pass reads such a line first. One it reads as a Season 2 training camp pool player who
+   played without the club's accepted request for the game, or in a playoff game, is reported as that training camp finding
+   instead of an unidentified player, and a playoff box score gets that pass alone (Rules S2.5 and 4.2; migration
+   v587_unrequested_camp_player) */
 async function clubCheck(game, rows) {
   const off = [];
   for (const r of rows) {

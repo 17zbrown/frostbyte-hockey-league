@@ -140,8 +140,10 @@ console.log("\n— Rule 6.3 and the changelog");
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly cap forfeit, found by counting the week at the squad held then, became "There is no weekly limit" (Rule S2.7) */
   A("Rule 5.2: there is no weekly limit, so no forfeited game is found by counting the week", /There is no weekly limit on the games a player, rostered or in the training camp pool, may play \(Rule S2\.7\)\./.test(sec("5.2").paragraphs[1]) && !/found by counting the player's games of the game-week/.test(sec("5.2").paragraphs.join(" ")));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): "unless the member was in training camp" went with the club camps; the sentence now ends at the lineup place */
-  A("Rule 6.3: the position group is the one held with that club at the time (roster or lineup place), with no camp exception left",
-    /The line must also be in the position group the member held with that club at the time, on the roster or in the place the lineup gave the member\. A traded or waived player's line/.test(p) && !/unless the member was in training camp/.test(p));
+  /* v5.90 (commissioner 2026-12-17, approving question 7 of the position rulings, "Approve all (a)": "Delete that sentence in the
+     book and the rule in the database together, so the line is credited like any other"): the position group sentence is gone */
+  A("Rule 6.3: a late-matched line is held to no position group: the club test runs straight into the traded-player sentence, and no camp exception is left",
+    /or that club's own lineup for the game names the member\. A traded or waived player's line/.test(p) && !/position group/.test(p) && !/unless the member was in training camp/.test(p));
   A("...and the paragraph guesses no pronoun", !/\b(he|his|him)\b/.test(p));
   const e414 = rb.changelog.find((c) => c.version === "4.14") || {};   /* by version: a later release takes changelog[0] */
   A("the changelog has its 4.14 entry, right after 4.13", e414.version === "4.14" && (rb.changelog[rb.changelog.indexOf(e414) + 1] || {}).version === "4.13");
