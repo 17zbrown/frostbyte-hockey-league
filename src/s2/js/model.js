@@ -942,15 +942,55 @@ window.S2.fillModel = function (D) {
      tie): category -> the winner from the awards row (s2_league honors); an award not decided yet is absent. A winner this
      body holds no line for (a Season 1 winner while Season 2 is on screen) is named from the league's members */
   const VOTED = ["mvp", "best_goalie", "best_defenseman", "rookie_of_year"];
+  /* an awards row's holder: the player, else the league member (an Owner of the Year who does not play, a Season 1 winner
+     while Season 2 is on screen); one the league does not hold at all is an error, named with the award */
+  const holderOf = (a, what) => {
+    const h = P[a.pid] || M.members.filter((x) => x.id === a.pid)[0] || null;
+    if (!h) console.error(what + " names a member this body does not hold");
+    return h;
+  };
   M.votedAwards = (n) => {
     const out = {};
     AWARDS.filter((a) => a.season === n && a.week == null && VOTED.indexOf(a.category) >= 0).forEach((a) => {
-      const p = P[a.pid] || null, m = p ? null : M.members.filter((x) => x.id === a.pid)[0] || null;
-      if (!p && !m) console.error("M.votedAwards: Season " + n + "'s " + a.category + " names a member this body does not hold");
-      out[a.category] = { category: a.category, id: a.pid, tag: p ? p.tag : m ? m.tag : null, club: a.club, href: "#/player/" + a.pid };
+      const h = holderOf(a, "M.votedAwards: Season " + n + "'s " + a.category);
+      out[a.category] = { category: a.category, id: a.pid, tag: h ? h.tag : null, club: a.club, href: "#/player/" + a.pid };
     });
     return out;
   };
+  /* v5.88 (commissioner, 2026-12-17): from Season 2 on, the league office picks on the Awards desk. Players of the Week:
+     "Your pick, else automatic" (Rule 9.1); the voted awards: "Members vote on finalists" (Rule 9.2), the three to five the
+     desk names (public._awards_finalists_on says the same season). Season 1 was decided before the desk */
+  M.officePicks = (n) => n >= 2;
+  /* a season's named finalists: category -> each finalist, alphabetical as the news story lists them. An award with none
+     named yet is absent, and its vote has not opened */
+  M.finalists = (n) => {
+    const out = {};
+    AWARDS.filter((a) => a.season === n && /^finalist_/.test(a.category)).forEach((a) => {
+      const k = a.category.slice("finalist_".length), h = holderOf(a, "M.finalists: a Season " + n + " " + k + " finalist");
+      (out[k] = out[k] || []).push({ id: a.pid, tag: h ? h.tag : null, club: a.club, line: a.line, href: "#/player/" + a.pid });
+    });
+    Object.keys(out).forEach((k) => out[k].sort((x, y) => String(x.tag).toLowerCase().localeCompare(String(y.tag).toLowerCase())));
+    return out;
+  };
+  /* a season's awards from the league office (Rule 9.4), as published on the Awards desk, each with the line it was won
+     with: every Player of the Month in the season's order (August to July, so December comes before January), the
+     All-CGHL First Team and then the Second in rink order, then the Playoff MVP, GM of the Year, Owner of the Year and
+     Most Improved Player */
+  const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const OFFICE = { playoff_mvp: "Playoff MVP", gm_of_year: "GM of the Year", owner_of_year: "Owner of the Year", most_improved: "Most Improved Player" };
+  const TEAM_SLOT = { lw: "LW", c: "C", rw: "RW", d1: "D", d2: "D", g: "G" };
+  const officeOf = (c) => {
+    let m = /^potm_(\d+)$/.exec(c);
+    if (m) return { label: "Player of the Month for " + MONTH[+m[1] - 1], at: [0, (+m[1] + 4) % 12] };
+    m = /^all_cghl_([12])_(lw|c|rw|d1|d2|g)$/.exec(c);
+    if (m) return { label: "All-CGHL " + (m[1] === "1" ? "First" : "Second") + " Team, " + M.POS_NAME[TEAM_SLOT[m[2]]], at: [+m[1], Object.keys(TEAM_SLOT).indexOf(m[2])] };
+    return OFFICE[c] ? { label: OFFICE[c], at: [3 + Object.keys(OFFICE).indexOf(c), 0] } : null;
+  };
+  M.officeAwards = (n) => AWARDS.filter((a) => a.season === n && a.week == null && officeOf(a.category))
+    .map((a) => ({ a: a, o: officeOf(a.category) })).sort((x, y) => x.o.at[0] - y.o.at[0] || x.o.at[1] - y.o.at[1]).map((x) => {
+      const h = holderOf(x.a, "M.officeAwards: Season " + n + "'s " + x.o.label);
+      return { category: x.a.category, label: x.o.label, id: x.a.pid, tag: h ? h.tag : null, club: x.a.club, line: x.a.line, href: "#/player/" + x.a.pid };
+    });
 
   /* ---------- trophies ----------
      Commissioner, 2026-11-21: "add team awards for winning the Presidents' Trophy, Stanley Cup trophy, and any other stat
@@ -1010,7 +1050,8 @@ window.S2.fillModel = function (D) {
   M.honors.potwSeasonByWeek = (n) => { const all = M.honors.potwSeason(n);
     return Array.from(new Set(all.map((h) => h.week))).sort((a, b) => a - b).map((w) => ({ week: w, picks: all.filter((h) => h.week === w) })); };
   /* one order for honors wherever they are listed: the Cup, the team trophies, the NHL's stat trophies, the league's titles,
-     then Players of the Week (newest first) and the title races of a season still being played */
+     then the league office's awards (v5.88, unranked here, so they keep M.officeAwards' order), then Players of the Week
+     (newest first) and the title races of a season still being played */
   const HONOR_ORDER = ["stanley_cup", "presidents_trophy", "wales_trophy", "campbell_bowl", "art_ross", "rocket_richard", "jennings", "points_title", "goals_title", "assists_title", "goaltending_title"];
   M.honorRank = (h) => { const i = HONOR_ORDER.indexOf(h.key || h.category); return h.kind === "potw" ? 100 - num(h.week) / 100 : h.kind === "title_race" ? 200 + num(h.place) : i < 0 ? 99 : i; };
   /* the profile's honors: each trophy and filed title on its holder, the Cup on every name on the champion's roster */
@@ -1021,6 +1062,9 @@ window.S2.fillModel = function (D) {
     M.trophies(n).filter((t) => !t.team).forEach((t) => give(t.pid, { kind: "trophy", key: t.key, name: t.name, short: t.short, club: t.club, total: t.total, gp: t.gp }));
     if (cup) arr(CLOSE[n].cup).forEach((pid) => give(pid, { kind: "trophy", key: "stanley_cup", name: cup.name, short: cup.short, club: cup.club, over: cup.over, w: cup.w, l: cup.l }));
     M.filedTitles(n).forEach((t) => { if (t.id) give(t.id, { kind: "title", category: t.category, name: t.label, short: t.label, club: t.club, value: t.value, total: t.total, gp: t.gp }); });
+    /* v5.88: the league office's awards on their holders, with the line each was won with. An Owner or GM of the Year who
+       does not play has no player honors to carry it (M.officeAwards names them from the members) */
+    M.officeAwards(n).forEach((h) => { if (P[h.id]) give(h.id, { kind: "award", category: h.category, name: h.label, short: h.label, club: h.club, line: h.line }); });
     /* the season on screen's weeks are on the holder already (D.honors.potw, above) */
     M.honors.potwSeason(n).filter((h) => !(n === VIEW_N && arr(obj(D.honors).potw).some((x) => x.pid === h.id && x.week === h.week && x.category === h.category)))
       .forEach((h) => give(h.id, { kind: "potw", week: h.week, category: h.category, label: "Player of the Week (" + h.label + "), Week " + h.week, club: h.club, line: h.line, name: "Player of the Week" }));
@@ -1336,7 +1380,7 @@ window.S2.fillModel = function (D) {
   };
 
   /* ---------- search (command palette): only the pages the viewer's hats allow ---------- */
-  const has = (hat) => (S2.has ? S2.has(hat) : hat !== "staff" && hat !== "office" && hat !== "commish");
+  const has = (hat) => (S2.has ? S2.has(hat) : hat !== "staff" && hat !== "office" && hat !== "commish" && hat !== "awards");
   S2.searchIndex = () => {
     const out = [];
     [["Today", "#/today", "today", "home tonight"], ["Games", "#/games", "scores", "schedule scores results nights"], ["Standings", "#/standings", "stats", "table division"],
@@ -1369,6 +1413,8 @@ window.S2.fillModel = function (D) {
       /* the six committees (2026-11-23), found by their names and their charters' words */
       ["Committees", "#/desk?tab=committees", "people", "committee managers " + (S2.COMMITTEE_DEFS ? S2.COMMITTEE_DEFS.map((c) => c.name + " " + c.charter.join(" ")).join(" ").toLowerCase() : "")]]
       .forEach((p) => out.push({ label: p[0], hint: "Staff Desk", href: p[1], icon: p[2], kw: p[3] }));
+    /* v5.88: the Awards pane, for a commissioner and the Statistics and imports manager (S2.has("awards")) */
+    if (has("awards")) out.push({ label: "Awards desk", hint: "Staff Desk", href: "#/desk?tab=awards", icon: "trophy", kw: "awards players of the week player of the month finalists all-cghl teams playoff mvp gm owner of the year most improved publish" });
     if (has("commish")) [["Control Center", "#/control", "gear", "commissioner overview"], ["Tonight", "#/control?tab=tonight", "pulse", "live ops"], ["Season setup", "#/control?tab=setup", "calendar", "stepper holidays schedule draft"],
       ["Growth and retention", "#/control?tab=growth", "chart", "members funnel cohorts"], ["Clubs (Control Center)", "#/control?tab=clubs", "clubs", "owners divisions"], ["System", "#/control?tab=system", "bolt", "automations cron jobs health"]]
       .forEach((p) => out.push({ label: p[0], hint: "Control Center", href: p[1], icon: p[2], kw: p[3] }));

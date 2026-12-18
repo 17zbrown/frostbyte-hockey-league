@@ -1885,16 +1885,20 @@
   }
   function awardsHtml() {
     var sid = viewSeasonId(), A0 = st.ballots && st.ballots.sid === sid ? st.ballots : null, me = S2.session && S2.session.profileId;
-    var pool = M().players.filter(function (p) { return (p.rostered || p.club) && !p.deleted; }), W = awardsWhen(M().view ? M().view.season : setupN());   /* v5.36: no ballot for a deleted account */
+    var pool = M().players.filter(function (p) { return (p.rostered || p.club) && !p.deleted; }), n = M().view ? M().view.season : setupN(), W = awardsWhen(n);   /* v5.36: no ballot for a deleted account */
+    /* v5.88 (Rule 9.2, "Members vote on finalists"): from Season 2 on the commissioner votes like any voter, for one of the
+       finalists named on the Awards desk, and has no vote on an award before its finalists are named */
+    var fin = M().officePicks(n) ? M().finalists(n) : null;
     if (!client()) return '<div class="cc-block" id="ccAwards">' + lead("Season awards", "The ballots are read from the league, which this page cannot reach here.") + "</div>";
     return '<div class="cc-block" id="ccAwards">' + lead("Season awards", A0 ? (A0.err ? "The ballots could not be read: " + esc(A0.err) : esc(W.say)) : "Reading the ballots.") +
       (A0 && !A0.err ? '<div class="list cc-flat">' + AWARDS.map(function (a) {
         var votes = A0.rows.filter(function (x) { return x.category === a[0]; }), mine = votes.filter(function (x) { return x.voter_id === me; })[0], cnt = {}, won = W.won[a[0]];
         votes.forEach(function (v) { cnt[v.profile_id] = (cnt[v.profile_id] || 0) + 1; });
         var top = Object.keys(cnt).sort(function (x, y) { return cnt[y] - cnt[x]; }).slice(0, 3).map(function (pid) { return seatName(pid) + " (" + cnt[pid] + ")"; });
-        var tally = votes.length ? votes.length + (votes.length === 1 ? " vote" : " votes") + "; leading: " + top.join(", ") : "No votes yet";
+        var tally = votes.length ? votes.length + (votes.length === 1 ? " vote" : " votes") + "; leading: " + top.join(", ") : "No votes yet", pl = fin ? fin[a[0]] || [] : pool;
+        if (fin && !pl.length && !won) tally = "Finalists to be named on the Awards desk; " + tally.charAt(0).toLowerCase() + tally.slice(1);
         return '<div class="row cc-award" data-cc-award="' + a[0] + '"><span class="grow"><span class="title">' + esc(a[1]) + '</span><span class="sub">' + esc(won ? "Winner: " + (won.tag || seatName(won.id)) + "; " + tally : tally) + "</span></span>" +
-          (won || W.shut ? "" : '<select class="input cc-sel" aria-label="Your vote for ' + esc(a[1]) + '" data-cc-vote="' + a[0] + '"><option value="">Your vote</option>' + pool.map(function (p) { return '<option value="' + esc(p.id) + '"' + (mine && mine.profile_id === p.id ? " selected" : "") + ">" + esc(p.tag) + "</option>"; }).join("") + "</select>" +
+          (won || W.shut || !pl.length ? "" : '<select class="input cc-sel" aria-label="Your vote for ' + esc(a[1]) + '" data-cc-vote="' + a[0] + '"><option value="">Your vote</option>' + pl.map(function (p) { return '<option value="' + esc(p.id) + '"' + (mine && mine.profile_id === p.id ? " selected" : "") + ">" + esc(p.tag) + "</option>"; }).join("") + "</select>" +
             '<button class="btn secondary sm" data-cc-votesave="' + a[0] + '">Save vote</button>') +
           (!won && W.shut ? '<button class="btn sm" data-cc-final="' + a[0] + '">Finalize</button>' : "") + "</div>";
       }).join("") + '</div><p class="fl-err" role="alert" data-cc-awerr hidden></p>' : "") + "</div>";

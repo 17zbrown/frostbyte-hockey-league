@@ -744,16 +744,21 @@
   function awardLine(x) { var a = awardParts(x); return a[0] + ": " + a[1] + "."; }
   function honorsCol(p) {
     var filed = M.filedTitles(M.view.season).length > 0, sorted = p.honors.slice().sort(function (a, b) { return M.honorRank(a) - M.honorRank(b); });
-    var awards = sorted.filter(function (h) { return h.kind === "trophy" || h.kind === "title"; }), potw = sorted.filter(function (h) { return h.kind === "potw"; });
+    /* v5.88: the league office's awards (kind award, Rule 9.4) read as awards: their name, then the line they were won with */
+    var awards = sorted.filter(function (h) { return h.kind === "trophy" || h.kind === "title" || h.kind === "award"; }), potw = sorted.filter(function (h) { return h.kind === "potw"; });
     var races = filed ? [] : sorted.filter(function (h) { return h.kind === "title_race"; });
     if (!awards.length && !potw.length && !races.length) return "";
     var cup = awards.filter(function (x) { return x.key === "stanley_cup"; })[0], seasonal = awards.filter(function (x) { return x !== cup; });
     var h, sent;
     if (awards.length) {
-      h = awards.length > 2 ? cap(word(awards.length)) + " awards in Season " + awards[0].season + "." : awards.length === 2 ? awards[0].short + " and " + awards[1].short + "." : cup ? "Stanley Cup champion." : awards[0].name + ".";
+      /* v5.88: a season named only when every award is from it (a Season 1 trophy and a Season 2 Player of the Month are not
+         "in Season 1") */
+      var one = awards.every(function (x) { return x.season === awards[0].season; });
+      h = awards.length > 2 ? cap(word(awards.length)) + " awards" + (one ? " in Season " + awards[0].season : "") + "." : awards.length === 2 ? awards[0].short + " and " + awards[1].short + "." : cup ? "Stanley Cup champion." : awards[0].name + ".";
       /* QA nits 9 (2026-11-25): no Rule 9.1 here until the book carries the Cup's sharing (league.js awards, same note) */
       sent = (cup ? "The Stanley Cup goes to every player on the champion's roster or in its training camp when the final is decided. " : "") +
-        (seasonal.some(function (x) { return x.kind === "trophy"; }) ? "Trophies count season totals, the NHL's way; titles go to the best rate per game (Rule 9.2)." : seasonal.length ? "Titles go to the best rate per game among playoff-eligible players (Rule 9.2)." : "") +
+        (seasonal.some(function (x) { return x.kind === "trophy"; }) ? "Trophies count season totals, the NHL's way; titles go to the best rate per game (Rule 9.2)."
+          : seasonal.some(function (x) { return x.kind === "title"; }) ? "Titles go to the best rate per game among playoff-eligible players (Rule 9.2)." : "") +
         (potw.length ? " Also Player of the Week " + (potw.length > 1 ? word(potw.length) + " times" : "in Week " + potw[0].week) + "." : "");
     } else {
       h = potw.length > 1 ? cap(word(potw.length)) + " times Player of the Week." : potw.length ? "Player of the Week, Week " + potw[0].week + "." : ord(races[0].place) + " in the " + races[0].label.split(":")[0] + " race.";
@@ -762,7 +767,7 @@
         races.length ? "In " + plural(races.length, "title race") + ". Titles are decided when the regular season ends." : "Picked from players with 3 or more games at one position that week.";
     }
     var items = awards.map(function (x) {
-      return '<li class="pfx-hon-aw"><span class="pfx-hon-n d-num">S' + esc(x.season) + '</span><span class="grow"><b>' + esc(x.name) + "</b><span>" + esc(awardLine(x)) + "</span></span></li>";
+      return '<li class="pfx-hon-aw"><span class="pfx-hon-n d-num">S' + esc(x.season) + '</span><span class="grow"><b>' + esc(x.name) + "</b><span>" + esc(x.kind === "award" ? x.line + "." : awardLine(x)) + "</span></span></li>";
     }).join("") + potw.map(function (x) {
       return '<li><span class="pfx-hon-n d-num">W' + esc(x.week) + '</span><span class="grow"><b>Player of the Week, Week ' + esc(x.week) + "</b><span>" + esc(x.label.replace(/^Player of the Week \((.*)\), Week \d+$/, "$1")) + ", " + esc(x.line) + "</span></span></li>";
     }).join("") + races.map(function (x) {

@@ -180,7 +180,7 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
     const pg = await ctx.newPage();
     pg.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     pg.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-    await pg.goto(BASE + "#/stats?tab=awards");
+    await pg.goto((o.base || BASE) + "#/stats?tab=awards");   /* v5.88: o.base opens another season (S2_BASE: the current one) */
     await pg.waitForFunction(() => window.S2 && S2.M && S2.LIVE && S2.auth && S2.auth.sub && document.querySelector('[aria-labelledby="hvote"]'), null, { timeout: 30000 });
     await pg.waitForTimeout(400);
     return pg;
@@ -277,6 +277,39 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   p = await ballot("staff", { tables: { award_ballots: [] } }, 375);
   r = await p.evaluate(() => [...document.querySelectorAll(".lg-bal-r")].map((x) => ({ t: Math.round(x.querySelector(".grow").getBoundingClientRect().width), s: Math.round(x.querySelector("select").getBoundingClientRect().top - x.querySelector(".grow").getBoundingClientRect().top) })));
   A("the ballot rows wrap at 375: each award's name keeps its width and its select drops below it", r.length === 4 && r.every((x) => x.t >= 200 && x.s > 10), r);
+  await done(p);
+
+  /* v5.88 (commissioner, 2026-12-17: "Members vote on finalists", Rule 9.2; the Awards desk's awards, Rule 9.4). From Season 2
+     on an award's ballot is the finalists the Awards desk published (s2_league honors, finalist_<award>), none before they
+     are named; the season's awards from the league office are listed under the ballot, each with the line it was won with
+     ("Just list the awarded players and their stats"), and sit on the holder's profile. Placeholder lines; the holders are
+     Season 1 players, so their profiles are in the recording */
+  console.log("## Season 2: the finalists' ballot and the league office's awards");
+  const S1SP = mock.league({ p_season: 1 }).rosters.spots.filter((x) => x.status === "active");
+  const FIN2 = S1SP.slice(1, 4).map((x) => x.profile_id), HOLD = S1SP[0].profile_id, HOLD2 = S1SP[4].profile_id;
+  const H2 = FIN2.map((id, i) => ({ id: "fin-" + i, season: 2, week: null, category: "finalist_mvp", profile_id: id, team: null, team_id: null, stat_line: "5 GP, " + (9 - i) + " G", created_at: "2026-12-17T15:00:00+00:00", place: i + 1 }))
+    .concat([{ id: "aw-1", season: 2, week: null, category: "all_cghl_1_c", profile_id: HOLD2, team: null, team_id: null, stat_line: "9 GP, 6 G, 8 A, 14 PTS, +5", created_at: "2026-12-17T15:00:00+00:00" },
+      { id: "aw-2", season: 2, week: null, category: "potm_12", profile_id: HOLD, team: null, team_id: null, stat_line: "4 GP, .920 SV%, 2.90 GAA", created_at: "2026-12-17T15:00:00+00:00" }]);
+  p = await ballot("staff", { tables: { award_ballots: [] }, honors: H2, base: S2_BASE });
+  r = await p.evaluate(() => ({ view: S2.M.view.season, me: S2.session.profileId, head: (document.querySelector('[aria-labelledby="hvote"] .lg-sh') || {}).textContent || "",
+    mvp: [...document.querySelectorAll('[data-bal="mvp"] option')].map((o) => [o.value, o.textContent]),
+    gk: { sel: !!document.querySelector('[data-bal="best_goalie"]'), say: (document.querySelector('[data-bal-say="best_goalie"]') || {}).textContent || "" },
+    office: (document.getElementById("hoffice") || {}).textContent || null,
+    rows: [...document.querySelectorAll('[aria-labelledby="hoffice"] .row')].map((x) => [x.querySelector(".title").textContent, x.querySelector(".sub").textContent, x.getAttribute("href")]),
+    order: [...document.querySelectorAll(".lg-sec")].map((x) => x.getAttribute("aria-labelledby")) }));
+  const fin2 = r.mvp.filter((o) => o[0]);
+  A("Season 2: the ballot says the league office names three to five finalists once the regular season ends, and the vote on an award opens then", r.view === 2 && /The league office names three to five finalists for each award once the regular season ends, and the vote on an award opens then: one vote, for a finalist on another club and never yourself/.test(r.head), r.head);
+  A("...the MVP offers its finalists and no one else, alphabetical, with Pick a finalist first", fin2.length >= 2 && fin2.every((o) => FIN2.indexOf(o[0]) >= 0) && r.mvp[0][0] === "" && r.mvp[0][1] === "Pick a finalist" &&
+    fin2.every((o, i) => !i || fin2[i - 1][1].toLowerCase() <= o[1].toLowerCase()) && FIN2.filter((id) => id !== r.me).length >= fin2.length, r.mvp);
+  A("...an award with no finalists named offers no vote and says the vote opens when they are", !r.gk.sel && r.gk.say === "Finalists to be named; the vote opens when they are", r.gk);
+  A("the league office's awards follow the ballot: the Player of the Month before the All-CGHL First Team, each the holder and the line it was won with",
+    r.office === "Two awards from the league office" && r.order.indexOf("hoffice") === r.order.indexOf("hvote") + 1 && r.rows.length === 2 &&
+    r.rows[0][0] === "Player of the Month for December" && /, 4 GP, \.920 SV%, 2\.90 GAA$/.test(r.rows[0][1]) && r.rows[0][2] === "#/player/" + HOLD &&
+    r.rows[1][0] === "All-CGHL First Team, Center" && /, 9 GP, 6 G, 8 A, 14 PTS, \+5$/.test(r.rows[1][1]), r);
+  await p.goto(BASE + "#/player/" + HOLD);
+  await p.waitForFunction(() => document.getElementById("pfHonH"), null, { timeout: 30000 }).catch(() => null);
+  r = await p.evaluate(() => [...document.querySelectorAll(".pfx-hon li")].map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+  A("...and the holder's profile lists it among their honors, its season and its line", r.some((t) => t === "S2Player of the Month for December4 GP, .920 SV%, 2.90 GAA."), r);
   await done(p);
 
   /* v465 (commissioner, 2026-11-25: "set the award announcement date to be the same date as the owner application

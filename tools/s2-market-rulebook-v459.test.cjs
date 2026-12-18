@@ -71,8 +71,9 @@ const NEW = {
        vote, one staff channel, the managers' suspension powers) */
     "The league staff is one group, with no departments: every member of league staff may do the work of any committee, and every member of league staff and every commissioner votes on an owner, staff, General Manager or Assistant General Manager application (Rule 2.6).",
     "Every automated notice to league staff, the notice of a ban, of the lifting of a ban and of the lifting of a suspension included, goes to one staff notifications channel in the league Discord.",
-    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    "A committee manager holds no power beyond that of any other member of league staff, with two exceptions. First, a committee manager may issue a suspension within the limits of Rule 7.2, extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote (Rules 7.2 and 7.6). Second, the manager of Draft and Bidding, like a commissioner, may pause and resume a Saturday bidding event (Rule S2.6)",
+    /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed); v5.88: three exceptions, the third
+       the Statistics manager's awards (Rules 9.1, 9.2 and 9.4; tools/awards-desk-v588.test.cjs) */
+    "A committee manager holds no power beyond that of any other member of league staff, with three exceptions. First, a committee manager may issue a suspension within the limits of Rule 7.2, extend one within those limits or lift one not decided by vote, and decide a suspension request within those limits or an appeal of a sanction not decided by vote (Rules 7.2 and 7.6). Second, the manager of Draft and Bidding, like a commissioner, may pause and resume a Saturday bidding event (Rule S2.6)",
     "A member of league staff may apply for a committee manager seat that is vacant.",
     "it is approved once more than half of all league staff and commissioners approve it",
   ],

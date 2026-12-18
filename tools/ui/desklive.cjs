@@ -29,13 +29,15 @@ const DOORS = ["assign_case", "action_requests.update", "action_messages.insert"
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the desk's personas on the harness's: a committee manager is the staff persona with a seat (the session option) */
-const AS = { staff: ["staff", undefined], manager: ["staff", { committees: ["officiating"] }], commissioner: ["commissioner", undefined], member: ["member", undefined] };
+/* v5.88: statsmgr, the staffer who holds the Statistics and imports seat (the Awards pane's second reader) */
+const AS = { staff: ["staff", undefined], manager: ["staff", { committees: ["officiating"] }], statsmgr: ["staff", { committees: ["statistics"] }], commissioner: ["commissioner", undefined], member: ["member", undefined] };
 /* the gates the database answers for each persona */
 const GATES = {
-  staff: { is_commissioner: false, is_staff: true, officiating: true, community: false, is_app_reviewer: true, cm: false },
-  manager: { is_commissioner: false, is_staff: true, officiating: true, community: false, is_app_reviewer: true, cm: true },
-  commissioner: { is_commissioner: true, is_staff: false, officiating: true, community: true, is_app_reviewer: true, cm: false },
-  member: { is_commissioner: false, is_staff: false, officiating: false, community: false, is_app_reviewer: false, cm: false }
+  staff: { is_commissioner: false, is_staff: true, officiating: true, community: false, is_app_reviewer: true, cm: false, aw: false },
+  manager: { is_commissioner: false, is_staff: true, officiating: true, community: false, is_app_reviewer: true, cm: true, aw: false },
+  statsmgr: { is_commissioner: false, is_staff: true, officiating: false, community: false, is_app_reviewer: true, cm: true, aw: true },
+  commissioner: { is_commissioner: true, is_staff: false, officiating: true, community: true, is_app_reviewer: true, cm: false, aw: true },
+  member: { is_commissioner: false, is_staff: false, officiating: false, community: false, is_app_reviewer: false, cm: false, aw: false }
 };
 /* the columns each read selects (js/pages/desk.js CASE_COLS, MSG_COLS, APP_SRC, REQ_COLS, REC_COLS): every row carries
    all of them, as PostgREST rows do, so the harness's column check reads a real query */
@@ -128,7 +130,10 @@ function office(o) {
     /* the signed-in member's own row (js/live.js reads it at sign-in) and, once chosen, the subject's */
     profiles: [{ id: me, gamertag: o.myTag, display_name: o.myTag, avatar_url: null, role: o.persona === "commissioner" ? "commissioner" : o.persona === "member" ? "member" : "staff",
       banned: false, ban_reason: null, discord_id: null, discord_username: null, in_guild: true }],
-    committees: ["officiating", "statistics", "applications", "community", "transactions", "draft"].map((k, i) => ({ key: k, name: k, sort: i, manager_profile_id: k === "officiating" ? "u-off2" : null, manager: k === "officiating" ? P("Official Two", "staff") : null })),
+    /* v5.88: the statsmgr persona holds the Statistics and imports seat, as its session says */
+    committees: ["officiating", "statistics", "applications", "community", "transactions", "draft"].map((k, i) => ({ key: k, name: k, sort: i,
+      manager_profile_id: k === "officiating" ? "u-off2" : k === "statistics" && o.persona === "statsmgr" ? me : null,
+      manager: k === "officiating" ? P("Official Two", "staff") : k === "statistics" && o.persona === "statsmgr" ? P(o.myTag, "staff") : null })),
     trades: [],   /* filled once the page has the league's clubs (open below) */
     suspension_requests: [{ id: "rq-1", profile_id: "u-memh", mode: "games", games: 6, filed_by: "u-off2", status: "pending", created_at: iso(4), reason: "Placeholder request.", member: P("Member H"), filer: P("Official Two", "staff") }],
     iso: iso, P: P
@@ -175,6 +180,7 @@ function rpcs(db, reads, me) {
     has_department: r("has_department", (a) => mock.ok(!!G()[a.p_key] || G().is_commissioner)),
     is_app_reviewer: r("is_app_reviewer", () => mock.ok(G().is_app_reviewer)),
     is_any_committee_manager: r("is_any_committee_manager", () => (db.flip ? mock.ok(G().cm) : notFn("is_any_committee_manager(p_profile)"))),
+    awards_desk_may: r("awards_desk_may", () => mock.ok(G().aw === true)),   /* v5.88: the Awards pane's gate */
     can_vote_committee_app: r("can_vote_committee_app", (a) => mock.ok(!!db.cmVote[a.p_app])),
     staff_voter_count: r("staff_voter_count", () => mock.ok(db.voters)),
     s2_desk: r("s2_desk", () => (G().is_staff || G().is_commissioner ? mock.ok(JSON.parse(JSON.stringify(db.s2_desk))) : mock.fail("42501", "staff only"))),

@@ -972,3 +972,33 @@ select.dk-det-in { cursor: pointer; }
 /* v5.78 (review): the club's name underlines, never its time or the lettered tile that stands in for a missing logo (M.crest) */
 @media (hover: hover) and (pointer: fine) { .dk-lu-g:hover .hqx-gh > span:not(.num):not(.crest) { text-decoration: underline; } }
 @media (max-width: 559px) { .dk-lu-p { max-width: 6.5rem; } }
+
+/* v5.88: the Awards pane (js/pages/deskawards.js). The house grouped list does the work: a candidate is a row button that
+   shades on press like every row button, and the pick carries the check a Settings picker carries, in a column kept for it
+   so a row never shifts when it is picked. The place is a quiet numeral in front, the club's code a footnote after the name.
+   No motion of its own: a pick is made many times a season, and the list answering at once is the feedback. The sections
+   sit three across on a wide screen (a week's forwards, defensemen and goaltenders side by side), two or one as it narrows */
+.dk-aw-tools { margin: 0 0 24px; }
+.dk-aw-head { display: grid; gap: 12px; margin: 0 0 24px; max-width: 46rem; }
+.dk-aw-head.dk-mt { margin-top: 36px; }
+.dk-aw-field { max-width: 300px; }
+.dk-aw-say { margin: 0; font: 400 1rem/1.45 var(--font); color: var(--ink-2); }
+.dk-aw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 28px 20px; align-items: start; }
+.dk-aw-teams { grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); }
+.dk-aw-sec { min-width: 0; }
+.dk-aw-row { gap: 10px; }
+.dk-aw-row .title { overflow-wrap: anywhere; }
+.dk-aw-row .title .t-foot { margin-left: 6px; }
+.dk-aw-row .sub { font-variant-numeric: tabular-nums; }
+.dk-aw-row .tick { width: 20px; flex: none; justify-content: center; }
+.dk-aw-place { width: 1.25rem; flex: none; text-align: right; font: 500 .8125rem/1 var(--font-num); color: var(--muted); font-variant-numeric: tabular-nums; }
+.dk-aw-pos { width: 2rem; flex: none; font: 600 .75rem/1 var(--font); letter-spacing: .04em; color: var(--muted); }
+.dk-aw-two { display: flex; flex: none; align-items: center; gap: 6px; }
+.dk-aw-none { margin: 0; padding: 4px 0; }
+.dk-aw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.dk-aw-foot.dk-mt { margin-top: 28px; }
+/* the Publish sheet shows each story as it will read: its title, then a line per player */
+.dk-aw-story { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-sm); background: var(--fill); }
+.dk-aw-story p { margin: 0; font: 400 .9375rem/1.45 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+.dk-aw-story .dk-aw-story-t { margin-bottom: 6px; font-weight: 600; }
+@media (max-width: 559px) { .dk-aw-two .btn.sm { padding: 0 11px; } }

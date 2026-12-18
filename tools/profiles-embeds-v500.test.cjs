@@ -6,12 +6,13 @@
      select conrelid::regclass, count(*) from pg_constraint where contype = 'f' and confrelid = 'public.profiles'::regclass
       group by 1 having count(*) > 1;
    Re-read it and add the table here when a table gains a second key to profiles.
+   v5.88: award_picks (profile_id and picked_by, sql/2026-12-17-awards-desk-v583.sql); the site reads it only through RPCs.
    Run: node tools/profiles-embeds-v500.test.cjs */
 const fs = require("fs"), path = require("path");
 let fail = 0, n = 0;
 const A = (name, cond, got) => { n++; if (cond) console.log("ok   " + name); else { fail++; console.log("FAIL " + name + (got === undefined ? "" : "  got: " + String(got).slice(0, 400))); } };
 const root = path.join(__dirname, "..");
-const MULTI = ["abandonment_watch", "action_messages", "action_requests", "application_messages", "award_ballots", "committee_applications",
+const MULTI = ["abandonment_watch", "action_messages", "action_requests", "application_messages", "award_ballots", "award_picks", "committee_applications",
   "contract_offers", "direct_messages", "forum_posts", "forum_threads", "game_lineups", "gp_credits", "lineups", "management_applications",
   "owner_applications", "roster_spot_removals", "staff_applications", "stat_credit_withdrawals", "suspension_requests", "suspensions",
   "team_lines", "team_mgmt_moves", "teams", "weekly_cap_exceptions"];

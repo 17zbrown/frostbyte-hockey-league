@@ -735,7 +735,9 @@
   /* hats: "member" is anyone signed in; "office" a club's Owner, GM or AGM (and a commissioner); "staff" every staffer
      and a commissioner; "manager" a commissioner or a staffer who HOLDS a committee manager seat now (who may issue a
      suspension, 2026-11-23); "draftbid" a commissioner or the staffer who holds the Draft and Bidding seat now (who may
-     pause Saturday bidding and run the draft room). A seat is the member's own (public.committees.manager_profile_id,
+     pause Saturday bidding and run the draft room); "awards" a commissioner or the staffer who holds the Statistics and
+     imports seat now (v5.88: the Staff Desk's Awards pane, commissioner, 2026-12-17: "only visible to the commissioners and
+     the statistics manager"; public.awards_desk_may). A seat is the member's own (public.committees.manager_profile_id,
      read at sign-in into S2.session.committees, js/live.js), so moving a seat moves the powers. A display hint: the
      database decides every power. An unknown hat is a mistake, said in the console */
   S2.has = function (hat) {
@@ -743,10 +745,10 @@
     if (hat === "member") return r !== "guest";
     if (hat === "office") return r === "office" || r === "commish";
     if (hat === "staff") return r === "staff" || r === "commish";
-    if (hat === "manager" || hat === "draftbid") {
+    if (hat === "manager" || hat === "draftbid" || hat === "awards") {
       if (r === "commish") return true;
       var mine = S2.session.committees || [];
-      return r === "staff" && (hat === "manager" ? mine.length > 0 : mine.indexOf("draft") >= 0);
+      return r === "staff" && (hat === "manager" ? mine.length > 0 : mine.indexOf(hat === "awards" ? "statistics" : "draft") >= 0);
     }
     if (hat === "commish") return r === "commish";
     console.error("S2.has: no hat named " + hat); return true;
@@ -974,11 +976,12 @@
   };
   function navGroup(id) { return S2.navGroups().filter(function (g) { return g.id === id; })[0] || null; }
   /* a workspace's tabs come from its own page definition (views), so a new tab shows in the menu by itself; the first
-     view is the bare route, which the workspace's big link already is */
+     view is the bare route, which the workspace's big link already is. v5.88: a view may name a hat (its third entry),
+     and only a reader who wears it sees that tab (the Staff Desk's Awards pane: S2.has("awards")) */
   function navTabs(ws) {
     var v = (S2.pages[ws] || {}).views;
     if (!v) { console.error("S2.nav: the " + ws + " page lists no views"); return []; }
-    return v.slice(1).map(function (x) { return { t: x[1], href: "#/" + ws + "?tab=" + x[0], small: 1 }; });
+    return v.slice(1).filter(function (x) { return !x[2] || S2.has(x[2]); }).map(function (x) { return { t: x[1], href: "#/" + ws + "?tab=" + x[0], small: 1 }; });
   }
   function navLink(l, big) {
     var cls = l.arrow ? "arrow" : big && !l.small ? "big" : "nav-s" + (l.accent ? " accent" : ""), info = null;

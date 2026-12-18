@@ -279,6 +279,10 @@ function liveDefaults(s) {
       /* v4.69: the Rule 7.7 headings the Staff Desk discipline form offers, in public.conduct_reasons()'s shape and order */
       conduct_reasons: ok([{ code: "vulgar", label: "Vulgar language", league_space: true }, { code: "slurs", label: "Slurs", league_space: true }, { code: "inappropriate", label: "Posting inappropriate content", league_space: true }, { code: "spam", label: "Spamming", league_space: true }, { code: "abandonment", label: "Club abandonment", league_space: false }, { code: "other", label: "Other", league_space: true }]),
       is_any_committee_manager: notYet("function", "is_any_committee_manager(p_profile)"), season_survey_results: ok({ responses: [] }), ea_lookup_health: ok(null),
+      /* v5.88: the Staff Desk's Awards gate (public.awards_desk_may), as production answers it: a commissioner, or the staffer
+         who holds the Statistics and imports seat (the session's committees); false for any other member. A suite that
+         opens the pane answers its reads and doors itself (deskawards.test.cjs) */
+      awards_desk_may: ok(!!(s.isCommissioner || (s.isStaff && (s.committees || []).indexOf("statistics") >= 0))),
       /* QA round 2 (2026-11-25): the title race the Stats page's Leaders and Goaltenders tabs read (and the model reads
          for every page that shows the race): an empty board in the RPC's shape, rows of category, place, profile_id,
          gamertag, gp, total, per_game (sql v4.57), as a season before any final answers. A suite that shows a race

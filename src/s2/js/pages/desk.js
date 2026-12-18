@@ -113,9 +113,12 @@
      staff role tabs"), right above "You manage" */
   /* v5.72: Availability sits beside Games (commissioner, 2026-12-17: "the ability to see a read-only version of every
      teams' availability submissions"; the pane is js/pages/deskav.js) */
+  /* v5.88: Awards sits after Newsroom, the other pane that publishes (commissioner, 2026-12-17: "only visible to the
+     commissioners and the statistics manager"; the pane is js/pages/deskawards.js). A pane's third entry is the hat it
+     needs (S2.has): the rail, the Workspaces menu (core.js navTabs) and the address all leave it out for anyone else */
   var PANES = [["today", "Today"], ["cases", "Cases"], ["games", "Games"], ["availability", "Availability"], ["applications", "Applications"],
-    ["people", "People"], ["transactions", "Transactions"], ["newsroom", "Newsroom"], ["committees", "Committees"]];
-  var PANE_KEYS = PANES.map(function (p) { return p[0]; });
+    ["people", "People"], ["transactions", "Transactions"], ["newsroom", "Newsroom"], ["awards", "Awards", "awards"], ["committees", "Committees"]];
+  function paneOpen(p) { return !p[2] || S2.has(p[2]); }
   function paneLabel(k) { return (PANES.filter(function (p) { return p[0] === k; })[0] || PANES[0])[1]; }
 
   /* session state: survives route renders, never written anywhere */
@@ -281,6 +284,7 @@
       return t.over.length ? (t.over.length === 1 ? "One club is" : t.over.length + " clubs are") + " outside a Season 2 limit: over " + t.cs.limit + " active, short of a minimum or over the cap. Each row shows where."
         : "All " + t.rows.length + " clubs sit inside the Season 2 roster limit of " + t.cs.limit + ", the minimums and the " + esc(M.money(t.cs.cap)) + " cap.";
     },
+    awards: function () { return S2._deskawards.lede(); },   /* v5.88: the pane's own count (js/pages/deskawards.js) */
     newsroom: function () {
       var p = powerNow()[0], nx = nextNight().next;
       return (p ? "The " + esc(p.team.full) + " lead the power rankings with a club rating of " + p.ovr + "." : "No club leads the power rankings until a game is played.") +
@@ -300,7 +304,7 @@
   function sidebar(pane) {
     var n = counts(), m = me();
     /* a manager's own committee is one more door into the Committees view (its focus), never a scope on the desk */
-    return '<nav class="sidebar dk-side" aria-label="Staff Desk">' + PANES.map(function (p) {
+    return '<nav class="sidebar dk-side" aria-label="Staff Desk">' + PANES.filter(paneOpen).map(function (p) {
       return '<a href="#/desk?tab=' + p[0] + '" data-pane="' + p[0] + '"' + (pane === p[0] ? ' aria-current="page"' : "") + "><span>" + p[1] + "</span>" +
         (n[p[0]] != null ? '<span class="count" data-count-of="' + p[0] + '">' + n[p[0]] + "</span>" : "") + "</a>";
     }).join("") + (m.manages ? '<div class="side-h dk-side-you">You manage</div><a class="dk-side-you" href="#/desk?tab=committees&amp;c=' + m.manages + '" data-pane="committees">' +
@@ -1855,9 +1859,11 @@
   function loadGates() {
     var me0 = myId();
     return Promise.all([rpcRd("is_commissioner"), rpcRd("is_staff"), rpcRd("has_department", { p_key: "officiating" }), rpcRd("has_department", { p_key: "community" }),
-      rpcRd("is_app_reviewer", { p_uid: me0 }), maybe(rpcRd("is_any_committee_manager", { p_profile: me0 }), "is_any_committee_manager()"), rpcRd("has_department", { p_key: "transactions" })]).then(function (r) {
+      rpcRd("is_app_reviewer", { p_uid: me0 }), maybe(rpcRd("is_any_committee_manager", { p_profile: me0 }), "is_any_committee_manager()"), rpcRd("has_department", { p_key: "transactions" }),
+      maybe(rpcRd("awards_desk_may"), "awards_desk_may()")]).then(function (r) {
       LV.flip = !!r[5];
-      LV.G = { commish: r[0] === true, staff: r[1] === true, off: r[2] === true, com: r[3] === true, reviewer: r[4] === true, cm: !!(r[5] && r[5].v === true), tx: r[6] === true };
+      /* v5.88: aw, the Awards desk's gate (awards_desk_may: a commissioner or the Statistics and imports manager) */
+      LV.G = { commish: r[0] === true, staff: r[1] === true, off: r[2] === true, com: r[3] === true, reviewer: r[4] === true, cm: !!(r[5] && r[5].v === true), tx: r[6] === true, aw: !!(r[7] && r[7].v === true) };
     });
   }
   /* what the database lets this reader do, from the gates above (the doors re-check every call) */
@@ -1889,6 +1895,7 @@
       case "vote": return x.type === "committee" ? LV.cmVote[x.uuid] === true : G.reviewer;
       case "override": return G.commish;
       case "app-message": return office && x.type !== "committee";
+      case "awards": return G.aw === true;   /* v5.88: the Awards pane (its reads and writes check the same gate) */
     }
     return false;
   }
@@ -2856,9 +2863,10 @@
     if (r.arg === "game") return { pane: "games", game: r.sub || "missing" };
     if (r.arg === "person") return { pane: "people", person: r.sub };
     if (r.arg === "application") return { pane: "applications", app: r.sub || "missing" };
-    return { pane: PANE_KEYS.indexOf(r.q.tab) >= 0 ? r.q.tab : "today" };
+    var p = PANES.filter(function (x) { return x[0] === r.q.tab; })[0];
+    return { pane: p && paneOpen(p) ? p[0] : "today" };   /* v5.88: a pane the reader's hat does not open lands on Today */
   }
-  var PANE_FN = { today: paneToday, cases: paneCases, games: paneGames, availability: paneAvail, applications: paneApps, people: panePeople, committees: paneCommittees, transactions: paneTx, newsroom: paneNews };
+  var PANE_FN = { today: paneToday, cases: paneCases, games: paneGames, availability: paneAvail, applications: paneApps, people: panePeople, committees: paneCommittees, transactions: paneTx, newsroom: paneNews, awards: paneAwards };
   /* qa (visual 31): a pane's title names the workspace too, so the desk's Games and the public Games page (and every other
      shared name) stay apart in the tab strip, the history list and a screen reader's window title */
   function titleFor(r) {
@@ -2892,6 +2900,7 @@
     if (st.view === "cases") lvOpenThread(caseById(st.caseId));
     if (st.view === "transactions") ensureTrades();
     if (st.view === "availability") S2._deskav.mount();   /* v5.72: the night strip */
+    if (st.view === "awards") S2._deskawards.mount();   /* v5.88: its own clicks, picker changes and section control */
     dk.addEventListener("click", onClick);
     dk.addEventListener("keydown", onKeyLocal);
     dk.addEventListener("input", onInput);
@@ -3077,6 +3086,7 @@
   function paneGame() { return S2._gamedesk.paneGame.apply(this, arguments); }
   function paneGames() { return S2._gamedesk.paneGames.apply(this, arguments); }
   function paneAvail() { return S2._deskav.pane.apply(this, arguments); }   /* v5.72: js/pages/deskav.js */
+  function paneAwards() { return S2._deskawards.pane.apply(this, arguments); }   /* v5.88: js/pages/deskawards.js */
   function repaintGame() { return S2._gamedesk.repaintGame.apply(this, arguments); }
   function saveResult() { return S2._gamedesk.saveResult.apply(this, arguments); }
   function undoEdit() { return S2._gamedesk.undoEdit.apply(this, arguments); }

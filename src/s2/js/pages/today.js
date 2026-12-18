@@ -697,7 +697,8 @@
     var f = picks[0], goals = f ? M.log(f.id, "S").filter(function (x) { return x.week === wk.week; }).reduce(function (a, x) { return a + (x.g || 0); }, 0) : 0;
     var h = f && goals > 1 ? f.tag + " scored " + goals + " goals in Week " + wk.week : "Week " + wk.week + "'s best";
     return '<section class="td-sec td-potw reveal" aria-labelledby="tdPoH">' +
-      S2.secHead({ kicker: "Players of the Week · Week " + wk.week, id: "tdPoH", h: h, p: "Chosen automatically every Monday from the record: a forward, a defenseman and a goaltender with three or more games that week at that position (Rule 9.1).", href: "#/stats?tab=awards", link: "All awards" }) +
+      S2.secHead({ kicker: "Players of the Week · Week " + wk.week, id: "tdPoH", h: h, p: M.officePicks(M.view.season) ? "Named every Monday at 10 AM ET: a forward, a defenseman and a goaltender with three or more games that week at that position, the league office's pick from the top five, else the first place (Rule 9.1)."   /* v5.88 (Rule 9.1): "Your pick, else automatic" */
+        : "Chosen automatically every Monday from the record: a forward, a defenseman and a goaltender with three or more games that week at that position (Rule 9.1).", href: "#/stats?tab=awards", link: "All awards" }) +
       '<ol class="td-potw-l">' + picks.map(function (p) {
         var c = clubColor(p.club);
         return '<li><a href="' + esc(p.href) + '"' + (c ? ' style="--club:' + c + '"' : "") + '><span class="kicker">' + esc(p.label) + "</span>" + M.crest(p.club, "lg") +

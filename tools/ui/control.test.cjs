@@ -361,7 +361,14 @@ const DESK = {
   await done(p);
 
   console.log("## office tools: news, site features, award ballots, member roles, a game moved or re-opened");
-  const officeRead = baseRead({ "from:award_ballots": () => ({ data: [] }), "from:profiles": (a) => ({ data: [{ id: "p-target", gamertag: "TestMember", display_name: null, role: "member", deleted_at: null }] }) });
+  /* v5.88 (Rule 9.2, commissioner 2026-12-17: "Members vote on finalists"): from Season 2 on a vote goes only to an award's
+     finalists, as the Awards desk published them (s2_league honors, category finalist_<award>). Three members are named
+     for the MVP here; Best Goaltender has none named, so it takes no vote yet */
+  const FIN = mock.league({ p_season: 2 }).people.filter((x) => x && x.id && x.gamertag).slice(0, 3).map((x) => x.id);
+  const withFinalists = (a) => { const body = mock.league(a);
+    body.honors = (body.honors || []).concat(FIN.map((id, i) => ({ id: "fin-" + i, season: 2, week: null, category: "finalist_mvp", profile_id: id, team: null, team_id: null, stat_line: "5 GP, " + (9 - i) + " G", created_at: "2026-12-17T15:00:00+00:00", place: i + 1 })));
+    return { data: body }; };
+  const officeRead = baseRead({ "rpc:s2_league": withFinalists, "from:award_ballots": () => ({ data: [] }), "from:profiles": (a) => ({ data: [{ id: "p-target", gamertag: "TestMember", display_name: null, role: "member", deleted_at: null }] }) });
   p = await page("#/control", { persona: "commissioner", read: officeRead, writes: {
     "news.insert": (args) => mock.ok([{ id: "n1" }]), "feature_flags.update": (args) => mock.ok([{ key: args.match.key, enabled: args.set.enabled }]),
     "award_ballots.upsert": mock.ok([{ id: "b1" }]), finalize_season_award: mock.ok("TestWinner") } });
@@ -397,6 +404,10 @@ const DESK = {
   A("and never a bare upsert, which the NOT NULL label refuses", !calls(p).some((c) => c.rpc === "feature_flags.upsert"));
   A("and moves once confirmed, keeping focus", await until(p, (a) => { const b = document.querySelector('[data-cc-flag="' + a.k + '"]'); return b && b.getAttribute("aria-checked") === String(a.on !== "true") && document.activeElement === b; }, { k: fk, on: fon }));
   A("the ballots are read for the season on screen", await until(p, () => !!document.querySelector('[data-cc-vote="mvp"]')) && H.reads.some((x) => x.name === "award_ballots" && x.args.f.season_id === SID));
+  r = await p.evaluate(() => ({ mvp: [...document.querySelectorAll('[data-cc-vote="mvp"] option')].map((o) => o.value).filter(Boolean),
+    gk: !!document.querySelector('[data-cc-vote="best_goalie"]'), gkSay: (document.querySelector('[data-cc-award="best_goalie"]') || {}).textContent || "" }));
+  A("from Season 2 the commissioner's vote offers the award's finalists and no one else (Rule 9.2)", r.mvp.length === 3 && FIN.every((id) => r.mvp.indexOf(id) >= 0), r);
+  A("an award with no finalists named takes no vote and says they are to be named on the Awards desk", !r.gk && /Finalists to be named on the Awards desk; no votes yet/.test(r.gkSay), r);
   const cand = await p.evaluate(() => { const o = document.querySelector('[data-cc-vote="mvp"] option[value]:not([value=""])'); return o ? o.value : null; });
   await p.click('[data-cc-votesave="mvp"]');
   A("Save vote with no pick is refused in place, nothing written", /Pick a player first/.test(await txt(p, "#ccAwards [data-cc-awerr]")) && calls(p).length === 2);

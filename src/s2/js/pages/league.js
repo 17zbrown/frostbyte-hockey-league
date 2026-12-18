@@ -1228,7 +1228,13 @@
       .then(function () { VOTES.wait = null; });
     return VOTES.wait;
   }
+  /* v5.88 (Rule 9.2, commissioner 2026-12-17: "Members vote on finalists"): from Season 2 on an award's ballot is its
+     finalists as the league office named them on the Awards desk (M.finalists), none before they are named; null in a
+     season decided before the desk (Season 1: every rostered player) */
+  function ballotFinalists(cat) { return M.officePicks(VIEW.season) ? M.finalists(VIEW.season)[cat[0]] || [] : null; }
   function ballotPool(cat, self, clubs) {
+    var fin = ballotFinalists(cat);
+    if (fin) return fin.filter(function (x) { return x.id !== self && clubs.indexOf(x.club) < 0; });
     return M.players.filter(function (pl) { return pl.rostered && pl.id !== self && clubs.indexOf(pl.club) < 0 && (!cat[2] || pl.unit === cat[2]); })
       .sort(function (a, b) { return a.tag.toLowerCase() < b.tag.toLowerCase() ? -1 : 1; });
   }
@@ -1262,9 +1268,14 @@
   function votedList(V) { return '<div class="list lg-ballot" id="lgVoted">' + BALLOT.map(function (c) { return votedRow(c, V); }).join("") + "</div>"; }
   function ballotRow(cat) {
     var V = voteNow(VIEW.season); if (V.won[cat[0]]) return votedRow(cat, V);
-    var self = ballotWho(), pool = ballotPool(cat, self, ballotClubs()), v = VOTES.votes ? VOTES.votes[cat[0]] : null, pick = v ? M.player(v) : null;
-    return '<label class="row lg-bal-r" data-bal-row="' + cat[0] + '"><span class="grow"><span class="title">' + esc(cat[1]) + '</span><span class="sub" data-bal-say="' + cat[0] + '">' + esc(pick ? "Your vote: " + pick.tag : "No vote yet") + "</span></span>" +
-      '<select class="input lg-bal-s" data-bal="' + cat[0] + '" aria-label="' + esc("Your vote for " + cat[1]) + '">' + (v ? "" : '<option value="">Pick a player</option>') + pool.map(function (pl) {
+    var self = ballotWho(), fin = ballotFinalists(cat), pool = ballotPool(cat, self, ballotClubs()), v = VOTES.votes ? VOTES.votes[cat[0]] : null, pick = v ? M.player(v) : null;
+    /* v5.88: no finalists named, or every finalist on the voter's own club (Rule 9.2), leaves nothing to pick; a vote on file
+       for a player who is not a finalist counts for nobody (public._award_leaders), so it says so and offers the empty choice */
+    if (fin && !pool.length) return '<div class="row lg-bal-r" data-bal-row="' + cat[0] + '"><span class="grow"><span class="title">' + esc(cat[1]) + '</span><span class="sub" data-bal-say="' + cat[0] + '">' +
+      (fin.length ? "Every finalist plays for your club" : "Finalists to be named; the vote opens when they are") + "</span></span></div>";
+    var counts = !v || pool.some(function (pl) { return pl.id === v; });
+    return '<label class="row lg-bal-r" data-bal-row="' + cat[0] + '"><span class="grow"><span class="title">' + esc(cat[1]) + '</span><span class="sub" data-bal-say="' + cat[0] + '">' + esc(!pick ? "No vote yet" : counts ? "Your vote: " + pick.tag : "Your vote for " + pick.tag + " counts for nobody: pick a finalist") + "</span></span>" +
+      '<select class="input lg-bal-s" data-bal="' + cat[0] + '" aria-label="' + esc("Your vote for " + cat[1]) + '">' + (v && counts ? "" : '<option value="">' + (fin ? "Pick a finalist" : "Pick a player") + "</option>") + pool.map(function (pl) {
         return '<option value="' + esc(pl.id) + '"' + (v === pl.id ? " selected" : "") + ">" + esc(pl.tag + " · " + pl.club) + "</option>"; }).join("") + "</select></label>";
   }
   function ballotList() {
@@ -1281,7 +1292,8 @@
         : "The winners are being announced. A tie at the top, or an award with no vote for a playoff-eligible player, goes to a commissioner (" + rule("9.2") + ").") }) +
       votedList(V) + "</section>";
     var head = secHead({ kicker: "Voted awards", id: "hvote", title: can ? "Your ballot" : "Every rostered player and staffer votes",
-      text: "One vote per award, for a player on another club and never yourself, and you may change it until the vote closes (" + rule("9.2") + "). Nobody sees the tally. " + esc(when) });
+      text: (M.officePicks(VIEW.season) ? "The league office names three to five finalists for each award once the regular season ends, and the vote on an award opens then: one vote, for a finalist on another club and never yourself"
+        : "One vote per award, for a player on another club and never yourself") + ", and you may change it until the vote closes (" + rule("9.2") + "). Nobody sees the tally. " + esc(when) });
     if (!member) return '<section class="lg-sec" aria-labelledby="hvote">' + head + (V.any ? votedList(V) : "") + '<p class="lg-rec-note">The ballot opens to members when they join. <a href="#/you">Join with Discord</a></p></section>';
     if (!can) return '<section class="lg-sec" aria-labelledby="hvote">' + head + (V.any ? votedList(V) : "") + '<p class="lg-rec-note">Your ballot opens once you hold a roster spot in ' + esc(VIEW.name) + ", or join the staff.</p></section>";
     return '<section class="lg-sec" aria-labelledby="hvote">' + head + ballotList() +
@@ -1310,6 +1322,17 @@
         });
     });
     if (!VOTES.votes && !VOTES.err) ballotRead().then(paint);
+  }
+  /* v5.88 (Rule 9.4): the season on screen's awards from the league office, as published on the Awards desk, each with the
+     line it was won with (commissioner, 2026-12-17: "Just list the awarded players and their stats"); nothing until one is
+     published. The season the ballot is, so a Player of the Month shows the month it is named, not when the season closes */
+  function officeSec() {
+    var list = M.officeAwards(VIEW.season); if (!list.length) return "";
+    return '<section class="lg-sec" aria-labelledby="hoffice">' + secHead({ kicker: VIEW.name + " awards", id: "hoffice", title: cap(word(list.length)) + (list.length === 1 ? " award" : " awards") + " from the league office",
+        text: "Each with the line it was won with (" + rule("9.4") + ")." }) +
+      '<div class="list lg-office">' + list.map(function (x) {
+        return '<a class="row" href="' + esc(x.href) + '">' + cr(x.club) + '<span class="grow"><span class="title">' + esc(x.label) + '</span><span class="sub">' + esc((x.tag || "A former member") + ", " + x.line) + "</span></span>" + S2.chev() + "</a>";
+      }).join("") + "</div></section>";
   }
   /* v465: the record board's word on the voted awards of the season it shows: none decided yet; with the vote below (the
      same season); or, for an earlier season (Season 1's trophy room while Season 2 is on screen), each winner named */
@@ -1348,9 +1371,11 @@
         title: most && byWho[most] > 1 ? whoTag[most] + " takes " + word(byWho[most]) + " of the " + word(nRec) : cap(word(nRec)) + " awards by the record",
         text: "The league's titles go to the best rate per game among playoff-eligible players (" + rule("9.2") + "). Beside them, the NHL's three trophies decided by the numbers count season totals, the NHL's way." }) +
         recBoard(AW) + '<p class="lg-rec-note">Four more are decided by vote: Most Valuable Player, Best Goaltender, Best Defenseman and Rookie of the Year (' + rule("9.2") + "). " + votedNote(AW) + "</p></section>" : "") +
-      ballotSec() +
+      ballotSec() + officeSec() +
       '<section class="lg-sec" aria-labelledby="hpotw">' + secHead({ kicker: "Players of the Week", id: "hpotw", title: pw && pw.n > 1 ? pw.p.tag + ", " + word(pw.n) + " times" : plural(M.honors.potwSeason(AW).length, "Player of the Week", "Players of the Week"),
-        text: "Named automatically every Monday from the record: at least three games that week, every one at that position (" + rule("9.1") + "). All " + word(weeks.length) + " weeks of the regular season." }) +
+        /* v5.88 (Rule 9.1, commissioner 2026-12-17: "Your pick, else automatic"): from Season 2 on, the league office's pick */
+        text: (M.officePicks(AW) ? "Named every Monday at 10 AM ET from players with at least three games that week, every one at that position: the league office's pick from the top five, else the first place ("
+          : "Named automatically every Monday from the record: at least three games that week, every one at that position (") + rule("9.1") + "). All " + word(weeks.length) + " weeks of the regular season." }) +
       (latest ? '<h3 class="lg-wk d-3">Week ' + latest.week + '</h3><div class="lineup lg-potw">' + inOrder(latest.picks).map(function (p) {
         return '<a class="lineup-card lg-potw-c" href="' + esc(p.href) + '">' + cr(p.club, "xl") + '<span class="kicker">' + esc(p.label) + '</span><span class="d-2 lg-potw-t">' + esc(p.tag) + '</span><span class="lg-potw-l">' + esc(p.line) + "</span></a>";
       }).join("") + "</div>" : "") +
@@ -1458,7 +1483,8 @@
       var times = {}; M.honors.potw.forEach(function (p) { times[p.id] = times[p.id] || { p: p, n: 0 }; times[p.id].n++; });
       var most = Object.keys(times).map(function (k) { return times[k]; }).sort(function (a, b) { return b.n - a.n; })[0];
       return { title: most && most.n > 1 ? most.p.tag + ", Player of the Week " + word(most.n) + " times" : plural(M.honors.potw.length, "Player of the Week", "Players of the Week") + " so far",
-        lede: "Players of the Week are named automatically every Monday from the record: at least three games that week, every one at that position.", cta: arrow("#/rulebook?rule=9.1", "Rule 9.1") };
+        lede: M.officePicks(VIEW.season) ? "Players of the Week are named every Monday at 10 AM ET from players with at least three games that week, every one at that position: the league office's pick from the top five, else the first place."
+          : "Players of the Week are named automatically every Monday from the record: at least three games that week, every one at that position.", cta: arrow("#/rulebook?rule=9.1", "Rule 9.1") };
     }
     var t1 = (M.honors.titles.points_title || [])[0];
     return { title: top ? top.tag + " has " + top.value + " points in " + top.gp + " games" : VIEW.name + " stats",

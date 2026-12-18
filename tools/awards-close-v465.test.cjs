@@ -235,8 +235,11 @@ A("the record board's note follows the decisions", lg.includes("\"). \" + votedN
 A("the Control Center reads the same close and says the awards decide themselves and a tie comes to the commissioner",
   cc.includes("var at = M().awardsCloseAt(n)") && cc.includes("owner applications close, and each award is then decided by itself. ")
   && cc.includes("\"A tie at the top, or an award with no vote for a playoff-eligible player, comes to you\"") && cc.includes("owner applications closed; each award with one leader is decided by itself at that minute. "));
-A("Finalize only for an undecided award once the vote has closed (never before it, nor with no next deadline, as the database refuses); the vote only while it is open",
-  cc.includes("(!won && W.shut ? '<button class=\"btn sm\" data-cc-final=\"'") && !/W\.shut \|\| !W\.at/.test(cc) && cc.includes("(won || W.shut ? \"\" : '<select class=\"input cc-sel\""));
+/* v5.88 (Rule 9.2, commissioner 2026-12-17: "Members vote on finalists"): from Season 2 on the vote also waits for the award's
+   finalists (pl, M.finalists), so the select is drawn only while the vote is open AND there is a finalist to vote for */
+A("Finalize only for an undecided award once the vote has closed (never before it, nor with no next deadline, as the database refuses); the vote only while it is open, and from Season 2 only once the award's finalists are named",
+  cc.includes("(!won && W.shut ? '<button class=\"btn sm\" data-cc-final=\"'") && !/W\.shut \|\| !W\.at/.test(cc) && cc.includes("(won || W.shut || !pl.length ? \"\" : '<select class=\"input cc-sel\"")
+  && cc.includes("pl = fin ? fin[a[0]] || [] : pool;"));
 A("with no next deadline the block says the vote closes at it, not set yet", cc.includes("\"The Season \" + n + \" vote closes when Season \" + (n + 1) + \" owner applications close, and that deadline is not set yet; each award is then decided by itself. \"")
   && !/nothing closes the vote by itself/.test(cc));
 A("the Finalize sheet takes the pick that breaks a tie, sent as p_winner only when made",
