@@ -305,8 +305,14 @@
 -- players left out, and those names went to the commissioner in chat, not into this file.
 -- Backfill: the post (public.review_game_records on the five games, in one guarded call that posts nothing unless the
 -- review writes exactly the six roster-first rows and queues exactly five staff notices, none at the 1900-character cap)
--- was stopped by the session's auto mode before it ran, as an outward action, so nothing was posted or logged. It waits
--- for the commissioner's go-ahead in chat.
+-- was first stopped by the session's auto mode before it ran, as an outward action, so nothing was posted or logged then.
+-- Posted at 01:17 UTC on 2026-12-18 (8:17 PM ET on 2026-12-17) on the commissioner's go-ahead in chat ("Yes, post
+-- them"). Before it ran the review, the guard also required the findings to be exactly the six listed (by game, club,
+-- and the number of training camp players and of players left out) and no training camp finding in those games, and it
+-- read a missing stage as the regular season, as the house does. The review logged the six roster-first rows and nothing
+-- else, and queued five notices to the staff notifications channel (587 to 1279 characters, one per game, the 9:35 PM
+-- STL v FLA game holding both clubs' findings); Discord accepted each (204, the door does not ask for the message back).
+-- The league office's site notifications went out with them, through public.notify_department.
 
 -- 0. preconditions
 do $pre$
