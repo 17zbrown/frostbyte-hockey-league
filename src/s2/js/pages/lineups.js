@@ -481,6 +481,10 @@
     if (S2.$('[data-w="plan"]')) repaint("plan", function () { return planInner(code); });
     if (S2.$('[data-w="next"]')) repaint("next", function () { return nextInner(code); });
     if (S2.$('[data-w="ready"]')) repaint("ready", function () { return readyInner(code); });
+    /* v5.89: the Game nights grid reads these answers too, so a read that lands repaints it in place (it drew an empty week
+       when Game nights opened before any read; hq.js availRead) */
+    if (S2.$('[data-w="grid"]')) repaint("grid", HQ.gridInner);
+    if (S2.$('[data-w="gridh"]')) repaint("gridh", function () { return HQ.gridHead(club()); });
     refreshNav();
   }
   /* FLIP with springs: capture where every player card is, repaint, then let each card spring from its old place */
@@ -739,6 +743,6 @@
     avGame: avGame, slotsOf: slotsOf,
     /* for hq.js planRow (handed to e1): a filed sheet whose screen differs from the six on file */
     unsaved: function (code, g) { var L = luOf(code, g); return !!L.saved && dirty(L); } };
-  S2._lineups = { get OPEN() { return OPEN; }, afterLineupChange: afterLineupChange, fileNight: fileNight,
+  S2._lineups = { get OPEN() { return OPEN; }, afterLineupChange: afterLineupChange, fileNight: fileNight, ensure: ensure, liveWait: liveWait,
     gameById: gameById, openSheet: openSheet, paintSheet: paintSheet, paneLineups: paneLineups, planInner: planInner };
 })();

@@ -177,6 +177,20 @@
      until that layer is on the page nobody has answered */
   function availOf(p, g) { var LU = S2.lineups; return LU && LU.availOf ? LU.availOf(p, g) : null; }
   function availWord(a) { return a === "yes" ? "Available" : a === "no" ? "Not available" : "No answer yet"; }
+  /* v5.89 (commissioner, 2026-12-17: "about 50% of the time, the game night tab in the team HQ shows that nobody has
+     submitted any availability"): the answers come from the lineup layer's club read (S2.lineups.load), and only the
+     Lineups tab and a lineup sheet asked for it. Game nights opened first drew every player as "No answer yet" from no
+     read at all, and nothing repainted the grid when a read landed, so it was right only after a visit to Lineups. Every
+     view that counts answers now asks for the read itself (availWait) and draws a wait or the error, never an empty week,
+     until this club's read is in (availRead); the read's landing repaints the grid (lineups.js afterLineupChange) */
+  function availRead(code) { var s = S2.lineups && S2.lineups.state ? S2.lineups.state() : null; return !!s && s.code === code && s.state === "ready"; }
+  /* a failed read for this club is not asked again from here: the repaint after it would ask again, and again (a loop);
+     the wait shows the error and its Try again button (lineups.js liveWait, data-lux="reload") */
+  function availWait(code) {
+    var LU = S2._lineups, s = S2.lineups && S2.lineups.state ? S2.lineups.state() : null;
+    if (LU && LU.ensure && !(s && s.code === code && s.state === "error")) LU.ensure(code);
+    return LU && LU.liveWait ? LU.liveWait() : "";
+  }
   /* Rule 8.3: the one definition is the model's M.playoffFloor (v3.94 prorating, v4.00 rounding, the v4.43 Season 1
      floor of 14). This page computed its own copy until the model gained it (2026-11-02) */
   function floorOf(p) { return M.playoffFloor(p.id) || { floor: 0, base: 0, prorated: false, leftAtPlacement: 0, total: 0, since: null, gp: 0, group: null }; }
@@ -364,7 +378,7 @@
   function hqMeta(code) {
     var rv = rosterView(code), n = byNight(weekGames(code))[0], wk = weekGames(code), pend = livePending(code).length;
     var unfiled = n ? n.games.filter(function (g) { return !luOf(code, g).filed && lockState(g) !== "underway"; }).length : 0;
-    var missing = rv ? rv.pro.filter(function (p) { return wk.some(function (g) { return !availOf(p, g); }); }).length : 0;
+    var missing = rv && availRead(code) ? rv.pro.filter(function (p) { return wk.some(function (g) { return !availOf(p, g); }); }).length : 0;
     return {
       overview: { badge: pend || "", badgeLabel: plural(pend, "approval") + " waiting", sub: pend ? plural(pend, "approval") + " waiting for " + (!isOwnerish() ? "the Owner" : "you") : "Nothing waiting" },
       roster: { sub: (function () { var cs = S2.market && S2.market.clubState(code); return cs ? cs.active.total + " of " + cs.limit + " active · " + money(cs.room) + " room" : ""; })() },
@@ -1175,6 +1189,7 @@
   }
   function readyInner(code) {
     var n = byNight(weekGames(code))[0], rv = rosterView(code), wk = weekGames(code); if (!n || !rv) return "";
+    if (!availRead(code)) return '<section class="hqx-block">' + head({ size: "d-2 sec-h-sm", k: "Lineup readiness", h: "Reading the club's answers" }) + availWait(code) + "</section>";
     var filed = n.games.filter(function (g) { return luOf(code, g).filed; }).length, all = rv.pro.length;
     var answered = rv.pro.filter(function (p) { return wk.every(function (g) { return availOf(p, g); }); }).length;
     var ice = n.games.filter(function (g) { return canIce(code, g).ok; }).length;
@@ -1881,18 +1896,20 @@
   /* ---- Game nights: the availability grid for one night ---- */
   function paneNights(code) {
     var nights = byNight(weekGames(code)); if (!nights.length) return empty("No games ahead", "The availability grid opens when the schedule has a night for this club.");
+    availWait(code);   /* v5.89: this tab asks for the answers itself, as the Lineups tab does (re-read when over a minute old) */
     return '<div class="hqx-stack"><section class="hqx-block"><div data-w="gridh">' + gridHead(code) + "</div>" + '<div class="hqx-tools">' + nightSeg(nights, curNight(nights), "hqxNightN") + "</div>" + '<div data-w="grid">' + gridInner() + "</div></section>" +
       '<section class="hqx-block" data-w="servers">' + serversInner(code) + "</section>" +
       about("The roster, the schedule, every availability answer and the club's server picks are the league's own records, read as you. A pick reads as kept only once the league confirms it, and the lobby code reaches the two clubs at the night's code release (Rules 4.2 and 5.1).") + "</div>";
   }
   function gridHead(code) {
-    var wk = weekGames(code), rv = rosterView(code), missing = rv ? rv.pro.filter(function (p) { return wk.some(function (g) { return !availOf(p, g); }); }).length : 0;
-    return head({ k: "Availability · Week " + (wk[0] ? wk[0].week : ""), h: missing ? plural(missing, "player") + " still to answer" : "Everyone has answered",
+    var wk = weekGames(code), rv = rosterView(code), ready = availRead(code), missing = rv && ready ? rv.pro.filter(function (p) { return wk.some(function (g) { return !availOf(p, g); }); }).length : 0;
+    return head({ k: "Availability · Week " + (wk[0] ? wk[0].week : ""), h: !ready ? "Reading the club's answers" : missing ? plural(missing, "player") + " still to answer" : "Everyone has answered",
       /* v5.80: the rule of the commissioner's 2026-12-17 ruling quoted at canIce */
       p: "Every rostered player answers each game by " + esc(stamp(dueOf(wk))) + " (Rule 5.1). Availability informs the lineup, and no camp player plays while a player who said Available sits, whatever their position (Rule S2.5)." });
   }
   function gridInner() {
     var code = club(), n = curNight(byNight(weekGames(code))), rv = rosterView(code); if (!n || !rv) return "";
+    if (!availRead(code)) return availWait(code);
     return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; } });
   }
   /* v5.72: the grid for one night, for any reader. o.code the club, o.n the night (byNight), o.groups [heading, players] in
@@ -2112,7 +2129,7 @@
     availWord: availWord, blockLive: blockLive, blockSaid: blockSaid, byNight: byNight, cal: cal, calText: calText, canIce: canIce, cd: cd, clock: clock,
     closeOnLinks: closeOnLinks, club: club, clubGames: clubGames, curNight: curNight, dateBlock: dateBlock,
     dueOf: dueOf, empty: empty, esc: esc, fail: fail, filledN: filledN,
-    floorOf: floorOf, frame: frame, gridFor: gridFor, head: head, hqMeta: hqMeta,
+    floorOf: floorOf, frame: frame, gridFor: gridFor, gridHead: gridHead, gridInner: gridInner, head: head, hqMeta: hqMeta,
     ic: ic, inkAttrs: inkAttrs, iso: iso, keep: keep, limitOf: limitOf, lockOf: lockOf, lockState: lockState,
     luOf: luOf, luStatus: luStatus, mark: mark, me: me, minsAgo: minsAgo, money: money,
     navRow: navRow, nextInner: nextInner, nightSeg: nightSeg, noYear: noYear, now: now, opp: opp, pinFoot: pinFoot,
