@@ -1034,19 +1034,41 @@
       '<span class="num dk-pc" aria-hidden="true">' + esc(ovr) + '</span><span class="num dk-pc" aria-hidden="true">' + e.gp + "</span>" +
       (cm ? '<span class="dk-cact"><button type="button" class="btn sm secondary" data-act="camp-assign" data-pid="' + esc(e.pid) + '" aria-label="Assign ' + esc(e.tag) + ' to a club">Assign</button></span>' : "") + "</div>";
   }
+  /* v5.97 (commissioner, 2026-12-19: "[A member] was accidentally placed on waivers, can you reverse that?", then
+     "Build it" to a commissioner "Undo waiver" button on the Staff Desk, so the next one is one click): Camp opens with the
+     season's open waivers, the players on their way to the pool, soonest to run out first (S2.market.waivers(), the list
+     the clubs claim from). Every staffer sees them; a commissioner's row ends in Undo waiver (campUndoWaiver). A row keeps
+     the People row's shape at every width with its sub line always shown, since the pool's columns are not a waived
+     player's; the search narrows them by gamertag, position, club code or club name. A club is named in full, never in the
+     possessive */
+  function wvRow(w, cm) {
+    var club = teamName(w.from), pos = M.posName(w.pos) || w.pos || "Position not given";
+    var turn = w.onTurn ? "On turn: " + teamName(w.onTurn) + (w.turnEnds != null ? " until " + M.etDateTime(w.turnEnds) : "") : "The first turn opens in a few seconds";
+    var sub = ["Waived by the " + club + ", " + M.etDateTime(w.at), pos, M.money(w.salary), turn].join(" · ");
+    return '<div class="dk-prow dk-wvrow" data-wid="' + esc(w.id) + '" data-pid="' + esc(w.pid) + '"><span class="avatar">' + esc(initials(w.tag)) + '</span><span class="dk-pname">' +
+      '<a class="title" href="#/desk/person/' + esc(w.pid) + '" data-person="' + esc(w.pid) + '" data-kbd-item title="' + esc(w.tag) + '">' + esc(w.tag) + '</a><span class="sub">' + esc(sub) + "</span></span>" +
+      (cm ? '<span class="dk-cact"><button type="button" class="btn sm secondary" data-act="waiver-undo" data-wid="' + esc(w.id) + '" aria-label="Undo the waiver of ' + esc(w.tag) + " by the " + esc(club) + '">Undo waiver</button></span>' : "") + "</div>";
+  }
+  function wvGroup(q, cm) {
+    var l = S2.market.waivers();
+    if (q) { q = q.toLowerCase(); l = l.filter(function (w) { return (w.tag + " " + (M.posName(w.pos) || "") + " " + (w.pos || "") + " " + (w.from || "") + " " + teamName(w.from)).toLowerCase().indexOf(q) >= 0; }); }
+    return l.length ? '<div class="dk-wv" role="group" aria-labelledby="dkWvH"><p class="t-cap dk-pad dk-wv-h" id="dkWvH">On waivers</p><div class="dk-prows" data-kbd-list>' +
+      l.map(function (w) { return wvRow(w, cm); }).join("") + "</div></div>" : "";
+  }
   function campBody(q) {
     var cm = me().commish, k = campState(), wrap = function (h) { return '<section class="card pad-0" id="dkPList">' + h + "</section>"; };
     if (k === "loading") return wrap('<p class="caption dk-pad">Reading the training camp pool.</p>');
     if (k === "err") return wrap(stateBox("err", "The training camp pool did not load", esc(S2.market.status().error) + " Reload the page to try again. An empty list here would not mean an empty pool."));
     if (k === "predraft") return wrap(stateBox("muted", "No pool before the draft", "The training camp pool forms when the draft is complete: every signed-up player the draft did not select, and every later sign-up (Rule S2.5)."));
-    var all = S2.market.pool(), l = campRows(q), c = M.cal(M.currentSeason), late = all.filter(function (e) { return campLate(e) === true; }).length;
-    return '<section class="card pad-0 dk-camp' + (cm ? " dk-camp-cm" : "") + '" id="dkPList"><div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span class="dk-cpos">Position</span><span class="dk-csign">Sign-up</span>' +
+    var all = S2.market.pool(), l = campRows(q), c = M.cal(M.currentSeason), late = all.filter(function (e) { return campLate(e) === true; }).length, wv = wvGroup(q, cm);
+    return '<section class="card pad-0 dk-camp' + (cm ? " dk-camp-cm" : "") + '" id="dkPList">' + wv + (wv ? '<p class="t-cap dk-pad dk-wv-h">Training camp pool</p>' : "") + '<div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span class="dk-cpos">Position</span><span class="dk-csign">Sign-up</span>' +
       '<span class="dk-pc">OVR</span><span class="dk-pc">GP</span>' + (cm ? "<span></span>" : "") + "</div>" +
       (l.length ? S2.sbox({ key: "dkPeople-camp-" + (q || ""), cls: "dk-pbox", label: "Training camp pool", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(function (e) { return campRow(e, cm); }).join("") + "</div>" })
         : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody in the pool", q ? "Search covers gamertags and positions." : "Every signed-up player is on a roster or on waivers.")) +
       '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + all.length + " in the training camp pool" + (late ? ", " + late + (late === 1 ? " a late sign-up" : " of them late sign-ups") : "") +
       ". Late: signed up after the sign-up cutoff" + (c && c.signupsClose ? ", " + esc(M.etDateTime(c.signupsClose)) : "") + ". OVR with * is provisional (under " + M.SETTLE_GP + " games at that position); GP counts this season's regular-season games." +
-      (cm ? " Assign puts the player on a club at " + esc(M.money(S2.market.MIN)) + ", the league minimum, to the end of the season (Rule S2.4)." : " Only a commissioner can assign a player to a club (Rule S2.4).") + "</p></section>";
+      (cm ? " Assign puts the player on a club at " + esc(M.money(S2.market.MIN)) + ", the league minimum, to the end of the season (Rule S2.4)." : " Only a commissioner can assign a player to a club (Rule S2.4).") +
+      (wv ? (cm ? " Undo waiver puts a player on waivers back on the club that waived them, on the same contract, while no club has claimed them (Rule S2.5)." : " Only a commissioner can undo a waiver (Rule S2.5).") : "") + "</p></section>";
   }
   /* the market's read landed (the first read, the pulse after a change, the read after an assignment): the Camp chip and
      list repaint in place. Focus inside the list stays on the same player, else the row now in its place, else the chip.
@@ -1067,16 +1089,26 @@
     var l = $("#dkPList"); if (!l || st.pfilter !== "camp" || st.view !== "people") return;
     var a = document.activeElement, had = l.contains(a), rows = $$(".dk-camprow", l), at = had ? rows.indexOf(a.closest(".dk-camprow")) : -1;
     var pid = at >= 0 ? rows[at].getAttribute("data-pid") : null, onBtn = had && !!a.closest('[data-act="camp-assign"]'), onBox = had && a.hasAttribute("data-sbox");
+    /* v5.97: or on a waiver row, noted by its waiver (wvLand) */
+    var wrows = $$(".dk-wvrow", l), wat = had ? wrows.indexOf(a.closest(".dk-wvrow")) : -1, wid = wat >= 0 ? wrows[wat].getAttribute("data-wid") : null, onUndo = had && !!a.closest('[data-act="waiver-undo"]');
     var keep = R; R = ""; l.outerHTML = peopleBody("camp", st.pq); R = keep;
     /* focus on the scroll box itself (scrolling it with the keys) stays on the new box; the rows' data-row keeps the
        reader's row where it was (S2.sbox). sbEdges marks the box a Tab stop only in its observer's microtask, and landOn
        would set -1, so the new box is made a Tab stop here first */
     if (onBox) { var b = $("#dkPList [data-sbox]"); if (b) { if (!b.hasAttribute("tabindex")) b.setAttribute("tabindex", "0"); b.focus({ preventScroll: true }); return; } }
+    if (had && wat >= 0) { wvLand(wid, wat, onUndo); return; }   /* v5.97 */
     if (had) campLand(pid, at, onBtn);
   }
   function campLand(pid, at, onBtn) {
     var now = $$("#dkPList .dk-camprow"), row = (pid && $('#dkPList .dk-camprow[data-pid="' + pid + '"]')) || now[Math.min(Math.max(at, 0), now.length - 1)];
     landOn((row && ((onBtn && $('[data-act="camp-assign"]', row)) || $("[data-person]", row))) || $('[data-pf="camp"]'));
+  }
+  /* v5.97: focus on a waiver row stays on it, else on the waiver row now in its place (an undone waiver's row leaves the
+     list), else on the pool's first row, else on the Camp chip. A landing on Undo waiver opens its sheet, never the undo */
+  function wvLand(wid, at, onUndo) {
+    var now = $$("#dkPList .dk-wvrow"), row = (wid && $('#dkPList .dk-wvrow[data-wid="' + wid + '"]')) || now[Math.min(Math.max(at, 0), now.length - 1)];
+    if (row) { landOn((onUndo && $('[data-act="waiver-undo"]', row)) || $("[data-person]", row)); return; }
+    campLand(null, 0, false);
   }
   document.addEventListener("s2:market", function (e) { if (e.detail && e.detail.type === "load") campRepaint(); });
   /* the commissioner's assignment (Rule S2.4): a club chosen from the season's clubs, each with its open spots and cap room
@@ -1150,6 +1182,41 @@
   function campOkLabel(el) {
     var r = $('input[name="dkCampClub"]:checked', el), b = $('[data-cf="ok"]', el), t = r && M.team(r.value);
     if (r && b && b.getAttribute("aria-busy") !== "true") b.textContent = "Assign to the " + (t ? t.name : r.value);
+  }
+  /* v5.97: the commissioner's undo of an open waiver (Rule S2.5). The sheet says what happens: the player goes back on the
+     club that waived them on the same contract, position and number; the waiver closes, so no club can claim them and the
+     club on turn loses the turn; the club and the player are told and the move is listed with the league's transactions;
+     the lineups the waiver cleared are not restored. office_undo_waiver decides whether it may and refuses in its own words
+     (a claim or the pool first, no spot or cap room, the minimums, the player out of the pool's reach or the league
+     Discord), which the sheet keeps; it closes only on the confirmed write. An answer after a change of member is dropped,
+     as personRemove drops it. The list repaints as Assign's does: owed while the sheet is open, then in place (campRepaint) */
+  function campUndoWaiver(wid) {
+    if (!me().commish || !campLive()) return;
+    var lv = lvNow(), w = S2.market.waivers().filter(function (x) { return x.id === wid; })[0];
+    if (!w) { S2.toast("That waiver is no longer open. The list now shows the waivers as they are.", "err"); campRepaint(); return; }
+    var tag = w.tag, t = M.team(w.from), name = t ? t.name : w.from, full = t ? t.full : w.from;
+    writeSheet({ title: "Undo the waiver of " + tag + "?", ok: "Put back on the " + name, busy: "Undoing…",
+      why: tag + " goes back on the " + full + " roster now, on the same contract (" + M.money(w.salary) + "), at the same position and number, as if the waiver had not been placed. " +
+        "The waiver closes, so no club can claim them" + (w.onTurn ? ", and the turn of the " + teamName(w.onTurn) + " ends with it" : "") + ". " +
+        "The club and the player are told, and the move is listed with the league's transactions. Any lineup the waiver took them out of is not restored: the club files it again.",
+      read: function () { return { wid: w.id }; },
+      run: function (x) {
+        return S2.market.undoWaiver(x.wid).then(function (r) {
+          if (!r.ok) throw new Error((r.problems[0] && r.problems[0].text) || "The league did not take that. Try again.");
+          return r;
+        });
+      },
+      done: function (r) {
+        if (lv !== lvNow()) { if (campOwed) campRepaint(); return; }
+        var d = r && r.data;
+        if (!d || !d.ok || d.profile_id !== w.pid || d.waiver_id !== w.id || !d.spot_id) { S2.toast("The league did not confirm the undo. Reload the page to see the rosters.", "err"); if (campOwed) campRepaint(); return; }
+        S2.toast(tag + " is back on the " + full + " roster on the same contract" + (d.jersey != null ? ", wearing #" + d.jersey : "") + ". The waiver is closed, so no club can claim them." +
+          (d.drawn ? " " + d.drawn + ", drawn to replace them, stays on the roster." : "") + " Any lineup the waiver took them out of is not restored: the club files it again (after the night's lineup lock, only the league office can).", "ok");
+        pSay(tag + " is back on the " + full + " roster.");
+        pfRecount("active");
+        if (campOwed) campRepaint();
+      },
+      onClose: function () { if (campOwed) campRepaint(); } });
   }
 
   /* v5.36 (commissioner, 2026-12-11: "Add the ability to search delete players from the site database and history even if
@@ -2995,6 +3062,7 @@
       case "camp-assign": campAssign(t.dataset.pid, t); break;   /* v5.60 */
       case "person-remove": personRemove(t.dataset.pid); break;   /* v5.67 */
       case "person-undo": personUndo(t.dataset.pid, t); break;   /* v5.67 */
+      case "waiver-undo": campUndoWaiver(t.dataset.wid); break;   /* v5.97 */
       case "av-retry": S2._deskav.retry(); break;   /* v5.72: the Availability pane's Try again */
     }
   }

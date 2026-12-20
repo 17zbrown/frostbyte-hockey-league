@@ -193,9 +193,11 @@
   /* a voided waiver in plain words (review wf_74093353-9c3). The database's reason (market_waivers.void_why) is the
      office's alone, since it can name a ban, so the page says only what the league shows anyway: the club that now has
      them, or that they are no longer signed up for the season (a ban withdraws the sign-up too) */
+  /* v5.97: a waiver the league office undid (office_undo_waiver) put the player back on the club that waived them, said
+     as such: "placed with" read as a new club */
   function voidWords(w) {
     var p = w.player;
-    return p && p.rostered && p.club ? "Waiver ended early: they were placed with the " + full(p.club) + ", so no club could claim them"
+    return p && p.rostered && p.club ? "Waiver ended early: they " + (p.club === w.from ? "went back to the " : "were placed with the ") + full(p.club) + ", so no club could claim them"
       : "Waiver ended early: they are no longer signed up for the season, so no club could claim them and they did not join the pool";
   }
   function pastRow(w) {

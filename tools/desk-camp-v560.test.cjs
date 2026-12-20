@@ -73,7 +73,9 @@ const POOL = [entry(1, "C", 4), entry(2, "LD", 0), entry(3, "G", 2), entry(4, "R
 const mk = { status: { loaded: true, error: null, draftDone: true }, pool: POOL };
 const d = vm.createContext({ M, esc: escH, initials: (t) => String(t || "?").slice(0, 2).toUpperCase(), cm: true,
   me() { return { commish: d.cm }; }, stateBox: (k, t, x) => '<div class="empty ' + k + '"><b>' + escH(t) + "</b> " + x + "</div>",   /* S2.empty escapes the title */
-  S2: { market: { status: () => mk.status, pool: () => mk.pool, MIN: 750000 }, sbox: (o) => '<div class="' + o.cls + '" data-key="' + o.key + '" aria-label="' + o.label + '">' + o.html + "</div>" } });
+  /* v5.97: Camp opens with the open waivers (S2.market.waivers, tools/office-undo-waiver-v597.test.cjs); none here, so the
+     list is drawn exactly as v5.60 drew it */
+  S2: { market: { status: () => mk.status, pool: () => mk.pool, waivers: () => [], MIN: 750000 }, sbox: (o) => '<div class="' + o.cls + '" data-key="' + o.key + '" aria-label="' + o.label + '">' + o.html + "</div>" } });
 vm.runInContext(campSrc + "\nthis.F = { campLive: campLive, campState: campState, campRows: campRows, campLate: campLate, campRow: campRow, campBody: campBody };", d, { filename: "desk.js (Camp)" });
 const F = d.F, byK = (k) => POOL.find((e) => e.pid === id(500 + k));
 

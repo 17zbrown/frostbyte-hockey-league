@@ -73,9 +73,12 @@
      undoRemoval(removalId) -> puts the player back from that removal, on the same contract (v5.67): office_undo_removal
        refuses once the club has no spot or cap room for them, or a later move made the removal stale. data { drawn }
        names a replacement the draw placed in the meantime, who stays on the roster
+     undoWaiver(waiverId) -> the league office undoes an open waiver (v5.97): office_undo_waiver closes it and puts the
+       player back on the club that waived them, on the same contract, through the put-back undoRemoval uses. It refuses a
+       waiver claimed, cleared or already closed, and whatever an undone removal is refused for. data { waiver_id, jersey, drawn }
    Waivers
      waivers() -> open ones, soonest to run out first;  waiver(pid) -> the player's latest | null
-       { id, pid, player, tag, from, salary, at, until (the latest it can run), left, claimable (open), claimedBy, claimedAt,
+       { id, pid, player, tag, from, pos, salary, at, until (the latest it can run), left, claimable (open), claimedBy, claimedAt,
          expired, voided, order (club codes in waiver order, the waiving club left out), turnIdx (1-based; 0 before the
          first turn opens), onTurn (code | null), turnEnds (ms | null), turnLeft, turnMs (a turn's running clock), after
          (clubs still to come after the one on turn), log: [{ club, how: lapsed | passed | claimed | skipped, at }] }
@@ -390,12 +393,13 @@
 
   /* ---------- waivers ---------- */
   /* v5.34: one club at a time. The turn is the database's (turn_order[turn_idx], until turn_ends_at); the page never moves
-     it. turn_idx 0 is the first turn opening within seconds (market_tick), so nobody is on turn yet */
+     it. turn_idx 0 is the first turn opening within seconds (market_tick), so nobody is on turn yet.
+     v5.97: pos is the roster position the waiver took the player from, the one the office's undo puts back (the Staff Desk) */
   function lWireView(w) {
     var t = Date.now(), p = P(w.profile_id), open = w.status === "open" && ms(w.expires_at) > t;
     var order = (w.turn_order || []).map(codeOf), idx = +w.turn_idx || 0, ends = ms(w.turn_ends_at);
     var onTurn = open && idx > 0 && idx <= order.length ? order[idx - 1] : null;
-    return { id: w.id, pid: w.profile_id, player: p, tag: p ? p.tag : "A player", from: codeOf(w.from_team_id), salary: +w.salary, at: ms(w.waived_at), until: ms(w.expires_at),
+    return { id: w.id, pid: w.profile_id, player: p, tag: p ? p.tag : "A player", from: codeOf(w.from_team_id), pos: w.position || null, salary: +w.salary, at: ms(w.waived_at), until: ms(w.expires_at),
       left: open ? ms(w.expires_at) - t : 0, claimable: open, claimedBy: w.status === "claimed" ? codeOf(w.claimed_team_id) : null, claimedAt: ms(w.claimed_at),
       expired: w.status === "cleared" || (w.status === "open" && !open), voided: w.status === "void",
       order: order, turnIdx: idx, onTurn: onTurn, turnEnds: onTurn ? ends : null, turnLeft: onTurn && ends != null ? Math.max(0, ends - t) : null,
@@ -551,6 +555,15 @@
     if (!removalId) return no("missing", "There is no removal to undo.");
     return dbAct("office_undo_removal", { p_removal: removalId }, ROSTER);
   }
+  /* v5.97 (commissioner, 2026-12-19: "[A member] was accidentally placed on waivers, can you reverse that?", then
+     "Build it"): the office undoes an open waiver from the Staff Desk's Camp list. office_undo_waiver closes the waiver and
+     puts the player back on the club that waived them, through the put-back an undone removal uses, and refuses in its own
+     words (a claim or the pool first, no spot or cap room, the minimums, the player out of the pool's reach). It changes
+     the rosters and the waivers, so both are read again before the page hears the answer */
+  function lUndoWaiver(waiverId) {
+    if (!waiverId) return no("missing", "There is no waiver to undo.");
+    return dbAct("office_undo_waiver", { p_waiver: waiverId }, ROSTER);
+  }
   /* v5.34: the club on turn passes, and the turn moves to the next club at once (the last club passing clears the player
      to the pool). market_waiver_pass refuses any club not on turn (hint not_your_turn); nothing on the roster changes */
   function lPass(pid, o) {
@@ -676,6 +689,7 @@
     clubState: lClubState, room: lRoom, onLot: lOnLot, bid: lBid, recap: lRecap,
     assign: lAssign,   /* v5.60: the office's assignment from the pool (Rule S2.4) */
     remove: lRemove, undoRemoval: lUndoRemoval,   /* v5.67: the office's removal from a club, and its undo */
+    undoWaiver: lUndoWaiver,   /* v5.97: the office's undo of an open waiver */
     /* a commissioner chooses the club they act for, or none ("" or null: back to watching) */
     club: liveClub, setClub: function (code) { if (!(S2.session && S2.session.isCommissioner) || (code && !team(code))) return false; ACT = code ? up(code) : null; reload(); return true; },
     clubGames: lClubGames, ensure: ensure, reload: reload, watchRoom: watchRoom,

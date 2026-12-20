@@ -686,6 +686,20 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
   .dk-camprow .sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .dk-cact { justify-self: end; }
 }
+/* v5.97: Camp opens with the open waivers (Undo waiver is the commissioner's). Their rows keep the People row's shape at every
+   width (avatar, the name over its sub line, the button), the sub line always shown and wrapping, since the pool's columns
+   are not a waived player's; three classes outweigh the pool's column grids at 700px and up. A small-capitals caption
+   names each group, and a hairline closes the waivers off from the pool. The name's link covers the row and Undo waiver
+   sits above it (.dk-cact), as on a Camp row: the same four rules, kept apart from the Camp and Rostered lines, which the
+   v5.60 and v5.67 tests pin as written. No motion of its own: rows press and highlight as every desk row does */
+.dk-wv { border-bottom: 1px solid var(--separator); }
+.dk-wvrow .title { color: inherit; text-decoration: none; }
+.dk-wvrow .title::after { content: ""; position: absolute; inset: 0; }
+.dk-wvrow .title:focus-visible { outline: none; }
+.dk-wvrow:has(.title:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.dk-wv-h { margin: 0; padding-top: 14px; padding-bottom: 4px; }
+.dk-camp .dk-prow.dk-wvrow { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.dk-wvrow .sub { white-space: normal; }
 /* the Assign sheet's clubs: the Stats manager's choice rows, with the club's crest; a club the database would refuse is
    dimmed and cannot be chosen */
 .dk-campclubs { border: 0; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
