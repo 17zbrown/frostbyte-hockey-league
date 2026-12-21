@@ -33,7 +33,9 @@ A("requests are open until the trade deadline", /A position-change request may b
 A("after it the position is fixed", /After the movement deadline a member's position is fixed for the season: no request may be filed and none may be approved\./.test(p[1]));
 A("an approved change moves the sign-up position and the roster position", /changes both the member's signed-up position and, where the member is rostered, the position at which the club carries them\./.test(p[1]));
 A("twelve games at the assigned position group (v5.34)", /a player must have played at least twelve \(12\) regular-season games at their assigned position group \(Rules 8\.3 and S2\.7\)\./.test(p[2]));
-A("after a change only the new group counts", /only games played at the new position group count toward that figure, whether played before or after the change\./.test(p[2]));
+/* v5.99 (commissioner, 2026-12-21: "If a player changes position, their playoff eligibility game counter should reset for their
+   new position."): the count starts over. Until then every game at the new group counted, before the change or after it */
+A("after a change of group the count starts over at zero (v5.99)", /Where a player's position is changed to a different position group \(forward, defense or goaltender\), the count toward that figure starts over at zero\./.test(p[2]) && !/whether played before or after the change/.test(p[2]));
 A("the explanation paragraph is gone", !/Closing position changes at the cutoff ensures/.test(p.join(" ")));
 A("Rule 0.3 follows", /filed before the movement deadline \(Rule 2\.9\); after the deadline it is fixed for the season\./.test(secs["0.3"].paragraphs[3]));
 A("the full format keeps its own deadline (shelved text)", /Tuesday before the first pre-season game/.test(secs["2.9"].full[1]));

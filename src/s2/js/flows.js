@@ -532,6 +532,8 @@
           /* the live form asks for both (acCur, acReq, part_live.js:9330) */
           { k: "cur", label: "Current position", type: "pills", req: true, opts: POS, show: is("type", "position_change") },
           { k: "pos", label: "Requested position", type: "pills", req: true, opts: POS, show: is("type", "position_change"),
+            /* v5.99 (commissioner, 2026-12-21; Rule 2.9): said before they file */
+            help: "Moving between forward, defense and goaltender starts your playoff eligibility count over at zero (Rule 2.9).",
             check: function (v, d) { return v && v === d.cur ? "Pick a different position from your current one." : ""; } },
           /* v5.07 (ruling R10): the EA ID asked for; the database checks it differs from the profile's (guard_ea_id_change) */
           { k: "newEa", label: "New EA ID (if it changes)", type: "text", min: 2, ph: "e.g. YourEAName", show: is("type", "ea_id_change"),

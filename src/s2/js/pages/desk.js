@@ -2252,8 +2252,12 @@
     var c = caseById(st.caseId); if (!c || !isOpen(c) || !may("position", c.raw)) return;
     if (v === "approve" && posClosed() && !(LV.G || {}).commish) return;   /* after the deadline only a commissioner approves (decide_position_change) */
     var a = c.raw, ok = v === "approve", line = (a.current_position || "?") + " to " + (a.requested_position || "?");
+    /* v5.99 (commissioner, 2026-12-21; Rule 2.9): a change of position group starts their playoff count over. The group they
+       are registered at is the league's own, not the one the request names. A change put back before they play again leaves
+       the count as it was, so a player who already changed group this season is approved with that said */
+    var p = M.player(a.profile_id), over = ((p && p.unit) || M.UNIT[a.current_position]) !== M.UNIT[a.requested_position];
     writeSheet({ title: ok ? "Approve this position change" : "Deny this position change", ok: ok ? "Approve the change" : "Deny the request", danger: !ok,
-      why: ok ? "Their registration changes to the requested position (" + line + ") and the case closes." : "The registration stays as it is and the case closes as denied.",
+      why: ok ? "Their registration changes to the requested position (" + line + ") and the case closes." + (over ? " Their playoff eligibility count starts over at zero" + (p && p.signup && p.signup.countsFrom ? ", unless this puts back their last change before another regular-season game" : "") + " (Rule 2.9)." : "") : "The registration stays as it is and the case closes as denied.",
       html: stmtField("They see this on the request and in the notice that tells them of the decision."), read: readStmt,
       run: function (t) { return S2.write("decide_position_change", { p_request: a.id, p_approve: ok, p_note: t }, { sections: ["signups", "rosters"] }); },
       done: function () { lvAfterCase(a.id, ok ? "Approved: their registration is updated" : "Request denied"); } });

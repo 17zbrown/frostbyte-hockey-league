@@ -230,12 +230,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = (id) => { const e = document.getElementById("rb-" + id); return e ? { p: [...e.querySelectorAll(".lg-rb-p")].map((x) => x.textContent.slice(1)) } : null; };
     return { r83: s("8.3"), s27: s("S2.7") };
   });
-  A("8.3: four games of a series, goaltenders and camp players included, removed automatically at four, and from Season 2 two of the first four",
-    /No player, whether a skater, a goaltender or a training-camp player, may play in more than four \(4\) games of a single series\./.test(r.r83.p[2]) &&
+  /* v5.99: these two pins carry the book's words since v5.77 (the rules state Season 2's standard outright, with no "From
+     Season 2", and no camp player is dressed in the playoffs), and the floor's pin gained the restart of the count */
+  A("8.3: four games of a series, goaltenders included, removed automatically at four, and two of the first four",
+    /No player, whether a skater or a goaltender, may play in more than four \(4\) games of a single series\./.test(r.r83.p[2]) &&
     /Once the box scores show that a player has played four \(4\) games of a series, that player is removed automatically from every lineup filed for the remaining games of that series/.test(r.r83.p[2]) &&
-    /From Season 2, a player may also play in no more than two \(2\) of the first four \(4\) games of a series \(Rule S2\.7\)\.$/.test(r.r83.p[2]), r.r83 && r.r83.p[2].slice(-300));
-  A("8.3: the floor is twelve (v5.34), prorated by share, and from Season 2 only games at the signed-up group count",
-    /\(the playoff eligibility floor\) is twelve \(12\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /From Season 2, only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
+    /A player may also play in no more than two \(2\) of the first four \(4\) games of a series, subject to the same exception \(Rule S2\.7\)\.$/.test(r.r83.p[2]), r.r83 && r.r83.p[2].slice(-300));
+  A("8.3: the floor is twelve (v5.34), prorated by share, only games at the signed-up group count, and a change of group starts the count over (v5.99)",
+    /\(the playoff eligibility floor\) is twelve \(12\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /Where a player's position is changed to a different position group, the count toward the floor starts over at zero \(Rule 2\.9\)\. Only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.7: twelve games at the signed-up group (v5.34), any position any night, two of the first four and four of a series",
     /a player must have appeared, at the position group they signed up for that season \(forward, defense or goaltender\), in at least the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games, prorated for a player first placed after opening night\./.test(r.s27.p[0]) &&

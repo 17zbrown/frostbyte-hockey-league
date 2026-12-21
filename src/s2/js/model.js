@@ -417,7 +417,7 @@ window.S2.fillModel = function (D) {
   /* the season's sign-ups (registration_pool through s2_league; ea_id is never in it): a member signed up and on no club
      is a player of the season too, at the position they signed up for */
   M.signups = arr(D.signups).map((r) => { const p = ensure(r.pid, r.tag); if (!p.pos) { p.pos = r.pos; p.posSource = "signup"; }
-    p.signup = { pos: r.pos, status: r.status, at: r.at, waivedAt: r.waived_at || null }; return Object.assign({ player: p }, r); });
+    p.signup = { pos: r.pos, status: r.status, at: r.at, waivedAt: r.waived_at || null, countsFrom: r.counts_from || null }; return Object.assign({ player: p }, r); });
   const POTW_LABEL = { potw_skater: "Skater", potw_goalie: "Goaltender", potw_forward: "Forward", potw_defense: "Defense" };
   const TITLE_LABEL = { points_title: "Scoring Title", goals_title: "Goal-scoring Title", assists_title: "Playmaking Title", goaltending_title: "Goaltending Title" };
   const TEN = obj(D.tenures);
@@ -1123,11 +1123,15 @@ window.S2.fillModel = function (D) {
   /* PROPOSED, commissioner, 2026-11-24: "A player can play up to 4 games in a series, but can only play 2 of the first 4 games in each series. Goalies included. Remember, players sign up for a position and are expected to play there, but we allow players to play any position on any given night, but to be playoff eligible, a player must play at least 6 games at their signed up position group, so forward, defense, or goalie."
      Games toward the floor are the regular-season games the box score records at a position in the player's signed-up
      group (C, LW or RW for a forward, D, G); every game still counts for their statistics. Proration is unchanged. */
+  /* v5.99 (commissioner, 2026-12-21: "If a player changes position, their playoff eligibility game counter should reset for
+     their new position."; Rule 2.9): a change of position group starts the count over. The sign-up carries the moment
+     (public.playoff_count_starts through s2_league), and only games with puck drop at or after it count, as
+     public.playoff_eligibility_gp counts them. */
   const GROUP_POS = { F: ["C", "LW", "RW"], D: ["D"], G: ["G"] };
   M.floorGames = (pid) => {
     const p = P[pid]; if (!p || !GROUP_POS[p.unit]) return 0;
-    const at = PLAYED[pid + "|" + (p.unit === "G" ? "G" : "S")] || {}, seen = new Set();
-    GROUP_POS[p.unit].forEach((pos) => { (at[pos] || new Set()).forEach((gid) => { if (GAME[gid] && GAME[gid].stage === "regular") seen.add(gid); }); });
+    const at = PLAYED[pid + "|" + (p.unit === "G" ? "G" : "S")] || {}, seen = new Set(), since = p.signup && p.signup.countsFrom ? Date.parse(p.signup.countsFrom) : 0;
+    GROUP_POS[p.unit].forEach((pos) => { (at[pos] || new Set()).forEach((gid) => { const g = GAME[gid]; if (g && g.stage === "regular" && (!since || Date.parse(g.at) >= since)) seen.add(gid); }); });
     return seen.size;
   };
   M.playoffFloor = (pid) => {
@@ -1136,8 +1140,10 @@ window.S2.fillModel = function (D) {
     const games = M.games.filter((g) => g.stage === "regular" && (g.home === club || g.away === club)), total = games.length || 1;
     const from = ten && ten.from ? Date.parse(ten.from) : 0, left = games.filter((g) => Date.parse(g.at) >= from).length;
     const share = base * left / total, whole = Math.floor(share), floor = Math.min(base, share - whole > 0.4 ? whole + 1 : whole);
-    /* gp: games toward the floor, at the signed-up group (2026-11-24); group: that group (F, D or G) */
-    return { floor: floor, base: base, prorated: floor < base, leftAtPlacement: left, total: total, since: ten ? ten.fromLabel : null, gp: M.floorGames(pid), group: p.unit || null };
+    /* gp: games toward the floor, at the signed-up group (2026-11-24); group: that group (F, D or G); restarted: the day the
+       count started over at a change of group, null for a player who never changed (v5.99) */
+    return { floor: floor, base: base, prorated: floor < base, leftAtPlacement: left, total: total, since: ten ? ten.fromLabel : null, gp: M.floorGames(pid), group: p.unit || null,
+      restarted: p.signup && p.signup.countsFrom ? M.etMonthDay(p.signup.countsFrom) : null };
   };
   M.roster = (code) => {
     const t = M.team(code); if (!t) return null;
@@ -1753,7 +1759,7 @@ window.S2.fillModel = function (D) {
         (o[t.profile_id] = o[t.profile_id] || []).push({ club: t.team, pos: t.position, squad: t.squad, from: t.joined_at, to: t.left_at, how_in: HOW_IN[t.how_in] || "other", how_out: t.how_out == null ? null : HOW_OUT[t.how_out] || "moved" }); }); return o; })(),
       honors: { titles: [], potw: awards.filter((a) => a.season === n && /^potw_/.test(a.category)).map((a) => ({ week: a.week, category: a.category, tag: tagOf(a.pid), pid: a.pid, club: a.club, line: a.line })) },
       awards: awards, close: close, prior: prior,
-      signups: arr(body.signups).map((r) => ({ pid: r.profile_id, tag: r.gamertag || tagOf(r.profile_id), pos: r.position, status: r.status, at: r.created_at, waived_at: r.waived_at || null })),
+      signups: arr(body.signups).map((r) => ({ pid: r.profile_id, tag: r.gamertag || tagOf(r.profile_id), pos: r.position, status: r.status, at: r.created_at, waived_at: r.waived_at || null, counts_from: r.counts_from || null })),
       draft: obj(body.draft), suspensions: arr(body.suspensions), career: obj(body.career),
       /* the league's members as the read lists them (M.members) */
       people: arr(body.people).map((p) => ({ id: p.id, gamertag: p.gamertag || null, display_name: p.display_name || null, role: p.role || null,

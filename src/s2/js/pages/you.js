@@ -312,12 +312,15 @@
         t.city + " has " + leftG + " regular-season games left" + (reach < leftG ? " and you may play up to " + reach + " of them (" + limWords + ")" : "") + ", so the floor is within reach.") :
       "You have played the " + fl.floor + " games" + atGroup(fl) + " the floor asks for. You must also be on the roster at the movement deadline and not suspended.";
     /* any position on any night, but only games at the signed-up group count toward the floor (2026-11-24) */
-    sub += fl.floor ? " Only games" + atGroup(fl) + ", the position group you signed up for, count toward it; a night elsewhere still counts for your statistics." : "";
+    /* v5.99 (commissioner, 2026-12-21; Rule 2.9): a change of position group starts the count over, and the pane says when. The
+       figure below is labeled Counted, not Played: it is the games toward the floor, never the games they played */
+    sub += !fl.floor ? "" : fl.restarted ? " The count started over " + fl.restarted + ", when your position changed: only games" + atGroup(fl) + " since then count toward it (Rule 2.9), and every game still counts for your statistics." :
+      " Only games" + atGroup(fl) + ", the position group you signed up for, count toward it; a night elsewhere still counts for your statistics.";
     var logs = (p.roles || ["S"]).reduce(function (a, role) { return a.concat(M.log(p.id, role)); }, []).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-3).reverse();
     return '<div class="hqx-stack">' + youSummary(p) +
       '<section class="hqx-block hqx-floor">' + head({ k: "Playoff floor" + (M.view.season >= 2 ? " · Rule 8.3" : ""), h: esc(head_), p: esc(sub) }) +
         '<div class="hqx-floor-b"><div class="hqx-ring">' + ring + '<span class="hqx-ring-c"><b class="d-num">' + gp + "</b><small>" + (fl.floor ? "of " + fl.floor + " games" : "played") + "</small></span></div>" +
-          '<dl class="spec hqx-floor-spec"><div><dt>Played</dt><dd class="num">' + gp + "</dd></div><div><dt>Floor</dt><dd class=\"num\">" + (fl.floor || "None") + (fl.prorated && p.rostered ? " (prorated)" : "") + "</dd></div>" +
+          '<dl class="spec hqx-floor-spec"><div><dt>Counted</dt><dd class="num">' + gp + "</dd></div><div><dt>Floor</dt><dd class=\"num\">" + (fl.floor || "None") + (fl.prorated && p.rostered ? " (prorated)" : "") + "</dd></div>" +
             "<div><dt>Club games left</dt><dd class=\"num\">" + leftG + "</dd></div><div><dt>Most you can add</dt><dd class=\"num\">" + reach + "</dd></div></dl></div></section>" +
       seasonLines(p) +
       '<div class="hqx-two hqx-pair">' +

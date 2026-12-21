@@ -193,13 +193,16 @@
   }
   /* Rule 8.3: the one definition is the model's M.playoffFloor (v3.94 prorating, v4.00 rounding, the v4.43 Season 1
      floor of 14). This page computed its own copy until the model gained it (2026-11-02) */
-  function floorOf(p) { return M.playoffFloor(p.id) || { floor: 0, base: 0, prorated: false, leftAtPlacement: 0, total: 0, since: null, gp: 0, group: null }; }
+  function floorOf(p) { return M.playoffFloor(p.id) || { floor: 0, base: 0, prorated: false, leftAtPlacement: 0, total: 0, since: null, gp: 0, group: null, restarted: null }; }
   /* "games at forward": the signed-up group the floor counts (commissioner, 2026-11-24; shipped v4.61, Rule S2.7 para 1
      and 8.3 para 4, public.playoff_eligibility_gp). fl.group is the model's p.unit: the roster spot's group, else the
      sign-up's. The database's _registered_group takes the SIGN-UP first when the two disagree; reported to the model's
      owner, because M.playoffFloor is the one definition */
   var GROUP_AT = { F: "forward", D: "defense", G: "goaltender" };
   function atGroup(fl) { return fl.group ? " at " + GROUP_AT[fl.group] : ""; }
+  /* v5.99 (commissioner, 2026-12-21; Rule 2.9): a change of position group starts the count over; its mark beside the count,
+     as * marks a prorated floor */
+  function floorMarks(fl) { return (fl.prorated ? "*" : "") + (fl.restarted ? "†" : ""); }
   function rosterView(code) {
     var r = M.roster(code); if (!r) return null;
     var pro = [], tc = [];
@@ -1272,7 +1275,7 @@
      so the Season 1 figures now sit in About this data, labeled with their date, and nothing live is measured by them */
   function paneRoster(code) {
     return '<div class="hqx-stack"><div data-w="cap">' + capCard(code) + "</div>" + '<div data-w="ledger">' + ledgerInner(code) + "</div>" + gaugeCard(code) +
-      about("The roster, salaries, seats and games played are the league's own records for " + esc(M.view.name) + ". The playoff floor counts regular-season games at each player's signed-up position group (Rules 8.3 and S2.7). The league's lineup check has the final word on who may play a playoff game.") + "</div>";
+      about("The roster, salaries, seats and games played are the league's own records for " + esc(M.view.name) + ". The playoff floor counts regular-season games at each player's signed-up position group (Rules 8.3 and S2.7) and starts over when that group changes (Rule 2.9). The league's lineup check has the final word on who may play a playoff game.") + "</div>";
   }
   /* Rule S2.4 (v4.52, commissioner 2026-11-17: "Keep the roster size at 12 for the full season"): one limit from the draft
      through the playoffs, so the gauge has no before and after the draft any more (its Before/After switch went with it) */
@@ -1317,7 +1320,8 @@
     };
     /* Season 2 has no club camps (Rule S2.5): the ledger is the active roster */
     return '<section class="hqx-block">' + head({ k: "The roster", h: esc(plural(rv.n.pro.total, "player") + " on the active roster"),
-        p: "Rink order, then number. Each player's bar counts regular-season games at their signed-up position group against the playoff floor; * marks a floor prorated for a late placement. Tap a player for waivers or the trade block." }) +
+        p: "Rink order, then number. Each player's bar counts regular-season games at their signed-up position group against the playoff floor; * marks a floor prorated for a late placement" +
+          (rv.pro.some(function (p) { return floorOf(p).restarted; }) ? ", † a count that started over when their position group changed" : "") + ". Tap a player for waivers or the trade block." }) +
       sec("Active roster", rv.pro, "No one on the active roster.") + "</section>";
   }
   function ledgerRow(p) {
@@ -1325,7 +1329,7 @@
     return '<button class="row hqx-led" data-act="player" data-pid="' + p.id + '"><span class="hqx-num d-num">' + (p.num != null ? p.num : "–") + "</span>" +
       '<span class="hqx-led-main"><span class="hqx-led-name"><span class="title hqx-led-tag" title="' + esc(p.tag) + '">' + esc(p.tag) + "</span>" + (seatHeld(p) ? tag("accent", seatHeld(p)) : "") + "</span>" +
       '<span class="sub">' + esc(p.posName) + (p.ovr ? " · " + p.ovr.ovr + " OVR" + (p.ovr.provisional ? " (provisional)" : "") : " · no rating yet") + "</span></span>" +
-      '<span class="hqx-led-floor"><span class="hqx-mini' + (done ? " done" : "") + '"><i style="width:' + (v * 100).toFixed(1) + '%"></i></span><span class="t-foot num">' + (fl.floor ? fl.gp + "/" + fl.floor + (fl.prorated ? "*" : "") : "No floor") + "</span></span>" +
+      '<span class="hqx-led-floor"><span class="hqx-mini' + (done ? " done" : "") + '"><i style="width:' + (v * 100).toFixed(1) + '%"></i></span><span class="t-foot num">' + (fl.floor ? fl.gp + "/" + fl.floor + floorMarks(fl) : "No floor") + "</span></span>" +
       '<span class="hqx-led-sal num">' + money(p.salary) + "</span>" + S2.chev() + "</button>";
   }
   /* the player sheet: every row does something. Season 2 has no club camps (commissioner, 2026-11-02: "Rostered players
@@ -1346,8 +1350,9 @@
     var code = club(), fl = floorOf(p), seat = seatHeld(p);
     var row = function (x, title, sub) { return '<button class="row" data-x="' + x + '"><span class="grow"><span class="title">' + esc(title) + '</span><span class="sub">' + esc(sub) + "</span></span>" + S2.chev() + "</button>"; };
     var body =
-      '<dl class="spec hqx-spec4">' + [["Position", p.posName], ["Games", p.gp], ["Playoff floor", fl.floor ? fl.gp + " of " + fl.floor + atGroup(fl) + (fl.prorated ? "*" : "") : "None"], ["Salary", money(p.salary)]].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
+      '<dl class="spec hqx-spec4">' + [["Position", p.posName], ["Games", p.gp], ["Playoff floor", fl.floor ? fl.gp + " of " + fl.floor + atGroup(fl) + floorMarks(fl) : "None"], ["Salary", money(p.salary)]].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
       (fl.prorated ? '<p class="t-foot">*Prorated: placed ' + esc(fl.since) + " with " + fl.leftAtPlacement + " of " + fl.total + " games left.</p>" : "") +
+      (fl.floor && fl.restarted ? '<p class="t-foot">†The count started over ' + esc(fl.restarted) + ", when their position changed to " + GROUP_AT[fl.group] + " (Rule 2.9).</p>" : "") +
       '<div class="list hqx-list"><a class="row" href="' + esc(p.href) + '"><span class="grow title">Open profile</span>' + S2.chev() + "</a>" +
         (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? "; taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "Only front offices and the league office see a listing (Rule 2.3)") +
         row("trade", "Trade", seat ? "Holds the " + seat + " seat: a manager can't be traded (Rule 2.6)" : tradeUntil()) +
