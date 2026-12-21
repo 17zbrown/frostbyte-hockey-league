@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   desiredRolesFor, applyManagedRoles, managedRoleIds, STAFF_MODEL_KEY, committeesLive, committeeRoleName,
   NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays, seasonClubs,
-  DISABLED_TAGGING, CAN_TAG, taggingRoleId } from "../shared/roles.mjs";
+  DISABLED_TAGGING, CAN_TAG, taggingRoleId, DISCORD_SUSPENSION, suspensionRoleId } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
@@ -1633,8 +1633,10 @@ const POST_DENY = new Set(["not signed up"]);
    account; what its wearers may do comes from @everyone and their other roles, exactly as before the role existed. It is
    born with no permissions and every sweep sets it back to none, so a bit added by hand is gone within two minutes, and a
    later restriction on @everyone (a bot wave) still reaches every unlinked account. Not AUTOMOD_EXEMPT either. */
-/* v5.68: Disabled Tagging only takes away (no tags, syncTagging) and Can Tag only marks who may tag, so both are labels too */
-const LABEL_ROLES = new Set([NOT_SIGNED_IN, DISABLED_TAGGING, CAN_TAG]);
+/* v5.68: Disabled Tagging only takes away (no tags, syncTagging) and Can Tag only marks who may tag, so both are labels too.
+   v5.98: Discord Suspension as well: its wearers are silenced by a Discord timeout (syncTimeouts), not by the role, so the
+   role itself grants and denies nothing */
+const LABEL_ROLES = new Set([NOT_SIGNED_IN, DISABLED_TAGGING, CAN_TAG, DISCORD_SUSPENSION]);
 const DENY_STRIP_NAMED = ATTACH_FILES | CREATE_INSTANT_INVITE;   /* named deny roles: keep EMBED */
 const DENY_GRANT_NAMED = EMBED_LINKS;                            /* the GIF picker needs the bit ON */
 /* Roles that must ALWAYS carry them: earning any of these means a real registration or a league
@@ -1653,8 +1655,9 @@ async function enforcePostingPolicy(guildRoles, teams, sum, roleId) {
   for (const r of guildRoles || []) {
     let perms;
     try { perms = BigInt(r.permissions || 0); } catch (e) { continue; }
-    /* v5.68: Disabled Tagging by its stored id too, so a hand rename keeps it a label */
-    const name = r.id === nsuId ? NOT_SIGNED_UP : (roleId && r.id === roleId[DISABLED_TAGGING]) ? DISABLED_TAGGING : String(r.name || "").toLowerCase();
+    /* v5.68: Disabled Tagging by its stored id too, so a hand rename keeps it a label; v5.98: Discord Suspension likewise */
+    const name = r.id === nsuId ? NOT_SIGNED_UP : (roleId && r.id === roleId[DISABLED_TAGGING]) ? DISABLED_TAGGING
+      : (roleId && r.id === roleId[DISCORD_SUSPENSION]) ? DISCORD_SUSPENSION : String(r.name || "").toLowerCase();
     const isEveryone = r.id === GUILD;
     /* integration roles belong to their app and Discord refuses to PATCH them */
     if (r.managed) continue;
@@ -2362,10 +2365,23 @@ async function syncBuyouts(memberById, memberListOk, sum) {
 }
 
 async function syncTimeouts(ctx, sum) {
-  const { links, memberById, memberListOk, timeoutUntil, timeoutLedger: L } = ctx;
+  const { links, memberById, memberListOk, timeoutUntil, timeoutLedger: L, suspensionHeld: held } = ctx;
   if (!timeoutUntil || !L) return;
   const now = Date.now(), book = L.byProfile;
   const linkOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [l.profile_id, String(l.discord_id)]));
+  /* v5.98: whoever wears Discord Suspension without this sweep having given it (a hand role: suspensionHolds) is held with
+     no end, beside the board, under their member's key, else "did:<account>"; a hand role outlasts the board's end date.
+     held is null when the wearers could not be read this tick, and then no timeout a hand role holds (an entry marked
+     role) is let go. wantedBy names the key that wants each account, so a timeout passing from one key to another (a
+     hand wearer who links an account, a member serving a suspension and held by hand) is handed over, never cleared and
+     set again; ownElsewhere finds the job's own entry under another key, so its timeout is never kept as a moderator's. */
+  const wanted = new Map(timeoutUntil);
+  if (held) for (const key of held.keys()) wanted.set(key, TIMEOUT_OPEN);
+  const wantedBy = new Map();
+  const ownElsewhere = (did, key) => {
+    for (const k of Object.keys(book)) if (k !== key && book[k][did] && book[k][did].until) return book[k][did];
+    return null;
+  };
   const member = async (did) => {
     if (memberListOk) return memberById.get(did) || null;
     const m = await dApi("GET", `/guilds/${GUILD}/members/${did}`);
@@ -2385,10 +2401,14 @@ async function syncTimeouts(ctx, sum) {
     dirty = true;
   };
 
-  for (const [pid, want] of timeoutUntil) {
+  for (const [pid, want] of wanted) {
     const accounts = new Set(Object.keys(book[pid] || {}));
     if (linkOf.has(pid)) accounts.add(linkOf.get(pid));
+    if (held && held.has(pid)) accounts.add(held.get(pid));
     for (const did of accounts) {
+      if (!wantedBy.has(did)) wantedBy.set(did, pid);
+      const byHand = held ? held.has(pid) : null, e0 = book[pid] && book[pid][did];
+      if (e0 && byHand !== null && !!e0.role !== byHand) { if (byHand) e0.role = true; else delete e0.role; dirty = true; }
       const had = book[pid] && book[pid][did] ? { ...book[pid][did] } : null;
       if (waiting(had)) { said(did, had.refused); continue; }
       let mem;
@@ -2399,7 +2419,10 @@ async function syncTimeouts(ctx, sum) {
       const until = new Date(Math.min(end, now + TIMEOUT_MAX_MS)).toISOString();
       /* written BEFORE the call, so a lost answer or a worker stopped mid-run still leaves the job knowing its own
          timeout. The timeout already on the account the first time is a moderator's: kept as prior, put back at the end */
-      (book[pid] = book[pid] || {})[did] = { until, prior: had ? had.prior || null : cur > now ? new Date(cur).toISOString() : null };
+      const other = had ? null : ownElsewhere(did, pid), theirs = !!other && Math.abs(Date.parse(other.until) - cur) <= 60e3;
+      (book[pid] = book[pid] || {})[did] = { until,
+        prior: had ? had.prior || null : theirs ? other.prior || null : cur > now ? new Date(cur).toISOString() : null,
+        ...((byHand === null ? !!(had && had.role) : byHand) ? { role: true } : {}) };
       try { await saveTimeoutLedger(L); dirty = false; }
       catch (err) {
         if (had) book[pid][did] = had; else delete book[pid][did];
@@ -2409,6 +2432,9 @@ async function syncTimeouts(ctx, sum) {
       try {
         const res = await patch(did, until);
         if (!(res && res.__notfound)) sum.timedOut = (sum.timedOut || 0) + 1;   // a 404: left just now; the entry waits for their return
+        /* v5.98: the census follows, so a second key wanting this account this tick (a member serving a suspension and a
+           hand role) sees the timeout just set: no second call, and the job's own timeout is never kept as a moderator's */
+        if (!(res && res.__notfound)) mem.communication_disabled_until = until;
       } catch (err) {
         if (isRefusal(err)) { if (had) book[pid][did] = had; else delete book[pid][did]; refuse(pid, did, err); }
         else sum.errors.push({ timeout: did, error: String(err.message || err) });   // may have landed: the entry stands
@@ -2416,12 +2442,26 @@ async function syncTimeouts(ctx, sum) {
     }
   }
 
+  /* v5.98: an entry passes to the key that still wants its account, keeping the later end and the moderator's earlier
+     timeout, and is marked role when a hand role holds that key */
+  const handOff = (from, did, to) => {
+    const e = book[from][did], t = (book[to] = book[to] || {})[did];
+    if (!t) book[to][did] = e;
+    else {
+      if (Date.parse(e.until) > Date.parse(t.until || 0)) t.until = e.until;
+      if (!t.prior && e.prior) t.prior = e.prior;
+    }
+    if (held) { if (held.has(to)) book[to][did].role = true; else delete book[to][did].role; }
+    delete book[from][did]; dirty = true;
+  };
   /* served or lifted: clear the timeout this sync set, and only that one (v3.51), or put back the moderator's it replaced (v4.75) */
   for (const pid of Object.keys(book)) {
-    if (timeoutUntil.has(pid)) continue;
+    if (wanted.has(pid)) continue;
     for (const did of Object.keys(book[pid])) {
       const e = book[pid][did], mine = e.until ? Date.parse(e.until) : 0;
       if (!(mine > now)) { delete book[pid][did]; dirty = true; continue; }   // ran out on its own, or was never set
+      if (e.role && !held) continue;   // v5.98: a hand role's hold, on a tick that could not read who wears it
+      if (wantedBy.has(did)) { handOff(pid, did, wantedBy.get(did)); continue; }
       if (waiting(e)) { said(did, e.refused); continue; }
       try {
         const mem = await member(did);
@@ -2431,6 +2471,7 @@ async function syncTimeouts(ctx, sum) {
           const prior = e.prior && Date.parse(e.prior) > now + 60e3 ? e.prior : null;
           const res = await patch(did, prior);
           if (res && res.__notfound) continue;
+          mem.communication_disabled_until = prior;   // v5.98: the census follows (above)
           if (prior) sum.timeoutRestored = (sum.timeoutRestored || 0) + 1; else sum.timeoutCleared = (sum.timeoutCleared || 0) + 1;
         }
         delete book[pid][did]; dirty = true;
@@ -2441,6 +2482,90 @@ async function syncTimeouts(ctx, sum) {
   }
   for (const pid of Object.keys(book)) if (!Object.keys(book[pid]).length) { delete book[pid]; dirty = true; }
   if (dirty) { try { await saveTimeoutLedger(L); } catch (err) { sum.errors.push({ timeoutsLedger: String(err.message || err) }); } }
+}
+/* v5.98 (commissioner, 2026-12-20: "create a "Discord Suspension" role for players suspended for discord related issues
+   like slurs or vulgar language that does not allow them to send messages in any league discord channel."): the role
+   (shared/roles.mjs DISCORD_SUSPENSION says why the role is a label and a timeout does the silencing).
+   1. syncSuspensionRole gives it to the linked account of every member on discord_timeout_board() (a running
+      Discord-conduct suspension, Rule 7.7) who is in the server without it, and takes it back from each account it
+      gave it to once that member is off the board (served or lifted). What it gave is kept in app_config
+      discord_suspension_roles_given ({ v: 1, byAccount: { <discord_id>: { pid, at } } }), saved with a checked write
+      BEFORE the role is given, so a lost answer never leaves a role nobody takes back. One role at a time (PUT or
+      DELETE on that role), so no other role is touched, and the census is updated as it goes, so the member passes
+      after it (which write a member's whole role list) keep what it did. A member inside the join wait (heldAtGate)
+      gets it once past it: the timeout already silences them, and any role given sooner skips that wait.
+   2. A role it did not give (the league office gave it by hand, to anyone) is never taken back by code:
+      suspensionHolds lists those wearers, and syncTimeouts holds each in the timeout until the role comes off by hand.
+   3. Nothing moves on a tick whose census, league inputs, board, ledger or role id did not load (each said where it
+      failed), and a hand role's hold is kept through such a tick (syncTimeouts). */
+const SUSP_ROLE_KEY = "discord_suspension_role_id";
+const SUSP_GIVEN_KEY = "discord_suspension_roles_given";
+function readSuspensionGiven(raw) {
+  const parsed = raw ? JSON.parse(raw) : { v: 1, byAccount: {} };
+  if (!parsed || parsed.v !== 1 || !parsed.byAccount || typeof parsed.byAccount !== "object") throw new Error(`app_config ${SUSP_GIVEN_KEY} is not a v1 ledger`);
+  return { v: 1, byAccount: parsed.byAccount };
+}
+async function saveSuspensionGiven(given) {
+  await sbPost("app_config", { key: SUSP_GIVEN_KEY, value: JSON.stringify(given), updated_at: new Date().toISOString() },
+    "resolution=merge-duplicates,return=minimal");
+}
+/* the accounts wearing Discord Suspension that this sweep did not give it to, keyed for syncTimeouts: the linked member,
+   else "did:<account>". null when they cannot be known this tick (no whole census, no role id, or no ledger) */
+function suspensionHolds({ memberById, memberListOk, roleId, links, suspensionGiven }) {
+  const rid = roleId && roleId[DISCORD_SUSPENSION];
+  if (!memberListOk || !rid || !suspensionGiven) return null;
+  const pidOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [String(l.discord_id), l.profile_id]));
+  const holds = new Map();
+  for (const [did, mem] of memberById) {
+    if (!(mem.roles || []).includes(rid) || suspensionGiven.byAccount[did]) continue;
+    holds.set(pidOf.get(did) || "did:" + did, did);
+  }
+  return holds;
+}
+async function syncSuspensionRole(ctx, sum) {
+  const { links, memberById, memberListOk, inputsOk, roleId, timeoutUntil, suspensionGiven: G } = ctx;
+  /* no whole census, or a run whose league inputs failed (reported once, as "inputs"): no role moves, like every role */
+  if (!(inputsOk && memberListOk)) return;
+  if (!timeoutUntil || !G) return;   // a failed read of the board or the ledger, said where it happened
+  const rid = roleId && roleId[DISCORD_SUSPENSION];
+  if (!rid) { sum.errors.push({ suspensionRole: "the Discord Suspension role is missing, so nobody was given it or relieved of it" }); return; }
+  const linkOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [l.profile_id, String(l.discord_id)]));
+  const wears = (mem) => (mem.roles || []).includes(rid);
+  const now = Date.now(), give = [];
+  for (const pid of timeoutUntil.keys()) {
+    const did = linkOf.get(pid), mem = did ? memberById.get(did) : null;
+    /* not in the server (given when they are back), inside the join wait, or wearing it already (given, or by hand) */
+    if (!mem || heldAtGate(mem, now) || wears(mem)) continue;
+    give.push([did, pid, mem]);
+  }
+  if (give.length) {
+    const before = JSON.stringify(G.byAccount);
+    for (const [did, pid] of give) G.byAccount[did] = { pid, at: new Date(now).toISOString() };
+    try { await saveSuspensionGiven(G); }
+    catch (e) { G.byAccount = JSON.parse(before); sum.errors.push({ suspensionRoleLedger: String(e.message || e) }); return; }
+    for (const [did, , mem] of give) {
+      try {
+        const res = await dApi("PUT", `/guilds/${GUILD}/members/${did}/roles/${rid}`);
+        if (res && res.__notfound) continue;   // left mid-sweep: the entry waits for their return
+        mem.roles = [...(mem.roles || []), rid];
+        sum.suspensionRoleGiven = (sum.suspensionRoleGiven || 0) + 1;
+      } catch (e) { sum.errors.push({ suspensionRole: `Discord Suspension was not given to a suspended member (${did})`, error: String(e.message || e) }); }
+    }
+  }
+  let dirty = false;
+  for (const [did, e] of Object.entries(G.byAccount)) {
+    if (timeoutUntil.has(e.pid) && linkOf.get(e.pid) === did) continue;   // still serving, on this account
+    const mem = memberById.get(did);
+    try {
+      if (mem && wears(mem)) {
+        const res = await dApi("DELETE", `/guilds/${GUILD}/members/${did}/roles/${rid}`);
+        if (!(res && res.__notfound)) sum.suspensionRoleTaken = (sum.suspensionRoleTaken || 0) + 1;
+        mem.roles = (mem.roles || []).filter((r) => r !== rid);
+      }
+      delete G.byAccount[did]; dirty = true;   // not in the server: Discord took every role when they left
+    } catch (err) { sum.errors.push({ suspensionRole: `Discord Suspension did not come off a member whose suspension ended (${did})`, error: String(err.message || err) }); }
+  }
+  if (dirty) { try { await saveSuspensionGiven(G); } catch (e) { sum.errors.push({ suspensionRoleLedger: String(e.message || e) }); } }
 }
 function cutShort(sum, left) {
   sum.partial = true;
@@ -3556,6 +3681,16 @@ export async function runSweep(opts = {}) {
   const storedTagId = (await sbCfgMany([TAG_ROLE_KEY]))[TAG_ROLE_KEY];
   const tagRoleId = taggingRoleId(guildRoles, storedTagId);
   if (tagRoleId) roleId[DISABLED_TAGGING] = tagRoleId; else delete roleId[DISABLED_TAGGING];
+  /* v5.98: and "discord suspension" is the stored Discord Suspension role (SUSP_ROLE_KEY), whatever its name says, read
+     with a checked read: a failed read is not "nothing on file" (sbCfgMany would answer that), so on such a run the role
+     is found by its one name or not at all, and never made (ENSURE_ROLES below) */
+  let storedSuspId = null, suspIdErr = null;
+  try {
+    const row = (await sbGet(`app_config?key=eq.${SUSP_ROLE_KEY}&select=value`))[0];
+    storedSuspId = row && row.value ? String(row.value) : null;
+  } catch (e) { suspIdErr = String(e.message || e); }
+  const suspRoleId = suspensionRoleId(guildRoles, storedSuspId);
+  if (suspRoleId) roleId[DISCORD_SUSPENSION] = suspRoleId; else delete roleId[DISCORD_SUSPENSION];
   const guildChannels = await dApi("GET", `/guilds/${GUILD}/channels`);
   const chanNameById = Object.fromEntries(guildChannels.map((c) => [c.id, c.name]));
 
@@ -4038,6 +4173,14 @@ export async function runSweep(opts = {}) {
   if (!roleId[DISABLED_TAGGING] && tagNamed.length > 1) {
     sum.errors.push({ tagging: `${tagNamed.length} roles are named Disabled Tagging and none is on file (${TAG_ROLE_KEY}): keep one, or store its id` });
   } else ENSURE_ROLES.push(["Disabled Tagging", false]);
+  /* v5.98: Discord Suspension the same way: adopted by its stored id, else its one name, made only when no role carries
+     that name and the stored id read, never a second one. Born a label, never mentionable. */
+  const suspNamed = guildRoles.filter((r) => String(r.name || "").toLowerCase() === DISCORD_SUSPENSION);
+  if (suspIdErr) {
+    sum.errors.push({ suspensionRole: `the stored Discord Suspension role id did not read (${SUSP_ROLE_KEY})${roleId[DISCORD_SUSPENSION] ? "" : ", so the role was not made this run"}: ${suspIdErr}` });
+  } else if (!roleId[DISCORD_SUSPENSION] && suspNamed.length > 1) {
+    sum.errors.push({ suspensionRole: `${suspNamed.length} roles are named Discord Suspension and none is on file (${SUSP_ROLE_KEY}): keep one, or store its id` });
+  } else ENSURE_ROLES.push(["Discord Suspension", false]);
   /* v463 (FLIP; commissioner 2026-11-23: "only committee managers also wear their committee manager role"): under the
      committee model, one role per public.committees row, mentionable like the department roles so staff can reach a
      committee's manager. Created when missing, never deleted (a retired committee's role is the office's to reap by id). */
@@ -4052,6 +4195,13 @@ export async function runSweep(opts = {}) {
   /* v5.68: the Disabled Tagging role's id is kept on file, so a rename never loses it */
   if (roleId[DISABLED_TAGGING] && roleId[DISABLED_TAGGING] !== String(storedTagId || "")) {
     try { await sbUpsertCfg(TAG_ROLE_KEY, roleId[DISABLED_TAGGING]); } catch (e) { sum.errors.push({ taggingRoleId: String(e.message || e) }); }
+  }
+  /* v5.98: and so is the Discord Suspension role's, with a checked write */
+  if (!suspIdErr && roleId[DISCORD_SUSPENSION] && roleId[DISCORD_SUSPENSION] !== String(storedSuspId || "")) {
+    try {
+      await sbPost("app_config", { key: SUSP_ROLE_KEY, value: roleId[DISCORD_SUSPENSION], updated_at: new Date().toISOString() },
+        "resolution=merge-duplicates,return=minimal");
+    } catch (e) { sum.errors.push({ suspensionRoleId: String(e.message || e) }); }
   }
   // Reconcile properties on the EXISTING static roles — ENSURE_ROLES only sets them at creation,
   // so roles seeded before the intent changed drifted (Owner and AGM ended up mentionable:false,
@@ -4074,6 +4224,8 @@ export async function runSweep(opts = {}) {
     ["Verified", false, false],
     /* v5.68: a label on nearly everyone: never a rank, never a ping */
     ["Can Tag", false, false],
+    /* v5.98: a label on the suspended: never a rank, never a ping */
+    ["Discord Suspension", false, false],
   ];
   for (const [name, mentionable, hoist] of ROLE_PROPS) {
     const rid = roleId[name.toLowerCase()];
@@ -4186,12 +4338,24 @@ export async function runSweep(opts = {}) {
     const row = (await sbGet(`app_config?key=eq.${TIMEOUTS_KEY}&select=value`))[0];
     timeoutLedger = readTimeoutLedger(row && row.value, links);
   } catch (e) { sum.errors.push({ timeoutsLedger: String(e.message || e) }); }
+  /* v5.98: the Discord Suspension role's ledger (the accounts this sweep gave it to), read with a checked read, and the
+     wearers it did not dress (suspensionHolds): syncTimeouts holds those, syncSuspensionRole moves the rest */
+  let suspensionGiven = null;
+  try {
+    const row = (await sbGet(`app_config?key=eq.${SUSP_GIVEN_KEY}&select=value`))[0];
+    suspensionGiven = readSuspensionGiven(row && row.value);
+  } catch (e) { sum.errors.push({ suspensionRoleLedger: String(e.message || e) }); }
+  const suspensionHeld = suspensionHolds({ memberById, memberListOk, roleId, links, suspensionGiven });
+  sum.suspensionHeld = suspensionHeld ? suspensionHeld.size : null;
   const ctx = { links, bannedIds, guildBans, memberById, memberListOk, markGuild, avatarById, tagOwner, inputsOk,
     roleId, teamRoleId, registered, playing, regOpen, mgmtRoleByProfile, deptByProfile, posOf, rfa, rookies, camp, managedIds, pool, committeesOn, committeeSeats,
-    timeoutUntil, timeoutLedger };
+    timeoutUntil, timeoutLedger, suspensionGiven, suspensionHeld };
   /* v4.75: before the member passes, which the budget may cut short: a timeout is enforcement, and the pass is small */
   try { await syncTimeouts(ctx, sum); }
   catch (e) { sum.errors.push({ timeoutPass: String(e.message || e) }); }
+  /* v5.98: then the Discord Suspension role follows the board, still ahead of the member passes (syncSuspensionRole) */
+  try { await syncSuspensionRole(ctx, sum); }
+  catch (e) { sum.errors.push({ suspensionRole: String(e.message || e) }); }
   await syncLinkedMembers(ctx, sum, outOfTime);
   try { await syncUnlinkedMembers(ctx, sum, outOfTime); }
   catch (e) { sum.errors.push({ unlinkedPass: String(e.message || e) }); }
@@ -4240,6 +4404,10 @@ export async function runSweep(opts = {}) {
         canTagAdded: sum.canTagAdded || 0, canTagRemoved: sum.canTagRemoved || 0, canTagMissing: sum.canTagMissing == null ? null : sum.canTagMissing,
         taggingRule: sum.taggingRule || null, taggingRuleOn: sum.taggingRuleOn == null ? null : sum.taggingRuleOn,
         taggingRuleCreated: !!sum.taggingRuleCreated, taggingRuleHealed: sum.taggingRuleHealed || null,
+        /* v5.98: the Discord Suspension role: its id, given and taken this run, and the wearers a hand role holds (null:
+           not read this run) */
+        suspensionRole: roleId[DISCORD_SUSPENSION] || null, suspensionRoleGiven: sum.suspensionRoleGiven || 0,
+        suspensionRoleTaken: sum.suspensionRoleTaken || 0, suspensionHeld: sum.suspensionHeld == null ? null : sum.suspensionHeld,
         /* v5.20: the buy-out pass (holders, redeemed, and a purchase waiting on a sanction it does not cover), so a waiting
            member shows on the panel instead of only in this run's response */
         buyouts: sum.buyouts || null,
@@ -4300,5 +4468,6 @@ export const _internals = { keepWelcomeGuideSwitch, keepAlwaysShown, ALWAYS_SHOW
   enforceReadOnlyCategories, READ_ONLY_CATEGORIES, INFO_EVERYONE_ALLOW, INFO_EVERYONE_DENY, INFO_POSTER_ALLOW, THREAD_BITS,
   CREATE_INSTANT_INVITE, POST_DENY, POST_ALLOW_STATIC, MIN_VERIFICATION_LEVEL, syncOnboarded,
   syncTagging, TAG_ROLE_KEY, AUTOMOD_TAG_RULE, AUTOMOD_TAG_PATTERNS, AUTOMOD_TAG_MESSAGE, LABEL_ROLES,
+  syncSuspensionRole, suspensionHolds, readSuspensionGiven, SUSP_ROLE_KEY, SUSP_GIVEN_KEY,
   trackDepartures, announceDepartures, ensureDeparturesChannel, DEPART_SANITY,
   enforceMentionPolicy, MENTION_EVERYONE, MENTION_ALLOWED };

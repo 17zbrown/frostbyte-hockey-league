@@ -124,13 +124,29 @@ const NSU_LIKE = /^(s\d+ )?not signed up$/i;
    passes and the bot's instant sync leave it alone. */
 export const DISABLED_TAGGING = "disabled tagging";
 export const CAN_TAG = "can tag";   /* the role's name, lowercased */
-/* v5.68: the Disabled Tagging role's id: the stored one while it exists, else the ONE role of that name, else null */
-export function taggingRoleId(guildRoles, storedTagId) {
-  const stored = storedTagId ? String(storedTagId) : "";
+/* v5.68: the Disabled Tagging role's id: the stored one while it exists, else the ONE role of that name, else null.
+   v5.98: the rule itself is storedRoleId, shared with Discord Suspension below */
+export function taggingRoleId(guildRoles, storedTagId) { return storedRoleId(guildRoles, storedTagId, DISABLED_TAGGING); }
+/* v5.98: an office role found by the id kept on file while that role exists, else by its ONE name (lowercased), else null:
+   two of that name and nothing on file is never guessed between */
+export function storedRoleId(guildRoles, storedId, lowerName) {
+  const stored = storedId ? String(storedId) : "";
   if (stored && (guildRoles || []).some((r) => r.id === stored)) return stored;
-  const named = (guildRoles || []).filter((r) => String(r.name || "").toLowerCase() === DISABLED_TAGGING);
+  const named = (guildRoles || []).filter((r) => String(r.name || "").toLowerCase() === lowerName);
   return named.length === 1 ? named[0].id : null;
 }
+/* v5.98 (commissioner, 2026-12-20: "create a "Discord Suspension" role for players suspended for discord related issues like
+   slurs or vulgar language that does not allow them to send messages in any league discord channel."): a member serving
+   a Discord-conduct suspension (suspensions.venue 'discord', Rule 7.7) wears Discord Suspension while it runs, and the
+   league office may give it by hand to anyone else. Whoever wears it is held in a Discord timeout (jobs/discord-sync.js
+   syncSuspensionRole and syncTimeouts), which stops them sending messages, reacting and speaking in every channel.
+   The role itself is a label (LABEL_ROLES): a role cannot do this, because in a channel where any other role of the
+   member is allowed to post (a club room, a management room), Discord lets that allow beat a role's deny. The timeout
+   beats every channel's permissions. The role is filed under this logical key in the sweep's role map by its stored id
+   (app_config.discord_suspension_role_id), so a hand rename never makes the sweep build a second one. It is NOT in
+   MANAGED_STATIC: the linked and unlinked passes and the bot's instant sync leave it alone. */
+export const DISCORD_SUSPENSION = "discord suspension";
+export function suspensionRoleId(guildRoles, storedId) { return storedRoleId(guildRoles, storedId, DISCORD_SUSPENSION); }
 
 /* guild role name (lowercased) -> id, with "not signed up" pointing at the stored role. With no stored id (a fresh
    server, or the role was deleted) it falls back to a role named exactly "Not Signed Up", then to the ONE role that
