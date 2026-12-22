@@ -120,14 +120,16 @@ console.log("# 2. the site's price, run as written");
   vm.runInContext(fn(HQ, "  function plannerOf(code) {") + "\nthis.f = plannerOf;", hc, { filename: "hq.js (plannerOf)" });
   A("Team HQ plans a board row with no ceiling at the player's own opening price", hc.f("BOS").total === 2250000 + 750000 + 1500000, hc.f("BOS").total);
   A("...and a ceiling never steps below it", HQ.includes("var lo = x.open || S2.market.MIN;") && HQ.includes("(c == null || c <= lo ? \" disabled\" : \"\")")
-    && HQ.includes("lo = x.open || K.MIN, to = a.dataset.v === \"up\" ? (c == null ? lo : c + K.STEP) : Math.max(lo, (c == null ? lo : c) - K.STEP);")
-    && HQ.includes("K.boardAdd(code, pid, { ceiling: (K.poolPlayer(pid) || {}).open || K.MIN })"));
+    /* v6.07 moved these two on purpose: + takes a ceiling under the price straight to it, and an added player on waivers
+       gets no ceiling (tools/board-ceiling-open-v607.test.cjs pins both) */
+    && HQ.includes("lo = x.open || K.MIN, to = a.dataset.v === \"up\" ? (c == null || c < lo ? lo : c + K.STEP) : Math.max(lo, (c == null ? lo : c) - K.STEP);")
+    && HQ.includes("K.boardAdd(code, pid, { ceiling: (K.poolPlayer(pid) || {}).open })"));
 }
 
 console.log("# 3. the site's copy");
 {
   const CP = R("src/s2/js/pages/camp.js"), LG = R("src/s2/js/pages/league.js"), CT = R("src/s2/js/pages/control.js"), BD = R("src/s2/js/pages/bidding.js");
-  A("the pool page says it and shows a drafted player's price beside the games", CP.includes("a player drafted this season opens at the salary they carried when they left their club. A club holding the top bid")
+  A("the pool page says it and shows a drafted player's price beside the games", CP.includes(". A player drafted this season opens at the salary they carried when they left their club. A club holding the top bid")   /* v6.07: a sentence of its own, no semicolon (commissioner 12-22) */
     && CP.includes('var hi = x.open != null && K.MIN != null && x.open > K.MIN ? "opens at " + M.money(x.open) : "";'));
   A("the bid room's facts and ladder say it", BD.includes('["Drafted players", "A player drafted this season opens at the salary they carried when they left their club, not at the first bid above"],')
     && BD.includes("so there is no amount to type. A player drafted this season opens instead at the salary they carried when they left their club. A club that holds")

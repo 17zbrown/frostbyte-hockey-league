@@ -1707,7 +1707,7 @@
         '<span class="hqx-step" role="group" aria-label="' + esc("Ceiling for " + x.tag) + '">' +
           '<button class="hqx-step-b" data-act="ceil" data-v="down" data-pid="' + x.pid + '"' + (c == null || c <= lo ? " disabled" : "") + ' aria-label="' + esc("Lower the ceiling to " + money(Math.max(lo, (c || lo) - S2.market.STEP))) + '"><span aria-hidden="true">−</span></button>' +
           '<span class="hqx-step-v" aria-live="polite"><b class="num">' + (c == null ? "None" : esc(money(c))) + "</b><small>ceiling</small></span>" +
-          '<button class="hqx-step-b" data-act="ceil" data-v="up" data-pid="' + x.pid + '"' + (top ? " disabled" : "") + ' aria-label="' + esc("Raise the ceiling to " + money(c == null ? lo : c + S2.market.STEP)) + '"><span aria-hidden="true">+</span></button></span>' +
+          '<button class="hqx-step-b" data-act="ceil" data-v="up" data-pid="' + x.pid + '"' + (top ? " disabled" : "") + ' aria-label="' + esc("Raise the ceiling to " + money(c == null || c < lo ? lo : c + S2.market.STEP)) + '"><span aria-hidden="true">+</span></button></span>' +
         '<span class="hqx-bd-foot"><label class="hqx-bd-note">' + ic("note") + '<span class="sr">Note on ' + esc(x.tag) + '</span><input data-bnote="' + x.pid + '" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Add a note" value="' + esc(x.note || "") + '"></label>' +
           '<span class="hqx-bd-acts"><button class="hqx-ib" data-act="bmove" data-v="up" data-pid="' + x.pid + '"' + (x.rank === 1 ? " disabled" : "") + ' aria-label="' + esc("Move " + x.tag + " up") + '">' + mvIc("up") + "</button>" +
             '<button class="hqx-ib" data-act="bmove" data-v="down" data-pid="' + x.pid + '"' + (x.rank === n ? " disabled" : "") + ' aria-label="' + esc("Move " + x.tag + " down") + '">' + mvIc("down") + "</button>" +
@@ -1719,12 +1719,15 @@
      $750K or, since v6.01, a drafted player's carried salary) */
   function plannerOf(code) {
     var K = S2.market, cs = K.clubState(code), spots = cs.freeSpots, room = cs.freeRoom, take = [], wait = [];
+    /* v6.07: a row plans at its ceiling, never below the player's own opening price (a ceiling saved before the price rose
+       is kept by save_market_board, and no bid can be made under the price) */
+    var at = function (x) { var lo = x.open || K.MIN; return x.ceiling == null || x.ceiling < lo ? lo : x.ceiling; };
     K.board(code).forEach(function (x) {
       if (x.state !== "pool" || !x.eligible) return;
-      var c = x.ceiling == null ? x.open || K.MIN : x.ceiling;
+      var c = at(x);
       if (take.length < spots && c <= room) { take.push(x); room -= c; } else wait.push(x);
     });
-    return { cs: cs, take: take, wait: wait, total: take.reduce(function (s, x) { return s + (x.ceiling == null ? x.open || K.MIN : x.ceiling); }, 0) };
+    return { cs: cs, take: take, wait: wait, total: take.reduce(function (s, x) { return s + at(x); }, 0) };
   }
   function plannerInner(code) {
     var pl = plannerOf(code), cs = pl.cs, t = team(code), nm = function (l) { var a = l.map(function (x) { return x.tag; }); return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
@@ -1781,7 +1784,7 @@
     var K = S2.market, code = club(), pid = a.dataset.pid, x = K.onBoard(code, pid), r, prev = null;
     if (!x) return;
     if (name === "ceil") {
-      var c = x.ceiling == null ? null : x.ceiling, lo = x.open || K.MIN, to = a.dataset.v === "up" ? (c == null ? lo : c + K.STEP) : Math.max(lo, (c == null ? lo : c) - K.STEP);
+      var c = x.ceiling == null ? null : x.ceiling, lo = x.open || K.MIN, to = a.dataset.v === "up" ? (c == null || c < lo ? lo : c + K.STEP) : Math.max(lo, (c == null ? lo : c) - K.STEP);   /* v6.07: + takes a ceiling under the price straight to it */
       r = K.boardSet(code, pid, { ceiling: to });
     } else if (name === "bmove") {
       prev = rowRects();
@@ -1825,7 +1828,7 @@
       var b = e.target.closest("[data-x]"); if (!b) return;
       var K = S2.market, pid = b.dataset.x, er = S2.$('[data-w="bpool"] .hqx-err', sh.el);
       if (er) er.textContent = "";
-      mkAnswer(K.onBoard(code, pid) ? K.boardRemove(code, pid) : K.boardAdd(code, pid, { ceiling: (K.poolPlayer(pid) || {}).open || K.MIN }), function (r) {
+      mkAnswer(K.onBoard(code, pid) ? K.boardRemove(code, pid) : K.boardAdd(code, pid, { ceiling: (K.poolPlayer(pid) || {}).open })   /* v6.07: no ceiling for a player on waivers, whose price the pool does not show yet */, function (r) {
         var er2 = S2.$('[data-w="bpool"] .hqx-err', sh.el); if (!r.ok && er2) er2.textContent = texts(r.problems).join(" ");
       });
       /* the "board" event repaints this list and the tab behind it (the market listener below) */

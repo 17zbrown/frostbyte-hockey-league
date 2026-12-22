@@ -359,12 +359,14 @@
   }
   /* a market action answers a Promise of { ok, problems } (js/market.js); a refusal is the league's own sentence */
   function mkSaid(r, ok) { if (!r.ok) S2.toast(r.problems.map(function (x) { return x.text; }).join(" ") || "The league did not take that. Try again.", "err"); else S2.toast(ok, "ok"); }
-  /* Add to bid board: the acting club's private plan (Team HQ, Bidding), opening at the $750K first bid as its ceiling */
+  /* Add to bid board: the acting club's private plan (Team HQ, Bidding). v6.07: the ceiling starts at the player's own
+     opening price (a drafted player opens at the salary they carried, v6.01), as Team HQ seeds it, and a player whose
+     price the pool does not show (one still on waivers) gets no ceiling: save_market_board refuses one below the price */
   function boardDoor(p, repaint) {
     var K = S2.market;
     if (!S2.has("office")) return S2.locked({ title: "Add " + p.tag + " to a bid board", who: "A club's front office: its Owner, GM and AGM",
       why: "A bid board is a club's private plan for Saturday bidding: the pool players it wants, in order, and the most it would pay. Only a pool player with " + S2.market.bidGames() + " may be bid on, at the Saturday bid room (Rule S2.6)." });
-    Promise.resolve(K.boardAdd(acting(), p.id, { ceiling: K.MIN })).then(function (r) {
+    Promise.resolve(K.boardAdd(acting(), p.id, { ceiling: (K.poolPlayer(p.id) || {}).open })).then(function (r) {
       mkSaid(r, p.tag + " is on your bid board. Rank them and set a ceiling in Team HQ, Bidding."); repaint();
     });
   }
