@@ -128,7 +128,7 @@ const DB_LINKS = [["#/hub/staffdesk", "#/desk"], ["#/schedule", "#/games"], ["#/
     const name = h.replace(/^#\//, "").split(/[?\/]/)[0];
     return { v, h, ok: !!S2.pages[name] || (v === "discord" && /^https:\/\//.test(h)) };
   }));
-  A("every link_view the live site writes (" + r.length + ", teams included) opens a page here, or the server invite for discord", r.length === 27 && r.some((x) => x.v === "teams") && r.some((x) => x.v === "you") && r.every((x) => x.ok)   /* v5.28: "you", the details notice */, r.filter((x) => !x.ok));
+  A("every link_view the live site writes (" + r.length + ", teams included) opens a page here, or the server invite for discord", r.length === 28 /* v5.83 added "camp", the waiver turn bell, and this count was not moved */ && r.some((x) => x.v === "teams") && r.some((x) => x.v === "you") && r.every((x) => x.ok)   /* v5.28: "you", the details notice */, r.filter((x) => !x.ok));
   /* i3f: the league read carries the server invite, so discord opens it (You only when site_config has none) */
   /* health links 3 and 4: lineups pinned Team HQ for a player (locked to them) and transactions pinned Today (nothing about
      the trade); rewritten to a player's week and the league's trades */
