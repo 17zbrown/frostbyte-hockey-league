@@ -271,7 +271,7 @@
 .td-lead-n dt { font: 500 .8125rem/1.3 var(--font); color: var(--muted); }
 .td-lead-more { list-style: none; margin: clamp(28px, 4vw, 44px) 0 0; padding: 0; border-top: 1px solid var(--separator); }
 .td-lead-more a { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-bottom: 1px solid var(--separator); color: var(--ink); transition: background-color 140ms ease; }
-.td-lead-more a:active { background: var(--fill-2); }
+.td-lead-more a:active { background: var(--fill-2); transition-duration: 0ms; }   /* v6.02 (motion-11): at once on touch-down */
 @media (hover: hover) and (pointer: fine) { .td-lead-more a:hover { background: var(--fill-2); } }
 .td-lead-more .crest { width: 36px; height: 36px; }
 .td-lead-more .who { display: grid; gap: 4px; min-width: 0; }
@@ -282,7 +282,7 @@
 .td-lead-more .v small { font: 500 .6875rem/1.2 var(--font); color: var(--muted); }
 .td-lead-more .chev { color: var(--faint); }
 /* a small phone gives the name the row and sets the value under it (review 2026-10-20: THE16TH... at 320) */
-@media (max-width: 429px) {
+@media (max-width: 430px) {
   .td-lead-more a { grid-template-columns: 36px minmax(0, 1fr) 10px; grid-auto-flow: row; row-gap: 6px; }
   .td-lead-more .crest { grid-column: 1; grid-row: 1 / span 2; } .td-lead-more .who { grid-column: 2; grid-row: 1; }
   .td-lead-more a > .chev { grid-column: 3; grid-row: 1 / span 2; }
@@ -369,7 +369,7 @@
 .td-mxl { list-style: none; margin: 0; padding: 0; container-type: inline-size; border-top: 2px solid var(--ink); }
 .td-mx { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t st" "a a" "h h"; align-items: center; gap: 8px 12px;
   min-height: 64px; padding: 14px 4px; border-bottom: 1px solid var(--separator); color: var(--ink); transition: background-color 140ms ease; }
-.td-mx:active { background: var(--fill-2); }
+.td-mx:active { background: var(--fill-2); transition-duration: 0ms; }
 @media (hover: hover) and (pointer: fine) { .td-mx:hover { background: var(--fill-2); } }
 .td-mx .chev { display: none; }
 .td-mx-t { grid-area: t; display: flex; align-items: baseline; gap: 8px; font: 700 .75rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
@@ -409,7 +409,7 @@
 .td-pick[aria-pressed="true"] .title { font-weight: 600; }
 .td-tick { color: var(--accent); display: grid; }
 .td-tick svg { width: 20px; height: 20px; }
-.td-ofi { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-fill); color: var(--accent-on); display: grid; place-items: center; flex: none; }
+.td-ofi { width: 30px; height: 30px; border-radius: var(--r-xs); background: var(--accent-fill); color: var(--accent-on); display: grid; place-items: center; flex: none; }
 .td-ofi svg { width: 18px; height: 18px; }
 
 /* ---- Game Center: the match room ---- */
@@ -540,7 +540,7 @@
 .td-meet-s b.w { color: var(--ink); }
 .td-meet-s .d-num { font-size: 1.625rem; }
 /* a small phone sets the label under the score instead of beside it (review 2026-10-20: 5 SEA over THIS GAME at 320) */
-@media (max-width: 429px) {
+@media (max-width: 430px) {
   .td-meet a { grid-template-columns: 5.4em minmax(0, 1fr) 8px; grid-template-areas: "dt s ch" "dt lb ch"; row-gap: 4px; }
   .td-meet .dt { grid-area: dt; } .td-meet-s { grid-area: s; } .td-meet .lb { grid-area: lb; } .td-meet a > .chev { grid-area: ch; }
   .td-meet-h { grid-template-columns: 5.4rem minmax(0, 1fr); } .td-meet-h > span:last-child { display: none; }
@@ -561,7 +561,6 @@
 .td-lu-l .pos { width: 2.4em; flex: none; font: 700 .75rem/1 var(--font); letter-spacing: .02em; color: var(--muted); }
 .td-lu-l a { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .td-late { margin-left: auto; }
-.td-lu-ph { color: var(--ink-2); font-weight: 500; font-style: italic; }
 .td-lu-bar { flex: 1; max-width: 9rem; height: 10px; border-radius: 5px; background: var(--fill); }   /* an empty slot, still: nothing loads, it is simply not out yet */
 .td-pw-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: center; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--separator); color: var(--ink); }
 .td-pw-r .tag { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -628,8 +627,13 @@
 }
 /* press feedback answers on touch-down, for every row that is a link (Apple: response first) */
 .td-crumbs a:active { opacity: .6; }
-.td-meet a:active, .td-pw-r:active { background: var(--fill-2); }
-.td-st tbody tr:has(a:active) { background: var(--fill-2); }
+/* v6.02 (motion-11): the row highlights answer at once and let go in their 140ms. Eased in, a quick tap was over
+   before it showed */
+.td-meet a:active, .td-pw-r:active { background: var(--fill-2); transition-duration: 0ms; }
+.td-st tbody tr:has(a:active) { background: var(--fill-2); transition-duration: 0ms; }
+/* v6.02: the bare links in these lists already answer a press (a row highlight or a scale), so the kit's link press
+   (ui.css) does not dim them as well */
+.td-lead-more, .td-potw-l, .td-doors, .td-stars3, .td-lu-l, .td-meet, .td-st { --link-dip: 1; }
 .td-crumbs a { transition: opacity 120ms ease; }
 .td-meet a, .td-pw-r { transition: background-color 140ms ease; }
 /* under a finger every target reaches 44 px; a mouse keeps Apple's compact 32 px controls */
@@ -645,4 +649,7 @@
   .td-pin { animation: none; }
   .td-swap { animation-name: td-fade; animation-duration: 200ms !important; animation-timing-function: ease; }
   .td-doors a > svg, .td-dd { transition: none; }
+  /* v6.02 (motion-5): a pin's tip fades in where it will sit, without its 4px rise. The centered tip keeps its -50% */
+  .td-pin-tip { transform: translate(-50%, 0); }
+  .td-pin.left .td-pin-tip, .td-pin.right .td-pin-tip { transform: none; }
 }

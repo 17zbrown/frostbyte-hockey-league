@@ -15,7 +15,7 @@
 .dk [hidden] { display: none !important; }
 /* phone layer: no tap flash (every control has its own :active), no 300ms wait, no long-press selecting a control's label */
 .dk a, .dk button, .dk [data-kbd-item], .dk-pop button, .dk-vote, .dk-pstabs button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.dk-chip, .dk-crow, .dk-lock, .dk-clubtab, .dk-stepbtn, .dk-vote, .dk-side a, .dk-back, .dk-crumbs a, .dk-ccard, .dk-about > summary, .dk-more-d > summary { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dk-chip, .dk-crow, .dk-lock, .dk-clubtab, .dk-stepbtn, .dk-vote, .dk-side a, .dk-back, .dk-crumbs a, .dk-ccard, .dk-more-d > summary { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .dk-ps .row .title, .dk-ps .row .sub { display: block; }
 .dk .t-cap .chip, .dk-pop .t-cap .chip { text-transform: none; letter-spacing: -0.005em; }
 .dk-head { padding: clamp(18px, 4vw, 44px) 0 clamp(22px, 3.4vw, 36px); display: grid; gap: 14px; justify-items: start; }
@@ -49,7 +49,9 @@
   box-shadow: inset 0 -2px 0 transparent; transition: color 160ms ease, box-shadow 200ms var(--ease-out), opacity 120ms ease; }
 .dk-views .dk-chip::after { inset: 0 -8px; }   /* a 44px-wide target for a short label ("All"); the strip's gap is 16px */
 .dk-views .dk-chip:active { scale: none; opacity: .6; }
-.dk-views .dk-chip[aria-pressed="true"] { background: none; color: var(--ink); font-weight: 800; box-shadow: inset 0 -2px 0 var(--ink); }
+/* v6.02 (components-8): the chosen tab keeps the strip's 700 and changes color and underline only. At 800 its label
+   grew wider and its neighbors shifted on every choice */
+.dk-views .dk-chip[aria-pressed="true"] { background: none; color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); }
 @media (hover: hover) and (pointer: fine) { .dk-views .dk-chip:hover, .dk-views .dk-chip[aria-pressed="true"]:hover { background: none; color: var(--ink); } }
 .dk-chipn { font: 500 .75rem/1 var(--font-num); letter-spacing: 0; color: var(--muted); }
 .dk-chip[aria-pressed="true"] .dk-chipn { color: inherit; opacity: .7; }
@@ -137,9 +139,6 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 /* 11px, the site's type floor (QA round 2: it read 10px), in a 24px circle: two wide initials (MW) set 21px wide at 11px and
    ran past the edge of the old 20px one */
 .dk-av.xs { width: 24px; height: 24px; font-size: .6875rem; }
-.dk-more { color: var(--accent-ink); border-top: 1px solid var(--separator); }
-.dk-tap { position: relative; }
-.dk-tap::after { content: ""; position: absolute; inset: -15px -10px; }   /* a 44px target around a one-line link */
 .empty-t .t-foot { max-width: 60ch; }
 .dk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 /* a key cap: ink-2 on the fill at 12px (audit 2026-11-09: muted 11px on the fill was 4.08:1, under AA) */
@@ -169,11 +168,7 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 /* ---- Reports: one band, white on the app's gray (a tint relative to the canvas), every chart on it without a card ---- */
 .dk-reports.band.tint { background: var(--surface); margin-top: clamp(48px, 7vw, 88px); }
 .dk-reports .sec-head { margin-bottom: clamp(8px, 2vw, 20px); }
-.dk-about > summary:active, .dk-crumbs a:active { opacity: .6; }
-.dk-about > summary .chev { transition: transform 200ms var(--ease-out); }
-.dk-about[open] > summary .chev { transform: rotate(90deg); }
-.dk-about ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 8px; max-width: 78ch; font: 400 .875rem/1.5 var(--font); color: var(--muted); }
-.dk-about b { color: var(--ink-2); font-weight: 600; }
+.dk-crumbs a:active { opacity: .6; }
 
 /* ---- Cases: list then detail (Mail). Phone: one at a time, the detail pushes in from the right ---- */
 .dk-mail { display: grid; gap: 14px; align-items: start; overflow-x: clip; }   /* the detail slides in 24px; never a sideways page scroll */
@@ -200,14 +195,13 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 /* selection is instant (J, K, arrows): only a pointer hover eases in */
 @media (hover: hover) and (pointer: fine) { .dk-crow:not([aria-selected="true"]):hover { background: var(--fill-2); transition: background-color 120ms ease; } }
 .dk-crow[aria-selected="true"]::before, .dk-crow[aria-selected="true"] + .dk-crow::before { background: transparent; }
-.dk-crow:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.dk-crow:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
 .dk-crow:active { background: var(--fill-2); }
 .dk-crow-top { display: flex; justify-content: space-between; gap: 10px; font: 600 .8125rem/1.2 var(--font); color: var(--ink-2); }
 .dk-crow-top .dk-age { font-size: .8125rem; color: var(--muted); font-weight: 500; }
 .dk-crow-title { font: 400 .9375rem/1.35 var(--font); letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dk-crow-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 400 .8125rem/1.2 var(--font); color: var(--muted); }
 .dk-unc { font-weight: 600; color: var(--ink-2); }
-.dk-dd-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 3px; font: 400 .8125rem/1.3 var(--font); color: var(--muted); }
 .dk-who { display: inline-flex; align-items: center; gap: 6px; }
 .dk-status { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font: 600 .75rem/1 var(--font); white-space: nowrap;
   background: var(--fill); color: var(--ink-2); transition: background-color 200ms ease, color 200ms ease; }
@@ -221,6 +215,10 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-mail:not(:has(#dkCaseRows [data-case])) .dk-mdetail { display: none; }
 .dk-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -10px 0 4px -6px; padding: 0 6px; color: var(--accent-ink); font: 500 1rem/1 var(--font); }
 .dk-back svg { width: 20px; height: 20px; }
+/* v6.02 (motion-2): the phone's Back and the Game Desk's club tabs had no pressed state (the phone layer note at the top
+   says every control has one). They dim on touch-down, the house link press (ui.css) */
+.dk-back, .dk-clubtab, .dk-lu-g { transition: opacity 160ms ease; }
+.dk-back:active, .dk-clubtab:active, .dk-lu-g:active { opacity: .55; transition-duration: 0ms; }
 .dk-dh-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dk-dh-title { margin: 10px 0 0; }
 .dk-dh-title .chip { vertical-align: 3px; }
@@ -257,7 +255,7 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-assign .title, .dk-assign .sub { display: block; }
 .dk-assign-on { color: var(--accent); display: grid; }
 .dk-assign-on svg { width: 20px; height: 20px; }
-.dk-pop button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 8px; text-align: left; font: 500 .9375rem/1.2 var(--font); }
+.dk-pop button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: var(--r-xs); text-align: left; font: 500 .9375rem/1.2 var(--font); }
 .dk-pop button:focus-visible { outline: none; background: var(--accent); color: var(--accent-on); }
 .dk-pop button:focus-visible .t-foot { color: inherit; opacity: .8; }
 @media (hover: hover) and (pointer: fine) { .dk-pop button:hover { background: var(--fill-2); } }
@@ -338,10 +336,6 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-axis { display: flex; justify-content: space-between; font: 500 .6875rem/1 var(--font-num); color: var(--muted); margin: 2px 0 2px; }
 .dk-sitrow { padding: 10px 0 4px; }
 .dk-sitrow + .dk-sitrow { border-top: 1px solid var(--separator); }
-.dk-sitrow-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.dk-sitn { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font: 600 .75rem/1 var(--font-num); color: var(--ink-2); }
-.dk-sitlen { margin: 4px 0 0; }
-.dk-sitlen .num { color: var(--ink); font-weight: 600; }
 /* sideways clip only: no segment can leave the card, while the ticks and the merge's rise still show above and below */
 .dk-track { position: relative; height: 14px; border-radius: 7px; background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hairline); margin: 10px 0 6px;
   overflow-x: clip; overflow-clip-margin: 4px; }
@@ -349,18 +343,14 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-seg { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: var(--chart-a); z-index: 1;
   transition: background-color 320ms ease, border-radius 200ms ease; }
 .dk-seg.ok { background: var(--dk-ok); }
-.dk-seg.warn, .dk-seg.pre-held { background: var(--dk-held); }
+.dk-seg.warn { background: var(--dk-held); }
 .dk-seg.loss { background: var(--loss); }
 .dk-seg.muted { background: var(--chart-b); }
-.dk-seg.cand, .dk-seg.pre-cand { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.dk-seg.cand { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .dk-seg.cand2 { background: color-mix(in srgb, var(--chart-b) 50%, var(--surface)); }
 .dk-seg.unknown { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); border: 0; opacity: .7; }
 .dk-seg.struck { background: repeating-linear-gradient(-45deg, var(--loss) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1.5px var(--loss); }
 .dk-seg.unknown.struck { opacity: 1; }
-.dk-seg.fused.a:not(.pre-held) { border-radius: 7px 0 0 7px; }
-.dk-seg.fused.b:not(.pre-cand) { border-radius: 0 7px 7px 0; }
-.dk-cands { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--separator); }
-.dk-cands > .t-cap { margin: 0; display: flex; gap: 6px; align-items: center; }
 .dk-cand { border: 1px dashed var(--separator); border-radius: var(--r-sm); padding: 12px 14px; display: grid; gap: 4px; background: var(--surface-2); }
 .dk-cand .t-foot { margin: 0; }
 .dk-cand .dk-actions { margin-top: 6px; }
@@ -374,7 +364,7 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-box .tbl-wrap { border-radius: 0; }
 .dk-box .tbl-wrap + .tbl-wrap { border-top: 6px solid var(--surface-2); }
 .dk-clubs { display: inline-flex; gap: 4px; padding: 2px; border-radius: 10px; background: var(--fill); }
-.dk-clubtab { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 8px; font: 600 .8125rem/1 var(--font); color: var(--ink-2); }
+.dk-clubtab { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: var(--r-xs); font: 600 .8125rem/1 var(--font); color: var(--ink-2); }
 .dk-clubtab .crest { width: 18px; height: 18px; }
 .dk-clubtab[aria-selected="true"] { background: var(--raised); color: var(--ink); box-shadow: var(--shadow-1); }
 [data-theme="dark"] .dk-clubtab[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 30%, var(--raised)); }
@@ -393,12 +383,12 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-btbl td { padding: 0; }
 .dk-btbl td:not(.dk-ed) { padding: 11px 10px; }
 .dk-ed, .dk-calc { min-width: 46px; }
-.dk-ed { padding: 11px 10px !important; cursor: text; border-radius: 8px; position: relative; outline: none; }
+.dk-ed { padding: 11px 10px !important; cursor: text; border-radius: var(--r-xs); position: relative; outline: none; }
 .dk-ed:focus-visible, .dk-ed:focus { box-shadow: inset 0 0 0 2px var(--accent); }
 .dk-ed.edited { color: var(--accent-ink); font-weight: 700; background: var(--accent-soft); }
 .dk-ed.editing { padding: 4px 6px !important; }
 .dk-calc { color: var(--muted); }
-.dk-cell-in { width: 4.2em; min-height: 34px; padding: 4px 8px; text-align: right; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); color: var(--ink);
+.dk-cell-in { width: 4.2em; min-height: 34px; padding: 4px 8px; text-align: right; border-radius: var(--r-xs); border: 1px solid var(--accent); background: var(--surface); color: var(--ink);
   font: 600 1rem/1 var(--font-num); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
 .dk-cell-in[aria-invalid="true"] { border-color: var(--loss); box-shadow: 0 0 0 3px color-mix(in srgb, var(--loss) 18%, transparent); }
 @media (hover: hover) and (pointer: fine) { .dk-ed:not(.editing):hover { background: var(--fill-2); } .dk-ed.edited:hover { background: var(--accent-soft); } }
@@ -426,28 +416,24 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-rulform { display: grid; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--separator); }
 .dk-rulform fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
 .dk-rulform legend { padding: 0; margin-bottom: 6px; }
-.dk-radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--separator); cursor: pointer;
+.dk-radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--separator); cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease; }
-.dk-radio input { accent-color: var(--accent); margin: 3px 0 0; width: 18px; height: 18px; flex: none; }
+.dk-radio input { margin: 2px 0 0; }   /* v6.02: the box is the kit's (ui.css, 20px). 2px keeps its center where the 18px box sat at 3px */
 .dk-radio .title { display: block; font: 500 .9375rem/1.3 var(--font); }
 .dk-radio .t-foot { display: block; }
 .dk-radio:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 /* a commissioner-only choice: dimmed with a lock, but still pressable (it opens S2.locked, the open concept) */
 .dk-radio.is-off { opacity: .62; }
-.dk-radio-lk { display: inline-block; width: 13px; height: 13px; margin-left: 6px; vertical-align: -1px; color: var(--muted); }
 .dk-chip.is-locked { opacity: .62; }
 .dk-chip.is-locked[aria-pressed="true"] { opacity: .8; }
 .dk-switchrow > span:first-child { min-width: 0; }
-.dk-switch-lk { display: block; margin-top: 8px; }
 .dk-lockchip, .dk-lockchip svg { flex: none; }
-.dk-rul-why { margin: -4px 0 0; }
 .dk-clubpick { display: flex; flex-wrap: wrap; gap: 6px; }
 .dk-rev { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--separator); }
 .dk-rev .t-head, .dk-rev .t-foot { margin: 0; }
 .dk-rev > .btn { flex: none; }
 .dk-lockchip svg, .dk-final svg, .dk-tools .btn svg { width: 14px; height: 14px; }
 .dk .switch.is-locked { opacity: .62; }   /* locked to this role: dimmed beside its lock chip, and a press says who may */
-.dk-err { margin: 0; font: 500 .8125rem/1.4 var(--font); color: var(--loss-ink); }
 .cf .field { margin-top: 4px; }
 .cf .dk-err { margin-top: 8px; }
 .cf .t-sub { margin: 0; color: var(--ink-2); }
@@ -471,7 +457,6 @@ section.dk-col { padding: 16px 0 0; display: grid; gap: 10px; align-content: sta
 .dk-voted { position: absolute; top: 9px; right: 9px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-on); }
 .dk-voted svg { width: 13px; height: 13px; }
 @media (hover: hover) and (pointer: fine) { .dk-lock:hover { border-color: var(--separator); } }
-.dk-sheet-tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; }
 .dk-tallies { display: grid; gap: 4px; }
 .dk-tally { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; }
 .dk-tally + .dk-tally { border-top: 1px solid var(--separator); }
@@ -495,8 +480,6 @@ section.dk-col { padding: 16px 0 0; display: grid; gap: 10px; align-content: sta
 .dk-vote svg { width: 19px; height: 19px; }
 .dk-vote:active { scale: .97; }
 .dk-vote[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
-.dk-override { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--separator); }
-.dk-override .t-head, .dk-override .t-foot { margin: 0; }
 a.dk-lock { text-decoration: none; }
 
 /* ---- One application (#/desk/application/<id>): the Game desk's deep page, for an applicant (commissioner, 2026-10-22).
@@ -562,7 +545,6 @@ textarea.dk-a-note { min-height: 92px; resize: vertical; font: 400 .9375rem/1.45
 /* a ballot from before the application was filed again: kept on the roll, read as not counting (v4.22 Fresh vote) */
 .dk-bal.earlier .chip, .dk-bal.earlier .dk-bal-n { opacity: .62; }
 .dk-bal.mine .avatar { background: var(--accent-fill); color: var(--accent-on); }
-.dk-roll-wait { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--separator); }
 .dk-roll-none { margin: 0; }
 
 /* the conversation: one white panel (the thing being worked), the log scrolls inside it, the composer docked below */
@@ -636,7 +618,7 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
 .dk-prow { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; min-height: 58px; position: relative; color: var(--ink);
   transition: background-color 120ms ease; }
 .dk-prow + .dk-prow::before { content: ""; position: absolute; top: 0; left: 64px; right: 0; height: 1px; background: var(--separator); }
-.dk-prow:active { background: var(--fill-2); }
+.dk-prow:active { background: var(--fill-2); transition-duration: 0ms; }   /* v6.02 (motion-11): at once on touch-down, 120ms to let go */
 .dk-prow:focus-visible { outline-offset: -3px; }
 .dk-prow .avatar { width: 36px; height: 36px; font-size: .75rem; }
 .dk-pname { min-width: 0; }
@@ -801,6 +783,9 @@ select.dk-det-in { cursor: pointer; }
   .dk-det-in, .dk-det-v, .dk-det[data-editing] .dk-det-v, .dk-det-btn { transform: none !important; }
   .dk-det-why { transition: none; }
   .dk-det-wait { animation: none; }
+  /* v6.02: the saved row's glow is color only, so it stays. The kit cuts every animation to .01ms, which left a save
+     with no sign at all here */
+  .dk-det-flash { animation-duration: 1100ms !important; }
 }
 
 /* ---- Transactions, Newsroom ---- */
@@ -812,9 +797,6 @@ select.dk-det-in { cursor: pointer; }
 .dk-over { color: var(--loss-ink); font-weight: 700; }
 /* qa (visual 19): before the draft a group count is no breach (Rule S2.4: the minimums run from the draft), so it reads quietly */
 .dk-pre { color: var(--muted); }
-.dk-flat { box-shadow: none; }
-.dk-flat .row { padding-left: 0; padding-right: 0; }
-.dk-flat .row + .row::before { left: 0; }
 .dk-rank { width: 26px; text-align: center; font-size: 1.625rem; color: var(--ink-2); flex: none; }
 .dk-ovr { min-width: 32px; text-align: right; font: 600 1rem/1 var(--font-num); }
 .dk .delta { font-size: .75rem; }
@@ -871,8 +853,11 @@ select.dk-det-in { cursor: pointer; }
 .dk-callrow .dk-call { margin-top: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .dk-seg, .dk-status, .dk-col, .dk-chip, .dk-ccard, .dk-about > summary .chev, .dk-side a::before, .dk-side a::after, .dk-ab-slot { transition-duration: .01ms; }
+  .dk-seg, .dk-status, .dk-col, .dk-chip, .dk-ccard, .dk-more-d > summary .chev, .dk-side a::before, .dk-side a::after, .dk-ab-slot { transition-duration: .01ms; }
 }
+/* v6.02 (motion-1): under 1000px the filter pill presses by scale and sets opacity 1 against the strip's own dim, so
+   the kit's Reduce Motion dip (ui.css) loses to it. It dims by name, at the same width as that press */
+@media (prefers-reduced-motion: reduce) and (max-width: 999px) { .dk-views:not(.dk-pstabs) .dk-chip:active { opacity: .7; } }
 /* ---- the discipline waiting list (2026-11-23): the two buttons stay together and the row wraps under a long title ---- */
 .dk-wait-r { flex-wrap: wrap; }
 .dk-wait-r .grow { flex: 1 1 22ch; }
@@ -929,14 +914,14 @@ select.dk-det-in { cursor: pointer; }
 
 /* ---------- live desk (v5.00 swap, g1, 2026-11-24): the case conversation, the discipline record and its forms ---------- */
 .dk-lv-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.dk-lv-msg { padding: 10px 12px; border-radius: 12px; background: var(--fill-2); }
+.dk-lv-msg { padding: 10px 12px; border-radius: var(--r-sm); background: var(--fill-2); }
 .dk-lv-msg.office { background: var(--fill); }
 .dk-lv-msg.note { background: transparent; box-shadow: inset 0 0 0 1px var(--separator); }
 .dk-lv-msg.gone { background: transparent; padding: 4px 12px; }
 .dk-lv-msg .dk-msg-by { margin: 0 0 4px; }
 .dk-lv-msg .dk-msg-b { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dk-lv-details { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
-.dk-lv-stmt { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--fill-2); }
+.dk-lv-stmt { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--fill-2); }
 .dk-lv-stmt .t-cap { margin: 0; }
 .dk-lv-note { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; }
 .dk-lv-comp { margin-top: 14px; }

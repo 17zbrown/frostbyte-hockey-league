@@ -97,7 +97,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .navbar .nav-avatar { width: 32px; height: 32px; font-size: .8125rem; margin-left: 6px; position: relative; }
 .navbar .nav-avatar::after { content: ""; position: absolute; inset: -6px; }   /* 44px to the finger, 32px to the eye */
 .nav-join .short { display: none; }
-@media (max-width: 429px) { .nav-join .long { display: none; } .nav-join .short { display: inline; } }
+/* v6.02 (mobile-7): the phone layer starts at 430px in every sheet. Eight rules read 429, so a phone exactly 430px wide
+   (several large iPhones are) took the phone layout from four rules and the wider one from the other eight */
+@media (max-width: 430px) { .nav-join .long { display: none; } .nav-join .short { display: inline; } }
 .icon-btn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 999px; color: var(--ink-2);
   transition: background-color 160ms ease, scale var(--t-press) var(--ease-out), opacity 160ms ease; }
 .icon-btn:active { scale: .94; }
@@ -109,8 +111,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .page-head { padding: 14px 0 18px; }
 .page-head .t-large { margin: 0; }
 .page-head .t-sub { margin: 6px 0 0; max-width: 60ch; }
-.eyebrow svg { width: 15px; height: 15px; flex: none; }
-.eyebrow { display: inline-flex; align-items: center; gap: 6px; font: 600 .8125rem/1 var(--font); color: var(--accent-ink); letter-spacing: -0.005em; margin-bottom: 8px; }
 
 /* (league website v2: the app tab bar is gone; phones and tablets use the header menu, S2.menu) */
 @media (max-width: 1179px) { .navbar .btn.discord { min-height: 34px; } }
@@ -133,10 +133,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---- surfaces ------------------------------------------------------------------------------------------------- */
 .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); padding: 18px; min-width: 0; }
 .card.pad-0 { padding: 0; overflow: hidden; }
-.card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.card-h .t-head { margin: 0; }
-.card-h a, .link { font: 500 .9375rem/1 var(--font); color: var(--accent-ink); }
-.card-h a { padding: 14px 0; margin: -14px 0; }   /* a 43px target around 15px of text, without moving the layout */
+.link { font: 500 .9375rem/1 var(--font); color: var(--accent-ink); }
 .caption { font: 400 .8125rem/1.45 var(--font); color: var(--muted); margin: 10px 0 0; }
 .grid { display: grid; gap: 14px; }
 .grid > * { min-width: 0; }   /* without this, charts and tables blow out 375px (Emberline lesson) */
@@ -155,7 +152,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--separator); }
 .row.inset + .row.inset::before { left: 60px; }
 button.row, a.row { width: 100%; text-align: left; }
-button.row:active, a.row:active { background: var(--fill-2); }
+/* v6.02 (motion-11): the highlight answers on touch-down and lets go in the row's 160ms. Eased in, a quick tap was over
+   before it showed */
+button.row:active, a.row:active { background: var(--fill-2); transition-duration: 0ms; }
 .row .grow { flex: 1; min-width: 0; }
 .row .title { font: 400 1rem/1.3 var(--font); letter-spacing: -0.01em; }
 .row .sub { font: 400 .8125rem/1.35 var(--font); color: var(--muted); }
@@ -186,10 +185,10 @@ button.row:active, a.row:active { background: var(--fill-2); }
 /* segmented control: the selected pill is ONE element that springs between segments (S2.segmented) */
 .seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: 10px;
   background: var(--fill); isolation: isolate; max-width: 100%; }
-.seg button { position: relative; z-index: 1; padding: 7px 14px; min-height: 32px; font: 500 .8125rem/1 var(--font); color: var(--ink-2); border-radius: 8px;
+.seg button { position: relative; z-index: 1; padding: 7px 14px; min-height: 32px; font: 500 .8125rem/1 var(--font); color: var(--ink-2); border-radius: var(--r-xs);
   white-space: nowrap; transition: color 160ms ease; }
 .seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-.seg .thumb { position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 0; border-radius: 8px; background: var(--raised);
+.seg .thumb { position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 0; border-radius: var(--r-xs); background: var(--raised);
   box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); will-change: transform; }
 [data-theme="dark"] .seg .thumb { background: #636366; }
 /* touch: 40px segments with a 44px reach. This block must come AFTER the base .seg button rule: written before it, with
@@ -227,12 +226,23 @@ button.row:active, a.row:active { background: var(--fill-2); }
 
 .field { display: grid; gap: 6px; }
 .field label { font: 500 .8125rem/1 var(--font); color: var(--muted); }
-.input, select.input, textarea.input { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--hairline);
+.input, select.input, textarea.input { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--r-sm); border: 1px solid var(--hairline);
   background: var(--surface); color: var(--ink); font: 400 1rem/1.3 var(--font); transition: border-color 160ms ease, box-shadow 160ms ease; }
 .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 /* a placeholder that is the field's visible prompt reads at the muted token (QA visual 2026-11-25: the browser's #757575
    was 4.2:1 on the light field and 4.0:1 on the dark one) */
 .input::placeholder, input[type=search]::placeholder { color: var(--muted); opacity: 1; }
+/* v6.02 (components-14): the red line under a form, written once. flows.css, desk.css, market.css and bidding.css each
+   carried a copy (two pairs of the same declaration). It sits after the type scale because the Game Desk puts .dk-err on
+   a .t-head, and the line's own size must win there. The bare .err is taken (a state on .toast and .empty-state), so the
+   rule names the four classes the scripts draw. A new form uses one of these, never a fifth copy */
+.fl-err, .dk-err, .mk-err, .bd-err { margin: 0; font: 500 .8125rem/1.4 var(--font); color: var(--loss-ink); }
+.mk-err, .bd-err { margin: 8px 0 0; font-size: .875rem; }   /* under a confirm's one box: a step larger, and clear of it */
+.mk-err:empty, .bd-err:empty { margin: 0; }
+/* v6.02 (components-21): one box for every checkbox and radio, 20px in the accent. They came in 18, 20 and 22px, and the
+   discipline forms (.dk-lv-check in desk.css) had the browser's own 13px box in the system blue. A page rule keeps only
+   its own margin. No margin here: a box with no page rule keeps the browser's */
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .switch { position: relative; width: 51px; height: 31px; border-radius: 999px; background: var(--fill); transition: background-color 200ms ease; flex: none; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
   box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 3px 1px rgba(0, 0, 0, .06); transition: transform 240ms var(--ease-out); }
@@ -302,8 +312,11 @@ button.row:active, a.row:active { background: var(--fill-2); }
 .delta.up { color: var(--win-ink); } .delta.down { color: var(--loss-ink); }
 
 /* ---- overlays ------------------------------------------------------------------------------------------------- */
-.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .32); opacity: 0; transition: opacity 280ms ease; }
-.scrim.on { opacity: 1; }
+/* v6.02 (motion-6): the way out is faster than the way in (180 against 280ms for the dim, 180 and 150 against 260 and
+   200ms for the desktop card), and both end inside the 220ms S2.sheet waits before it removes them. At 280 and 260ms the
+   dim and the card were cut off mid-fade */
+.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .32); opacity: 0; transition: opacity 180ms ease; }
+.scrim.on { opacity: 1; transition-duration: 280ms; }
 /* sheet: phone = bottom sheet you can drag and flick (S2.sheet); desktop = a centered card */
 .sheet { position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; max-height: 92dvh; display: flex; flex-direction: column;
   background: var(--surface); border-radius: 14px 14px 0 0; box-shadow: var(--shadow-sheet); transform: translateY(100%); will-change: transform; }
@@ -317,8 +330,8 @@ button.row:active, a.row:active { background: var(--fill-2); }
 .sheet .sheet-b { overflow: auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
 @media (min-width: 900px) {
   .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: min(620px, 92vw); max-height: 84dvh; border-radius: var(--r-xl);
-    transform: translate(-50%, -48%) scale(.97); opacity: 0; transition: transform 260ms var(--ease-out), opacity 200ms ease; }
-  .sheet.open { transform: translate(-50%, -50%); opacity: 1; }
+    transform: translate(-50%, -48%) scale(.97); opacity: 0; transition: transform 180ms var(--ease-out), opacity 150ms ease; }
+  .sheet.open { transform: translate(-50%, -50%); opacity: 1; transition: transform 260ms var(--ease-out), opacity 200ms ease; }
   .sheet .grabber { display: none; }
 }
 /* S2.locked: who may use a door and the rule behind it (i3f: a plain statement, no View as). Its button reuses the form
@@ -360,6 +373,8 @@ button.row:active, a.row:active { background: var(--fill-2); }
 button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
 .toast-act { position: relative; margin-left: 6px; padding: 0 2px; min-height: 28px; border: 0; background: none; font: 600 .9375rem/1 var(--font); color: var(--accent-ink); -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .toast-act::after { content: ""; position: absolute; inset: -8px -10px; }   /* 44px of reach around a text button */
+.toast-act { transition: opacity 160ms ease; }
+.toast-act:active { opacity: .55; transition-duration: 0ms; }   /* v6.02 (motion-2): Undo gave a finger nothing on touch-down */
 .toast.err { border-radius: 18px; line-height: 1.35; }   /* a long refusal wraps, so the capsule becomes a rounded card */
 .toast { max-width: min(560px, 100%); pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--raised); color: var(--ink);
   box-shadow: var(--shadow-2); font: 500 .875rem/1.2 var(--font); transition: opacity 240ms ease, transform 300ms var(--ease-out); }
@@ -438,7 +453,7 @@ button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
    card in 280ms (Emil's frequency rule); it exists to stop content from popping in, not to perform */
 .reveal { opacity: 0; transform: translateY(6px); }
 .reveal.in { opacity: 1; transform: none; transition: opacity 240ms var(--ease-out), transform 280ms var(--ease-out); transition-delay: calc(var(--i, 0) * 30ms); }
-.skeleton { background: linear-gradient(90deg, var(--fill-2), var(--fill), var(--fill-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+.skeleton { background: linear-gradient(90deg, var(--fill-2), var(--fill), var(--fill-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: var(--r-xs); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 /* ---- the activity wheel (S2.spinner, js/load.js; loader 2026-11-25, commissioner: "a nice looking loading wheel instead
    of the page just saying Loading the League"). Apple's activity indicator at its large size: eight round-capped spokes in
@@ -494,6 +509,17 @@ button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
   /* no press scales anywhere (QA motion 2026-11-25): every press is the scale property, a descendant's too; a press that
      wants feedback here dims instead (.btn, .icon-btn above) */
   *, *::before, *::after { scale: none !important; }
+  /* v6.02 (motion-1): and every control dims, so none is left with nothing. About 30 presses were scale alone, and with
+     the tap flash off (the html rule at the top) a held chip, tile or pin gave no sign under Reduce Motion. :where keeps the rule at one
+     pseudo-class, so any page rule that names a class still wins. A page press that sets its own opacity needs its dip
+     by name (desk.css: .dk-views .dk-chip) */
+  :where(a, button, summary, [role="button"], [role="tab"]):active { opacity: .7; }
+  /* v6.02 (motion-5): the bar's title fades in without its 6px rise, and the switch knob changes sides without the slide
+     or the stretch on touch-down (both are transform, so the scale rule above does not reach them) */
+  .navbar .inline-title { transform: none; }
+  .switch::after { transition: none; }
+  .switch:active::after { transform: none; }
+  .switch[aria-checked="true"]:active::after { transform: translateX(20px); }
 }
 /* Reduce Motion on a phone: the sheet cross-fades in place instead of sliding (S2.sheet uses the class path) */
 @media (prefers-reduced-motion: reduce) and (max-width: 899px) {
@@ -510,7 +536,7 @@ button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
    Archivo, condensed and uppercase; sections are full-width bands; cards only for discrete objects.
    ===================================================================================================================== */
 html { overflow-x: clip; }   /* full-bleed bands use 100vw; clip (not hidden) keeps sticky headers working */
-.d-hero, .d-1, .d-2, .d-3, .d-num, .kicker-d { font-family: var(--font-brand); font-stretch: 75%; font-variation-settings: "wdth" 75; text-transform: uppercase; }
+.d-hero, .d-1, .d-2, .d-3, .d-num { font-family: var(--font-brand); font-stretch: 75%; font-variation-settings: "wdth" 75; text-transform: uppercase; }
 .d-hero { font-weight: 850; font-size: clamp(3.25rem, 12vw, 8.5rem); line-height: .86; letter-spacing: -0.012em; margin: 0; }
 .d-1 { font-weight: 800; font-size: clamp(2.5rem, 7vw, 4.75rem); line-height: .9; letter-spacing: -0.008em; margin: 0; }
 .d-2 { font-weight: 800; font-size: clamp(1.75rem, 3.8vw, 2.75rem); line-height: .94; letter-spacing: -0.004em; margin: 0; }
@@ -525,8 +551,9 @@ body { overflow-wrap: break-word; }
 .d-hero, .d-1, .d-2, .d-3, .lede-l { overflow-wrap: anywhere; }
 .d-num, .num { overflow-wrap: normal; }
 /* the kicker is an Apple eyebrow (commissioner, 2026-11-09: these "give me AI slop vibes"): sentence case, semibold,
-   the accent, and nothing in front of it. It used to be tracked capitals behind a 22px rule; the rule said nothing the words did not. Small text sits just under zero
-   tracking, as Apple sets its text sizes, and the same voice as .eyebrow, so a page has one kind of label.
+   the accent, and nothing in front of it. It used to be tracked capitals behind a 22px rule. The rule said nothing the words did not. Small text sits just under zero
+   tracking, as Apple sets its text sizes, so a page has one kind of label (v6.02: the kit's old .eyebrow had the same
+   voice and no script named it, so it is gone).
    A long kicker still wraps on a phone with real leading and balanced lines (review 2026-10-20: at line-height 1 the two
    lines nearly touched and "OCTOBER" left "19" alone). */
 .kicker { display: inline-flex; align-items: center; gap: 8px; font: 600 .875rem/1.35 var(--font); letter-spacing: -0.006em; color: var(--accent-ink); text-wrap: balance; }
@@ -603,6 +630,7 @@ body { overflow-wrap: break-word; }
 .lineup > * { background: var(--surface); border-radius: var(--r-sm); padding: 22px; display: grid; gap: 14px; align-content: start; color: var(--ink); min-width: 0;
   transition: scale var(--t-press) var(--ease-out), background-color 160ms ease; }
 a.lineup-card:active, .lineup > a:active { scale: .985; }
+.lineup { --link-dip: 1; }   /* v6.02: a card here scales, so a bare link among them does not dim as well (the kit's link press, below) */
 .spec { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; border-top: 1px solid var(--separator); padding-top: 14px; margin: 0; }
 .spec dt { font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.003em; color: var(--muted); }
 .spec dd { margin: 3px 0 0; font: 600 .9375rem/1.25 var(--font); }
@@ -810,6 +838,13 @@ html.menu-open { overflow: hidden; }
    gave nothing on touch-down. :where keeps a summary's own press (.about) in charge */
 .menu-btn:active, .navbar .nav-avatar:active, :where(details > summary):active { opacity: .55; transition-duration: 0ms; }
 :where(details > summary) { transition: opacity 160ms ease; }
+/* v6.02 (motion-2's twin): a link with no class of its own (a name in a sentence, a crest in a list) dims on touch-down,
+   the same press as the furniture above. The whole rule sits inside :where, so it weighs nothing and any page rule wins.
+   A container whose bare links already answer a press another way (a scale, a row highlight, an underline) sets
+   --link-dip: 1 beside that press, so they do not dim as well. Under Reduce Motion the kit's dip (.7, in the reduce
+   block above) outranks this and reaches those containers too, where the scale is gone */
+:where(a:not([class])) { transition: opacity 160ms ease; }
+:where(a:not([class]):active) { opacity: var(--link-dip, .55); transition-duration: 0ms; }
 
 /* the bell's dot: a request waits for the pool player the Player role stands in for (2026-11-24) */
 #openBell.has-dot { position: relative; }

@@ -97,9 +97,6 @@
 .band.tint.lg-band .sec-head p { color: var(--muted); opacity: 1; }
 .lg-body > .lg-band:last-child { margin-bottom: 0; }
 
-/* the one disclosure that holds sources and method */
-@keyframes lgFade { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-
 /* ---------- tables on the page: a heavy rule on top, hairline rows, a pinned name column ---------- */
 .lg-tw { --lg-bg: var(--canvas); border-radius: 0; border-top: 2px solid var(--ink); outline-offset: -3px; }
 .band.tint .lg-tw { --lg-bg: var(--canvas-2); }
@@ -140,7 +137,11 @@
 .lg-tbl thead .lg-c1, .lg-tbl thead .lg-c2 { z-index: 3; }
 .lg-c1 { left: 0; width: var(--c1); min-width: var(--c1); max-width: var(--c1); }
 .lg-c2 { left: var(--c1); }
-.lg-st { --c1: 184px; }   /* room for the longest nickname beside a clinch mark ("Canucks" broke at 172, audit 2026-11-09) */
+.lg-st { --c1: 192px; }   /* room for the longest nickname beside a clinch mark ("Canucks" broke at 172, audit 2026-11-09) */
+/* v6.02 (mobile-2): 184 still broke a name mid-word in a row that carries a mark ("Mammo / th", "Canuck / s": the
+   name box was 58px on every phone and "Mammoth" needs 71). 192 and, under 700px, a tighter gap and a 24px crest leave
+   about 8px past the longest nickname */
+@media (max-width: 699px) { .lg-st .lg-club { gap: 6px; } .lg-st .lg-club .crest { width: 24px; height: 24px; } }
 .lg-pt { --c1: 160px; }
 .lg-slid .lg-c1, .lg-slid .lg-c2 { box-shadow: inset -1px 0 0 var(--separator); }
 .lg-slid .lg-c1:has(+ .lg-c2) { box-shadow: none; }   /* two pinned columns: the hairline belongs to the second */
@@ -155,6 +156,10 @@
 
 .lg-club, .lg-pl { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; color: var(--ink); }
 .lg-club .crest, .lg-pl .crest { width: 28px; height: 28px; }
+/* v6.02 (motion-2): the names a phone taps most (clubs and players in every table, the race, the leaders, the stars)
+   had no pressed state, and the kit turns the tap flash off. They dim on touch-down, the house link press (ui.css) */
+.lg-club, .lg-pl, .lg-race-club, .lg-tt-name, .lg-bars-n, .lg-stars-n { transition: opacity 160ms ease; }
+.lg-club:active, .lg-pl:active, .lg-race-club:active, .lg-tt-name:active, .lg-bars-n:active, .lg-stars-n:active { opacity: .55; transition-duration: 0ms; }
 .lg-club-n, .lg-pl-n { display: flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; }
 /* a long name wraps to a second line instead of losing its end ("Canuc…", "Fourthgen_trucks_…", audit 2026-11-09); a
    gamertag with no spaces breaks where it must */
@@ -263,7 +268,7 @@
 .lg-mu { display: grid; border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
 .lg-mu .lg-slot + .lg-slot { border-top: 1px solid var(--separator); }
 .lg-slot { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 12px; color: var(--ink); transition: background-color 140ms ease; }
-.lg-slot:active { background: var(--fill-2); }
+.lg-slot:active { background: var(--fill-2); transition-duration: 0ms; }   /* v6.02 (motion-11): at once on touch-down, as every row highlight on these pages now is */
 .lg-slot .crest { width: 32px; height: 32px; }
 .lg-slot.tbd { color: var(--muted); }
 .lg-seed { width: .9em; flex: none; font-size: 1.625rem; color: var(--muted); text-align: center; }
@@ -312,7 +317,7 @@
 .lg-pw-row { border-bottom: 1px solid var(--separator); }
 .lg-pw-btn { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 0; min-height: 76px; text-align: left; touch-action: manipulation;
   -webkit-user-select: none; user-select: none; transition: background-color 140ms ease; }
-.lg-pw-btn:active { background: var(--fill-2); }
+.lg-pw-btn:active { background: var(--fill-2); transition-duration: 0ms; }
 @media (hover: hover) and (pointer: fine) { .lg-pw-btn:hover { background: var(--fill-2); } }
 .lg-pw-rk { width: 1.25em; font-size: 2.5rem; text-align: center; flex: none; }
 .lg-mv { display: inline-flex; align-items: center; gap: 1px; width: 30px; flex: none; font: 600 .75rem/1 var(--font-num); }
@@ -378,7 +383,7 @@
 .lg-ny-a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 72px; align-items: center; gap: 12px; padding: 12px 0; min-height: 60px; color: var(--ink);
   transition: background-color 140ms ease; }
 .lg-ny-list li + li .lg-ny-a { box-shadow: inset 0 1px 0 var(--separator); }
-.lg-ny-a:active { background: var(--fill-2); }
+.lg-ny-a:active { background: var(--fill-2); transition-duration: 0ms; }
 .lg-ny-a .crest { width: 30px; height: 30px; }
 .lg-ny-n { display: grid; gap: 2px; min-width: 0; }
 .lg-ny-t { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -388,7 +393,7 @@
 .lg-ny-gp { display: grid; gap: 5px; justify-items: end; }
 .lg-ny-meter { width: 100%; }
 .lg-ny-meter i { display: block; height: 100%; border-radius: 3px; background: var(--warn); }
-@media (max-width: 429px) { .lg-ny-a { grid-template-columns: auto minmax(0, 1fr) 64px; } .lg-ny-v { display: none; } }
+@media (max-width: 430px) { .lg-ny-a { grid-template-columns: auto minmax(0, 1fr) 64px; } .lg-ny-v { display: none; } }
 
 /* the play style map on its own light band */
 .lg-map { --lg-bg: var(--canvas-2); }
@@ -428,9 +433,12 @@
 .lg-bars { list-style: none; margin: 0; padding: 0; }
 .lg-bars li { display: grid; grid-template-columns: 26px auto minmax(0, 1fr) minmax(36px, 26%) 44px; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--separator); }
 .lg-bars .crest { width: 24px; height: 24px; }
-/* the tag may shorten with an ellipsis; games played sits on its own line so a number is never cut */
+/* v6.02 (mobile-4): a long tag wraps to a second line instead of losing its end, as the tables' names do (at 320, 10
+   of 20 names ended in an ellipsis with no title). Under 400px the bar gives up its 26 percent for a fixed 36px, or a
+   one-word tag broke mid-word. Games played sits on its own line so a number is never cut */
 .lg-bars-n { color: var(--ink); font-weight: 500; min-width: 0; min-height: 44px; display: grid; align-content: center; }
-.lg-bars-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-bars-t { overflow: hidden; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+@media (max-width: 399px) { .lg-bars li { grid-template-columns: 26px auto minmax(0, 1fr) 36px 44px; } }
 .lg-bars-gp { font: 400 .75rem/1.25 var(--font); color: var(--muted); }
 
 /* tools over a table or a directory */
@@ -463,7 +471,7 @@
 .lg-dir-rows { display: grid; column-gap: 40px; }
 @media (min-width: 900px) { .lg-dir-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .lg-dir-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--separator); color: var(--ink); transition: background-color 140ms ease; }
-.lg-dir-row:active { background: var(--fill-2); }
+.lg-dir-row:active { background: var(--fill-2); transition-duration: 0ms; }
 .lg-dir-row .crest, .lg-mark svg { width: 32px; height: 32px; }
 .lg-dir-b { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .lg-dir-t { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -487,12 +495,14 @@
 .lg-potw-l { font: 400 .875rem/1.45 var(--font); color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { a.lg-potw-c:hover .lg-potw-t { color: var(--accent-ink); } }
 .lg-weeks { list-style: none; margin: 24px 0 0; padding: 0; border-top: 2px solid var(--ink); }
-.lg-weeks li { display: grid; gap: 8px 24px; padding: 14px 0; border-bottom: 1px solid var(--separator); }
+/* v6.02 (mobile-5): the one column is minmax(0, 1fr), and the name may break anywhere. With no column rule the column
+   sized to the longest unbroken word, and a 32-letter gamertag made the page 342px wide on a 320px phone */
+.lg-weeks li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 24px; padding: 14px 0; border-bottom: 1px solid var(--separator); }
 .lg-wk-n { padding-top: 4px; }
 .lg-wk-p { display: flex; flex-wrap: wrap; gap: 6px 28px; }
-.lg-wk-p a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-weight: 600; }
+.lg-wk-p a { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; min-height: 44px; color: var(--ink); font-weight: 600; }
 .lg-wk-p a .crest { width: 28px; height: 28px; }
-.lg-wk-p a > span:last-child { display: grid; }
+.lg-wk-p a > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .lg-wk-k { font: 650 .6875rem/1.2 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 @media (min-width: 700px) { .lg-weeks li { grid-template-columns: 120px minmax(0, 1fr); align-items: center; } }
 .lg-stars { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
@@ -504,7 +514,6 @@
 .lg-stars-c b { font-size: 1.5rem; }
 .lg-stars-c span span { font: 600 .6875rem/1 var(--font); letter-spacing: .02em; color: var(--muted); }
 @media (min-width: 900px) { .lg-stars { columns: 2; column-gap: 48px; border-top: 0; } .lg-stars li { break-inside: avoid; } .lg-stars li:nth-child(1), .lg-stars li:nth-child(5) { border-top: 2px solid var(--ink); } }
-.lg-awards dd a { color: var(--accent-ink); }
 
 /* ---------- awards: the season's trophy room (commissioner, 2026-11-21) ----------
    The Cup is a club-color panel on the Clubs tile's own ground, medallion and ink (.lg-ct), wide enough for the names on
@@ -538,6 +547,7 @@
 @media (max-width: 359px) { .lg-sc { padding-inline: 16px; } .lg-sc-n ul { column-gap: 8px; } .lg-sc-n a { font-size: .8125rem; letter-spacing: -.01em; } }
 /* the name answers on pointer-down (the page clears the tap flash) */
 .lg-sc-n a:active { text-decoration-color: currentColor; }
+.lg-sc-n, .lg-rec-c { --link-dip: 1; }   /* v6.02: these names underline and these rows scale on a press, so the kit's link press (ui.css) does not dim them as well */
 /* the kit's ring is the accent at 55%, which fades on a club color: the panel draws it in its own ink, as the club heroes do */
 .lg-sc :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .lg-sc-n a:hover { text-decoration-color: currentColor; } .lg-sc-id:hover .lg-ct-medal { transform: translateY(-3px); } }
@@ -586,9 +596,8 @@
 .lg-ct:active { scale: .985; }
 .lg-ct-top { display: flex; flex-wrap: wrap; align-items: center; align-self: start; justify-content: space-between; gap: 6px 8px; min-height: 26px; }
 .lg-ct-rk { font: 650 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; }
-/* the same mark as the club page hero (.pfx-flag in profile.css): one Clinched treatment on a club's own color */
-.lg-ct-flag { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor;
-  font: 700 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; }
+/* the same mark as the club page hero (.pfx-flag in profile.css): one Clinched treatment on a club's own color.
+   v6.02 (components-16): .lg-ct-flag is drawn by that one rule now. This file carried a copy of the same declaration */
 .lg-ct-medal { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--lg-medal); transition: transform 280ms var(--ease-out); }
 .lg-ct-medal .crest { width: 62px; height: 62px; }
 .lg-ct-name { display: grid; gap: 4px; container-type: inline-size; }
@@ -752,7 +761,7 @@
 .lg-toc-a .num { color: var(--muted); font-size: .8125rem; }
 .lg-toc-a[aria-current] { background: var(--fill-2); color: var(--ink); box-shadow: inset 3px 0 0 var(--accent); }
 .lg-toc-a[aria-current] .num { color: var(--accent-ink); }
-.lg-toc-a:active { background: var(--fill-2); }
+.lg-toc-a:active { background: var(--fill-2); transition-duration: 0ms; }
 @media (hover: hover) and (pointer: fine) { .lg-toc-a:hover { background: var(--fill-2); color: var(--ink); } }
 .lg-toc-sheet { display: block; margin: 0 -6px; }
 @media (min-width: 1000px) {
@@ -831,7 +840,7 @@
 .lg-dr-ml { font: 600 .6875rem/1.2 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .lg-dr-mv { font-size: 1.0625rem; font-weight: 650; }
 /* a small phone stacks the three needs as rows: three 74 px tiles could not hold DEFENSEMEN (review 2026-10-20) */
-@media (max-width: 429px) {
+@media (max-width: 430px) {
   .lg-dr-need { grid-template-columns: 1fr; gap: 6px; }
   .lg-dr-need li { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
 }
@@ -973,7 +982,7 @@
 .lg-dr-rc { font: 600 .9375rem/1.25 var(--font); overflow-wrap: anywhere; }
 .lg-dr-rw { font: 600 .9375rem/1.3 var(--font); }
 .lg-dr-rw .chip { justify-self: start; }
-@media (max-width: 429px) { .lg-dr-rl li { grid-template-columns: 34px 28px minmax(0, 1fr); } .lg-dr-rw { grid-column: 3; } .lg-dr-rb { grid-column: 3; } }
+@media (max-width: 430px) { .lg-dr-rl li { grid-template-columns: 34px 28px minmax(0, 1fr); } .lg-dr-rw { grid-column: 3; } .lg-dr-rb { grid-column: 3; } }
 
 /* the pay scale the room publishes (Rule 2.8) */
 .lg-dr-sch { margin: 32px 0 12px; color: var(--muted); }
@@ -988,7 +997,8 @@
   .lg-pw-more, .lg-chev, .lg-sort, .lg-ct-medal { transition: none; }
   .lg-ct:hover .lg-ct-medal, .lg-sc-id:hover .lg-ct-medal { transform: none; }
   .lg-dr-bar i, .lg-dr-cell, .lg-dr-star svg, .lg-dr-clock { transition: none; }
-  /* every press on these pages is the scale property (QA round 2, 2026-11-25): the kit's one reduce rule removes them */
+  /* every press on these pages is the scale property (QA round 2, 2026-11-25): the kit's one reduce rule removes them.
+     v6.02 (motion-1): the kit's dip (ui.css, the same block) answers in their place, so nothing is listed here */
 }
 
 /* phone feel (mobile-native), scoped to these pages: no gray tap flash, no double-tap delay, no text selection on a

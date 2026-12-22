@@ -32,7 +32,9 @@
 .pfx-crumb [aria-current] { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .pfx-crumb a:hover { text-decoration-color: currentColor; } }
 .pfx-flags { display: flex; flex-wrap: wrap; gap: 8px; }
-.pfx-flag { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor;
+/* v6.02 (components-16): one flag for the player and club heroes and the title race's Clinched mark (.lg-ct-flag,
+   league.js). league.css carried a copy of the same declaration */
+.pfx-flag, .lg-ct-flag { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor;
   font: 700 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; }
 /* an honor (2026-11-21): the same mark, filled in the band's ink with the trophy glyph, so an award never reads as a status */
 .pfx-flag.honor { gap: 6px; background: currentColor; box-shadow: none; }
@@ -261,7 +263,7 @@ a.pf-rec.pf-press:active, a.pf-rec.pf-press.is-down, a.pfc-game.pf-press:active,
 .pf-car td.lead { font-weight: 700; color: var(--ink); }
 .pf-car-clubh, .pf-car-clubs { text-align: left !important; }
 .pf-car-clubs { display: flex; gap: 4px 14px; flex-wrap: wrap; }
-.pf-car-club { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); text-decoration: none; white-space: nowrap; border-radius: 8px; }
+.pf-car-club { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); text-decoration: none; white-space: nowrap; border-radius: var(--r-xs); }
 .pf-car-club .crest { width: 22px; height: 22px; }
 .pf-car-cd { display: none; font: 600 .75rem/1 var(--font); letter-spacing: .04em; }
 .pf-car-tot th[scope="row"], .pf-car-tot td { border-top: 1.5px solid var(--ink); }
@@ -304,7 +306,8 @@ a.pf-rec.pf-press:active, a.pf-rec.pf-press.is-down, a.pfc-game.pf-press:active,
 .pf-cw { container-type: inline-size; display: grid; justify-items: center; text-align: center; gap: 5px; min-width: 0; }
 .pf-cw .crest.lg { width: 48px; height: 48px; }
 /* the name sizes to its own column, so a 13-letter gamertag fits a phone's 120 px side whole (review 2026-10-20: THE16THGU/NNER) */
-.pf-cw-n { font-size: min(1.375rem, 100cqi / 7.5); color: var(--ink); overflow-wrap: break-word; max-width: 100%; }
+.pf-cw-n { font-size: min(1.375rem, 100cqi / 7.5); color: var(--ink); overflow-wrap: break-word; max-width: 100%; transition: opacity 160ms ease; }
+.pf-cw-n:active { opacity: .55; transition-duration: 0ms; }   /* v6.02 (motion-2): a compared name is a link and gave nothing on touch-down */
 .pf-cw-o { display: grid; justify-items: center; gap: 2px; margin-top: 4px; }
 .pf-cw-o b { font-size: 3rem; }
 .pf-cw-a .pf-cw-o b { color: var(--chart-a); }
@@ -333,7 +336,7 @@ a.pf-rec.pf-press:active, a.pf-rec.pf-press.is-down, a.pfc-game.pf-press:active,
 .pf-bf-rk { display: block; margin-top: 3px; font: 400 .75rem/1.25 var(--font); color: var(--muted); }
 .pf-bf-a, .pf-bf-b { position: relative; height: 10px; border-radius: 5px; background: var(--fill-2); overflow: hidden; display: block; }
 .pf-bf-a { grid-area: a; } .pf-bf-b { grid-area: b; }
-.pf-bf-a i, .pf-bf-b i { position: absolute; inset: 0; display: block; border-radius: 5px; transition: transform 460ms var(--ease-out); }
+.pf-bf-a i, .pf-bf-b i { position: absolute; inset: 0; display: block; border-radius: 5px; transition: transform 280ms var(--ease-out); }   /* v6.02 (motion-4): 460ms was long for a bar that only changes its target */
 .pf-bf-a i { background: var(--chart-a); transform-origin: right center; }
 .pf-bf-b i { background: var(--chart-b); transform-origin: left center; }
 @media (min-width: 560px) { .pf-bf { grid-template-columns: 74px minmax(0, 1fr) 150px minmax(0, 1fr) 74px; grid-template-areas: "va a l b vb"; } }
@@ -478,5 +481,8 @@ a.pf-rec.pf-press:active, a.pf-rec.pf-press.is-down, a.pfc-game.pf-press:active,
 @media (hover: hover) and (pointer: fine) { .pfc-others-l a:hover { background: var(--surface); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .pf-bf-a i, .pf-bf-b i { transform: none; }   /* every press here is the scale property: the kit's one reduce rule removes it (QA round 2) */
+  /* every press here is the scale property: the kit's one reduce rule removes it (QA round 2).
+     v6.02 (motion-4): the bars stop sliding. The rule here was transform: none, which the bars' inline scaleX outranks,
+     so picking another player still slid every bar (and had it ever won, every bar would have drawn full) */
+  .pf-bf-a i, .pf-bf-b i { transition: none; }
 }

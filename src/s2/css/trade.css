@@ -169,18 +169,11 @@
    not open between them (it read as a double space) */
 .btn .tr-long { margin-left: calc(-1 * var(--btn-gap, 7px)); white-space: pre; }
 @media (max-width: 419px) { .tr-long { display: none; } }
-/* a sheet's answers pinned under the reading (the Staff Desk; Team HQ pins its own, .hqx-sh-foot) */
-.sheet .tr-sheet-foot { flex: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--separator); }
-/* a reading inside a list row (Team HQ offers, the desk's trades) */
-.hqx-off-rd, .dk-trow-rd { display: block; margin-top: 6px; }
-.hqx-off-rd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.hqx-off-more { font: 600 .8125rem/1.25 var(--font); color: var(--accent-ink); }
-.hqx-off-rd .tr-pill, .dk-trow-rd .tr-pill { font-size: .8125rem; }
 
 /* the Details sheets are wide on a desktop, so both sides sit side by side */
 @media (min-width: 900px) {
   .sheet.tr-wide { width: min(1000px, 94vw); }
-  .sheet.tr-wide .sheet-h, .sheet.tr-wide .sheet-b, .sheet.tr-wide .tr-sheet-foot, .sheet.tr-wide .hqx-sh-foot { padding-left: 28px; padding-right: 28px; }
+  .sheet.tr-wide .sheet-h, .sheet.tr-wide .sheet-b, .sheet.tr-wide .hqx-sh-foot { padding-left: 28px; padding-right: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tr-bar-a { transition: none; }
