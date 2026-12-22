@@ -456,14 +456,14 @@ const HELD = [
   "5.3",
   "paragraphs[2]",
   "Every rostered player can also see, from My Hub, the lineups their club's management has set for the week and which six (6) players are dressed for each game.",
-  "Every rostered player can also see, on the You page, whether they are dressed for each of the club's games that week. Each club's six (6) players are shown in the game's Game Center once that game's lineups lock."
+  "Every rostered player can also see, on their own page on the league's website, whether they are dressed for each of their club's upcoming games in the current game-week."
  ],
  [
   "rulesB-7",
   "6.1",
   "paragraphs[3]",
   "keeps one season line, shown on the main page of the player's profile, and the Honors and history tab of that profile divides it by club, each club's line counting only the games played for that club and the club lines together making up the season line.",
-  "keeps one season line, shown on the player's profile. The Clubs section of that profile lists each stint the player has had with a club and the games played in that stint. Each club's line counts only the games played for that club, and the club lines together make up the season line."
+  "keeps one season line, shown on the player's profile. The Clubs section of that profile lists each stint the player has had with a club and the number of regular-season games played in that stint. Each club's line counts only the games played for that club, and the club lines together make up the season line."
  ]
 ];
 
@@ -487,9 +487,15 @@ const basic = Object.keys(SEC).map((k) => SEC[k].paragraphs.join("\n")).join("\n
 A("the book still has no second person (the site's You page is named as the member's own page)", !/\b(you|your)\b/i.test(basic));
 A("no row added a dash or a semicolon", ROWS.every((r) => !/[\u2014\u2013]| - /.test(r[4]) && count(r[4], ";") <= count(r[3], ";")));
 
-console.log("## the held rows did NOT land: each changes what a rule promises, and waits for the commissioner");
-A("four rows are held (Rules 2.4, 4.5, 5.3 and 6.1)", HELD.length === 4 && HELD.every((r) => ["2.4", "4.5", "5.3", "6.1"].includes(r[1])), HELD.map((r) => r[0] + " " + r[1]));
-HELD.forEach((r) => { const p = para(r[1], r[2]); A(r[0] + ", Rule " + r[1] + " " + r[2] + " still reads as before", p.includes(r[3]) && !p.includes(r[4])); });
+/* v6.16 (2026-12-22): these four changed what a rule promises, so v6.14 held them for the commissioner. He read them
+   with the six of v6.08 and answered "Ship the ten". They are in the book now, so this block pins the new text once
+   and the old text gone. Two took a narrower wording on the way: Rule 5.3 says "their own page on the league's
+   website" (the book has no second person) and stops at what a player sees about themselves, and Rule 6.1 says "the
+   number of regular-season games", which is what the profile's Clubs section prints. */
+console.log("## the four rows held at v6.14 are in the book since v6.16 (the commissioner: \"Ship the ten\")");
+A("four rows were held (Rules 2.4, 4.5, 5.3 and 6.1)", HELD.length === 4 && HELD.every((r) => ["2.4", "4.5", "5.3", "6.1"].includes(r[1])), HELD.map((r) => r[0] + " " + r[1]));
+HELD.forEach((r) => { const p = para(r[1], r[2]); A(r[0] + ", Rule " + r[1] + " " + r[2] + " reads the approved text once and the old text is gone", count(p, r[4]) === 1 && !p.includes(r[3]), [count(p, r[4]), p.includes(r[3])]); });
+A("the generated Season 2 copy carries all four", HELD.every((r) => inS2(r[4])), HELD.filter((r) => !inS2(r[4])).map((r) => r[0]));
 
 console.log("## the four database notices that used the old names (sql/2026-12-22-page-names-notices-v614.sql)");
 const sql = R("sql/2026-12-22-page-names-notices-v614.sql");

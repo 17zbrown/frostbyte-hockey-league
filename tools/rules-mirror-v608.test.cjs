@@ -3,8 +3,8 @@
    mirror them. A two-way check of every league operation against the published book found places where the book
    promised something the site no longer does, or was silent on something the site does to a member or a club. This
    release closes the ones whose fix is rule text. No rule's requirement changes: each sentence states what the live
-   functions already do, or stops stating what they no longer do. Six rows that would change a stated requirement are
-   held for the commissioner (HELD below).
+   functions already do, or stops stating what they no longer do. Six rows that would change a stated requirement were
+   held for the commissioner (HELD below) and shipped in v6.16 on his yes ("Ship the ten", 2026-12-22).
    The commissioner's standard for the text: "I want the rulebook to sound like a team of lawyers wrote it but it needs
    to be simple to read and easy to understand." And: "I dont like "-" or ";" in my sentences as it make it feel like AI."
    So every sentence added here carries no dash and no semicolon.
@@ -87,9 +87,11 @@ const w = {}; w.window = w; vm.createContext(w); vm.runInContext(R("src/s2/js/ru
 /* v6.08: six rows are HELD for the commissioner. Each one drops or widens a condition the book states (a registration
    the league office confirms, a lineup under the cap, a narrow power to correct a position, a game the league office
    has verified, the lobby code as a condition of the import), so it changes what a rule requires on paper, and the
-   audit ships those only on his yes (decision list, "Rule sentences held"). Until then the book keeps the old text, and
-   this pins it so a later release moves the row back into ROWS on purpose.
-   Each row is [finding, rule, the text held back, the text still in force]. */
+   audit ships those only on his yes (decision list, "Rule sentences held"). Until then the book kept the old text, and
+   this file pinned it so a later release would move the rows on purpose.
+   v6.16 (2026-12-22): the commissioner read the six and answered "Ship the ten" (these six and four more, decisions 24
+   and 30). They are in the book now, so block 1b pins the new text once and the old text gone.
+   Each row is [finding, rule, the text now in force (held until v6.16), the text it replaced]. */
 const HELD = [
   ["mirror-signup-5", "1.1", "until the player has registered for the season and is on a club's roster", "until the league office has confirmed their registration and the player is on a club's roster"],
   ["mirror-roster-12", "2.5", "A club shall not complete a trade, claim a waived player or make a bid if the move would place its payroll above the cap.", "A club shall not ice a lineup, complete a trade, claim a waived player or make a bid if the move would place its payroll above the cap."],
@@ -111,10 +113,11 @@ for (const [id, rule, now, stale] of ROWS) {
   A(where + "the Season 2 site's copy states it too", count(S2[rule] || "", now) === 1);
   if (stale) A(where + "the stale text is gone: " + JSON.stringify(stale.slice(0, 70)), count(LIVE[rule] || "", stale) === 0 && count(S2[rule] || "", stale) === 0);
 }
-console.log("\n1b. the six held rows are not in the book yet");
-for (const [id, rule, later, now] of HELD) {
-  A("Rule " + rule + " (" + id + "): still states " + JSON.stringify(now.slice(0, 70)), count(LIVE[rule] || "", now) === 1 && count(S2[rule] || "", now) === 1);
-  A("Rule " + rule + " (" + id + "): the held text is not in the book", count(LIVE[rule] || "", later) === 0 && count(S2[rule] || "", later) === 0);
+console.log("\n1b. the six rows held at v6.08 are in the book since v6.16 (the commissioner: \"Ship the ten\")");
+A("six rows were held", HELD.length === 6);
+for (const [id, rule, now, old] of HELD) {
+  A("Rule " + rule + " (" + id + "): states " + JSON.stringify(now.slice(0, 70)), count(LIVE[rule] || "", now) === 1 && count(S2[rule] || "", now) === 1);
+  A("Rule " + rule + " (" + id + "): the text it replaced is gone", count(LIVE[rule] || "", old) === 0 && count(S2[rule] || "", old) === 0);
 }
 /* v6.08 review (2026-12-22): two added sentences were reworded for plain reading before the release. An added sentence
    sits beside an anchor that stays, so applying the newer rows over the first build would leave both wordings in the rule.

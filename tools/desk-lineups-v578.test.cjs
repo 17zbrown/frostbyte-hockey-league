@@ -97,11 +97,13 @@ vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const secOf = (sid) => ctx.CG.rulebookForFormat(rb, "basic").chapters.filter((ch) => !ch.shelved).flatMap((ch) => ch.sections).find((x) => x.id === sid) || { paragraphs: [] };
 const R53 = "League staff may view every lineup each club has filed for the week, read-only, on the Staff Desk, night by night beside the club's availability (Rule 5.1), including a lineup not yet published by its lock.";
-const AFTER = "which six (6) players are dressed for each game. ";
+/* v6.16 (commissioner 2026-12-22, "Ship the ten"): the sentence before it now says what the Season 2 site shows a
+   rostered player, their own line for each upcoming game of the week, on their own page (there is no My Hub) */
+const AFTER = "upcoming games in the current game-week. ";
 const p53 = secOf("5.3").paragraphs;
 A("Rule 5.3 (rendered, basic format): league staff may view every club's lineups, read-only, on the Staff Desk, right after who else sees them",
   p53.length === 4 && count(p53[2], R53) === 1 && p53[2].indexOf(R53) === p53[2].indexOf(AFTER) + AFTER.length, p53[2]);
-A("...the rest of the paragraph is kept: My Hub's lineups, and the box score as the record", /can also see, from My Hub, the lineups their club's management has set for the week/.test(p53[2]) && p53[2].indexOf(R53 + " For statistics under Chapter 6 and for eligibility review, the record is the box score, not the filed sheet.") >= 0);
+A("...the rest of the paragraph is kept: what a rostered player sees, and the box score as the record", /can also see, on their own page on the league's website, whether they are dressed for each of their club's upcoming games in the current game-week\./.test(p53[2]) && !/My Hub/.test(p53[2]) && p53[2].indexOf(R53 + " For statistics under Chapter 6 and for eligibility review, the record is the box score, not the filed sheet.") >= 0);
 A("the changed section keeps the house rules: no dashes, neutral pronouns", !DASHES.test(p53.join(" ")) && !/\b(he|his|him|she|her)\b/.test(p53.join(" ")));
 A("the Season 2 site's copy of the book carries the sentence (src/s2/js/rulebook.js)", count(R("src/s2/js/rulebook.js"), R53) === 1);
 const log = (rb.changelog || []).find((x) => x.version === "5.78"), logT = log ? [log.summary].concat(log.items || []).join(" ") : "";

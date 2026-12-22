@@ -795,7 +795,11 @@
         '<span class="grow"><b>' + esc(t.team ? t.team.full : t.club) + "</b><span>" + esc(t.fromLabel) + " to " + esc(t.to ? t.toLabel : "now") + (t.pos ? ", " + esc(M.posName(t.pos) || t.pos) : "") +
         ". " + esc(HOW_IN[t.how_in] || "Joined") + (t.how_out ? ", then " + esc((HOW_OUT[t.how_out] || "Left").replace(/^./, function (c) { return c.toLowerCase(); })) : "") + ". " + esc(line) + ".</span></span>" + S2.chev() + "</a></li>";
     }).join("");
-    return '<div class="pfx-col">' + head({ kicker: "Clubs", id: "pfTenH", h: h, p: nC > 1 ? "Each stint, newest first, with that stint's games. The season numbers above count every club." : "Every game in the season numbers above was played for this club." }) +
+    /* v6.16 (the full audit, beside Rule 6.1): the one-club caption said every game in the season numbers was played for
+       this club. A player signed out of the training camp pool has games from the pool first (Rule S2.5), for this club or
+       another, and every line counts, so the caption says that when the log holds a game outside the listed stints. */
+    var outside = log.some(function (r) { return !p.tenures.some(function (t) { return r.club === t.club && r.at >= t.from && (!t.to || r.at <= t.to); }); });
+    return '<div class="pfx-col">' + head({ kicker: "Clubs", id: "pfTenH", h: h, p: nC > 1 ? "Each stint, newest first, with that stint's games. The season numbers above count every club." : outside ? "This stint's games. The season numbers above also count games played from the training camp pool." : "Every game in the season numbers above was played for this club." }) +
       '<ol class="pfx-rows pf-tens">' + items + "</ol></div>";
   }
   function tailSec(p, role) {

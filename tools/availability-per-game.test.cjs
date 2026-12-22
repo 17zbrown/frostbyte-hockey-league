@@ -1,5 +1,7 @@
 /* v2.44 — availability is answered PER GAME (Available / Not Available for each of a night's three
    games, note per night), and the whole roster can see the week's set lineups.
+   v6.16 (commissioner 2026-12-22, "Ship the ten"): on the Season 2 site a rostered player sees whether THEY are
+   dressed for each upcoming game of the week, on their own page. Rule 5.3 says so, and the pin below follows it.
    Run: node tools/availability-per-game.test.cjs
    Pins: the binary answer set; the form's per-game controls inside each night's section with the
    note kept; the saved shape (nights[k].games + a derived st); CG.avGame's legacy fallback (an old
@@ -58,7 +60,7 @@ A("Rule 5.1 says the answer is per game, and no longer promises a note per night
 /* v2.95 re-pointed: the sentence now opens with the player being NOTIFIED when he is dressed, and
    the week's sheets follow it in the same paragraph. */
 A("Rule 5.3 says a player is told when they are dressed", /A player is notified the moment their club dresses them for a game/.test(sec("5.3")));
-A("...and that every rostered player can still see the week's set lineups", /can also see, from My Hub, the lineups their club's management has set for the week/.test(sec("5.3")));
+A("...and that every rostered player can see whether they are dressed for each upcoming game of the week", /can also see, on their own page on the league's website, whether they are dressed for each of their club's upcoming games in the current game-week\./.test(sec("5.3")));
 const cl = rb.changelog.find((c) => c.version === "2.44");
 A("changelog 2.44", !!cl && /Lineups page under My Hub/.test(cl.summary) && /answered per game/.test(cl.summary));
 A("...American spelling", !/practis|colour|centre|organis|defence/i.test(cl.summary + sec("5.1") + sec("5.3")));
