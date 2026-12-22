@@ -542,18 +542,69 @@
     return { h: out.slice(0, 2).map(function (x) { return x.h; }).join(". ") + ".", p: out.map(function (x) { return x.s; }).join(" ") + (same && gl[0] ? " Every club has " + gl[0] + " games left." : "") };
   }
   /* the snapshot reads like the Standings page its arrow opens (review 2026-10-19): CLUB, PTS, GP, W, L, OTL, LAST 5, its
-     header weight and rule, and the clinch letter in Standings' ink box (.lg-mk) */
+     header weight and rule, and the clinch letter in Standings' ink box (.lg-mk).
+     v6.00 (commissioner, 2026-12-22): the table ran half the width beside an empty band, so it takes the full width and the
+     room carries what makes each club good, bad or unusual ("power play % and penalty kill %, plus other detailed numbers";
+     the column list approved with "Build it"). The numbers are the model's own: goals, goal difference and special teams
+     from the standings row (every final), shots, shooting, saves and faceoffs from M.clubStats (the games with a box score,
+     as Stats counts them). A column is [starts a group, label, the abbreviation popup's title, cell(row, club stats)].
+     Left out on purpose: passing and time on attack (the database keeps no club figure yet, so every row would be a dash),
+     home and away (on Standings), hits and PIM (on Stats). */
+  function signedN(v) { return v > 0 ? "+" + v : v < 0 ? "\u2212" + Math.abs(v) : "0"; }
+  function perGame(n, gp) { return gp ? (n / gp).toFixed(2) : "\u2013"; }   /* a club with no games has no rate, not NaN */
+  function pct1(v) { return v == null ? "\u2013" : v.toFixed(1) + "%"; }
+  function clubCell(k) { return function (r, a) { return M.clubDisplay(k, a[k]); }; }
+  var RACE_COLS = [
+    [1, "GF/GP", "Goals for per game", function (r) { return perGame(r.gf, r.gp); }],
+    [0, "GA/GP", "Goals against per game", function (r) { return perGame(r.ga, r.gp); }],
+    [0, "DIFF", "Goal difference", function (r) { return '<span class="' + (r.diff > 0 ? "lg-pos" : r.diff < 0 ? "lg-neg" : "") + '">' + signedN(r.diff) + "</span>"; }],
+    [1, "PP%", "Power-play percentage: power-play goals on power-play chances", function (r) { return pct1(r.pp_pct); }],
+    [0, "PK%", "Penalty-kill percentage: times shorthanded without a goal against", function (r) { return pct1(r.pk_pct); }],
+    [1, "SOG/GP", "Shots on goal per game, EA's club count", clubCell("sog_pg")],
+    [0, "SA/GP", "Shots against per game", clubCell("sa_pg")],
+    [0, "S%", "Shooting percentage: goals on shots on goal", clubCell("sh_pct")],
+    [0, "SV%", "Save percentage: shots against that were stopped", clubCell("sv_pct")],
+    [1, "FO%", "Faceoff percentage: faceoffs won of faceoffs taken", clubCell("fo_pct")]
+  ];
   function raceTable(d) {
-    var cut = M.cutLine.after;
-    return '<div class="td-div">' + (d.division ? '<h3 class="d-3 td-div-h">' + esc(d.division) + "</h3>" : "") + '<div class="td-stw"><table class="td-st"><caption class="sr">' + esc(d.division ? d.division + " Division standings" : "League standings") + "</caption>" +
-      '<thead><tr><th scope="col" class="rk"><span class="sr">Place</span></th><th scope="col" class="cl">Club</th><th scope="col" class="pts"><abbr title="Points">PTS</abbr></th><th scope="col" class="gp"><abbr title="Games played">GP</abbr></th><th scope="col">W</th><th scope="col">L</th><th scope="col"><abbr title="Overtime losses">OTL</abbr></th><th scope="col" class="l5">Last 5</th></tr></thead><tbody>' +
+    var cut = M.cutLine.after, name = d.division ? d.division + " Division standings" : "League standings";
+    /* v6.00: the table is its own sideways scroll box (core's S2.sbox) where it does not fit; raceEdges pins the club */
+    return '<div class="td-div">' + (d.division ? '<h3 class="d-3 td-div-h">' + esc(d.division) + "</h3>" : "") +
+      S2.sbox({ key: "tdRace" + (d.division || ""), label: name, cls: "td-stw", html: '<table class="td-st"><caption class="sr">' + esc(name) + "</caption>" +
+      '<thead><tr><th scope="col" class="rk"><span class="sr">Place</span></th><th scope="col" class="cl">Club</th><th scope="col" class="pts"><abbr title="Points">PTS</abbr></th><th scope="col" class="gp"><abbr title="Games played">GP</abbr></th><th scope="col">W</th><th scope="col">L</th><th scope="col"><abbr title="Overtime losses">OTL</abbr></th>' +
+      RACE_COLS.map(function (c) { return '<th scope="col"' + (c[0] ? ' class="g"' : "") + '><abbr title="' + esc(c[2]) + '">' + esc(c[1]) + "</abbr></th>"; }).join("") +
+      '<th scope="col" class="l5 g">Last 5</th></tr></thead><tbody>' +
       d.rows.map(function (r) {
         /* the letter is for the eye; a screen reader hears the words */
         var MK = marksNow(), mk = MK[r.mark] ? '<abbr class="lg-mk td-mk" title="' + esc(cap(MK[r.mark])) + '" aria-hidden="true">' + esc(r.mark) + '</abbr><span class="sr">, ' + MK[r.mark] + "</span>" : "";
+        var a = M.clubStats(r.code) || {};
         return '<tr class="' + (r.rank === cut ? "cut" : "") + '"><td class="rk num">' + r.rank + "</td>" +
           '<td class="cl"><a href="' + esc(r.href) + '">' + M.crest(r.code) + '<span class="nm">' + esc(full(r.code)) + '</span><span class="cd">' + esc(r.code) + "</span>" + mk + "</a></td>" +
-          '<td class="num pts"><b class="lg-pts">' + r.pts + '</b></td><td class="num gp">' + r.gp + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td><td class="num">' + r.otl + '</td><td class="l5">' + lastFive(r) + "</td></tr>";
-      }).join("") + "</tbody></table></div></div>";
+          '<td class="num pts"><b class="lg-pts">' + r.pts + '</b></td><td class="num gp">' + r.gp + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td><td class="num">' + r.otl + "</td>" +
+          RACE_COLS.map(function (c) { return '<td class="num' + (c[0] ? " g" : "") + '">' + c[3](r, a) + "</td>"; }).join("") +
+          '<td class="l5 g">' + lastFive(r) + "</td></tr>";
+      }).join("") + "</tbody></table>" }) + "</div>";
+  }
+  /* v6.00: where the table is wider than its box it scrolls sideways under a pinned place and club (td-scroll), with a
+     hairline once the numbers slide under them (td-slid) and the right edge faded while columns sit past it (td-more), as
+     Standings does (league.js Table). Pinned only while it scrolls: a pinned cell holds the row's link, so a table that
+     fits keeps the whole row opening the club.
+     shortcut: league.js Table carries the same edge rule; one helper in core when a third table needs it */
+  function raceEdges(root) {
+    S2.$$(".td-stw", root).forEach(function (box) {
+      var t = S2.$("table", box);
+      function edge() {
+        if (!box.isConnected) { if (ro) ro.disconnect(); return; }
+        var over = box.scrollWidth > box.clientWidth + 1;
+        box.classList.toggle("td-scroll", over);
+        box.classList.toggle("td-slid", over && box.scrollLeft > 2);
+        box.classList.toggle("td-more", over && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+      }
+      var ro = window.ResizeObserver ? new ResizeObserver(edge) : null;
+      box.addEventListener("scroll", edge, { passive: true });
+      if (ro) { ro.observe(box); if (t) ro.observe(t); }   /* a resize or a font load can change the overflow */
+      edge();
+    });
   }
   function raceSection() {
     if (!M.view.finals) return "";   /* v5.00 swap (e7): before the season's first final every club is level at zero; the race begins with it */
@@ -565,6 +616,8 @@
       '<p class="td-legend"><span><i class="td-lg-cut" aria-hidden="true"></i>' + esc(M.cutLine.label) + "</span>" +
         Object.keys(MARKS).filter(function (k) { return seen[k]; }).map(function (k) { return '<span><abbr class="lg-mk" aria-hidden="true">' + k + "</abbr>" + esc(cap(marksNow()[k])) + "</span>"; }).join("") +
         '<span><span class="lg-form" aria-hidden="true"><i class="lg-f-w"></i><i class="lg-f-o"></i><i class="lg-f-l"></i></span>Last five, oldest first: win, overtime loss, loss</span>' +
+        /* v6.00: what each number counts, said once */
+        "<span>Goals and special teams count every final; shots, saves and faceoffs count the games with a box score</span>" +
         "<span>Through " + esc(M.etDate(lastFinal().at)) + "</span></p></section>";
   }
 
@@ -901,7 +954,7 @@
       var state = autoState();
       return '<div class="td" data-state="' + state + '"><div class="td-body" id="tdBody">' + todayBody(state) + "</div></div>";
     },
-    after: function (root) { bindRail(root); tick(root); titlesIn(root); }
+    after: function (root) { bindRail(root); raceEdges(root); tick(root); titlesIn(root); }
   });
 
   /* ======================================================================================================

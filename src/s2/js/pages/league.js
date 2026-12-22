@@ -1024,8 +1024,9 @@
       { key: "diff", label: "DIFF", title: "Goal difference", v: function (r) { return r.diff; }, f: function (r) { return '<span class="' + (r.diff > 0 ? "lg-pos" : r.diff < 0 ? "lg-neg" : "") + '">' + signed(r.diff) + "</span>"; } },
       { key: "pp", label: "PP%", title: "Power-play success", v: function (r) { return r.pp_pct; }, f: function (r) { return pct1(r.pp_pct); } },
       { key: "pk", label: "PK%", title: "Penalty-kill success", v: function (r) { return r.pk_pct; }, f: function (r) { return pct1(r.pk_pct); } },
-      { key: "sog", label: "SOG/GP", title: "Shots on goal per game, EA's club count", v: per("sog"), f: function (r) { var v = per("sog")(r); return v == null ? "–" : v.toFixed(1); } },
-      { key: "sa", label: "SA/GP", title: "Shots against per game, EA's count for the opposing club", dir: "asc", v: per("sa"), f: function (r) { var v = per("sa")(r); return v == null ? "–" : v.toFixed(1); } },
+      /* v6.00: shots per game are the model's (M.clubStats sog_pg and sa_pg), the numbers Today's race table prints */
+      { key: "sog", label: "SOG/GP", title: "Shots on goal per game, EA's club count", v: function (r) { return r.a.sog_pg; }, f: function (r) { return M.clubDisplay("sog_pg", r.a.sog_pg); } },
+      { key: "sa", label: "SA/GP", title: "Shots against per game, EA's count for the opposing club", dir: "asc", v: function (r) { return r.a.sa_pg; }, f: function (r) { return M.clubDisplay("sa_pg", r.a.sa_pg); } },
       club("toa_pg", "TOA/GP", "Time on attack per game, EA's club clock"), club("pass_pct", "PASS%", "Passes completed of passes attempted, EA's club figures"),
       club("fo_pct", "FO%", "Faceoffs won of faceoffs taken, every position"), club("hits_pg", "HIT/GP", "Hits per game"), club("blk_pg", "BLK/GP", "Blocked shots per game"),
       club("tk_pg", "TK/GP", "Takeaways per game"), club("int_pg", "INT/GP", "Interceptions per game"),

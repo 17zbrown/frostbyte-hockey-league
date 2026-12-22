@@ -105,10 +105,13 @@ A("the Staff Desk's cases (keyed by the view) and members (keyed by the filter a
   /S2\.sbox\(\{ key: "dkCases-" \+ st\.scope, cls: "dk-cbox", label: "Case list", html: caseRows\(list, sel\) \}\)/.test(dk) &&
   /S2\.sbox\(\{ key: "dkPeople-" \+ f \+ "-" \+ \(q \|\| ""\), cls: "dk-pbox", label: "Members"/.test(dk) && /data-case="' \+ c\.id \+ '" data-row="' \+ c\.id \+ '"/.test(dk) && /data-person="' \+ p\.id \+ '" data-row="' \+ p\.id \+ '"/.test(dk));
 A("the case listbox keeps its own role inside the region (the box wraps it, never replaces it)", /'<div class="dk-crows" id="dkCaseRows" role="listbox" aria-label="Cases" data-kbd-list>'/.test(dk));
+/* v6.00: Today's race table is a box too, sideways only (never capped in height; tools/race-table-v600.test.cjs) */
+const tdj = R("src/s2/js/pages/today.js");
+A("Today's race table is a box keyed by its table, named for a screen reader", /S2\.sbox\(\{ key: "tdRace" \+ \(d\.division \|\| ""\), label: name, cls: "td-stw"/.test(tdj));
 const all = { "core.js": core, "draft.js": dr, "league.js": lj, "profile.js": pj, "camp.js": cj, "pickups.js": pu, "desk.js": dk };
 const pages = fs.readdirSync(path.join(__dirname, "../src/s2/js/pages")).filter((f) => f.endsWith(".js"));
 const users = pages.filter((f) => /S2\.sbox\(\{/.test(R("src/s2/js/pages/" + f))).sort();
-A("the box is used by exactly the pages pinned here (a new user joins this test)", users.join() === ["camp.js", "desk.js", "draft.js", "league.js", "pickups.js", "profile.js"].join(), users);
+A("the box is used by exactly the pages pinned here (a new user joins this test)", users.join() === ["camp.js", "desk.js", "draft.js", "league.js", "pickups.js", "profile.js", "today.js"].join(), users);
 
 /* ------------------------------------------------------------------ writing rules */
 console.log("\n## writing rules");

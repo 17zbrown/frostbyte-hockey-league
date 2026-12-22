@@ -201,31 +201,46 @@
 .td-nb-note { margin: clamp(24px, 3vw, 36px) 0 0; font: 400 .8125rem/1.45 var(--font); color: var(--muted); max-width: 70ch; }
 
 /* ---- the race ---- */
+/* v6.00 (commissioner, 2026-12-22): one column always. The two side by side were Season 1's two divisions; Season 2's one
+   table sat in the left half beside an empty band, and the race table is now too wide to share a row */
 .td-race-divs { display: grid; gap: 40px; }
-@media (min-width: 900px) { .td-race-divs { grid-template-columns: 1fr 1fr; gap: 56px; } }
 .td-div { min-width: 0; }
 .td-div-h { margin: 0 0 12px; }
 /* the Standings table's frame (league.css .lg-tw / .lg-tbl thead): a 2px ink rule on top, a 650 header over a hairline */
-.td-stw { container-type: inline-size; border-top: 2px solid var(--ink); }
-.td-st { width: 100%; border-collapse: collapse; font: 500 .9375rem/1.2 var(--font); font-variant-numeric: tabular-nums; }
+/* v6.00: the box is core's S2.sbox, never capped in height (eight to sixteen rows), sideways where the table is wider. The
+   cells keep their own borders (separate, no spacing) so a pinned cell's rule moves with it */
+.td-stw { container-type: inline-size; border-top: 2px solid var(--ink); --sbox-max: none; }
+.td-st { width: 100%; border-collapse: separate; border-spacing: 0; font: 500 .9375rem/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .td-st th { height: 44px; font: 650 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--separator); white-space: nowrap; }
 .td-st th abbr { text-decoration: none; }
 .td-st td { padding: 12px 6px; text-align: right; border-bottom: 1px solid var(--separator); white-space: nowrap; }
-.td-st .rk { text-align: left; color: var(--muted); width: 1.4em; padding-left: 0; }
-.td-st .cl { text-align: left; width: 100%; }
+.td-st .rk { text-align: left; color: var(--muted); width: 24px; min-width: 24px; max-width: 24px; box-sizing: border-box; padding-left: 0; }
+.td-st .cl { text-align: left; }
+/* v6.00: a group (record, goals, special teams, shots and saves, faceoffs, form) opens with a wider gap, not a rule */
+.td-st .g { padding-left: clamp(14px, 1.6vw, 24px); }
 .td-st .cl a { display: inline-flex; align-items: center; gap: 12px; min-height: 34px; color: var(--ink); font: 600 1rem/1.2 var(--font); letter-spacing: -.01em; }
 .td-st tbody tr { position: relative; transition: background-color 140ms ease; }
 .td-st .cl a::after { content: ""; position: absolute; inset: 0; }   /* the whole row opens the club */
 .td-st .crest { width: 34px; height: 34px; }
+.td-st .nm { min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }   /* v6.00: a long name never takes the row */
 .td-st .cd { display: none; }
 .td-st .td-mk { margin-left: -4px; }
 .td-st th:last-child, .td-st td:last-child { padding-right: 0; }
 /* the playoff line drawn exactly as Standings draws it (league.css .lg-tbl tr:has(+ .lg-cut)): one object, one look (review 2026-10-20) */
 .td-st tr.cut td { border-bottom: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
 .td-st tbody tr:last-child td { border-bottom: 0; }
-@media (hover: hover) and (pointer: fine) { .td-st tbody tr:hover { background: var(--fill-2); } }
-@container (max-width: 470px) { .td-st .nm { display: none; } .td-st .cd { display: inline; } .td-st .gp { display: none; } }
-@container (max-width: 330px) { .td-st .l5 { display: none; } .td-st th, .td-st td { padding-inline: 4px; } }
+@media (hover: hover) and (pointer: fine) { .td-st tbody tr:hover { background: var(--fill-2); }
+  .td-scroll .td-st tbody tr:hover .rk, .td-scroll .td-st tbody tr:hover .cl { background: linear-gradient(var(--fill-2), var(--fill-2)), var(--canvas); } }
+/* v6.00: tighter cells under 1060 px, so the full table still fits a 1024 px laptop window before it has to scroll */
+@container (max-width: 1060px) { .td-st th, .td-st td { padding-inline: 4px; } .td-st .g { padding-left: 12px; } }
+/* v6.00: narrow, the club is its code and every column stays, a sideways scroll away (no column is hidden any more) */
+@container (max-width: 470px) { .td-st .nm { display: none; } .td-st .cd { display: inline; } .td-st th, .td-st td { padding-inline: 5px; } .td-st .g { padding-left: 14px; } }
+/* v6.00: while the table scrolls sideways (raceEdges), the place and the club stay pinned on an opaque canvas */
+.td-scroll .td-st .rk, .td-scroll .td-st .cl { position: sticky; z-index: 1; background: var(--canvas); }
+.td-scroll .td-st .rk { left: 0; }
+.td-scroll .td-st .cl { left: 24px; }
+.td-slid .td-st .cl { box-shadow: inset -1px 0 0 var(--separator); }
+.td-stw.td-more:not(:focus-visible) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .td-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 24px 0 0; font: 400 .8125rem/1.4 var(--font); color: var(--muted); }
 .td-legend > span { display: inline-flex; align-items: center; gap: 8px; }
 .td-lg-cut { width: 22px; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); }

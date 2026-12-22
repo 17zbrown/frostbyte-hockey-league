@@ -851,25 +851,33 @@ window.S2.fillModel = function (D) {
     pass_pct: { label: "Passing", show: (v) => (v * 100).toFixed(1) + "%", key: (v) => Math.round(v * 1000) },
     fo_pct: { label: "Faceoffs won", show: (v) => (v * 100).toFixed(1) + "%", key: (v) => Math.round(v * 1000) },
     hits_pg: { label: "Hits" }, blk_pg: { label: "Blocks" }, tk_pg: { label: "Takeaways" }, int_pg: { label: "Interceptions" },
-    gv_pg: { label: "Giveaways", better: "low" }, pim_pg: { label: "Penalty minutes", better: "low" }
+    gv_pg: { label: "Giveaways", better: "low" }, pim_pg: { label: "Penalty minutes", better: "low" },
+    /* v6.00 (commissioner, 2026-12-22, on the race table's room: "Build it"): shots for and against per game, shooting and
+       save percentage, so Today's race table and Stats read one definition. Shots are EA's club count (v4.45); goals are the
+       same box scores' lines, which equal the final score on every box-score game of Season 2 (checked 2026-12-22: 0 of
+       31 differ), so a forfeit's awarded score never meets a shot count. Save percentage is the opposing club's goals on its shots */
+    sog_pg: { label: "Shots" }, sa_pg: { label: "Shots against", better: "low" },
+    sh_pct: { label: "Shooting", show: (v) => (v * 100).toFixed(1) + "%", key: (v) => Math.round(v * 1000) },
+    sv_pct: { label: "Saves", show: (v) => v.toFixed(3).replace(/^0/, ""), key: (v) => Math.round(v * 1000) }
   };
-  const CLUB_SUM = ["sog", "hits", "blk", "tk", "gv", "int", "pim", "fow", "fot", "toa", "passc", "passa"];
+  const CLUB_SUM = ["g", "sog", "hits", "blk", "tk", "gv", "int", "pim", "fow", "fot", "toa", "passc", "passa"];
   let CLUB_ALL = null;
   const clubAll = () => {
     if (CLUB_ALL) return CLUB_ALL;
     const all = {};
-    M.teams.forEach((t) => { const a = all[t.code] = { code: t.code, bx: 0, sa: 0, toaGames: 0 }; CLUB_SUM.forEach((k) => { a[k] = 0; }); });
+    M.teams.forEach((t) => { const a = all[t.code] = { code: t.code, bx: 0, sa: 0, ga: 0, toaGames: 0 }; CLUB_SUM.forEach((k) => { a[k] = 0; }); });
     M.games.forEach((g) => {
       if (!g.isFinal || !g.hasBox || g.stage !== "regular") return;
       const gm = M.game(g.id); if (!gm) return;
       [g.home, g.away].forEach((c) => {
         const a = all[c], t = gm.totals[c], o = gm.totals[c === g.home ? g.away : g.home]; if (!a || !t) return;
-        a.bx++; CLUB_SUM.forEach((k) => { a[k] += num(t[k]); }); a.sa += o ? num(o.sog) : 0; if (t.toa != null) a.toaGames++;
+        a.bx++; CLUB_SUM.forEach((k) => { a[k] += num(t[k]); }); a.sa += o ? num(o.sog) : 0; a.ga += o ? num(o.g) : 0; if (t.toa != null) a.toaGames++;
       });
     });
     Object.keys(all).forEach((c) => { const a = all[c];
       a.fo_pct = div(a.fow, a.fot); a.pass_pct = div(a.passc, a.passa);
       ["hits", "blk", "tk", "int", "gv", "pim"].forEach((k) => { a[k + "_pg"] = div(a[k], a.bx); });
+      a.sog_pg = div(a.sog, a.bx); a.sa_pg = div(a.sa, a.bx); a.sh_pct = div(a.g, a.sog); a.sv_pct = a.sa ? 1 - a.ga / a.sa : null;   /* v6.00: none without a shot */
       /* time on attack and passing are EA's club figures, which the database does not keep yet (s2-stats-list): a club with
          none has no figure, never 0:00 (data_layer: "not recorded", never 0) */
       a.toa_pg = div(a.toa, a.toaGames); });
