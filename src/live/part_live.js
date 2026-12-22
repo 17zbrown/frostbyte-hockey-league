@@ -14929,7 +14929,7 @@ CG.seasonForm = function(id){
     /* v4.52 (commissioner, 2026-11-17: "Keep the roster size at 12 for the full season"): the roster limit is the season's
        own, from 9 (the 5 F / 3 D / 1 G minimums) to the format's most; it used to be fixed at the format's, and saving
        wrote the format's figure back over any other */
-    '<label class="fld"><span>Roster max</span><input id="ssRoster" type="number" min="9" max="'+CG.FORMAT_RULES[s.format==="full"?"full":"basic"].roster_max+'" value="'+(s.roster_max||CG.fmt("roster_max", s))+'" title="Rule 2.1: the season’s active roster, from 9 to the format’s most ('+CG.FORMAT_RULES.basic.roster_max+' basic, '+CG.FORMAT_RULES.full.roster_max+' full)"></label>'+
+    '<label class="fld"><span>Roster max</span><input id="ssRoster" type="number" min="11" max="'+CG.FORMAT_RULES[s.format==="full"?"full":"basic"].roster_max+'" value="'+(s.roster_max||CG.fmt("roster_max", s))+'" title="Rule 2.1: the season’s active roster, from 11 to the format’s most ('+CG.FORMAT_RULES.basic.roster_max+' basic, '+CG.FORMAT_RULES.full.roster_max+' full)"></label>'+
     '<label class="fld"><span>Trade deadline (week)</span><input id="ssTdw" type="number" min="1" max="20" value="'+(s.trade_deadline_week||CG.fmt("trade_deadline_week", s))+'"></label>'+
     '<label class="fld"><span>Roster moves</span><select id="ssMoves">'+["auto","locked","open"].map(function(x){ return '<option'+(s.moves_lock_override===x?" selected":"")+'>'+x+'</option>'; }).join("")+'</select></label>'+
     '</div><p class="caption" id="ssSpaceHelp"></p>',
@@ -15047,7 +15047,8 @@ CG.seasonForm = function(id){
     function iso(elId){ var v=document.getElementById(elId).value; return v ? CG.etISO(v.slice(0,10), v.slice(11,16)) : null; }
     var fmtV=document.getElementById("ssFormat").value, fr=CG.FORMAT_RULES[fmtV];
     var rosterMax=parseInt(document.getElementById("ssRoster").value,10);
-    if (!(rosterMax >= 9 && rosterMax <= fr.roster_max)){ CG.toast("The roster max has to be between 9 and "+fr.roster_max+" for the "+CG.FORMAT_NAME[fmtV].toLowerCase()+" (Rule 2.1)","err"); return; }
+    /* v6.09: the floor is 11, the Season 2 minimums summed (6 F, 4 D, 1 G, Rule S2.4), as guard_season_format has it */
+    if (!(rosterMax >= 11 && rosterMax <= fr.roster_max)){ CG.toast("The roster max has to be between 11 and "+fr.roster_max+" for the "+CG.FORMAT_NAME[fmtV].toLowerCase()+" (Rule 2.1)","err"); return; }
     var cap=Math.round(parseFloat(document.getElementById("ssCap").value||String(fr.salary_cap/1e6))*1e6);
     if (fmtV==="basic" && (iso("ssPre")||iso("ssFaOpen")||iso("ssFaClose"))){ CG.toast("A basic-format season has no pre-season or free-agency window — clear those dates or pick the full format","err"); return; }
     var rec={ name:name, number:num, status:document.getElementById("ssStatus").value, format:fmtV,

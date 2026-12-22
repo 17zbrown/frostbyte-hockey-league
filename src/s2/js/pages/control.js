@@ -2626,7 +2626,7 @@
         inp("weeks", "Regular-season weeks", s.weeks, "number", ' min="1" max="20"') + inp("nights_per_week", "Nights a week", s.nights_per_week, "number", ' min="1" max="7"') +
         inp("night_slots", "Puck drops (24-hour, ET, comma between)", s.night_slots) +
         SEASON_MONEY.map(function (m) { return inp(m[0], m[1], s[m[0]] == null ? "" : s[m[0]] / 1e6, "number", ' min="0" step="0.25"'); }).join("") +
-        inp("roster_max", "Roster limit", s.roster_max, "number", ' min="9" max="' + FR.roster_max + '"') + inp("trade_deadline_week", "Trade deadline (week)", s.trade_deadline_week, "number", ' min="1" max="20"') +
+        inp("roster_max", "Roster limit", s.roster_max, "number", ' min="11" max="' + FR.roster_max + '"') + inp("trade_deadline_week", "Trade deadline (week)", s.trade_deadline_week, "number", ' min="1" max="20"') +
         '<div class="field"><label for="ccSs_registration_open">Sign-ups</label><select class="input" id="ccSs_registration_open" data-k="registration_open"><option value="1"' + (s.registration_open ? " selected" : "") + '>Open</option><option value="0"' + (!s.registration_open ? " selected" : "") + ">Closed</option></select></div>" +
         '<div class="field"><label for="ccSs_moves_lock_override">Roster moves</label><select class="input" id="ccSs_moves_lock_override" data-k="moves_lock_override">' + ["auto", "locked", "open"].map(function (x) { return '<option value="' + x + '"' + ((s.moves_lock_override || "auto") === x ? " selected" : "") + ">" + (x === "auto" ? "By the calendar" : x === "locked" ? "Locked" : "Open") + "</option>"; }).join("") + "</select></div>" +
       "</div>" + kv([["Playoff games-played floor", (s.playoff_floor_ruled != null ? s.playoff_floor_ruled + " games, your ruling for this season" : s.playoff_min_gp != null ? s.playoff_min_gp + " games (Rule 8.3)" : "Not set yet (Rule 8.3)")], ["Format", "Basic"]]) +
@@ -2652,7 +2652,9 @@
       var int = function (k, lo, hi, label) { var n = parseInt(v[k], 10); if (!(n >= lo && n <= hi) || String(n) !== v[k]) no(label + " must be a whole number from " + lo + " to " + hi + ".", k); return n; };
       rec.weeks = int("weeks", 1, 20, "Regular-season weeks");
       rec.nights_per_week = int("nights_per_week", 1, 7, "Nights a week");
-      rec.roster_max = int("roster_max", 9, FR.roster_max, "The roster limit");
+      /* v6.09: the floor is 11, the Season 2 minimums summed (6 F, 4 D, 1 G, Rule S2.4). guard_season_format refuses less,
+         and a limit of 9 or 10 would leave every club unable to meet them. */
+      rec.roster_max = int("roster_max", 11, FR.roster_max, "The roster limit");
       rec.trade_deadline_week = int("trade_deadline_week", 1, 20, "The trade deadline week");
       var slots = v.night_slots.split(",").map(function (t) { return t.trim(); });
       if (!slots.every(function (t) { return /^\d{1,2}:\d{2}$/.test(t) && +t.split(":")[0] < 24 && +t.split(":")[1] < 60; })) no("Puck drops are 24-hour times with a comma between, like 21:00,21:35,22:10.", "night_slots");

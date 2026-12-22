@@ -101,9 +101,9 @@ A("new seasons default to the standard", /format:"basic",\s*salary_cap:CG\.FORMA
 /* v4.52 (commissioner, 2026-11-17: "Keep the roster size at 12 for the full season"): the roster limit is the season's own,
    typed from 9 to the format's most; it was the format's alone and the save wrote it back over any other. Pinned: the field's
    range, the save refusing anything outside it, a season keeping its own figure in its own format, and the reader */
-A("roster_max is the season's, 9 to the format's most", /roster_max:rosterMax,/.test(live) && !/roster_max:fr\.roster_max,/.test(live) &&
-  /id="ssRoster" type="number" min="9" max="'\+CG\.FORMAT_RULES\[s\.format==="full"\?"full":"basic"\]\.roster_max\+'" value="'\+\(s\.roster_max\|\|CG\.fmt\("roster_max", s\)\)\+'"/.test(live) &&
-  /if \(!\(rosterMax >= 9 && rosterMax <= fr\.roster_max\)\)\{ CG\.toast\(/.test(live) &&
+A("roster_max is the season's, 11 (v6.09) to the format's most", /roster_max:rosterMax,/.test(live) && !/roster_max:fr\.roster_max,/.test(live) &&
+  /id="ssRoster" type="number" min="11" max="'\+CG\.FORMAT_RULES\[s\.format==="full"\?"full":"basic"\]\.roster_max\+'" value="'\+\(s\.roster_max\|\|CG\.fmt\("roster_max", s\)\)\+'"/.test(live) &&
+  /if \(!\(rosterMax >= 11 && rosterMax <= fr\.roster_max\)\)\{ CG\.toast\(/.test(live) &&
   /rEl\.value = \(!isNew && f === \(s\.format === "full" \? "full" : "basic"\) && s\.roster_max\) \? s\.roster_max : r\.roster_max;/.test(live) &&
   CG.fmt("roster_max", { format:"basic", roster_max:12 }) === 12 && CG.fmt("roster_max", { format:"basic" }) === 15);
 /* v4.24: the basic cutoff is the day before the draft (commissioner, 2026-10-20), no longer the Thursday strictly before */

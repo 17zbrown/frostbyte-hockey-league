@@ -56,8 +56,8 @@ A("the format table's floor is twelve (v5.34; six under v4.52)", /cap_camp:3, se
   A("the draft rounds stay the season's own", CG.fmt("draft_rounds", { format: "basic", draft_rounds: 9 }) === 9);
 }
 A("the thirty percent is worked out nowhere on the site", !/PLAYOFF_FLOOR_PCT|playoffFloorOfLength|floor of 30%|30% of the season/.test(R("src/live/part_live.js") + R("src/live/part6_hub.js") + R("src/live/part5a_public.js") + R("src/live/part5b_public2.js")));
-A("the Control Center sends the season's roster limit and refuses one outside 9 to the format's most",
-  /var rosterMax=parseInt\(document\.getElementById\("ssRoster"\)\.value,10\);/.test(live) && /roster_max:rosterMax,/.test(live) && /if \(!\(rosterMax >= 9 && rosterMax <= fr\.roster_max\)\)/.test(live));
+A("the Control Center sends the season's roster limit and refuses one outside 11 (v6.09, the minimums summed) to the format's most",
+  /var rosterMax=parseInt\(document\.getElementById\("ssRoster"\)\.value,10\);/.test(live) && /roster_max:rosterMax,/.test(live) && /if \(!\(rosterMax >= 11 && rosterMax <= fr\.roster_max\)\)/.test(live));
 A("opening the form keeps the season's own figure; a new season or another format starts at the format's",
   /rEl\.max = r\.roster_max; rEl\.value = \(!isNew && f === \(s\.format === "full" \? "full" : "basic"\) && s\.roster_max\) \? s\.roster_max : r\.roster_max;/.test(live));
 
