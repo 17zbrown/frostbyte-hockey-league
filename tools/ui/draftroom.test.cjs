@@ -551,6 +551,26 @@ function setup(o) {
   await p.fill("#drQ", "zzzzqq"); await wait(80);
   A("the redrawn body's search is bound", (await p.evaluate(() => document.getElementById("drPoolCount").textContent)) !== before);
   await done(p);
+  /* v6.13 (two-way rules check, mirror-draft-3): Rules 0.4, 0.5 and 2.8 have club management ranking the published pool from
+     the sign-up cutoff, so the pool and the club's own board are in the room before the order is drawn, with no Draft
+     button, no clock and no grid. save_draft_board never asked for a drawn order */
+  p = await room({ persona: "gm", empty: true, knobs: { boardSave: 100 } });
+  r = await p.evaluate(() => ({ empty: (document.querySelector("#drRoom .lg-empty .d-3") || {}).textContent, pool: document.querySelectorAll("#drPoolList .lg-dr-pr").length, stars: document.querySelectorAll("#drPoolList [data-star]").length,
+    draft: document.querySelectorAll("#drRoom [data-draft]").length, board: !!document.getElementById("drBoardHost"), now: !!document.getElementById("drNow"), grid: !!document.getElementById("drGrid"),
+    status: (document.querySelector("#drMineHost .lg-dr-ms") || {}).textContent, short: /short of the minimums/.test(document.getElementById("drPoolList").textContent) }));
+  A("v6.13: before the order is drawn a club sees the pool, a star on every row and its own board", r.empty === "No draft board yet" && r.pool > 0 && r.stars === r.pool && r.board, r);
+  A("v6.13: before the order there is no Draft button, clock, grid or minimums warning, and the club card says the order is not drawn", !r.draft && !r.now && !r.grid && !r.short && r.status === "The order is not drawn yet", r);
+  pid = (await poolIds(p))[0];
+  await p.click('#drPoolList [data-star="' + pid + '"]'); await wait(250);
+  c = (await calls(p)).slice(-1)[0];
+  A("v6.13: a star before the order saves the club's board through save_draft_board, and the board lists the player with no Draft button", !!c && c.rpc === "save_draft_board" && JSON.stringify(c.args.p_players) === JSON.stringify([pid]) &&
+    await p.evaluate((x) => !!document.querySelector('#drBoardHost a[href="#/player/' + x + '"]') && !document.querySelector("#drBoardHost [data-draft]"), pid), c);
+  await p.fill("#drQ", "a"); await p.focus("#drQ");
+  await p.evaluate(() => { S2.M.teams.forEach((t, i) => window.__push("draft_picks", "INSERT", { id: "m-" + i, season_number: 2, round: 1, overall_pick: i + 1, original_team_id: t.id, current_team_id: t.id, player_id: null, used: false, skipped: false })); });
+  await wait(150);
+  r = await p.evaluate(() => ({ now: !!document.getElementById("drNow"), v: document.getElementById("drQ").value, f: document.activeElement && document.activeElement.id }));
+  A("v6.13: the order landing while a reader types in the search keeps the search and its focus", r.now && r.v === "a" && r.f === "drQ" && await kept(p), r);
+  await done(p);
 
   console.log("## the late sign-up");
   p = await room({ persona: "anon" });

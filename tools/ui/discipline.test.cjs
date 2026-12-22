@@ -305,6 +305,35 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("v4.92: on their own record the manager is offered no Lift and no Extend", w7.indexOf("lift:sr-own") < 0 && w7.indexOf("extend:sr-own") < 0 && /3-game suspension/.test(await T(p, ".sheet [data-lv-rec]")), w7);
     lerr.push.apply(lerr, L.errors); await L.close();
 
+    /* v6.13 (two-way rules check, mirror-discipline-7): "A member of league staff may be suspended from playing, from their staff
+       duties, or from both" (Rule 7.2). Every door sent p_scope "play". The commissioner's form asks which, for a member of
+       league staff alone; for anyone else the choice stays hidden and the door gets play */
+    console.log("## live: v6.13, a commissioner suspends a member of league staff from playing, staff duties or both (Rule 7.2)");
+    L = await live.open(b, BASE, { persona: "commissioner", subject: "free", hash: "#/desk?tab=people" }); p = L.p;
+    L.db.suspension_record = L.db.suspension_record.filter((r) => r.id !== "sr-run");
+    L.db.s2_desk.staff.push({ id: L.subject, gamertag: "Member S", role: "staff" });
+    await p.evaluate((s) => { S2._desk.LV.staff.push({ id: s, gamertag: "Member S", role: "staff" }); }, L.subject);
+    const scopeShown = () => p.evaluate(() => { const s = document.querySelector(".sheet #dkLvScope"), l = document.querySelector('.sheet label[for="dkLvScope"]'); return !!s && !!l && !s.hidden && !l.hidden; });
+    sid = await record(L);
+    await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
+    A("v6.13: for a member of league staff the commissioner is asked Suspended from: playing, staff duties or both", (await scopeShown()) && JSON.stringify(await p.$$eval(".sheet #dkLvScope option", (l) => l.map((o) => o.value))) === '["play","staff","both"]' &&
+      /Staff duties alone is not announced in #league-moves/.test(await T(p, '.sheet label[for="dkLvScope"]')), await T(p, ".sheet .dk-lv-form"));
+    await where(p, "ice"); await p.fill(".sheet #dkLvDate", "2026-12-20"); await p.fill(".sheet #dkLvWhy", "Placeholder staff grounds."); await p.selectOption(".sheet #dkLvScope", "staff");
+    await ok(p); await closed(p);
+    c = await lastCall(L, "suspend_player");
+    A("v6.13: suspend_player carries the scope the commissioner chose", c && c.args.p_scope === "staff" && c.args.p_mode === "date" && c.args.p_profile === sid, c);
+    L.db.s2_desk.staff = L.db.s2_desk.staff.filter((x) => x.id !== L.subject);
+    L.db.suspension_record = L.db.suspension_record.filter((r) => r.profile_id !== L.subject);
+    await p.evaluate((s) => { S2._desk.LV.staff = S2._desk.LV.staff.filter((x) => x.id !== s); delete S2._desk.LV.rec[s]; }, L.subject);
+    sid = await record(L);
+    await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
+    A("v6.13: for a member who is not league staff the choice stays hidden", !!(await p.$(".sheet #dkLvScope")) && !(await scopeShown()));
+    await where(p, "ice"); await p.fill(".sheet #dkLvDate", "2026-12-20"); await p.fill(".sheet #dkLvWhy", "Placeholder grounds.");
+    await ok(p); await closed(p);
+    c = await lastCall(L, "suspend_player");
+    A("v6.13: and their suspension goes to the door as a suspension from playing", c && c.args.p_scope === "play" && c.args.p_reason === "Placeholder grounds.", c);
+    lerr.push.apply(lerr, L.errors); await L.close();
+
     console.log("## live: the commissioner: a ban, its lift, and discipline from a case");
     L = await live.open(b, BASE, { persona: "commissioner", subject: "rostered", hash: "#/desk?tab=people" }); p = L.p;
     sid = await record(L);

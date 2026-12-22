@@ -681,7 +681,8 @@
       S2.trade.playerBody(T.playerEval(p.id)) +
       '<p class="tp-more-f"><span>' + esc([t ? "With " + city(p.club) + " since " + t.fromLabel + (t.how_in ? ", " + t.how_in : "") : null, "Value " + tv(p.id).value + " counts rating, production and salary"].filter(Boolean).join(" · ")) + "</span>" +
       /* your own player can go on or come off the trade block here (Rule 2.3), through the same door as Team HQ */
-      (blockable(p) ? '<button type="button" class="btn secondary sm" data-act="block" data-pid="' + esc(p.id) + '" data-v="' + (listing(p.id) ? "off" : "on") + '"' + (ST.busy ? ' aria-disabled="true" aria-busy="true"' : "") + ">" +
+      /* v6.13 (mirror-trades-6): no new listing once the block has closed with trades (Rule 2.4); taking one off stays */
+      (blockable(p) && (listing(p.id) || !closed()) ? '<button type="button" class="btn secondary sm" data-act="block" data-pid="' + esc(p.id) + '" data-v="' + (listing(p.id) ? "off" : "on") + '"' + (ST.busy ? ' aria-disabled="true" aria-busy="true"' : "") + ">" +
         (listing(p.id) ? "Take off the trade block" : "Put on the trade block") + "</button>" : "") +
       arrow("Full profile", p.href) + "</p></div>";
   }
@@ -826,27 +827,37 @@
   function noteLabel() { return "Note to the " + (ST.partner ? team(ST.partner).name : "other club") + " (optional)"; }
   function ready() { return !!(ST.partner && ST.send.length && ST.get.length); }
   function hardOf(ev) { return (ev.check ? ev.check.problems : []).some(function (x) { return x.hard; }); }
+  /* v6.13 (two-way rules check, mirror-trades-6): trades and the block close at the movement deadline (Rule 2.4: "The trade
+     block closes with trades"). Once moves lock the database refuses an offer, an acceptance and a listing for everyone
+     but a commissioner (guard_trade_insert, accept_trade, guard_roster_after_deadline), so the doors it would refuse rest
+     and the page says why. Declining, withdrawing and taking a player off the block stay. The lock is the site's one
+     reader (js/flows.js movesLocked) */
+  function closed() { return !!(S2.forms && S2.forms.movesLocked && S2.forms.movesLocked()) && !S2.has("commish"); }
+  var CLOSED = "Trades closed at the movement deadline (Rule 2.4). You can still decline or withdraw an open offer.";
   function sendHead(ev) {
     var t = ST.partner && team(ST.partner), ctr = isCounter(), probs = ev.check ? ev.check.problems : [], hard = hardOf(ev);
     return head(ctr ? "Your counter" : "Send the offer", esc(ready() ? (ctr ? "Counter the " + t.name : "Propose to the " + t.name) : "Pick players on both sides"),
         esc(ready() ? "You send " + names(ST.send) + " to the " + t.full + " for " + names(ST.get) + ". The offer is private to the two front offices and the league office until it is accepted (Rule 2.3)."
-          : "Players only: draft picks are not trade assets in the basic format (Rule 2.3). An Owner, GM or AGM can't be traded (Rule 2.6).")) +
+          /* v6.13 (two-way rules check, mirror-trades-8): the one-game rule in the site's own sentence (camp.js, league.js),
+             so a manager reads it before Propose is refused. shortcut: no check row, the league data does not carry a
+             player's games for their current club, add one when it does */
+          : "Players only: draft picks are not trade assets in the basic format (Rule 2.3). An Owner, GM or AGM can't be traded (Rule 2.6). A player must play one game for a club before it may waive or trade them (Rule S2.5).")) +
       (ready() && probs.length ? '<ul class="tp-probs">' + probs.map(function (x) { return '<li class="' + (x.hard ? "hard" : "") + '">' + esc(x.text) + "</li>"; }).join("") + "</ul>" +
         '<p class="t-foot tp-fine">' + esc(hard ? "This can't be sent as it is." : "You can still propose it: the check runs again when they accept, and the trade is refused if it still fails.") + "</p>" : "");
   }
   /* the buttons; ST.busy keeps a write's button pressed (and the others resting) through any repaint until the league answers */
   function sendActs(ev) {
-    var ctr = isCounter(), off = !ready() || hardOf(ev) || ST.busy;
+    var ctr = isCounter(), shut = closed(), off = !ready() || hardOf(ev) || ST.busy || shut;   /* v6.13: rests after the deadline */
     return '<p class="tp-err" role="alert">' + esc(ST.err) + '</p><div class="tp-acts"><button type="button" class="btn" data-act="propose"' + (off ? ' aria-disabled="true"' : "") + (ST.busy ? ' aria-busy="true"' : "") + ">" +
         esc(ST.busy ? "Sending" : ctr ? "Send the counter" : "Propose the trade") + "</button>" +
         /* nothing to clear is a resting button, not a live one (audit 2026-11-09) */
         '<button type="button" class="btn secondary" data-act="clear"' + ((ST.send.length || ST.get.length) && !ST.busy ? "" : ' aria-disabled="true"') + ">Clear the picks</button>" + arrow("Back to Trades", "#/hq?tab=trades") + "</div>" +
-      '<p class="t-foot tp-fine">' + esc("They can accept, counter or decline. Nothing moves until they accept, and the roster and cap checks run again then (Rules 2.3 and S2.4). " +
+      '<p class="t-foot tp-fine">' + esc(shut ? CLOSED : "They can accept, counter or decline. Nothing moves until they accept, and the roster and cap checks run again then (Rules 2.3 and S2.4). " +
         "Trades close at the movement deadline (Rule 2.4).") + "</p>";
   }
   function answerHtml(o) {
     if (!o) return "";
-    var dir = side(o, ST.club), them = team(ST.partner), open = o.status === "pending";
+    var dir = side(o, ST.club), them = team(ST.partner), open = o.status === "pending", shut = closed();
     var STATUS = { accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn", countered: "Countered", reversed: "Reversed", void: "Called off" };
     /* the league office's doors (the database lets a commissioner and the transactions staff through, and every staffer
        once the held staff powers record applies; a display hint here): a completed trade goes back, a declined or
@@ -855,12 +866,15 @@
     if (!open) acts = !office ? "" : o.status === "accepted" ? '<button type="button" class="btn secondary" data-act="reverse">Reverse the trade</button>'
       : o.status === "declined" || o.status === "withdrawn" ? '<button type="button" class="btn secondary" data-act="resend">Resend the offer</button>' : "";
     else if (!ST.acting) acts = "";
+    /* v6.13 (mirror-trades-6): after the deadline an open offer can only be declined or withdrawn */
+    else if (shut) acts = dir === "in" ? '<button type="button" class="btn secondary" data-act="decline">Decline</button>' : '<button type="button" class="btn danger" data-act="withdraw">Withdraw the offer</button>';
     else acts = dir === "in" ? '<button type="button" class="btn" data-act="accept">Accept the trade</button><button type="button" class="btn secondary" data-act="counter">Counter</button><button type="button" class="btn secondary" data-act="decline">Decline</button>'
         : '<button type="button" class="btn danger" data-act="withdraw">Withdraw the offer</button><button type="button" class="btn secondary" data-act="counter">Change it</button>';
     if (ST.busy) acts = acts.replace(/<button /g, '<button aria-disabled="true" ');
     var kick = !open ? "This offer" : !ST.acting ? "An open offer" : dir === "in" ? "Your answer" : "Your offer";
     var h = !open ? STATUS[o.status] || o.status : !ST.acting ? "Waiting on the " + team(o.to).name : dir === "in" ? "Answer the " + them.name : "Waiting on the " + them.name;
     var p = open ? (!ST.acting ? "The league office reads every offer. Only the two clubs answer it, and nothing moves until the " + team(o.to).name + " accept (Rule 2.3)."
+        : shut ? CLOSED
         : dir === "in" ? "Accepting completes the trade at once and posts it to the transaction log. Every player who arrives joins the active roster (Rule S2.4), and each player hears it in their inbox once the trade is done." : "They can accept, counter or decline. Change it to build a new offer from this one.")
       : o.why || (o.status === "accepted" ? "The trade is complete and on the transaction log, the only part of a trade that is public (Rule 2.3)."
         : o.status === "reversed" ? "The league office sent this trade back, and every player returned to the club that held them (Rule 2.3)." : "It is private to the two front offices and the league office (Rule 2.3).");

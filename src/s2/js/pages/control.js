@@ -2015,7 +2015,9 @@
     S2.$("[data-cc-reopen]", host).addEventListener("click", function () {
       var g = pick(); err.hidden = true;
       if (!g) return say("Pick the game first.");
-      if (!g.isFinal) return say("Only a final can be re-opened.");
+      /* v6.13 (two-way rules check, mirror-gamenight-1): a voided game is never a final here, and Re-open is the wrong door
+         for it (reopen_game_final writes a league moves line and posts no Reversed line), so the refusal names the right one */
+      if (!g.isFinal) return say("Only a final can be re-opened. A voided game is lifted from its Game desk page.");
       writeSheet({ title: "Re-open " + g.away + " at " + g.home + "?", label: "Re-open the game", danger: true, refocus: function () { return S2.$("[data-cc-reopen]", root); },
         why: ["The final score and every box-score stat for this game are cleared and it returns to the schedule. Use this when the EA match that claimed the slot was actually a different game (a scrim between the same clubs). The archived payload stays replayable."],
         send: function () { return S2.write("reopen_game_final", { p_game: g.id }, { sections: ["games", "box"], gameIds: [g.id] }); },

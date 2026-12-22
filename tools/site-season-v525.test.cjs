@@ -58,7 +58,9 @@ A("a write refused on another season names where the current one is", /S2\.curre
 A("owner applications are open from the moment a season takes sign-ups until its own deadline, a deadline not set yet leaving them open (as guard_owner_app_deadline does)",
   /return !!\(s && \(!s\.owner_app_deadline \|\| Date\.parse\(s\.owner_app_deadline\) > now\)\);/.test(flows));
 A("the sign-up form names the season taking sign-ups", flows.includes('return signedUp() ? "Update your " + n + " sign-up" : "Register for " + n;') && /function regName\(\)/.test(flows));
-A("moves lock on the current season's deadline", /function movesLocked\(\) \{ var c = M\(\) && M\(\)\.cal\(M\(\)\.currentSeason\);/.test(flows));
+/* v6.13 (two-way rules check, mirror-trades-6): the reader takes the database's answer and the override first; the deadline
+   it falls back to is still the current season's own */
+A("moves lock on the current season's deadline", /function movesLocked\(\) \{[\s\S]{0,700}var c = M\(\) && M\(\)\.cal\(M\(\)\.currentSeason\), d = c && !c\.deadlineProjected \? c\.deadline : null;/.test(flows));
 A("Season setup works on the model's setup season, no longer a constant", /function setupN\(\) \{ return M\(\)\.setupSeason; \}/.test(S["pages/control.js"]) && !/SETUP_N/.test(code(S["pages/control.js"])));
 
 console.log("## no page reads Season 2 by number where the season should follow (the inventory's 32 hits)");

@@ -574,6 +574,14 @@ async function liveSuite(b, errors) {
     A("never under a select in use: the repaint waits while a pick is in hand", r);
     await x.p.evaluate(() => document.activeElement.blur()); await wait(100);
     A("and runs once the select is left", await x.p.evaluate((q) => window.__selN !== document.querySelector(q), sel0));
+    /* v6.13 (two-way rules check, mirror-gamenight-5): past the freeze a club's own front office sees the settled server alone.
+       The night's games answer from games_public as the league holds them once settled (a row a game, its server named) */
+    const nightRows = (y, gid) => y.p.evaluate((id) => { const g = S2.M.games.filter((z) => z.id === id)[0]; return S2.M.games.filter((z) => z.night === g.night).map((z) => ({ id: z.id, game_code: null, server: "NA West", can_view: true })); }, gid);
+    mock.respond(x.ctx, "table:games_public", await nightRows(x, first.g));
+    await x.p.evaluate((gid) => { const g = S2.M.games.filter((y) => y.id === gid)[0]; window.__now = S2.lobby.releaseAt(g) + 60000; document.dispatchEvent(new CustomEvent("s2:lobby", { detail: { picks: [] } })); }, first.g);
+    await wait(300);
+    r = await x.p.evaluate(() => { const w = S2.$('[data-w="servers"]'); return { sel: w.querySelectorAll("select[data-srv]").length, set: w.querySelectorAll("[data-srvset]").length, t: w.textContent.replace(/\s+/g, " ") }; });
+    A("v6.13: after the freeze a club's front office sees the settled server and no select", r.sel === 0 && r.set >= 1 && !/A commissioner's change/.test(r.t), r);
     await close(x);
 
     console.log("## live: one acting club for the commissioner: Team HQ, the market and the lobby's server picks (review 2026-11-25)");
@@ -593,6 +601,30 @@ async function liveSuite(b, errors) {
       const row = r.up[0] && r.up[0].args.row, col = { first: "pref1", second: "pref2", veto: "veto", prefer: "preferred" }[bg.key];
       A("the pick is saved for Boston (game_vetoes, Boston's team id and game), never for the last club Team HQ showed", r.up.length === 1 && row.team_id === TIDS.BOS && row.game_id === bg.g && row[col] === "NA West", r.up);
       A("and is said as kept only after the database's answer, with no refusal", r.t.some((t) => /^ok:.*NA West$/.test(t)) && !r.t.some((t) => /^err:/.test(t)), r.t);
+      /* v6.13 (two-way rules check, mirror-gamenight-5): Rule 4.2 lets the league office change a pick after the freeze, the
+         database takes it from a commissioner (guard_veto_deadline) and settles the game again, and no page offered it. The
+         commissioner keeps the selects beside the settled server, and a pick rewrites the settled server in place */
+      mock.respond(x.ctx, "resolve_game_server", () => mock.ok("NA Central"));
+      mock.respond(x.ctx, "table:games_public", await nightRows(x, bg.g));
+      await x.p.evaluate((gid) => { const g = S2.M.games.filter((y) => y.id === gid)[0]; window.__now = S2.lobby.releaseAt(g) + 60000; document.activeElement && document.activeElement.blur(); document.dispatchEvent(new CustomEvent("s2:lobby", { detail: { picks: [] } })); }, bg.g);
+      await wait(300);
+      r = await x.p.evaluate(() => { const w = S2.$('[data-w="servers"]'); return { sel: w.querySelectorAll("select[data-srv]").length, set: w.querySelectorAll("[data-srvset]").length, t: w.textContent.replace(/\s+/g, " ") }; });
+      A("v6.13: after the freeze a commissioner keeps the selects beside the settled server, and is told what a change does", r.sel >= 2 && r.set >= 1 && /NA West/.test(r.t) &&
+        /Picks froze at .+\. A commissioner's change settles the server again and tells both clubs if it moves \(Rule 4\.2\)\./.test(r.t), r);
+      await x.p.evaluate((q) => { window.__calls.length = 0; window.__secN = S2.$('[data-w="servers"]'); window.__selN = document.querySelector(q); }, bsel);
+      /* the select is in hand, as it is when a person picks from it: the block is never redrawn under it (paintServers) */
+      await x.p.focus(bsel); await x.p.selectOption(bsel, "NA Central"); await wait(900);
+      r = { rs: (await calls(x)).filter((c) => c.rpc === "resolve_game_server"), set: await x.p.evaluate((gid) => ((S2.$('[data-srvset="' + gid + '"]') || {}).textContent || ""), bg.g),
+        same: await x.p.evaluate((q) => ({ sec: window.__secN === S2.$('[data-w="servers"]'), sel: window.__selN === document.querySelector(q), val: document.querySelector(q).value, was: window.__selN.value, focus: document.activeElement === document.querySelector(q) }), bsel) };
+      A("v6.13: a commissioner's pick after the freeze settles the game again, and the settled server is rewritten in place with the select left as it is", r.rs.length === 1 && r.rs[0].args.p_game === bg.g && /NA Central/.test(r.set) && r.same.sec && r.same.sel && r.same.val === "NA Central", r);
+      /* v6.13 (review of mirror-gamenight-5): the pick is kept and the settle read then fails. Team HQ's handler says nothing
+         on a rejection, so savePick says it: an error in words, no "kept" toast, and the select stays on the pick the
+         database kept */
+      mock.respond(x.ctx, "resolve_game_server", () => mock.fail("XX000", "placeholder settle refusal"));
+      await x.p.evaluate(() => { window.__toasts = []; });
+      await x.p.focus(bsel); await x.p.selectOption(bsel, "NA West"); await wait(900);
+      r = { t: await toasts(x), val: await x.p.evaluate((q) => document.querySelector(q).value, bsel) };
+      A("v6.13: a settled server that cannot be read back after a kept pick is said, never silent and never as done", r.t.some((t) => /^err:The pick was kept, but the settled server could not be read back\..*placeholder settle refusal/.test(t)) && !r.t.some((t) => /^ok:/.test(t)) && r.val === "NA West", r);
     }
     /* the club page's Open Team HQ sets the market's acting club and opens Team HQ (js/pages/profile.js): Team HQ draws that
        club, and this device remembers it */

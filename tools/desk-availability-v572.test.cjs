@@ -80,7 +80,7 @@ const asked = (avCode.match(/from\("market_pool_requests"\)\.select\("([^"]+)"\)
 A("a camp request is read by the columns a signed-in reader may see (v4.59's column grant), never who pressed or the lobby-code stamp",
   asked.length === 8 && asked.every((c) => grant.indexOf(c) >= 0) && !/requested_by|ended_by|code_dm_at/.test(av), asked.join() + " / " + grant.join());
 A("the sheets and answers are read by the club, the week's games and the season's week key",
-  avCode.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids)')
+  avCode.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie,updated_at").eq("team_id", tid).in("game_id", ids)')
   && avCode.includes('c.from("availability").select("profile_id,nights").eq("season_id", sid).eq("week_key", wk).in("profile_id", pids)'));
 A("reads are kept per member and a late answer for another member is dropped (v5.59)", av.includes("if (AV.who !== w) { AV.who = w; AV.reads = {}; }") && count(av, "if (R.p !== p || AV.who !== w0) return;") === 2);
 A("fails loud: a failed read is said (Try again), a failed re-read keeps the week and says so, never drawn as empty",

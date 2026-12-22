@@ -147,7 +147,12 @@
       if (res.queued) { var el = S2.$('[data-srv="' + g.id + '"][data-key="' + key + '"]'); if (el) el.value = (picks(g)[side] || {})[key] || ""; S2.toast("Sent to your Owner for approval.", "ok"); return res; }
       LB.picks[g.id] = (res.data && res.data[0]) || Object.assign({}, row, rec);
       /* v3.79: after the lock only the league office can change a pick, and the night is settled again at once */
-      if (Date.now() >= releaseAt(g) && sess().isCommissioner) return S2.write("resolve_game_server", { p_game: g.id }, { as: who }).then(function (r) { (LB.codes[g.id] = LB.codes[g.id] || {}).server = r.data || null; return res; });
+      /* v6.13 (review of mirror-gamenight-5): Team HQ now offers a commissioner this pick after the freeze, and its caller
+         says nothing on a rejection ("said by savePick"). The pick above is kept and the database has settled the game
+         again by then (office_late_server_pick), so a failure here is only the settled server not read back: it is said,
+         the select stays on the pick that was kept, and nothing reads as done */
+      if (Date.now() >= releaseAt(g) && sess().isCommissioner) return S2.write("resolve_game_server", { p_game: g.id }, { as: who }).then(function (r) { (LB.codes[g.id] = LB.codes[g.id] || {}).server = r.data || null; return res; },
+        function (e) { S2.toast("The pick was kept, but the settled server could not be read back. Read the page again to see it. The league said: " + e.message, "err"); throw e; });
       return res;
     }, function (e) { return back(e.message); });
   }

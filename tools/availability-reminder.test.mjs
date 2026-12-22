@@ -65,7 +65,8 @@ function reset(over = {}) {
     { profile_id: "p4", team_id: "t1", gamertag: "CharlieHalfway", discord_id: "d4", open_games: 1, week_games: 2 },
     { profile_id: "p3", team_id: "t2", gamertag: "NoDiscord", discord_id: null, open_games: 1, week_games: 1 },
   ];
-  lineups = over.lineups || [{ game_id: "g1", team_id: "t1" }];
+  /* v6.13 (two-way rules check, mirror-gamenight-v4): a filed sheet names all six, as a game_lineups row does (Rule 3.2) */
+  lineups = over.lineups || [{ game_id: "g1", team_id: "t1", center: "p1", lw: "p2", rw: "p3", ld: "p4", rd: "p5", goalie: "p6" }];
   cfgRows = over.cfgRows || [
     { key: "discord_mgmt_room_management_announcements_id", value: "mgmtroom" },
     { key: "discord_role_ids", value: ROLE_IDS },

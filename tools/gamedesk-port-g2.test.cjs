@@ -177,7 +177,9 @@ for (const commish of [false, true]) {
 console.log("## the doors: the classic site's own, with its argument names, through S2.write");
 const writes = [...SRC.matchAll(/S2\.write\("(\w+)", \{([^}]*)\}/g)].map((m) => ({ rpc: m[1], keys: [...m[2].matchAll(/\b(p\w*):/g)].map((k) => k[1]).sort() }));
 const rpcs = [...new Set(writes.map((w) => w.rpc))].sort();
-A("the desk writes through exactly the Stats manager's doors", same(rpcs, ["clear_game_club_substitution", "ea_dismiss_import", "forfeit_game", "report_ruling_mistake", "set_game_club_substitution", "stats_game_row", "stats_game_set_result", "unforfeit_game"]), rpcs);
+/* v6.13 (two-way rules check, mirror-gamenight-1): undo_forfeit joins them, the classic Staff Desk's own door for lifting a
+   void (src/live/part9_staffdesks.js), with its one argument (checked below like the rest) */
+A("the desk writes through exactly the Stats manager's doors", same(rpcs, ["clear_game_club_substitution", "ea_dismiss_import", "forfeit_game", "report_ruling_mistake", "set_game_club_substitution", "stats_game_row", "stats_game_set_result", "undo_forfeit", "unforfeit_game"]), rpcs);
 const LIVEALL = fs.readdirSync(path.join(ROOT, "src/live")).filter((f) => f.endsWith(".js")).map((f) => fs.readFileSync(path.join(ROOT, "src/live", f), "utf8")).join("\n");
 for (const w of writes) {
   if (w.rpc === "stats_game_row") {

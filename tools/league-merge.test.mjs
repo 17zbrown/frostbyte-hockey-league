@@ -53,6 +53,8 @@ let SEATED = false;        // uid1 holds BOS's Owner seat (a management caller)
 let INSERT_DROP = 0;       // the poller archived this many of the EA rows a moment before (ignore-duplicates drops them)
 let PATCH_EMPTY = null;    // a sitting whose conditional PATCH matches no row (struck or claimed since the checks)
 let LOOKUPS = createLookupsFake();
+/* v6.13 (two-way rules check, mirror-record-v2): the game's hand-correction audit rows, and the box-score lines still on file */
+let AUDIT = [], ALIVE = [];
 const ORDER = [];
 const SEATS = [{ id: "T1", code: "BOS", owner_profile_id: "uid1", gm_profile_id: null, agm_profile_id: null },
   { id: "T2", code: "TOR", owner_profile_id: "x", gm_profile_id: null, agm_profile_id: null }];
@@ -87,6 +89,11 @@ globalThis.fetch = async (url, opts = {}) => {
     const id = decodeURIComponent((u.match(/ea_match_id=eq\.([^&]+)/)||[])[1]||"");
     writes.logPatches.push({ url: u, body: JSON.parse(opts.body) }); ORDER.push("patch");
     return J(id === PATCH_EMPTY ? [] : [{ ea_match_id: id }]);
+  }
+  if (u.includes("/rest/v1/admin_audit") && m === "GET") return J(u.includes("action=in.(box_score_line_changed,box_score_line_added)") && u.includes("target_id=eq.g1") ? AUDIT : []);
+  if (u.includes("/rest/v1/game_stats") && m === "GET" && u.includes("&id=in.")) {
+    const ids = decodeURIComponent((u.match(/&id=in\.\(([^)]+)\)/) || [])[1] || "").split(",");
+    return J(ids.filter((x) => ALIVE.includes(x)).map((id) => ({ id })));
   }
   if (u.includes("/rest/v1/game_stats") && m === "DELETE") { writes.statDeletes++; ORDER.push("delete"); return J(null); }
   if (u.includes("/rest/v1/game_stats") && m === "POST") { writes.statRows.push(...JSON.parse(opts.body)); ORDER.push("post"); return J(null); }
@@ -374,6 +381,16 @@ console.log("\n# v4.36: the preview writes nothing and states what the merge wil
   LOOKUPS = createLookupsFake(); LOOKUPS.seed("matches", "222", [rawSitting("mNew", T0 + 3700, 2, 1, true, 1200)], 60000);
   o = await pv({ matchIds: ["m1", "mNew"], eaClubId: "222" });
   A("a sitting taken from EA is named, and a preview never archives it", JSON.stringify(o.fromEa) === '["mNew"]' && zero(), JSON.stringify(o));
+  /* v6.13 (two-way rules check, mirror-record-v2): filing a game again deletes every line and writes EA's, so a hand
+     correction (stats_game_row's audit rows) is lost. The preview counts the corrected lines still on file, and the Game
+     desk's confirm warns when there are any */
+  LOG = full(); LOOKUPS = createLookupsFake();
+  AUDIT = [{ detail: { row: "r1" } }, { detail: { row: "r1" } }, { detail: { row: "r2" } }, { detail: {} }]; ALIVE = ["r1"];
+  o = await pv({ matchIds: ["m1", "m2"] });
+  A("v6.13: the preview counts the hand-corrected lines still on file (a line changed twice counts once, a line since replaced does not)", o.corrections === 1 && zero(), JSON.stringify(o));
+  AUDIT = []; ALIVE = [];
+  o = await pv({ matchIds: ["m1", "m2"] });
+  A("v6.13: a game with no hand correction counts none", o.corrections === 0 && zero(), JSON.stringify(o));
 }
 
 console.log("\n# v4.36: taking a published final down needs the desk's confirm");
@@ -406,7 +423,7 @@ console.log("\n— a merge that throws part way answers in words (v4.36 review)"
   globalThis.fetch = async (url, opts = {}) => (String(url).includes("/rest/v1/games?ea_match_id=in.") ? new Response("upstream down", { status: 500 }) : inner(url, opts));
   const r = await res({ leagueMerge: { gameId: "g1", matchIds: ["m1", "m2"] } });
   globalThis.fetch = inner;
-  A("a 500 with an error the desk shows, never a body with no error in it", r.code === 500 && /^The merge stopped part way: /.test(r.o.error || "") && /Check the game in the Stats manager/.test(r.o.error || ""), JSON.stringify(r.o));
+  A("a 500 with an error the desk shows, never a body with no error in it", r.code === 500 && /^The merge stopped part way: /.test(r.o.error || "") && /Check the game on its Game desk/.test(r.o.error || ""), JSON.stringify(r.o));   /* v6.13 (mirror-record-v4): was "in the Stats manager" */
   A("...and nothing was written before it", writes.statDeletes === 0 && !writes.gamePatches.length && !writes.logPatches.length);
 }
 

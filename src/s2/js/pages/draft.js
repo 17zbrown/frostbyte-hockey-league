@@ -169,7 +169,9 @@
     drBoardKeep();
     /* a board that appears (generated) or goes (regenerated to nothing) changes the room's shape: the room's body is drawn
        again in place and its fields bound again, never the page (the router) */
-    if (!!DR.picks.length !== !!document.getElementById("drNow")) { room.innerHTML = drRoomInner(); drBindParts(room); }
+    /* v6.13 (mirror-draft-3): the room has a search before the order is drawn now, so a reader may be typing in it when the
+       order lands. The redraw goes through the house keeper (S2.keepFocus), which puts focus and the caret back */
+    if (!!DR.picks.length !== !!document.getElementById("drNow")) S2.keepFocus(function () { room.innerHTML = drRoomInner(); drBindParts(room); }, room);
     drOnClockToast();
     if (DR.status !== "done" && DR.picks.length) drArm();
     var act = document.activeElement, key = act && room.contains(act) ? act.getAttribute("data-key") : null, had = act && room.contains(act);
@@ -504,7 +506,8 @@
       rows.push('<li class="' + (p ? "made" : k === cur ? "now" : "") + '"><span class="lg-dr-rr num">R' + k.round + '</span><span class="lg-dr-rn">' + what + '</span><span class="num lg-dr-rp">' +
         (p ? M.money(drPay(k.round)) : '<span class="lg-dr-rs">' + M.money(drPay(k.round)) + "</span>") + "</span></li>");
     });
-    var status = DR.status === "done" ? "The draft is over" : c.next ? (c.next === cur ? (DR.status === "live" ? "On the clock now" : DR.status === "paused" ? "Paused, picks next when the draft resumes" : "Waiting for the draft, picks first") : "Next pick: round " + c.next.round + ", pick " + c.next.slot + ", " + ord(c.next.n) + " overall") : "Every selection made";
+    /* v6.13 (mirror-draft-3): the club's card shows before the order is drawn, and says so (it read "Every selection made") */
+    var status = !DR.picks.length ? "The order is not drawn yet" : DR.status === "done" ? "The draft is over" : c.next ? (c.next === cur ? (DR.status === "live" ? "On the clock now" : DR.status === "paused" ? "Paused, picks next when the draft resumes" : "Waiting for the draft, picks first") : "Next pick: round " + c.next.round + ", pick " + c.next.slot + ", " + ord(c.next.n) + " overall") : "Every selection made";
     return '<div class="lg-dr-mh">' + cr(code, "lg") + '<span><span class="d-3">' + esc(M.team(code).full) + '</span><span class="lg-dr-ms">' + esc(status) + "</span></span></div>" +
       '<p class="lg-dr-sum">' + esc(c.total + " of " + lim + " spots filled, payroll " + M.money(c.pay) + "." + (n.total ? " Still needs " + drNeedText(n) + "." : " The minimums are met.")) + "</p>" +
       '<ul class="lg-dr-need" aria-label="Minimums">' + ["F", "D", "G"].map(meter).join("") + "</ul>" +
@@ -531,7 +534,7 @@
       var p = M.player(pid) || { tag: "A player", href: "#/player/" + pid }, gone = !!p.rostered;
       var mv = function (d, off) { return '<button type="button" class="icon-btn lg-dr-' + (d === "up" ? "up" : "dn") + '" data-mv="' + d + '" data-pid="' + pid + '" data-key="' + d + "-" + pid + '"' + (off ? " disabled" : "") + ' aria-label="Move ' + esc(p.tag) + (d === "up" ? " up" : " down") + '">' + S2.ic("chev") + "</button>"; };
       return '<li class="' + (gone ? "gone" : "") + '" data-row="' + esc(pid) + '"><span class="lg-rk num">' + (i + 1) + '</span><span class="lg-dr-bn"><a href="' + esc(p.href) + '" data-peek="' + esc(pid) + '">' + esc(p.tag) + '</a><span class="lg-dr-rs">' + esc(drPosName(pid) || p.pos || "") + (gone ? ", on a roster" : "") + "</span></span>" +
-        (gone || !open ? "" : '<button type="button" class="btn sm" data-draft="' + pid + '" data-key="b-' + pid + '"' + (DR.busy.pick ? " disabled" : "") + ">" + (DR.busy.pick === pid ? "Drafting" : "Draft") + "</button>") +
+        (gone || !open ? "" : !DR.picks.length ? "" : '<button type="button" class="btn sm" data-draft="' + pid + '" data-key="b-' + pid + '"' + (DR.busy.pick ? " disabled" : "") + ">" + (DR.busy.pick === pid ? "Drafting" : "Draft") + "</button>") +
         (open && ids.length > 1 ? '<span class="lg-dr-mv">' + mv("up", i === 0) + mv("down", i === ids.length - 1) + "</span>" : "") +
         (open ? '<button type="button" class="icon-btn lg-dr-x" data-star="' + pid + '" data-key="x-' + pid + '" aria-label="Remove ' + esc(p.tag) + ' from your board">' + S2.ic("x") + "</button>" : "") + "</li>";
     }).join("") + "</ol>" });
@@ -556,7 +559,10 @@
   }
   function drPoolHtmlLive() {
     var rows = drPoolRowsLive(), me = drMeLive(), done = DR.status === "done", board = me.mine ? DR.board[me.mine] || [] : [];
-    var forClub = drForClub(me), fitFor = forClub || me.mine, canDraft = !done && (me.runs || (!!me.mine && !!drClubLive(me.mine).next));
+    /* v6.13 (mirror-draft-3): before the order is drawn the pool is for ranking only. No Draft button, and no warning about
+       the minimums (drFitsLive counts the club's picks, and there are none to count yet) */
+    var drawn = !!DR.picks.length;
+    var forClub = drForClub(me), fitFor = drawn ? forClub || me.mine : null, canDraft = drawn && !done && (me.runs || (!!me.mine && !!drClubLive(me.mine).next));
     if (!rows.length) return '<div class="lg-empty"><p class="d-3">No one matches</p><p>' + (DR.q ? "Nobody available has a gamertag containing “" + esc(DR.q) + "”." : "Nobody at this position is still available.") + " Clear the filter to see everyone.</p></div>";
     /* v5.35: the whole pool shows at once, no Show more paging. Commissioner, 2026-12-12: "remove the 'Show more' buttons so
        the whole list is shown at once" */
@@ -666,7 +672,7 @@
   function drEmptyHtml() {
     var me = drMeLive();
     return '<div class="lg-empty"><p class="d-3">No draft board yet</p><p>' + esc("A commissioner draws the order before the draft, " + drWhen() + ". The board appears here the moment they do, and every pick lands on it live.") + "</p>" +
-      (me.commish ? drBtn("redraw", "Draw the order") : "") + "</div>";
+      (me.commish ? drBtn("redraw", "Draw the order") : "") + "</div>";   /* the pool and each club's own board follow it (drRoomInner, v6.13) */
   }
 
   /* ---------- the live room's doors: each one waits for the database, says what it did, or says why not ---------- */
@@ -974,7 +980,7 @@
   });
 
   /* the room's body: the clock band, the pool and the club, the board and how the night works (or, with no board yet,
-     the empty state and how the night works) */
+     the empty state, the pool and the club's own board to rank it on, and how the night works) */
   function drRoomInner() {
     /* v5.11: the draft is the current season's, so its clubs are M.clubsNow (never the archive's on ?season=1) */
     var n = DR.order.length || M.clubsNow.length, R = drRounds(), lim = drLimit(), mn = drMin(), mine = drMine(), code = drShown();
@@ -989,11 +995,18 @@
         fact("Roster", cap(word(lim)) + " all season, Owner, GM and AGM included") + fact("Minimums", cap(word(mn.F)) + " forwards, " + word(mn.D) + " defense, " + word(mn.G) + (mn.G === 1 ? " goaltender" : " goaltenders")) +
         fact("A missed pick", "Goes empty. A random player who fits is placed ten minutes after the draft at $750K, and if none fits, the pick lapses") + fact("Not drafted", "Joins the league-wide training camp pool") +
       '</dl><h3 class="kicker lg-dr-sch">Salary by round</h3><ol class="lg-dr-scale">' + scale.join("") + "</ol></section>";
-    if (!DR.picks.length) return drEmptyHtml() + how;
-    return inkBand("lg-dr-band", '<div id="drNow">' + drNowHtml() + "</div>", "Draft clock") +
+    /* v6.13 (two-way rules check, mirror-draft-3): "In the interval between the sign-up cutoff and draft night, club
+       management prepares draft boards against the published pool" (Rules 0.4, 0.5 and 2.8), and the room showed no pool,
+       no star and no board until a commissioner drew the order. save_draft_board never asked for a drawn order (the seat,
+       the Owner's approval and the 60 cap only), so the page was the side that was wrong. The pool and the club's own
+       board are one section, drawn under the empty note before the order and under the clock after it. Before the order
+       there is no clock band, no grid and no Draft button (drPoolHtmlLive, drBoardHtmlLive) */
+    var drawn = !!DR.picks.length;
+    var main =
       '<section class="lg-sec lg-dr-main" aria-label="The pool and your club">' +
         '<div class="lg-dr-pcol">' + secHead({ kicker: "The pool", title: "Best available", size: "d-2",
-            text: drafter ? "Tap Draft when your club is on the clock, or star a player to rank them on your board." : "Every player still available, best rating first. Each pick leaves this list the moment the league records it." }) +
+            text: !drawn ? (mine ? "Star a player to rank them on your board. Draft buttons appear once the order is drawn." : "Every player in the pool, best rating first.")
+              : drafter ? "Tap Draft when your club is on the clock, or star a player to rank them on your board." : "Every player still available, best rating first. Each pick leaves this list the moment the league records it." }) +
           '<div class="lg-tools">' + searchBox("drQ", "Find a player", DR.q) + '<div class="lg-hscroll lg-hscroll-in">' + utabs("drPos", drPosTabs(), DR.pos, "Position", "sm lg-dr-pos") + "</div></div>" +
           '<p class="lg-count" id="drPoolCount" aria-live="polite">' + drPoolCount() + "</p>" +
           /* v5.39: the pool scrolls in its own box (core.js S2.sbox), so the board under it is a short page scroll away on draft
@@ -1002,7 +1015,9 @@
         '<aside class="lg-dr-side" aria-label="' + (mine ? "Your club" : "A club") + '"><div class="lg-dr-sideh"><span class="kicker">' + (mine ? "Your club" : "Follow a club") + "</span>" + pick + "</div>" +
           '<div id="drMineHost">' + drMineHtml() + "</div>" +
           '<div class="lg-dr-boardw"><span class="kicker">Your board</span><div id="drBoardHost">' + drBoardHtml() + "</div></div></aside>" +
-      "</section>" +
+      "</section>";
+    if (!drawn) return drEmptyHtml() + main + how;
+    return inkBand("lg-dr-band", '<div id="drNow">' + drNowHtml() + "</div>", "Draft clock") + main +
       '<section class="lg-sec" aria-labelledby="hdrb">' + secHead({ kicker: "The board", id: "hdrb", title: "Every pick, round by round",
           text: DR.snake ? "Clubs run across in the drawn order. Pick numbers run forward in odd rounds and back in even rounds, so the club that picks last in one round picks first in the next." : "Clubs run across in the drawn order, the same order every round." }) +
         '<div class="lg-dr-gridw" id="drGrid">' + drGridHtml() + '</div><div id="drRoundHost">' + drRoundHtml() + "</div></section>" + how;

@@ -165,7 +165,9 @@
     var avOf = function (pids) { return pids.length ? rd(function (c) { return c.from("availability").select("profile_id,nights").eq("season_id", sid).eq("week_key", wk).in("profile_id", pids); }) : Promise.resolve([]); };
     var p = R.p = Promise.all([
       rd(function (c) { return c.from("market_pool_requests").select("id,game_id,profile_id,status,created_at,answered_at,ended_at,note").eq("team_id", tid).in("game_id", ids); }),
-      rd(function (c) { return c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids); }),
+      /* v6.13 (mirror-lineups-v1): updated_at, so a sheet the league took a player off after the deadline reads "Open spot"
+         here as in Team HQ, never "Forfeit: no lineup" (hq.js planState reads L.at) */
+      rd(function (c) { return c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie,updated_at").eq("team_id", tid).in("game_id", ids); }),
       avOf(own)
     ]).then(function (y) {
       var camp = [], qids = y[0].map(function (q) { return q.id; });
@@ -230,7 +232,7 @@
      shortcut: the rows are the week's one read, so a sheet filed while the page sits open shows when the pane next draws a
      week read over a minute ago (the pulse has no lineups domain); re-read on a lineups pulse if staff come to watch a
      night's sheets arrive */
-  function sheetOf(R, g) { var row = R.lu[g.id] || null, L = { row: row, slots: row ? LU.slotsOf(row) : {} }; L.filed = HQ.filledN(L) === 6; return L; }
+  function sheetOf(R, g) { var row = R.lu[g.id] || null, L = { row: row, slots: row ? LU.slotsOf(row) : {}, at: row ? Date.parse(row.updated_at) : null }; L.filed = HQ.filledN(L) === 6; return L; }
   function luHead(x, g, L) {
     var o = HQ.opp(g, x.code), word = g.state === "upcoming" ? HQ.planState(g, L).tag : HQ.tag("", g.label);
     return '<th scope="col"><a class="dk-lu-g" href="' + esc(g.href) + '"><span class="hqx-gh">' + M.crest(o) + "<span>" + (g.home === x.code ? "vs " : "at ") + esc(o) +

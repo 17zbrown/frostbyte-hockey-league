@@ -339,11 +339,11 @@ async function noteGameLength(game, st, summary) {
   (summary.warnings = summary.warnings || []);
   if (st.inferredOt) {
     summary.warnings.push({ game_id: game.id, warning: `filed as an overtime result: ${mins} minutes of play, decided by one goal` });
-    await tellStaff(`\u2139\ufe0f **Overtime read from the clock** \u00b7 ${fx}: the sittings add up to ${mins} minutes and the game was decided ${score}, by one goal, so it is filed as an overtime result (Rule 4.3). If it was decided in regulation, correct it in Control Center, Stats manager.`);
+    await tellStaff(`\u2139\ufe0f **Overtime read from the clock** \u00b7 ${fx}: the sittings add up to ${mins} minutes and the game was decided ${score}, by one goal, so it is filed as an overtime result (Rule 4.3). If it was decided in regulation, correct it on the game's Game desk (Staff Desk, Games).`);   /* v6.13 (mirror-record-v4): the Season 2 site has no page named Stats manager; a game is worked from its Game desk */
   }
   if (st.overlong) {
     summary.warnings.push({ game_id: game.id, warning: `ran ${mins} minutes and was decided by ${st.margin} goals; statistics staff were flagged` });
-    const body = `${fx} ran ${mins} minutes of game clock and was decided ${score}. A game that goes past sixty minutes should be a one-goal overtime result (Rule 4.3), so a sitting may have been a full replay rather than the rest of the game. Check the sittings in the Stats manager.`;
+    const body = `${fx} ran ${mins} minutes of game clock and was decided ${score}. A game that goes past sixty minutes should be a one-goal overtime result (Rule 4.3), so a sitting may have been a full replay rather than the rest of the game. Check the sittings on the game's Game desk.`;   /* v6.13: was "in the Stats manager" */
     await tellStaff(`\u26a0\ufe0f **Past 60 minutes by more than a goal** \u00b7 ${body}`);
     try { await sbRpc("notify_department", { p_dept: "statistics", p_type: "flag", p_title: "A game ran past 60 minutes by more than a goal", p_body: body, p_view: "game", p_param: game.id }); }
     catch (e) { console.warn("overlong flag bell failed:", String((e && e.message) || e)); }
@@ -366,7 +366,7 @@ async function noteFinalStretch(game, kind, fsh, hs, as, summary) {
     warning: kind === "stopped" ? `stopped with ${fsh.left} left in the third (${how}); held for the league office (Rule 4.3.6)` : `reloaded after a stop with ${fsh.left} left in the third (${how}); combined as played and held for the league office (Rule 4.3.6)` });
   const text = kind === "stopped"
     ? `⏱️ **Stopped in the final five minutes** · ${fx}: the game ended with ${fsh.left} left in the third (${score}), and ${how}. A disconnection in the final five minutes is played out, and one that ends the game is reloaded for the time left (Rule 4.3.6), so this one is yours to rule on: check the clubs' reports. If the disconnection came before the final five minutes, a reload is due as usual. The game is held. If a club goes on to another opponent first, it is filed as an unfinished game (Rule 4.3.9).`
-    : `🔁 **Reloaded after a stop in the final five minutes** · ${fx}: the game stopped with ${fsh.left} left in the third (${how}) and the clubs reloaded. The sittings are combined as played (${score}) but NOT published: under Rule 4.3.6 the league office rules on a stop like this. Publish it, or rule otherwise, in Control Center, Stats manager.`;
+    : `🔁 **Reloaded after a stop in the final five minutes** · ${fx}: the game stopped with ${fsh.left} left in the third (${how}) and the clubs reloaded. The sittings are combined as played (${score}) but NOT published: under Rule 4.3.6 the league office rules on a stop like this. Publish it, or rule otherwise, on the game's Game desk (Staff Desk, Games).`;   /* v6.13: was "in Control Center, Stats manager" */
   try { await tellStaff(text); } catch (e) { console.warn("final-stretch note failed:", String((e && e.message) || e)); }
   /* durable: the officiating desk's bell, so the ruling does not hang on one Discord post */
   try {
@@ -390,7 +390,7 @@ async function noteUnattributed(game, homeClub, awayClub, summary) {
   const what = off.map(([tid, c]) => `${code(tid)} ${c.score} on EA's record, ${c.goals_sum != null ? c.goals_sum : c.score - c.unattributed} by its players`).join("; ");
   (summary.warnings = summary.warnings || []).push({ game_id: game.id, warning: `filed on EA's official score; goals no player holds: ${what}` });
   try {
-    await tellStaff(`\u2139\ufe0f **A goal no player holds** \u00b7 ${code(game.away_team_id)} @ ${code(game.home_team_id)}: filed on EA's official score (${what}). Usually an own goal or a player who left the lobby. The box score lines are EA's as sent. Check it in Control Center, Stats manager if it looks wrong.`);
+    await tellStaff(`\u2139\ufe0f **A goal no player holds** \u00b7 ${code(game.away_team_id)} @ ${code(game.home_team_id)}: filed on EA's official score (${what}). Usually an own goal or a player who left the lobby. The box score lines are EA's as sent. Check it on the game's Game desk (Staff Desk, Games) if it looks wrong.`);   /* v6.13: was "in Control Center, Stats manager" */
   } catch (e) { console.warn("unattributed-goal note failed:", String((e && e.message) || e)); }
 }
 
@@ -1254,7 +1254,7 @@ async function ingestContinuation(ctx, norm, raw, summary, batch, tA, tB, winBef
     /* v4.50: the candidate may be a final filed by hand short of sixty minutes (a final is read here only to probe, and
        the one this sitting was staged on never probes) */
     const which = cand.status === "final" ? `the ${cand.id} game, filed by hand short of sixty minutes,` : `the unfinished ${cand.id} game`;
-    const why = `could be the Rule 4.3 replay of ${which} or the ${slotEt} ET game between the same clubs: assign it by hand (merge it, or file it on the ${slotEt} slot) from the Stats manager`;
+    const why = `could be the Rule 4.3 replay of ${which} or the ${slotEt} ET game between the same clubs: assign it by hand (merge it, or file it on the ${slotEt} slot) from the game's Game desk`;   /* v6.13 (mirror-record-v4): was "from the Stats manager" */
     summary.unmatched.push({ ea_match_id: norm.ea_match_id, reason: why });
     await archive(ctx, norm, raw, "unmatched", why);
     return R(true);
@@ -1454,7 +1454,7 @@ async function ingestContinuation(ctx, norm, raw, summary, batch, tA, tB, winBef
      instead of playing the rest. The importer cannot tell those apart, so it combines them under
      Rule 4.3 and says so. */
   if (incomingLen >= REGULATION_S) {
-    await tellStaff(`\ud83d\udd01 **A reload ran a whole game** \u00b7 EA match ${cand.ea_match_id}: an unfinished game of ${Math.round(priorTotal / 60)} minutes was followed by a sitting of ${Math.round(incomingLen / 60)} minutes, and the two were combined under Rule 4.3 (${homeClub.score}-${awayClub.score}). If the clubs restarted from the beginning instead (an illegal loadout under Rule 4.5, or a full replay), re-file it from the restarted sitting alone in Control Center, Stats manager.`);
+    await tellStaff(`\ud83d\udd01 **A reload ran a whole game** \u00b7 EA match ${cand.ea_match_id}: an unfinished game of ${Math.round(priorTotal / 60)} minutes was followed by a sitting of ${Math.round(incomingLen / 60)} minutes, and the two were combined under Rule 4.3 (${homeClub.score}-${awayClub.score}). If the clubs restarted from the beginning instead (an illegal loadout under Rule 4.5, or a full replay), re-file it from the restarted sitting alone on the game's Game desk (Staff Desk, Games).`);   /* v6.13: was "in Control Center, Stats manager" */
   }
   return R(true);
 }
@@ -1599,6 +1599,18 @@ async function leagueBoxRows(game, clubByTeam, cache = new Map()) {
    played without the club's accepted request for the game, or in a playoff game, is reported as that training camp finding
    instead of an unidentified player, and a playoff box score gets that pass alone (Rules S2.5 and 4.2; migration
    v587_unrequested_camp_player) */
+/* v6.13 (two-way rules check, mirror-record-v2): the lines on a game today that were corrected or added by hand on the
+   Game desk. stats_game_row writes a box_score_line_changed or box_score_line_added audit row naming the line
+   (detail.row), and a filing deletes every line of the game and writes EA's numbers again, so a correction made before
+   the last filing is already gone and is not counted: only a line still on the game is. Rule 6.3 promises survival
+   only for a withdrawn credit, so the desk's confirm says what a filing costs (leagueMerge's preview). A failed read
+   throws, as every read here does: a preview that could not count never reads as "no corrections" */
+async function handCorrectedLines(gameId) {
+  const aud = await sbGet(`admin_audit?action=in.(box_score_line_changed,box_score_line_added)&target_type=eq.game&target_id=eq.${encodeURIComponent(gameId)}&select=detail`);
+  const ids = uniq((aud || []).map((a) => a.detail && a.detail.row).filter(Boolean));
+  if (!ids.length) return 0;
+  return ((await sbGet(`game_stats?game_id=eq.${encodeURIComponent(gameId)}&id=in.(${ids.map(encodeURIComponent).join(",")})&select=id`)) || []).length;
+}
 async function clubCheck(game, rows) {
   const off = [];
   for (const r of rows) {
@@ -2179,7 +2191,10 @@ export const handler = async (event) => {
     const gameId = String(body.leagueMerge.gameId || "");
     const matchIds = (Array.isArray(body.leagueMerge.matchIds) ? body.leagueMerge.matchIds : []).map(String).filter(Boolean);
     if (!gameId || !matchIds.length) return { statusCode: 400, body: JSON.stringify({ error: "Missing gameId/matchIds." }) };
-    if (matchIds.length > 4) return { statusCode: 400, body: JSON.stringify({ error: "Four sittings is the limit." }) };
+    /* v6.13 (two-way rules check, mirror-record-v6): five, as Rule 4.3 allows (the abandoned sitting and every reload
+       alike are combined into one game record); the cap was four. The Game desk's bar carries the same number
+       (src/s2/js/pages/gamedesk.js SIT_MAX) */
+    if (matchIds.length > 5) return { statusCode: 400, body: JSON.stringify({ error: "Five sittings is the limit." }) };
     if (new Set(matchIds).size !== matchIds.length) return { statusCode: 400, body: JSON.stringify({ error: "The same sitting is selected twice." }) };
     const game = (await sbGet(`games?id=eq.${encodeURIComponent(gameId)}&select=id,season_id,week,scheduled_at,status,home_team_id,away_team_id,ea_match_id,voided,forfeit_team_id,home_score,away_score`))[0];
     if (!game) return { statusCode: 404, body: JSON.stringify({ error: "No such game." }) };
@@ -2334,7 +2349,7 @@ export const handler = async (event) => {
       /* v4.37: nor a club the league office has recorded as BORROWED (Rule 4.6): linking it would make a one-night
          stand-in a club's permanent identity. Record a substitution for this game instead. */
       const borrowed = await sbGet(`game_club_substitutions?ea_club_id=eq.${encodeURIComponent(derivedOpp.id)}&select=game_id&limit=1`);
-      if (borrowed && borrowed[0]) return { statusCode: 422, body: JSON.stringify({ error: `EA club ${derivedOpp.name || derivedOpp.id} has been played under as a borrowed club (Rule 4.6), so a merge does not link it as a club's own. Match it to this game as a substitution in the Stats manager; if it really is the club's own EA club, link it in the Control Center.` }) };
+      if (borrowed && borrowed[0]) return { statusCode: 422, body: JSON.stringify({ error: `EA club ${derivedOpp.name || derivedOpp.id} has been played under as a borrowed club (Rule 4.6), so a merge does not link it as a club's own. Match it to this game as a substitution on the game's Game desk. If it really is the club's own EA club, link it in the Control Center.` }) };   /* v6.13: was "in the Stats manager" */
     }
     norms.sort((x, y) => (x.ts || 0) - (y.ts || 0));
     /* v4.37: the merge keys clubs by EA club, so each sitting's clubs are read as the fixture's two SIDES first: a game
@@ -2383,6 +2398,8 @@ export const handler = async (event) => {
         score: `${homeClub.score}-${awayClub.score}`, wentOt: !!st.wentOt, inferredOt: !!st.inferredOt,
         held: !filed, heldWhy, short: clockShort, overlong: !!st.overlong, minutes, sittings: norms.length,
         strike, fromEa, outsideWindow, unpublish, posts,
+        /* v6.13 (mirror-record-v2): the lines corrected by hand that this filing would replace; the confirm warns */
+        corrections: await handCorrectedLines(game.id),
         /* v4.36: a merge with one linked side links the opponent's EA club from these sittings; the confirm says so */
         links: derivedOpp ? { team: (ourLinked.side === "home" ? away : home).code, eaId: derivedOpp.id, name: derivedOpp.name } : null,
         current: { status: game.status, score: game.status === "final" ? `${game.home_score}-${game.away_score}` : null } }) };
@@ -2391,7 +2408,7 @@ export const handler = async (event) => {
        needs the desk's explicit unpublish:true, sent only after its confirm says so. Every caller, the club desk too.
        v4.50: only a LEVEL merge holds now, so only a level one can take a final off the standings. */
     if (unpublish && body.leagueMerge.unpublish !== true)
-      return { statusCode: 409, body: JSON.stringify({ error: `${heldWhy} Filing it would take the game's published result off the standings and hold the game, with nothing posted. Nothing was changed. Confirm it from the Stats manager to go ahead.`, wouldHold: true, heldWhy }) };
+      return { statusCode: 409, body: JSON.stringify({ error: `${heldWhy} Filing it would take the game's published result off the standings and hold the game, with nothing posted. Nothing was changed. Confirm it from the game's Game desk to go ahead.`, wouldHold: true, heldWhy }) };   /* v6.13: was "from the Stats manager" */
     /* v4.36: below the preview, because the profile lookups are reads a preview does not need */
     const rows = await leagueBoxRows(game, clubByTeam);
     /* WRITE ORDER: the archive first. The archive write here is the provenance (the first sitting
@@ -2495,7 +2512,7 @@ export const handler = async (event) => {
   } catch (e) {
     /* v4.36: a read or write that throws part way answers in words, never Netlify's crash page, which the desk would
        otherwise take for a reply with no error in it */
-    return { statusCode: 500, body: JSON.stringify({ error: "The merge stopped part way: " + String((e && e.message) || e) + ". Check the game in the Stats manager before trying again." }) };
+    return { statusCode: 500, body: JSON.stringify({ error: "The merge stopped part way: " + String((e && e.message) || e) + ". Check the game on its Game desk before trying again." }) };   /* v6.13: was "in the Stats manager" */
   } }
 
   // Commissioner re-ingest: { reingest: "<ea_match_id>" } with the signed-in user's JWT.

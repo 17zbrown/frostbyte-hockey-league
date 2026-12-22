@@ -442,13 +442,13 @@ function answers(o, reads, base) {
     }, [MEMBER.profileId, RU]);
     await flow(p, "case", { type: "appeal" });
     await next(p); await wait(250);
-    await p.selectOption("#flwhat", "Warning or strike"); await wait(250);
+    await p.selectOption("#flwhat", "Formal warning"); await wait(250);   /* v6.13 (mirror-discipline-v3): Rule 7.2's name for it; the choice read "Warning or strike" */
     const opts = await p.evaluate(() => [...document.querySelectorAll("#flruling option")].map((o) => [o.value, o.textContent]));
     A("Which one? lists the member's rulings by name and leaves out the one already appealed",
       opts.some((o) => o[0] === RU[0] && /Formal warning/.test(o[1])) && opts.some((o) => o[0] === RU[1] && /3-game suspension/.test(o[1])) && !opts.some((o) => o[0] === RU[2]), opts);
     await p.selectOption("#flruling", RU[0]); await p.fill("#fldetails", "The warning was a mix-up."); await next(p); await wait(250); await send(p); await settled(p);
     let c = calls(x).filter((y) => y.args && y.args.row && y.args.row.type === "appeal").pop();
-    A("the appeal sends the picked ruling as suspension_id", c && c.args.row.suspension_id === RU[0] && c.args.row.subject === "Warning or strike", c);
+    A("the appeal sends the picked ruling as suspension_id", c && c.args.row.suspension_id === RU[0] && c.args.row.subject === "Formal warning", c);
     await p.keyboard.press("Escape"); await wait(300);
     await flow(p, "case", { type: "appeal" });
     await next(p); await wait(250);

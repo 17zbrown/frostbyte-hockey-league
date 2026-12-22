@@ -63,7 +63,10 @@ console.log("\n5. The site");
 {
   const desk = R("src/s2/js/pages/desk.js");
   A("the Staff Desk closes Approve when moves lock, not at the sign-up cutoff",
-    /function posClosed\(\) \{\n    var c = curSeason\(\), x = c && c\.settings; if \(!x \|\| x\.format !== "basic"\) return false;\n    if \(x\.moves_lock_override === "locked"\) return true;/.test(desk) && !/function posDeadline/.test(desk));
+    /* v6.13 (two-way rules check, mirror-trades-6): posClosed reads the site's one movement-lock reader, which reads the
+       override first as this body did */
+    /function posClosed\(\) \{\n    var c = curSeason\(\), x = c && c\.settings; if \(!x \|\| x\.format !== "basic"\) return false;\n[\s\S]{0,400}return S2\.forms\.movesLocked\(\);/.test(desk) && !/function posDeadline/.test(desk)
+    && /if \(x\.moves_lock_override === "locked"\) return true;\n    if \(x\.moves_lock_override === "open"\) return false;/.test(R("src/s2/js/flows.js")));
   A("the request form names the deadline", /Ask to change your registered position\. Open until the trade deadline \(Rule 2\.9\)\./.test(R("src/s2/js/flows.js")));
 }
 

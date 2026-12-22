@@ -55,7 +55,8 @@ console.log("\n3. The site");
 const flows = R("src/s2/js/flows.js"), core = R("src/s2/js/core.js"), live = R("src/s2/js/live.js"), classic = R("src/live/part_live.js");
 A("P3: an appeal of discipline names its ruling, from the member's own rows, and sends it as suspension_id",
   /* v5.03 (review of v4.93, ban-grounds 7, approved "Yes, send all"): "Season ban" became Rule 7.2's words */
-  flows.includes('var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Suspension for the rest of the season", "Warning or strike"];')
+  /* v6.13 (two-way rules check, mirror-discipline-v3): the four as Rule 7.2 names them, a suspension to a date included */
+  flows.includes('var DISCIPLINE_WHAT = ["Formal warning", "Suspension counted in games", "Suspension to a date", "Suspension for the rest of a season"];')
   && flows.includes('{ k: "ruling", label: "Which one?", type: "select", req: true, opts: function () { return myRulings(); },')
   && flows.includes("if (d.ruling && DISCIPLINE_WHAT.indexOf(d.what) >= 0) row.suspension_id = d.ruling;"));
 const what = (flows.match(/var APPEAL_WHAT = \[([^\]]*)\]/) || [])[1] || "";

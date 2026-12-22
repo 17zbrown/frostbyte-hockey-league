@@ -130,8 +130,11 @@ export function createEaPoller(env, opts = {}) {
              None of them may ever read as "0 new games". Same wording as the Netlify lane. */
           const body = await r.text().catch(() => "");
           const akamai = r.status === 403 || /Access Denied|edgesuite/i.test(body);
+          /* v6.13 (two-way rules check, mirror-record-12): the EA club link lives in the Control Center (Clubs) alone.
+             Team HQ lost its Club game stats desk in v4.49 (clubs never file box scores), so the pointer named a page
+             that is gone */
           const msg = /CLUBS_ERR_INVALID_CLUB_ID/i.test(body)
-            ? `club ${c}: EA says this club id no longer exists — an NHL title rollover resets every club id. Re-link the club's EA id (Team HQ → Club game stats, or Control Center → Clubs).`
+            ? `club ${c}: EA says this club id no longer exists. An NHL title rollover resets every club id. Re-link the club's EA id in the Control Center (Clubs).`
             : akamai
               ? `club ${c}: EA blocked the request (Akamai 403) — no EA calls for the next ${Math.round(BACKOFF_MS / 60000)} min`
               : `club ${c}: EA ${r.status} (transient?)`;
@@ -303,7 +306,7 @@ export function createEaPoller(env, opts = {}) {
         ingestUnknown,
         incomplete, offWindow, fixturesOpen: open.length,
         ...(unlinked.length ? { unlinkedInFixtures: unlinked.length,
-          warning: `${unlinked.length} club${unlinked.length === 1 ? "" : "s"} in tonight's fixtures ${unlinked.length === 1 ? "has" : "have"} no EA club linked — their games cannot import until they are linked in Team HQ` } : {}),
+          warning: `${unlinked.length} club${unlinked.length === 1 ? "" : "s"} in tonight's fixtures ${unlinked.length === 1 ? "has" : "have"} no EA club linked. Their games cannot import until they are linked in the Control Center (Clubs)` } : {}),   /* v6.13: was "in Team HQ" */
       };
       sum.ingested += res.ingested;
       sum.ingestUnknown += ingestUnknown;

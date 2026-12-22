@@ -826,6 +826,16 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
 const LINEUP_LEAD_MS = 4 * 60 * 60 * 1000;
 /* THE definition of "tonight's lineups are due": the night's first puck drop minus the lock. */
 const nightLockAt = (list) => Math.min(...list.map((g) => Date.parse(g.scheduled_at))) - NIGHT_LOCK_MS;
+/* v6.13 (two-way rules check, mirror-gamenight-v4): a sheet is filed only when all six are named, as Rule 3.2 words it
+   ("a full lineup of six (6)") and as the deadline reads it (public._market_lineup_forfeits counts the six columns). A row
+   with five named counted as filed, so the call told a club "nothing to do" on a game it was about to forfeit. The ONE
+   read the game-day call and the weekly count both use: "game:team" for every full sheet. */
+const SHEET_SLOTS = ["center", "lw", "rw", "ld", "rd", "goalie"];
+async function filedSheets(gameIds) {
+  if (!gameIds.length) return new Set();
+  const rows = await sbGet(`game_lineups?game_id=in.(${gameIds.join(",")})&select=game_id,team_id,${SHEET_SLOTS.join(",")}`);
+  return new Set((rows || []).filter((r) => SHEET_SLOTS.every((k) => r[k] != null)).map((r) => `${r.game_id}:${r.team_id}`));
+}
 async function lineupReminder(season, games, teamById, cfg, now, dry, forced, errors, unconfigured) {
   const sw = String(cfg.lineup_reminder_enabled ?? "").trim().toLowerCase();
   if (["off", "0", "false", "no", "paused"].includes(sw)) return `paused (app_config.lineup_reminder_enabled=${sw})`;
@@ -851,8 +861,7 @@ async function lineupReminder(season, games, teamById, cfg, now, dry, forced, er
   try { roles = JSON.parse(cfg.discord_role_ids || "{}") || {}; } catch { roles = {}; }
 
   const tonight = byDay[ymd].slice().sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
-  const filed = await sbGet(`game_lineups?game_id=in.(${tonight.map((g) => g.id).join(",")})&select=game_id,team_id`);
-  const filedSet = new Set((filed || []).map((r) => `${r.game_id}:${r.team_id}`));
+  const filedSet = await filedSheets(tonight.map((g) => g.id));   /* v6.13: full sheets of six only */
   const owed = {};
   for (const g of tonight) for (const tid of [g.home_team_id, g.away_team_id]) {
     if (!filedSet.has(`${g.id}:${tid}`)) owed[tid] = (owed[tid] || 0) + 1;
@@ -1048,10 +1057,7 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
   const unanswered = (await sbRpc("availability_unanswered", { p_season: season.id, p_week_key: wkKey })) || [];
   const openByClub = {};
   for (const m of unanswered) (openByClub[m.team_id] = openByClub[m.team_id] || []).push(m);
-  const filed = weekGames.length
-    ? await sbGet(`game_lineups?game_id=in.(${weekGames.map((g) => g.id).join(",")})&select=game_id,team_id`)
-    : [];
-  const filedSet = new Set((filed || []).map((r) => `${r.game_id}:${r.team_id}`));
+  const filedSet = await filedSheets(weekGames.map((g) => g.id));   /* v6.13: full sheets of six only */
   const owed = {};      /* club -> sheets not yet filed this week */
   for (const tid of Object.keys(byClub)) owed[tid] = byClub[tid].filter((g) => !filedSet.has(`${g.id}:${tid}`)).length;
 

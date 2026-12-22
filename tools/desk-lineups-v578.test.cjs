@@ -28,13 +28,15 @@ console.log("1. One definition");
 A("planState is Team HQ's one reading of a sheet's state, exported for any reader", count(hq, "function planState(g, L, t) {") === 1 && /S2\._hq = \{[\s\S]*planState: planState[\s\S]*\}/.test(hq));
 A("...planRow draws through it, and the deadline rule is written once (the v5.30 line, word for word, now in planState)",
   hq.includes("P = planState(g, L, t), st = P.st, k = P.k, f = P.f, past = P.past, lost = P.lost, state = P.tag;")
-  && count(hq, "var past = (t == null ? now() : t) >= k.due, lost = past && !L.filed && g.stage !== \"playoff\";") === 1
+  /* v6.13 (mirror-lineups-3, mirror-lineups-v1): the line as it reads now, every stage and the pulled sheet */
+  && count(hq, "var past = (t == null ? now() : t) >= k.due, pulled = past && !L.filed && L.at > k.due, lost = past && !L.filed && !pulled;") === 1
   && count(hq, "\"Forfeit: no lineup\"") === 1 && count(hq, "\"Draft \" + f + \"/6\"") === 1);
 A("...and the commissioner's deadline ruling stays quoted beside it", count(hq, "commissioner, 2026-11-24: \"If a team does not set their initial lineup for that game before the deadline to set the") === 1
   && hq.indexOf("commissioner, 2026-11-24: \"If a team does not set") > hq.indexOf("function planState(g, L, t) {") && hq.indexOf("commissioner, 2026-11-24: \"If a team does not set") < hq.indexOf("function planRow(code, g, t) {"));
 A("the page reads a game to come through planState and a begun game through the model's label", av.includes("g.state === \"upcoming\" ? HQ.planState(g, L).tag : HQ.tag(\"\", g.label)"));
 A("a filed six is read by the lineup layer's slotsOf and counted by Team HQ's filledN (a full six is set, Rule 3.2)",
-  av.includes("function sheetOf(R, g) { var row = R.lu[g.id] || null, L = { row: row, slots: row ? LU.slotsOf(row) : {} }; L.filed = HQ.filledN(L) === 6; return L; }"));
+  /* v6.13 (mirror-lineups-v1): the sheet carries the row's time too, which planState reads for a pulled sheet */
+  av.includes("function sheetOf(R, g) { var row = R.lu[g.id] || null, L = { row: row, slots: row ? LU.slotsOf(row) : {}, at: row ? Date.parse(row.updated_at) : null }; L.filed = HQ.filledN(L) === 6; return L; }"));
 A("the spots are Team HQ's SLOTS, in its order, and a game with no sheet spans them once", av.includes("HQ.SLOTS.map(function (s, r) {") && av.includes("'<td rowspan=\"' + HQ.SLOTS.length + '\" class=\"dk-lu-none\"><span class=\"t-foot\">No lineup on file</span></td>'"));
 A("the flags are the lineup sheet's own words (lineups.js slotHtml), and a player off the club says the grid's words",
   lu.includes("flags.push([\"warn\", \"Said not available\"])") && lu.includes("flags.push([\"\", \"Camp, this game\"])") && av.includes("[\"\", \"Camp, this game\"]") && av.includes("[\"warn\", \"Said not available\"]")
@@ -51,7 +53,7 @@ console.log("\n2. Read-only, no new read");
 /* v5.85: a fourth read, the counts taken at each request (tools/desk-asked-count-v612.test.cjs); the sheets still come in the
    week's one read */
 A("the week's one read already brings the sheets: the lineup columns as v5.72 asked for them, and no read of their own (v5.85: four reads in all)",
-  count(avCode, "rd(function (c) {") === 4 && count(avCode, 'c.from("game_lineups")') === 1 && avCode.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids)'));
+  count(avCode, "rd(function (c) {") === 4 && count(avCode, 'c.from("game_lineups")') === 1 && avCode.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie,updated_at").eq("team_id", tid).in("game_id", ids)'));
 A("the page writes nothing (its one RPC, v5.85, is the staff read of the counts taken at its requests)", !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(avCode) && count(avCode, ".rpc(") === 1
   && avCode.includes('c.rpc("market_pool_request_counts", { p_requests: qids })'));
 A("names and nights are escaped before they reach HTML", av.includes("'<td><span class=\"dk-lu-p\" title=\"' + esc(p.tag) + '\">' + esc(p.tag)") && av.includes("caption class=\"sr\">Lineups for ' + esc(n.label)"));

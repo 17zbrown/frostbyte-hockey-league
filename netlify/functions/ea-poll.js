@@ -115,7 +115,7 @@ async function nhl27Canary(dispatcher, uFetch) {
     const hook = wh && wh[0] && wh[0].value;
     /* no link previews in anything the league posts (commissioner, 2026-10-01) */
     if (hook) await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(noLinkPreviews({ content: "**EA's club registry is live again**: clubs/search is returning NHL 27 clubs (" + n + " for \"hockey\"). Clubs can now be created in-game and their EA ids linked in Control Center \u2192 Clubs / Team HQ. The stats auto-import starts working as soon as clubs are linked.\n\nContract check first: https://chelgamingleague.com/api/pickup-import?diag=ea27check&club=<your club name>", username: "CGHL Automations" })) });
+      body: JSON.stringify(noLinkPreviews({ content: "**EA's club registry is live again**: clubs/search is returning NHL 27 clubs (" + n + " for \"hockey\"). Clubs can now be created in-game and their EA ids linked in the Control Center (Clubs). The stats auto-import starts working as soon as clubs are linked.\n\nContract check first: https://chelgamingleague.com/api/pickup-import?diag=ea27check&club=<your club name>", username: "CGHL Automations" })) });
     await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...h, Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: "ea27_canary_alerted", value: new Date().toISOString(), updated_at: new Date().toISOString() }) });
     console.log("ea-poll: NHL 27 canary fired — registry live, staff alerted");
@@ -226,8 +226,10 @@ export default async () => {
              a stale club id (title rollover reset it), an Akamai block, or a transient EA error.
              None of them may ever read as "0 new games". */
           const body = await r.text().catch(() => "");
+          /* v6.13 (two-way rules check, mirror-record-12): the EA club link lives in the Control Center (Clubs) alone
+             (Team HQ lost its Club game stats desk in v4.49). Same wording as the VM lane (bot/ea-poll.mjs) */
           const msg = /CLUBS_ERR_INVALID_CLUB_ID/i.test(body)
-            ? `club ${c}: EA says this club id no longer exists — an NHL title rollover resets every club id. Re-link the club's EA id (Team HQ \u2192 Club game stats, or Control Center \u2192 Clubs).`
+            ? `club ${c}: EA says this club id no longer exists. An NHL title rollover resets every club id. Re-link the club's EA id in the Control Center (Clubs).`
             : (r.status === 403 || /Access Denied|edgesuite/i.test(body))
               ? `club ${c}: EA blocked the request (Akamai 403) — rotating residential proxy should retry next run`
               : `club ${c}: EA ${r.status} (transient?)`;
@@ -253,7 +255,7 @@ export default async () => {
       return true;
     });
     const unlinked = teamIds.filter((id) => !linked.some((t) => t.id === id));
-    const warning = unlinked.length ? `${unlinked.length} club${unlinked.length === 1 ? "" : "s"} in tonight's fixtures ${unlinked.length === 1 ? "has" : "have"} no EA club linked — their games cannot import until they are linked in Team HQ` : undefined;
+    const warning = unlinked.length ? `${unlinked.length} club${unlinked.length === 1 ? "" : "s"} in tonight's fixtures ${unlinked.length === 1 ? "has" : "have"} no EA club linked. Their games cannot import until they are linked in the Control Center (Clubs)` : undefined;   /* v6.13: was "in Team HQ" */
     /* the VM lane may have come back during the 10-20 s of EA fetching above — re-check before
        ANY result write or hand-off, so this lane never overwrites the VM's record with a lane-less
        one nor ingests a batch the VM is already handling */

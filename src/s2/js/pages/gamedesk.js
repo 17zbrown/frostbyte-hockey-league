@@ -14,6 +14,8 @@
      (clear_game_club_substitution);
    - the forfeit (forfeit_game), its reversal (unforfeit_game, a commissioner's alone since v3.52) or, for staff, a report
      to every commissioner (report_ruling_mistake);
+   - a void lifted by a commissioner (undo_forfeit, v6.13: Rule 3.2, "Only a commissioner lifts a void"), or reported by
+     staff through the same report;
    - the result correction with the overtime mark (stats_game_set_result, read back before the desk says it worked, v3.42);
    - a box-score line (stats_game_row): how a goal is voided on the commissioner's order (memory: removing goals);
    - the import exceptions (ea_import_issues, ea_dismiss_import) and the EA search status line (ea_lookup_health).
@@ -313,9 +315,13 @@
   /* the action bar: one button, worded for exactly what the ticks will do (CG._smBar). v4.50 (commissioner, 2026-11-12: "If I
      manually file a game from multiple sittings on the stats manager desk, it should file even if the time does not add up
      to 60 minutes excactly"): a decided score publishes at any clock (Rule 4.3.3); a level one stays held (Rule 4.1) */
+  /* v6.13 (two-way rules check, mirror-record-v6): five, as Rule 4.3 allows ("Every sitting of a game, the abandoned
+     sitting and every reload alike, is combined into a single game record") and as the merge door takes
+     (netlify/functions/ingest-stats.js leagueMerge). The cap was four in both places */
+  var SIT_MAX = 5;
   function bar(f, grs, sel) {
     if (!sel.sel.length || (!sel.ticked.length && !sel.reFile)) return null;
-    var max = sel.sel.length >= 4 ? " Four sittings is the most one game can take." : "";
+    var max = sel.sel.length >= SIT_MAX ? " Five sittings is the most one game can take." : "";
     if (sel.groups.length > 1) {
       var nm = function (gr) { return gr.game ? fx(gr.game) : (gr.sessions[0].clubs || []).map(function (c) { return c.name || c.team; }).join(" vs "); };
       return { err: true, title: "Tick sittings from one game only", caption: "You have ticks under " + nm(sel.groups[0]) + " and under " + nm(sel.groups[1]) + ".", btn: "Clear ticks", act: "clear" };
@@ -602,7 +608,7 @@
     else { checked = !!f.picked[s.matchId]; state = gr.kind === "not-league" ? "Not a league game." : "Not on any game yet."; }
     if (gr.locked || !here) disabled = true;
     if (!here && !s.onGame && !s.struck && gr.kind === "league") state = "On " + (g ? fx(g) : "another game") + ", not this one.";
-    if (!checked && !disabled && sel.sel.length >= 4) disabled = true;
+    if (!checked && !disabled && sel.sel.length >= SIT_MAX) disabled = true;
     if (s.fixture && s.fixture.inWindow === false && gr.kind === "league") state += " Ended outside this game’s window.";
     var ended = Date.parse(s.endedAt) || 0, score = sitScore(s, g), len = SM_LEN(s);
     var b = (gr.kind === "league" ? "Sitting " + s._k + " · " : "") + lengthText(s) + (score ? " · " + score : "");
@@ -1038,7 +1044,17 @@
         ? (noIce ? "" : '<p class="t-foot">Undo erases the played score too: the game goes back to scheduled with no score, held until its sittings are filed again.</p>') +
           '<div class="dk-rev"><div><p class="t-head">Undo the forfeit</p><p class="t-foot">A Reversed line posts in #games. Commissioner only (Rule 3.2).</p></div><button type="button" class="btn sm danger" data-gd="ff-undo">Undo</button></div>'
         : '<p class="t-foot">Only a commissioner can change or undo a forfeit. If this one is wrong, report it and every commissioner is told at once.</p><div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="report" data-game="' + esc(g.id) + '">Report a mistake</button></div>';
-    } else if (g.voided) body = "";
+    } else if (g.voided) {
+      /* v6.13 (two-way rules check, mirror-gamenight-1): "Only a commissioner lifts a void" (Rule 3.2), and this card drew
+         nothing for a voided game: no lift for a commissioner, no report for staff, so a void entered in error was a dead
+         end on the site. The lift is undo_forfeit, the commissioner's door that lifts a forfeit or a void and posts the
+         Reversed line (the classic Staff Desk called it). Staff get the door a forfeit has (report_ruling_mistake, whose
+         sheet already says "the void"). The game returns to scheduled at its old time and the deadline does not rule
+         that night again (_market_lineup_forfeits rules a night once), which the card says */
+      body = commish()
+        ? '<div class="dk-rev"><div><p class="t-head">Lift the void</p><p class="t-foot">The game returns to the schedule at its old time. The lineup deadline does not rule it again for that night, so move it to a new time if it is to be played (Rule 3.3).</p></div><button type="button" class="btn sm danger" data-gd="void-undo">Lift</button></div>'
+        : '<p class="t-foot">Only a commissioner can lift a void. If this one is wrong, report it and every commissioner is told at once.</p><div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="report" data-game="' + esc(g.id) + '">Report a mistake</button></div>';
+    }
     else if (!F.open) body = '<div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="ff-open">Rule a forfeit</button></div>';
     else {
       var kd = kinds(sg), kind = F.kind && kd[F.kind] && kd[F.kind].ok ? F.kind : kd.pre;
@@ -1194,6 +1210,10 @@
       if ((r.outsideWindow || []).length) ps.push(r.outsideWindow.map(label).join(" and ") + " ended outside this game’s window.");
       if ((r.fromEa || []).length) ps.push(r.fromEa.length === 1 ? "1 sitting is taken from EA and saved to the league archive." : r.fromEa.length + " sittings are taken from EA and saved to the league archive.");
       if (r.overlong) ps.push("The sittings run past sixty minutes and the margin is more than one goal, so statistics staff will be flagged (Rule 4.3).");
+      /* v6.13 (two-way rules check, mirror-record-v2): a filing writes every line again from EA, so a line corrected by
+         hand on this desk is lost (Rule 6.3 keeps only a withdrawn credit). The preview counts the corrected lines still
+         on the game, and the confirm says so before the staffer files */
+      if (r.corrections > 0) ps.push("This game carries hand corrections. Filing it again replaces every line with EA’s numbers, so make the corrections again afterward.");
       if (r.links) ps.push("This also links " + r.links.team + "’s EA club to “" + (r.links.name || "EA club " + r.links.eaId) + "”, so its games import on their own from now on. Make sure that is " + r.links.team + "’s own club.");
       if (g && g.forfeit) ps.push("The forfeit stays on record. Undo it under Ruling if it should not stand.");
       var inv = g && involved(g); if (inv) ps.push("This game involves your club (" + inv + ") (Rule 7.1).");
@@ -1354,6 +1374,35 @@
         }).catch(function (e) { D.ff.res = { ok: false, text: e.message }; paintParts(id, ["dkRul"]); });
       } });
   }
+  /* v6.13 (two-way rules check, mirror-gamenight-1): a commissioner lifts a void (Rule 3.2) through undo_forfeit, which
+     answers nothing, so the game row is read back before the desk says it worked, as a result correction is (v3.42): a
+     game still voided, or one that could not be read, is said as it is and never as done */
+  function liftVoid() {
+    var s = cur(); if (!s || !s.g.voided || !commish()) return;
+    var id = s.g.id, D = gd(id), sg = sched(s.g);
+    confirmSheet({ title: "Lift the void on " + fx(sg) + "?", ok: "Lift the void", danger: true,
+      body: ["The game goes back to scheduled at its old time with no score, and a Reversed line posts in #games.",
+        "The lineup deadline does not rule it again for that night. Move it to a new time if it is to be played (Rule 3.3)."]
+        .map(function (x) { return '<p class="t-sub">' + esc(x) + "</p>"; }).join(""),
+      focus: function () { return $("#gdFfRes") || $("#dkRulH"); },
+      onOk: function () {
+        var good = false;
+        S2.write("undo_forfeit", { p_game: id }, { sections: ["games", "box"], gameIds: [id] }).then(function () {
+          return rd(function (c) { return c.from("games").select("status,voided").eq("id", id).maybeSingle(); }).then(function (row) {
+            good = !!row && !row.voided && row.status === "scheduled";
+            D.ff.res = good ? { ok: true, b: "Void lifted.", text: fx(sg) + " is back on the schedule at its old time. A Reversed line posts in #games." }
+              : !row ? { ok: false, text: "The lift was sent, but the desk could not read " + fx(sg) + " back to confirm it. Check the game before trying again." }
+              : { ok: false, text: "The void was not lifted: the league still lists " + fx(sg) + " as voided. Try again, or tell another commissioner." };
+          }, function (e2) { D.ff.res = { ok: false, text: "The lift was sent, but the desk could not read " + fx(sg) + " back to confirm it (" + e2.message + "). Check the game before trying again." }; });
+        }, function (e1) { D.ff.res = { ok: false, text: e1.message }; }).then(function () {
+          if (!good) { paintParts(id, ["dkRul"]); return; }
+          act(D, "Lifted the void");
+          loadBox(id); enter(id);
+          repaintGame(["dkSB", "dkRes", "dkRul", "dkBox", "dkHist"]);
+          var n0 = $("#gdFfRes"); if (n0) landOn(n0);
+        });
+      } });
+  }
   function openResEdit() {
     var s = cur(); if (!s) return;
     if (s.ruling && !commish()) { report(s.g.id); return; }
@@ -1507,6 +1556,7 @@
       case "ff-who": var fw = $("#gdFfWhy"); if (fw) D.ff.why = fw.value; D.ff.who = t.dataset.club; D.ff.err = ""; paintParts(id, ["dkRul"]); var wb = $('#dkRul [data-gd="ff-who"][data-club="' + t.dataset.club + '"]'); if (wb) wb.focus(); break;
       case "ff-go": ffGo(); break;
       case "ff-undo": reverseForfeit(); break;
+      case "void-undo": liftVoid(); break;   /* v6.13 (mirror-gamenight-1) */
       /* v5.71: the list drawn again over the Try again just pressed took it away, and focus fell to BODY; kept, it lands on
          the list (#dkGWrap) while it reads, where the read's own repaint keeps it */
       case "imp-retry": IMP.err = null; IMP.rows = null; var gw = $("#dkGWrap"); if (gw) S2.keepFocus(function () { gw.innerHTML = gameList("imports"); }); break;

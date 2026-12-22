@@ -209,7 +209,7 @@ console.log("\n— a Rule 4.3 resume: the replay's payload is archived before th
   A("...and finished as `merged` (what the next poll's dedupe reads) without re-uploading the body",
     final && final.body.status === "merged" && final.body.game_id === "g900" && !("payload" in final.body), JSON.stringify(final && final.body));
   /* moved here in v4.50 from the retired published-before-v3.53 case: a reload that ran a whole game is combined and named */
-  A("...and staff are told the reload ran a whole game", world.toStaff.some((t) => /A reload ran a whole game/.test(t) && /Stats manager/.test(t)), JSON.stringify(world.toStaff).slice(0, 220));
+  A("...and staff are told the reload ran a whole game", world.toStaff.some((t) => /A reload ran a whole game/.test(t) && /on the game's Game desk \(Staff Desk, Games\)/.test(t)), JSON.stringify(world.toStaff).slice(0, 220));   /* v6.13 (mirror-record-v4): the note named a "Stats manager", a page the Season 2 site does not have */
   /* v463 (commissioner, 2026-11-23: one staff notifications channel): the note leaves through the database's staff door,
      which picks the channel; the importer reads no webhook and posts to Discord itself never (the public changelog
      webhook used to be its fallback) */

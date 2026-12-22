@@ -433,8 +433,12 @@
     /* Rule 3.2 (Season 2, every stage): no full six on file at the deadline forfeits the game; said before it too. v5.30
        (commissioner, 2026-12-11): the deadline is the night's lock (k.due) for every game of the night, while the sheet is
        still published at the game's own lock (k.lock, Rule 5.3) */
-    var past = now() >= k.due;
-    var banner = past && !six(L.saved) ? line("bad", "lock", "No full lineup of six was on file at the " + esc(clock(k.due)) + " deadline.", "A club that has not set a full lineup for a game by the night's deadline, 30 minutes before its first puck drop, forfeits that game (Rule 3.2).") :
+    /* v6.13 (two-way rules check, mirror-lineups-v1): a sheet short of six that was written after the deadline is one the
+       league took a player off, and the database counts that club as set (hq.js planState, the one test). It read the
+       red forfeit banner to a club that had not forfeited */
+    var past = now() >= k.due, pulled = HQ.planState(g, L).pulled;
+    var banner = pulled ? line("warn", "lock", "A player was taken off this lineup after the " + esc(clock(k.due)) + " deadline.", "Your club was set at the deadline and does not forfeit." + (ro ? "" : " Fill the open spot.")) :
+      past && !six(L.saved) ? line("bad", "lock", "No full lineup of six was on file at the " + esc(clock(k.due)) + " deadline.", "A club that has not set a full lineup for a game by the night's deadline, 30 minutes before its first puck drop, forfeits that game (Rule 3.2).") :
       st === "open" ? line("", "clock", past ? "Set by the " + esc(clock(k.due)) + " deadline. You can still change players." : L.filed ? "Set: all six are on file. You can still change it or withdraw it." : L.saved ? "On file with " + filledN({ slots: L.saved }) + " of 6 named: not set yet." : "Not set yet.",
         (past ? "Locks in " + cd(k.lock) + " at " : "Due in " + cd(k.due) + " at " + esc(clock(k.due)) + ", 30 minutes before the night's first puck drop: a club that has not set a full lineup of six by then forfeits this game (Rule 3.2). Locks at ") +
           esc(clock(k.lock)) + ", then " + esc(opc) + " can see it.") :
@@ -472,13 +476,21 @@
       }).join("") + (bench.length ? "" : '<p class="t-foot">Everyone who can dress is in this lineup.</p>') + "</div>" +
       (L.hist.length ? '<div class="hqx-hist"><h4 class="t-cap">History</h4><ol>' + L.hist.map(function (h) { return '<li><span class="num t-foot">' + esc(stamp(h.at).replace(/^[A-Za-z]+, /, "")) + '</span><span class="t-sub hqx-ink">' + esc(h.text) + "</span></li>"; }).join("") + "</ol></div>" : "");
   }
+  /* v6.13 (mirror-lineups-11): the league office's late withdrawal, offered while the game has no result (the door takes a
+     scheduled game alone) */
+  function lateOffice(g) { return !!sess().isCommissioner && !g.isFinal && !g.voided; }
+  var LATE_WITHDRAW = "The deadline has passed. The game stays as the deadline ruled it, with no lineup on file until you file one.";
   function sheetFoot() {
     var o = OPEN, L = luOf(o.code, o.g), st = ls(o.g), dis = o.busy ? ' disabled aria-busy="true"' : "", ch = dirty(L);
     if (LV.state !== "ready" || readOnly()) return '<p class="hqx-err" role="alert"></p>';
     var b = (o.sel && o.sel.slot && !(st !== "open" && L.filed) ? '<button class="btn secondary" data-x="bench">Move to bench</button>' : "") +
       (ch || !L.saved ? '<button class="btn" data-x="file"' + dis + ">" + (L.saved ? (st === "open" ? "Save changes" : "Save the swap") : st === "open" ? "File lineup" : "File now") + "</button>" : "") +
       (ch && L.saved ? '<button class="btn secondary" data-x="discard"' + dis + ">Discard changes</button>" : "") +
-      (!ch && L.saved && st === "open" && now() < lockOf(o.g).due ? '<button class="btn danger" data-x="withdraw"' + dis + ">Withdraw sheet</button>" : "");
+      /* v6.13 (two-way rules check, mirror-lineups-11): a commissioner keeps Withdraw past the deadline and the game's own
+         lock while the game is still to be decided, as clear_game_lineup allows ("No clock binds the league office in a
+         club's Team HQ", Rule 2.6; commissioner, 2026-10-02: "commissioners viewing each team's Team HQ should be able to
+         freely use any function."). Everyone else: before the night's deadline only */
+      (!ch && L.saved && (lateOffice(o.g) || (st === "open" && now() < lockOf(o.g).due)) ? '<button class="btn danger" data-x="withdraw"' + dis + ">Withdraw sheet</button>" : "");
     return '<p class="hqx-err" role="alert"></p>' + (b ? '<div class="hqx-actions">' + b + "</div>" : "");
   }
   function slotHtml(code, g, L, s, ro) {
@@ -618,12 +630,13 @@
      filed again by the deadline forfeits the game (Rule 3.2, Season 2). The six stay on screen as unsaved work, so one tap
      files them again; clear_game_lineup answers false when nothing was on file, and that is said */
   function withdrawLive() {
-    var o = OPEN, code = o.code, g = o.g, tid = teamIdOf(code), k = lockOf(g);
-    if (now() >= k.due) return err("A lineup can be withdrawn only before the night's deadline at " + clock(k.due) + ", 30 minutes before the night's first puck drop (Rule 5.3).");
+    var o = OPEN, code = o.code, g = o.g, tid = teamIdOf(code), k = lockOf(g), late = now() >= k.due;
+    /* v6.13 (mirror-lineups-11): past the deadline only the league office withdraws, and its confirm says what that leaves */
+    if (late && !lateOffice(g)) return err("A lineup can be withdrawn only before the night's deadline at " + clock(k.due) + ", 30 minutes before the night's first puck drop (Rule 5.3).");
     if (!tid) return err("This club has no league record to change.");
     S2.confirm({ title: "Withdraw this lineup?", danger: true, ok: "Withdraw", cancel: "Keep it",
-      why: ["The six come off " + (g.gameNo ? "Game " + g.gameNo + ", " : "") + vs(g, code) + " at " + g.time + " ET, and the game is no longer set.",
-        "File a full lineup again before the " + clock(k.due) + " deadline, or the club forfeits the game (Rule 3.2)."],
+      why: ["The six come off " + (g.gameNo ? "Game " + g.gameNo + ", " : "") + vs(g, code) + " at " + g.time + " ET" + (late ? "." : ", and the game is no longer set."),
+        late ? LATE_WITHDRAW : "File a full lineup again before the " + clock(k.due) + " deadline, or the club forfeits the game (Rule 3.2)."],
       onOk: function () { withdrawNow(code, g, tid); } });
   }
   function withdrawNow(code, g, tid) {
@@ -635,6 +648,7 @@
       if (OPEN && OPEN.g === g) { OPEN.busy = false; OPEN.sel = null; paintSheet(); }
       afterLineupChange();
       S2.toast(res.data === false ? "There was no lineup on file for this game, so nothing was withdrawn." :
+        now() >= lockOf(g).due ? "Lineup withdrawn. " + LATE_WITHDRAW :   /* v6.13 (mirror-lineups-11): the league office, after the deadline */
         "Lineup withdrawn. The six are still on screen: file them again before the " + clock(lockOf(g).due) + " deadline, or the game is forfeited (Rule 3.2).", res.data === false ? "err" : "ok");
     }, function (e) { if (OPEN && OPEN.g === g) { busy(false); err(e.message); } else S2.toast(e.message, "err"); });
   }

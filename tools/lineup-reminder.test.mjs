@@ -14,6 +14,7 @@ process.env.DISCORD_BOT_TOKEN = "t";
 let ok = true;
 const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"} ${l}${x ? "  — " + x : ""}`); };
 const H = 3600 * 1000, MIN = 60000;
+let lineupUrl = "";   /* v6.13: the last game_lineups read, to pin its columns */
 const TEAMS = [
   { id: "t1", code: "BOS", name: "Bruins", discord_channel_id: "ch1" },
   { id: "t2", code: "DAL", name: "Stars", discord_channel_id: "ch2" },
@@ -21,6 +22,8 @@ const TEAMS = [
 const ROLES = JSON.stringify({ owner: "OWN", "general manager": "GM", "assistant general manager": "AGM", "cghl management": "MGMT" });
 
 let games, posts, claims, released, cfgRows, lineups, postStatus;
+/* v6.13 (two-way rules check, mirror-gamenight-v4): a filed sheet names all six, as a game_lineups row does (Rule 3.2) */
+const SIX = { center: "p1", lw: "p2", rw: "p3", ld: "p4", rd: "p5", goalie: "p6" };
 /* A night is three games 35 minutes apart. For the CONTENT blocks the night is anchored at
    01:00 UTC two days out, which is 9:00 PM Eastern in either half of the year and therefore cannot
    straddle midnight ET however long this suite takes to run; those blocks force the step through
@@ -37,7 +40,7 @@ function reset(over = {}) {
     home_team_id: i % 2 ? "t2" : "t1", away_team_id: i % 2 ? "t1" : "t2",
     scheduled_at: new Date(first + m * MIN).toISOString(),
   }));
-  lineups = over.lineups || [{ game_id: "g0", team_id: "t1" }];
+  lineups = over.lineups || [{ game_id: "g0", team_id: "t1", ...SIX }];
   cfgRows = over.cfgRows || [
     { key: "discord_mgmt_room_management_announcements_id", value: "mgmtroom" },
     { key: "discord_role_ids", value: ROLES },
@@ -52,7 +55,7 @@ globalThis.fetch = async (url, init = {}) => {
   const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
   if (u.includes("/rest/v1/rpc/week_availability_deadline")) return J(null);   // the weekly half stands down
   if (u.includes("/rest/v1/rpc/availability_unanswered")) return J([]);
-  if (u.includes("/rest/v1/game_lineups")) return J(lineups);
+  if (u.includes("/rest/v1/game_lineups")) { lineupUrl = u; return J(lineups); }
   if (u.includes("/rest/v1/app_config")) {
     if (m !== "GET") return new Response(null, { status: 201 });
     if (u.includes("key=eq.")) return J([]);
@@ -169,9 +172,17 @@ console.log("\n— once a night, and only for that night");
 
 console.log("\n— quiet and failure cases");
 {
-  reset({ lineups: [0, 1, 2].flatMap((i) => [{ game_id: `g${i}`, team_id: "t1" }, { game_id: `g${i}`, team_id: "t2" }]) });
+  reset({ lineups: [0, 1, 2].flatMap((i) => [{ game_id: `g${i}`, team_id: "t1", ...SIX }, { game_id: `g${i}`, team_id: "t2", ...SIX }]) });
   await now();
   A("a night with every sheet filed says so instead of a count", /Every sheet for tonight is already filed/.test(posts[0].content));
+
+  /* v6.13 (mirror-gamenight-v4): five named is not a lineup of six. The call asked each row only whether it existed, so a
+     club one player short read "nothing to do" on a game it would forfeit at the deadline (Rule 3.2) */
+  reset({ lineups: [0, 1, 2].flatMap((i) => [{ game_id: `g${i}`, team_id: "t1", ...SIX }, { game_id: `g${i}`, team_id: "t2", ...SIX, goalie: null }]) });
+  await now();
+  A("a sheet with five named is still owed: the call counts it and names the club", /Still to file tonight: \*\*3 of 6\*\*/.test(posts[0].content) && /DAL 3/.test(posts[0].content) && !/BOS \d/.test(posts[0].content.split("\n")[3]),
+    posts[0].content.split("\n")[3]);
+  A("...and the read asks for the six columns", /select=game_id,team_id,center,lw,rw,ld,rd,goalie/.test(lineupUrl), lineupUrl);
 
   for (const v of ["off", "paused", "false"]) {
     reset({ cfgRows: [{ key: "lineup_reminder_enabled", value: v }] });

@@ -591,7 +591,10 @@
       ((st.appType === "all" || st.appType === "management") ? tally("General Managers", d.gm, "approved", "") + tally("Assistant GMs", d.agm, "approved", "") : "") +
       "</div></section>";
     return '<div class="dk-board" id="dkBoard">' +
-      column("ballot", "Needs my ballot", by("ballot"), st.appType === "management" ? "Management seats are decided by the club. Nothing to vote on" : "No ballots waiting on you") +
+      /* v6.13 (two-way rules check, mirror-management-v4): a GM or AGM nomination goes to a vote of league staff and the
+         commissioners (Rule 2.6), which the Decided tallies beside this column count. The empty column said the club
+         decides the seat and there was nothing to vote on */
+      column("ballot", "Needs my ballot", by("ballot"), st.appType === "management" ? "No nominations waiting on your ballot" : "No ballots waiting on you") +
       column("voting", "Voting", by("voting"), "Nothing waiting on other staff") + dec + "</div>";
   }
   function tally(t, n, what, more) { return '<div class="dk-tally"><span class="t-stat-sm num">' + n + '</span><span><span class="title">' + esc(t) + '</span><span class="t-foot">' + esc(what + (more ? " · " + more : "")) + "</span></span></div>"; }
@@ -1905,10 +1908,10 @@
      needs the model to carry each season's own. The database rules either way (decide_position_change). */
   function posClosed() {
     var c = curSeason(), x = c && c.settings; if (!x || x.format !== "basic") return false;
-    if (x.moves_lock_override === "locked") return true;
-    if (x.moves_lock_override === "open") return false;
-    var cc = M.cal(M.currentSeason), d = cc && !cc.deadlineProjected ? cc.deadline : null;
-    return !!d && Date.now() >= Date.parse(d);
+    /* v6.13 (two-way rules check, mirror-trades-6): the site's one reader of the movement lock (js/flows.js movesLocked: the
+       database's own answer once the market read has loaded, else the override, then a real deadline). This body was a
+       second copy of it */
+    return S2.forms.movesLocked();
   }
   /* qa (nits 19): a committee manager decides a suspension request only inside their ceiling (decide_suspension_request in
      the staff powers record): 18 games, or a last day at most 15 days from now (manager_date_ceiling), never a season;
@@ -2244,7 +2247,14 @@
     if (act === "resolve" || act === "deny") {
       var ok = act === "resolve";
       if (!(a.type === "appeal" ? may("appeal", a) : a.type !== "position_change" && a.type !== "forfeit_appeal" && a.type !== "ea_id_change" && may("rule", a))) return;
-      writeSheet({ title: (ok ? "Resolve" : "Deny") + " this " + c.typeLabel.toLowerCase(), ok: ok ? "Resolve" : "Deny", danger: !ok, busy: ok ? "Resolving…" : "Denying…",
+      /* v6.13 (two-way rules check, mirror-discipline-2): Rule 7.6 lets a decision "uphold, reduce, or vacate a sanction",
+         and Resolve writes the case's status and statement alone (notify_action_status only tells the member). The sanction
+         changes on the member's record, so the sheet says where before the decider closes the case. shortcut: a suspension
+         already served has no tool that vacates it (lift_suspension takes an active one), revisit with mirror-discipline-v1 */
+      var appealWhy = !ok || a.type !== "appeal" ? null : expulsionAppeal(a)
+        ? "Resolving an appeal records the decision only. The ban stays in force until it is lifted on the member's record with Lift the ban (Rule 7.6)."
+        : "Resolving an appeal records the decision only. The sanction stays as it is until it is changed on the member's record: Lift vacates it, and a commissioner uses Change length to reduce it or enters a ban from club management (Rules 7.2 and 7.6).";
+      writeSheet({ title: (ok ? "Resolve" : "Deny") + " this " + c.typeLabel.toLowerCase(), ok: ok ? "Resolve" : "Deny", danger: !ok, busy: ok ? "Resolving…" : "Denying…", why: appealWhy,
         html: stmtField("The member who filed sees this on the case and in the notice that tells them of the decision. The case closes as final."),
         read: readStmt,
         run: function (t) { return S2.write("action_requests.update", { set: { status: ok ? "resolved" : "denied", response: t, updated_at: new Date().toISOString() }, match: { id: a.id } }); },
@@ -2500,6 +2510,16 @@
       .filter(function (x) { return x[2]; }).map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === kind ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>" +
       gamesField("dkLvGames", "Games") + dateField("dkLvDate", "Last day") + '<label class="dk-a-lbl" for="dkLvSeason">Final season</label><input class="input dk-lv-num" id="dkLvSeason" type="number" min="1" value="' + esc(curSeasonNo()) + '">';
     var reqWhy = kind === "request" || kind === "extend-request" || kind === "extend";
+    /* v6.13 (two-way rules check, mirror-discipline-7): "A member of league staff may be suspended from playing, from their
+       staff duties, or from both, as the conduct warrants" (Rule 7.2 and audit answer Q4 of 2026-09-28), and every door here
+       sent p_scope "play". The database takes another scope from a commissioner alone, for a member of league staff or a
+       commissioner, and never on a warning (_issue_suspension, v3.51), so the choice is drawn on the commissioner's form
+       and shown for that member and a suspension only (showFor). Staff duties alone is not a league move
+       (announce_suspension_move), which the caption says */
+    var scoped = !!(LV.G || {}).commish && (kind === "games" || kind === "date" || kind === "seasons" || pick);
+    var scopeOn = function (pid) { var m = pid ? M.player(pid) : null; return !!m && (staffRole(m) || (LV.staff || []).some(function (s) { return s.id === m.id; })); };
+    if (scoped) fields += '<label class="dk-a-lbl" for="dkLvScope">Suspended from<span class="t-foot">For a member of league staff (Rule 7.2). Staff duties alone is not announced in #league-moves</span></label>' +
+      '<select class="input" id="dkLvScope"><option value="play">Playing</option><option value="staff">Staff duties</option><option value="both">Playing and staff duties</option></select>';
     /* v4.75: where it happened is asked of every ruling, an extension's included (it may carry the headings) */
     fields += venueField(kind === "extend" || kind === "extend-request") + headingField();
     fields += reasonField(reqWhy);
@@ -2518,6 +2538,9 @@
       [["dkLvGames", "games"], ["dkLvDate", "date"], ["dkLvSeason", "seasons"]].forEach(function (x) {
         var f = $("#" + x[0], el); if (!f) return; var on = k === x[1]; f.hidden = !on; var l = $('label[for="' + x[0] + '"]', el); if (l) l.hidden = !on; });
       var kp = $("[data-lv-keep]", el); if (kp) kp.hidden = !(k === "games" || k === "date");
+      /* v6.13 (mirror-discipline-7): the member may be picked in the form, so the choice follows the member and the sanction */
+      var sc = $("#dkLvScope", el), scl = $('label[for="dkLvScope"]', el), son = k !== "warn" && scopeOn(o.pid || val(el, "dkLvWho"));
+      if (sc) { sc.hidden = !son; if (scl) scl.hidden = !son; }
     }
     return writeSheet({ title: title + (who ? ": " + who : ""), ok: kind === "request" || kind === "extend-request" ? "File the request" : kind === "warn" ? "Issue the warning" : title, danger: kind !== "warn" && kind !== "request" && kind !== "extend-request",
       why: kind === "request" ? (may("suspend") ? "Anything past 14 days or 18 games, or through a season, is applied for: it goes to the vote of league staff and the commissioners with your grounds, and a commissioner enters the result (Rule 7.2)." : "Only a committee manager or a commissioner suspends a member. Your request goes to them with your grounds (Rule 7.2).")
@@ -2525,7 +2548,7 @@
         : pick ? "This resolves the case, tells the member disciplined (with appeal instructions, Chapter 7) and posts to the staff channel. " + LM_SUSP
         : "The member is told at once, with their right to appeal (Rule 7.6)." + (kind === "warn" || kind === "extend" ? "" : " " + LM_SUSP),
       html: '<div class="dk-lv-form">' + fields + "</div>", busy: "Saving…",
-      mounted: function (el) { showFor(el); wireVenue(el, null); el.addEventListener("change", function (e) { if (e.target.id === "dkLvKind" || e.target.id === "dkLvMode") showFor(el); }); },
+      mounted: function (el) { showFor(el); wireVenue(el, null); el.addEventListener("change", function (e) { if (e.target.id === "dkLvKind" || e.target.id === "dkLvMode" || e.target.id === "dkLvWho") showFor(el); }); },
       read: function (el, err) {
         var pid = o.pid || val(el, "dkLvWho"); if (!pid && !s0) { err("Choose the member."); return null; }
         var why = val(el, "dkLvWhy").trim();
@@ -2543,15 +2566,16 @@
         var k = kind === "request" ? val(el, "dkLvMode") : ask(el) ? ask(el).value : kind;
         var len = k === "warn" ? { p_mode: "warning", p_games: null, p_ends_at: null, p_until_season: null } : readLength(el, k, err); if (!len) return null;
         var stmt = null; if (pick) { stmt = readStmt(el, err); if (!stmt) return null; }
-        var kp = $("#dkLvKeep", el);
-        return { pid: pid, why: why, len: len, keep: !!(kp && !kp.closest("[hidden]") && kp.checked), stmt: stmt, codes: vx.codes };
+        var kp = $("#dkLvKeep", el), sc = $("#dkLvScope", el);
+        /* a hidden choice is never read: every other member, and a warning, stays a suspension from playing */
+        return { pid: pid, why: why, len: len, keep: !!(kp && !kp.closest("[hidden]") && kp.checked), stmt: stmt, codes: vx.codes, scope: sc && !sc.hidden ? sc.value : "play" };
       },
       run: function (x) {
         if (kind === "extend") return S2.write("extend_suspension", { p_id: s0.id, p_games: x.p_games, p_days: x.p_days, p_reason: x.why || null, p_codes: x.codes }, { sections: ["suspensions"] });
         if (kind === "extend-request") return S2.write("request_suspension", { p_profile: x.pid, p_mode: s0.mode, p_games: x.p_games, p_ends_at: x.p_ends_at, p_until_season: null, p_reason: x.why, p_codes: x.codes, p_scope: s0.scope || "play", p_case: o.caseId || null });
         if (kind === "request") return S2.write("request_suspension", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: "play", p_case: o.caseId || null }, x.len));
-        if (pick) return S2.write("discipline_from_case", Object.assign({ p_request: o.caseId, p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: "play", p_keep_length: x.keep, p_statement: x.stmt }, x.len), { sections: DSECTIONS });
-        return S2.write("suspend_player", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: "play", p_keep_length: x.keep }, x.len), { sections: DSECTIONS });
+        if (pick) return S2.write("discipline_from_case", Object.assign({ p_request: o.caseId, p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: x.scope, p_keep_length: x.keep, p_statement: x.stmt }, x.len), { sections: DSECTIONS });
+        return S2.write("suspend_player", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes, p_scope: x.scope, p_keep_length: x.keep }, x.len), { sections: DSECTIONS });
       },
       done: function (res, x) {
         var d = res && res.data, ext = d && typeof d === "object" && d.extends;
@@ -2576,7 +2600,7 @@
         var b = document.createElement("button"); b.type = "button"; b.className = "btn sm secondary"; b.setAttribute("data-lv-apply", ""); b.textContent = req.label;
         b.addEventListener("click", function () {
           busyBtn(b, true, "Filing…");
-          S2.write("request_suspension", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes || null, p_scope: kind === "extend" ? s0.scope || "play" : "play", p_case: o.caseId || null }, req.terms)).then(function () {
+          S2.write("request_suspension", Object.assign({ p_profile: x.pid, p_reason: x.why || null, p_codes: x.codes || null, p_scope: kind === "extend" ? s0.scope || "play" : x.scope || "play", p_case: o.caseId || null }, req.terms)).then(function () {
             var shEl = b.closest(".sheet"); var cl = shEl && $("[data-close]", shEl); if (cl) cl.click();
             lvAfterDisc(x.pid, req.done);
           }, function (e2) { busyBtn(b, false); var er = $("[data-lv-err]", el); if (er) er.textContent = e2.message; });

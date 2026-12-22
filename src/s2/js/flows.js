@@ -72,7 +72,21 @@
      has said so in this tab.
      v5.25: the current season's own deadline (M.cal), no longer Season 2's */
   var tradeClosedSaid = false;
-  function movesLocked() { var c = M() && M().cal(M().currentSeason); return !!(c && c.deadline && Date.now() >= Date.parse(c.deadline)); }
+  /* v6.13 (two-way rules check, mirror-trades-6): the ONE reader of the movement lock for the pages, as the database reads
+     it (public.moves_locked: the commissioner's override, else the movement deadline once a schedule fixes it). The
+     database's own answer once the market read has loaded (S2.market.status().movesLocked, from market_calendar). Until
+     then the season's moves_lock_override, then the calendar's deadline when it is real: the old body never read the
+     override and counted a projected deadline as passed. desk.js posClosed() and the trade doors (tradebuild.js, hq.js)
+     read this through S2.forms.movesLocked */
+  function movesLocked() {
+    var ms = S2.market && S2.market.status ? S2.market.status() : null;
+    if (ms && ms.loaded) return !!ms.movesLocked;
+    var s = S2.currentSeason && S2.currentSeason(), x = (s && s.settings) || {};
+    if (x.moves_lock_override === "locked") return true;
+    if (x.moves_lock_override === "open") return false;
+    var c = M() && M().cal(M().currentSeason), d = c && !c.deadlineProjected ? c.deadline : null;
+    return !!d && Date.now() >= Date.parse(d);
+  }
   function tradeRequestsClosed() { return tradeClosedSaid || movesLocked(); }
   /* members by name, for the "who" and "to" boxes: a typed name resolves to the member's profile. Every member the
      league read lists (M.members), not only the players (QA nits 2026-11-25: a member who never played or signed up, a
@@ -290,13 +304,18 @@
      hours with the forfeit appeal or a complaint (Rule 7.6) */
   /* v5.03 (review of v4.93, ban-grounds 7): Rule 7.2's words, "a suspension for the remainder of the season"; an expulsion is
      appealed from the screen an expelled member sees, so "Permanent ban" left the member's form */
-  var APPEAL_WHAT = ["Single-game suspension", "Multi-game suspension", "Suspension for the rest of the season", "Roster or cap penalty", "Warning or strike",
-    "Trade reversal", "Something else"];
+  /* v6.13 (two-way rules check, mirror-discipline-v3): the sanctions as Rule 7.2 names them ("formal warning; suspension
+     counted in games; suspension to a date; ... suspension for the remainder of the season"). The list had no choice for
+     a suspension to a date and named a "strike" the rules do not have. "Ban from club management" (Rules 7.2 and 7.6)
+     joins the list. shortcut: an appeal of that ban is not linked to the ban, limited to once or held for a
+     commissioner by the database (link_appeal, guard_appeal_decider), revisit when that record ships (mirror-discipline-3) */
+  var APPEAL_WHAT = ["Formal warning", "Suspension counted in games", "Suspension to a date", "Suspension for the rest of a season", "Ban from club management",
+    "Roster or cap penalty", "Trade reversal", "Something else"];
   /* v4.93 (review of v4.89, P3): an appeal of discipline names the suspension or warning it contests (Rule 7.6: "The
      appeal must identify the ruling appealed"). link_appeal links only the one named; it used to link the member's newest
      unappealed row whatever the appeal was about. The member's own rows come from the league read (suspension_record,
      which shows a member every row of their own, warnings included) */
-  var DISCIPLINE_WHAT = ["Single-game suspension", "Multi-game suspension", "Suspension for the rest of the season", "Warning or strike"];
+  var DISCIPLINE_WHAT = ["Formal warning", "Suspension counted in games", "Suspension to a date", "Suspension for the rest of a season"];   /* v6.13: Rule 7.2's four, as APPEAL_WHAT says them */
   function myRulings() {
     var id = me(), m = M();
     if (!id || !m) return [];
@@ -550,7 +569,12 @@
           { k: "newTag", label: function (d) { return "New " + (d.newPf ? tagName(d.newPf) : "console name") + " (if it changes)"; }, type: "text", min: 2, show: is("type", "ea_id_change") },
           /* live case details have no length limit, and only a complaint gets the what-happened prompt (part_live.js:9365) */
           { k: "details", label: function (d) { return d.type === "trade_request" ? "Why are you requesting a trade?" : "Details"; }, type: "textarea", rows: 5, req: true,
-            ph: function (d) { return d.type === "complaint" ? "What happened, when, and in which game or channel. Link any evidence." : "Explain your request."; }} ] }
+            /* v6.13 (two-way rules check, mirror-record-6): Rule 6.3 asks a correction to identify "the specific entry
+               disputed" and attach "supporting evidence", so its prompt asks for both; it read "Explain your request." */
+            ph: function (d) {
+              return d.type === "complaint" ? "What happened, when, and in which game or channel. Link any evidence."
+                : d.type === "stats_correction" ? "Name the player and the entry you dispute, say what it should read, and link any evidence (Rule 6.3)." : "Explain your request.";
+            } } ] }
       ],
       submit: "Submit",
       /* CG.fileActionRequest: one action_requests row. A trade request is routed to the filer's own club ("manager", Rule

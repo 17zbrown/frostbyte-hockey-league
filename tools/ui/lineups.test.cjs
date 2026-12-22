@@ -23,6 +23,9 @@ const ok = mock.ok, no = (code, message, hint) => mock.fail(code, message, hint)
 /* Season 1 from the recording, turned back to the afternoon of Wed, Oct 21 (ET), the eve of week 5: every game from that
    night on is still to play (no score, no box score), the season is still running, and the league read was taken then */
 const EVE = "2026-10-21T20:00:00Z", AHEAD = new Set();
+/* v6.13 (two-way rules check, mirror-discipline-4): while set, the league read carries a running suspension from playing for
+   this member, as s2_league's suspensions section does (suspension_record) */
+let SUSP = null;
 function eve(args) {
   if (!AHEAD.size) mock.league({ p_season: 1 }).games.forEach((g) => { if (Date.parse(g.scheduled_at) > Date.parse(EVE)) AHEAD.add(g.id); });
   const b = mock.league(Object.assign({}, args, { p_season: 1 }));
@@ -30,6 +33,8 @@ function eve(args) {
   (b.seasons || []).forEach((x) => { if (x.number === 1) x.status = "active"; });
   (b.games || []).forEach((g) => { if (AHEAD.has(g.id)) Object.assign(g, { status: "scheduled", home_score: null, away_score: null, forfeit: null, forfeit_team_id: null, went_ot: false, home_shots: null, away_shots: null, ea_match_id: null }); });
   if (b.box && b.box.byGame) AHEAD.forEach((id) => { delete b.box.byGame[id]; });
+  if (SUSP && (!args || !args.p_sections || args.p_sections.indexOf("suspensions") >= 0))
+    b.suspensions = (b.suspensions || []).concat([{ id: "sus-vaudit", profile_id: SUSP, status: "active", running: true, mode: "games", scope: "play", venue: "ice", games_total: 3, games_served: 0 }]);
   return b;
 }
 const PERSONA = { gm: "gm", staff: "staff", commish: "commissioner", anon: "anon" };
@@ -308,6 +313,19 @@ function tablesFor(X, staff) {
   await sheetOpen(p, X.g2);
   A("and its sheet says no full six was on file at the lock", /No full lineup of six was on file at the/.test((await sheet(p)).text));
   await close(p);
+  /* v6.13 (two-way rules check, mirror-lineups-v1 and mirror-lineups-3): a sheet short of six because the league took a player
+     off after the deadline (the row changed after the deadline, the database's own test in _market_lineup_forfeits) was
+     set at the deadline. It reads Open spot, never a forfeit, on the plan and on its sheet */
+  const g2row = H.T.game_lineups.filter((x) => x.game_id === X.g2)[0], g2at = g2row.updated_at;
+  g2row.updated_at = new Date(X.at1 - 10 * 60000).toISOString();
+  await p.evaluate(() => S2.live.emit("rosters", {})); await wait(300); await route(p);
+  r = await plan(p);
+  A("v6.13: a five-player sheet changed after the deadline reads Open spot, never a forfeit", /Open spot/.test(r.rows[X.g2]) && !/Forfeit/.test(r.rows[X.g2]) && /A player was taken off after the .{4,14} deadline: fill the open spot/.test(r.text), r.rows[X.g2] + " | " + r.text.slice(0, 300));
+  await sheetOpen(p, X.g2); s = await sheet(p);
+  A("v6.13: and its sheet says the club was set at the deadline and does not forfeit", /A player was taken off this lineup after the .{4,14} deadline\./.test(s.text) && /does not forfeit/.test(s.text) && !/No full lineup of six was on file/.test(s.text), s.text.slice(0, 300));
+  await close(p);
+  g2row.updated_at = g2at;
+  await p.evaluate(() => S2.live.emit("rosters", {})); await wait(300);
 
   console.log("## availability (You, Your week)");
   await p.evaluate(() => { window.__now = window.__fx.at1 - 2 * 3600e3; });
@@ -404,6 +422,22 @@ function tablesFor(X, staff) {
   await route(p);
   r = await p.evaluate(() => (S2.$(".lb-sec") || {}).textContent || "");
   A("a visitor's page reads no code and says where codes go", H.R.filter((x) => x.t === "games_public").length === 0 && /The code is out to the two clubs/.test(r), r);
+  await p.context().close();
+
+  /* v6.13 (two-way rules check, mirror-discipline-4): the sheet read p.suspended in three places and nothing set it, so a
+     suspended player looked free to dress until the database refused the save. The model marks a running suspension from
+     playing (is_suspended's own test), so the chip says so and Fill leaves the player off */
+  console.log("## a suspended player is marked on the sheet and left off by Fill (Rule 7.2)");
+  p = await open("#/hq?tab=lineups", "gm");
+  SUSP = X.F[0];
+  await p.evaluate(() => S2.reread(["suspensions"])); await route(p);
+  await sheetOpen(p, X.g3);
+  r = await p.evaluate((id) => { const c = document.querySelector('.sheet .hqx-chip[data-pid="' + id + '"]'); return c ? { label: c.getAttribute("aria-label"), sub: (c.querySelector(".hqx-chip-s") || {}).textContent, mark: !!S2.M.player(id).suspended } : null; }, SUSP);
+  A("v6.13: a running suspension from playing marks the player in the model and on their chip", !!r && r.mark && /, suspended$/.test(r.label) && /suspended/.test(r.sub), r);
+  await p.click('.sheet [data-x="fill"]'); await wait(400);
+  s = await sheet(p);
+  A("v6.13: Fill from ratings leaves the suspended player off and still names six", Object.values(s.slots).filter(Boolean).length === 6 && Object.values(s.slots).indexOf(SUSP) < 0, s.slots);
+  SUSP = null;
   await p.context().close();
 
   /* commissioner, 2026-11-09 (File all lineups: "yes"): one press files every ready sheet of the night, one at a time */

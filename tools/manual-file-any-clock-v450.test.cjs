@@ -58,7 +58,8 @@ A("the old candidate list never shows a staged sitting as attached", /row\.statu
 A("the desk's listing counts a final filed short as waiting for a reload, like a held game",
   /const shortFinal = new Set\(\);/.test(ing) && /\|\| shortFinal\.has\(g\.id\)\) && g\.forfeit_team_id == null && matchInWindow\(endMs, g\.scheduled_at\)/.test(ing)
   && /if \(stF\.error\) stF = sittingsState\(bySide\(ns, fixtureSides\(/.test(ing));
-A("the probe's reason has no em dash", /between the same clubs: assign it by hand \(merge it, or file it on the \$\{slotEt\} slot\) from the Stats manager`;/.test(ing));
+/* v6.13 (mirror-record-v4): the reason names the game's Game desk now (the Season 2 site has no page named Stats manager) */
+A("the probe's reason has no em dash", /between the same clubs: assign it by hand \(merge it, or file it on the \$\{slotEt\} slot\) from the game's Game desk`;/.test(ing));
 A("the branch for a game published before v3.53 is gone with it", !/Published game still unfinished/.test(ing) && /if \(!st\.finished \|\| officeHold\) \{/.test(ing));
 
 console.log("\n— what people read");

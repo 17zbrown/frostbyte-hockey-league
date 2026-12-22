@@ -21,12 +21,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the league on screen: the recorded Season 1, plus its last regular game copied a week ahead as an open fixture */
 const UPID = "00000000-0000-4000-8000-00000000f1f1";
+/* v6.13 (two-way rules check, mirror-gamenight-1): while set, the open fixture reads as the league stores a void (declare_forfeit:
+   final, 0-0, voided), so the Ruling card's lift and report can be checked without a recorded void */
+let VOIDED = false;
 function league(a) {
   const b = mock.league(Object.assign({}, a, { p_season: 1 }));
   if (b.games && (!a.p_game_ids || a.p_game_ids.indexOf(UPID) >= 0)) {
     const g = b.games.filter((x) => x.stage === "regular").slice(-1)[0] || mock.league({ p_season: 1, p_sections: ["games"] }).games.slice(-1)[0];
     b.games.push(Object.assign({}, g, { id: UPID, status: "scheduled", scheduled_at: new Date(Date.now() + 7 * 86400000).toISOString(), home_score: null, away_score: null, went_ot: false,
-      forfeit: null, forfeit_team_id: null, ea_match_id: null, home_shots: null, away_shots: null, voided: false }));
+      forfeit: null, forfeit_team_id: null, ea_match_id: null, home_shots: null, away_shots: null, voided: false },
+      VOIDED ? { status: "final", home_score: 0, away_score: 0, voided: true } : {}));
   }
   return b;
 }
@@ -295,6 +299,35 @@ const DESK = {
     A("unforfeit_game gets the game, and Forfeit undone shows on its answer", await until(p, () => /Forfeit undone/.test((document.getElementById("gdFfRes") || {}).textContent || "")) && JSON.stringify(H.writes[0]) === JSON.stringify({ rpc: "unforfeit_game", args: { p_game: F.ff.id } }), H.writes);
     await done(p);
   }
+
+  /* v6.13 (two-way rules check, mirror-gamenight-1): "Only a commissioner lifts a void" (Rule 3.2). The card drew nothing for a
+     voided game. Staff get the report a forfeit has; a commissioner lifts it through undo_forfeit, which answers nothing, so
+     the lift is confirmed by the game read again */
+  console.log("## a voided game: staff report it to the commissioners; a commissioner lifts it");
+  VOIDED = true;
+  /* the read-back after the lift (games.status, games.voided) answers as the league stands at that moment */
+  const noBox = () => baseRead({ "from:game_stats": () => ({ data: [] }), "from:games": (a) => ({ data: a.f.id !== UPID ? [] : VOIDED ? { status: "final", voided: true } : { status: "scheduled", voided: false } }) });
+  p = await page("#/desk/game/" + UPID, { ans: { write: { report_ruling_mistake: () => ({ data: { ok: true } }) }, read: noBox(), ingest: () => ({ sessions: [], ea: { ok: true } }) } });
+  r = await txt(p, "#dkRul");
+  A("v6.13: a staffer sees no lift on a voided game, only who lifts it and Report a mistake", !(await p.$('#dkRul [data-gd="void-undo"]')) && !!(await p.$('#dkRul [data-gd="report"]')) && /Only a commissioner can lift a void/.test(r), r);
+  await p.click('#dkRul [data-gd="report"]'); await p.waitForSelector("#gdRrNote"); r = await txt(p, ".sheet");
+  A("v6.13: the report sheet names the void", /what is wrong with the void/.test(r), r);
+  await done(p);
+  p = await page("#/desk/game/" + UPID, { commish: true, ans: { write: { undo_forfeit: () => ({ data: null }) }, read: noBox(), ingest: () => ({ sessions: [], ea: { ok: true } }) } });
+  r = await txt(p, "#dkRul");
+  A("v6.13: a commissioner sees Lift the void, and what a lift leaves", !!(await p.$('#dkRul [data-gd="void-undo"]')) && /returns to the schedule at its old time/.test(r) && /does not rule it again for that night/.test(r) && /Rule 3\.3/.test(r), r);
+  await p.click('#dkRul [data-gd="void-undo"]'); r = await txt(p, ".sheet");
+  A("v6.13: the lift's confirm says a Reversed line posts", /Reversed line posts/.test(r), r);
+  await sheetOk(p);
+  A("v6.13: undo_forfeit gets the game, and a game still read as voided is said as a failure, never as done", await until(p, () => /still lists BOS at DAL as voided|still lists .+ as voided/.test((document.getElementById("gdFfRes") || {}).textContent || "")) &&
+    JSON.stringify(H.writes[0]) === JSON.stringify({ rpc: "undo_forfeit", args: { p_game: UPID } }) && !!(await p.$('#dkRul [data-gd="void-undo"]')), H.writes);
+  H.ans.write.undo_forfeit = () => { VOIDED = false; return { data: null }; };
+  await p.click('#dkRul [data-gd="void-undo"]'); await sheetOk(p);
+  /* the suite's write mock resolves without the league re-read (mock/index.cjs), so the card's own state is not checked here */
+  A("v6.13: Void lifted shows once the game reads back as scheduled, and the desk's history notes it", await until(p, () => /Void lifted/.test((document.getElementById("gdFfRes") || {}).textContent || "")) &&
+    /Lifted the void/.test(await txt(p, "#dkHist") || ""), [await txt(p, "#dkRul"), await txt(p, "#dkHist")]);
+  await done(p);
+  VOIDED = false;
 
   console.log("## a box-score line (a goal voided on the commissioner's order): stats_game_row, confirmed by the row it returns");
   let rowOk = true;
