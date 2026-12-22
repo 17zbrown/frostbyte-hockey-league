@@ -247,6 +247,102 @@ console.log("\n— one of each position per team, and the draft always completes
 }
 
 
+/* v6.03: a kick with nobody waiting at that position leaves ONE player there, so one side can never fill it. The snake
+   order then handed the clock to a captain with nobody they could take: a pick menu with no options, which Discord
+   refuses, and the draft stopped for good. The turn now goes to the next side that can pick, and the draft ends when
+   nobody can. Each case below reproduced the dead end before the fix. */
+console.log("\n# a kick with nobody waiting never leaves a captain with nothing to pick");
+{
+  const twelve = () => ["C", "LW", "RW", "LD", "RD", "G"].flatMap((k) => [1, 2].map((n) => ({ id: k + n, name: k + n, pos: k })));
+  const fresh = () => { const lobby = { id: "LK", status: "drafting", state: { signups: twelve(), captains: [], teams: { A: [], B: [] } } };
+    I.startDraft(lobby.state, "C1", "LW1"); return lobby; };            // C1 Home, LW1 Away; twins C2 -> Away, LW2 -> Home
+  const cap = (s) => (s.turn === "A" ? s.captains[0] : s.captains[1]);
+  const menu = (lobby) => { const v = I.draftView(lobby); const sel = (v.components[0] && v.components[0].components[0]) || null; return sel ? sel.options : null; };
+  const kick = (lobby, id) => { I.applyKickPropose(lobby, "C1", id); const out = I.applyKickApprove(lobby, "LW1", []); if (out.status) lobby.status = out.status; return out; };
+  const pick = (lobby, id) => I.applyPick(lobby, cap(lobby.state), id);
+
+  /* the verifier's case: G2 kicked before a pick, Away fills up first, and the order gives Away the next turn */
+  {
+    const lobby = fresh();
+    kick(lobby, "G2");
+    let out = null;
+    for (const id of ["G1", "RW1", "LD1", "RW2", "LD2", "RD1"]) { out = pick(lobby, id); if (out.error) break; }
+    A("six legal picks go through", out && !out.error, out && out.error);
+    A("the draft goes on while a player is left", out && out.status === "drafting" && I.remainingPool(lobby.state).length === 1);
+    const opts = menu(lobby);
+    A("the captain on the clock has somebody to pick (never an empty menu)", !!opts && opts.length >= 1, JSON.stringify(opts));
+    A("...and it is Home, who still needs a Right Defense", lobby.state.turn === "A" && opts && opts[0].value === "RD2");
+    out = pick(lobby, "RD2");
+    A("the last pick ends the draft", out && !out.error && out.status === "server");
+    A("Away plays one short, with no Goaltender", lobby.state.teams.A.length === 6 && lobby.state.teams.B.length === 5);
+  }
+  /* the kick itself empties the board: the draft is over, it does not wait on a pick that cannot be made */
+  {
+    const lobby = fresh();
+    for (const id of ["RW1", "RW2", "LD1", "LD2", "RD1", "RD2", "G1"]) pick(lobby, id);
+    A("Home is on the clock with one Goaltender left", lobby.state.turn === "A" && I.remainingPool(lobby.state).map((x) => x.id).join() === "G2");
+    const out = kick(lobby, "G2");
+    A("kicking the last player on the board ends the draft", !out.error && out.status === "server" && lobby.status === "server");
+  }
+  /* the kick takes the only player the side on the clock could pick: the clock moves to the side that still can */
+  {
+    const lobby = fresh();
+    for (const id of ["G1", "RW1", "LD1", "RW2", "LD2", "RD1"]) pick(lobby, id);   // no kick yet: Away is up and needs only G2
+    A("Away is on the clock needing a Goaltender", lobby.state.turn === "B" && menu(lobby).map((o) => o.value).join() === "G2");
+    const out = kick(lobby, "G2");
+    A("the kick hands the clock to Home, who can still pick", !out.error && out.status === "drafting" && lobby.state.turn === "A" && menu(lobby).map((o) => o.value).join() === "RD2");
+  }
+  /* a draft nobody was kicked from still runs in the snake order */
+  {
+    const lobby = fresh();
+    const turns = [];
+    for (const id of ["RW1", "RW2", "LD1", "LD2", "RD1", "RD2", "G1", "G2"]) { turns.push(lobby.state.turn); pick(lobby, id); }
+    A("a full draft keeps the snake order", turns.join("") === "ABBAABBA" && lobby.status === "server", turns.join(""));
+  }
+  /* a card is never sent with an empty menu, whatever state reaches it */
+  {
+    const lobby = fresh();
+    lobby.state.signups = lobby.state.signups.filter((x) => x.id === "C1" || x.id === "LW1" || x.id === "C2" || x.id === "LW2");
+    const v = I.draftView(lobby);
+    A("a draft card with nobody to pick carries no menu", !JSON.stringify(v.components).includes('"options":[]'), JSON.stringify(v.components));
+  }
+  /* through the real handler: the approval saves the settled turn and its reply carries a menu that works */
+  {
+    const realFetch = globalThis.fetch;
+    let ROOM = null; const patches = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url), m = opts.method || "GET";
+      const J = (b) => new Response(JSON.stringify(b), { status: 200, headers: { "content-type": "application/json" } });
+      if (u.includes("/rest/v1/lfg_lobbies?id=eq.LK") && m === "GET") return J([ROOM]);
+      if (u.includes("/rest/v1/lfg_lobbies") && m === "PATCH") { patches.push(JSON.parse(opts.body)); return J([ROOM]); }
+      return J([]);                                   // nobody on the #drop-ins sheet, no EA names
+    };
+    const approve = async () => JSON.parse((await I.handleComponent({ type: 3, guild_id: "g", channel_id: "room",
+      member: { user: { id: "LW1", username: "U" } }, data: { custom_id: "lfg:kickok:LK" } })).body);
+    const room = (picks) => { const lobby = fresh(); for (const id of picks) pick(lobby, id);
+      I.applyKickPropose(lobby, "C1", "G2"); return { ...lobby, updated_at: "t0", channel_id: "chan" }; };
+
+    ROOM = room(["G1", "RW1", "LD1", "RW2", "LD2", "RD1"]); patches.length = 0;
+    let res = await approve();
+    const sel = (((res.data.components || [])[0] || {}).components || [])[0];
+    A("the handler saves the draft with the clock on Home", patches.length === 1 && patches[0].status === "drafting" && patches[0].state.turn === "A");
+    A("...and its reply carries the live pick menu", !!sel && sel.custom_id === "lfg:pick:LK" && sel.options.map((o) => o.value).join() === "RD2", JSON.stringify(res.data.components));
+    A("...under the line that says the lobby plays one short", /plays one short/.test(res.data.content || ""));
+
+    ROOM = room(["RW1", "RW2", "LD1", "LD2", "RD1", "RD2", "G1"]); patches.length = 0;
+    res = await approve();
+    A("a kick that empties the board saves the server stage", patches.length === 1 && patches[0].status === "server");
+    A("...and its reply carries the server veto", (JSON.stringify(res.data.components).match(/lfg:veto:LK:/g) || []).length === I.SERVERS.length);
+
+    ROOM = { ...mk(), id: "LK", updated_at: "t0", channel_id: "chan" };          // the server stage: nothing to settle
+    I.applyKickPropose(ROOM, "capA", "p7"); patches.length = 0;
+    res = await I.handleComponent({ type: 3, guild_id: "g", channel_id: "room", member: { user: { id: "capB", username: "U" } }, data: { custom_id: "lfg:kickok:LK" } }).then((r) => JSON.parse(r.body));
+    A("a kick after the draft keeps the stage and adds no card", patches.length === 1 && patches[0].status === "server" && res.data.components.length === 0 && res.data.embeds.length === 0);
+    globalThis.fetch = realFetch;
+  }
+}
+
+
 console.log("\n— server veto: Away knocks one out, Home picks from the rest");
 {
   const lobby = mk(); lobby.status = "server";     // capA = Home, capB = Away
@@ -307,6 +403,43 @@ console.log("\n— one game at a time: a mid-game player can't queue for the nex
   ACTIVE = [];
   const after = JSON.parse((await I.handleComponent(click("busy"))).body);
   A("the moment the room closes, they're eligible again", !/active drop-in game/.test((after.data && after.data.content) || ""));
+  globalThis.fetch = realFetch;
+}
+
+/* v6.03: the room's id was saved only after the how-to was posted, so a how-to post that failed or timed out left the
+   lobby row with no room. /captain, /kick and /delete then found no lobby there, and all twelve were held out of /join
+   as "in an active drop-in game" for up to 12 hours. The id is saved the moment the room exists, and the how-to is best
+   effort (the lobby clock's room card restates the next step). */
+console.log("\n# a how-to post that fails cannot strand the twelve");
+{
+  const realFetch = globalThis.fetch, realErr = console.error;
+  const calls = [];
+  const board = () => ({ id: "OL", status: "open", channel_id: "chan", updated_at: "t0", state: { captains: [], teams: { A: [], B: [] },
+    signups: ["C", "LW", "RW", "LD", "RD", "G"].flatMap((k) => [1, 2].map((n) => ({ id: k + n, name: k + n, pos: k, at: new Date().toISOString() }))).filter((x) => x.id !== "G2") } });
+  let howTo = 500;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url), m = opts.method || "GET";
+    const J = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+    if (u.includes("/rest/v1/rpc/lfg_open_lobby")) return J([board()]);
+    if (u.includes("/rest/v1/rpc/lfg_form_lobby")) return J([{ id: "ROOM1" }]);
+    if (u.includes("/rest/v1/profiles")) return J([{ id: "p" }]);
+    if (u.includes("/rest/v1/app_config")) return J([{ value: "cat" }]);
+    if (u.includes("/rest/v1/lfg_lobbies?id=eq.ROOM1") && m === "PATCH") { calls.push("stash:" + JSON.parse(opts.body).thread_id); return J([{ id: "ROOM1" }]); }
+    if (u.endsWith("/guilds/g/channels") && m === "POST") { calls.push("room"); return J({ id: "newroom" }); }
+    if (u.endsWith("/channels/newroom/messages") && m === "POST") { calls.push("howto"); return howTo === 200 ? J({ id: "m1" }) : J({ message: "nope" }, howTo); }
+    return J([]);
+  };
+  const join = async () => JSON.parse((await I.handleComponent({ type: 3, guild_id: "g", channel_id: "chan", channel: { id: "chan", name: "drop-ins" },
+    member: { user: { id: "G2", username: "G2" } }, data: { custom_id: "lfg:join:chan:G" } })).body);
+  const logged = []; console.error = (...a) => logged.push(a.join(" "));
+  let res = await join();
+  console.error = realErr;
+  A("the room id is saved before the how-to is posted", calls.join() === "room,stash:newroom,howto", calls.join());
+  A("the twelfth player is still sent to the room", /<#newroom>/.test(JSON.stringify(res.data.embeds)), JSON.stringify(res.data.embeds));
+  A("...and the failed how-to is logged, not swallowed", logged.some((l) => /how-to/.test(l) && /ROOM1/.test(l)), logged.join(" | "));
+  calls.length = 0; howTo = 200;
+  res = await join();
+  A("a how-to that posts keeps the same order", calls.join() === "room,stash:newroom,howto" && /<#newroom>/.test(JSON.stringify(res.data.embeds)));
   globalThis.fetch = realFetch;
 }
 

@@ -20,7 +20,7 @@ globalThis.fetch = async (url, opts = {}) => {
   const u = String(url), m = opts.method || "GET";
   const J = (b, s) => new Response(JSON.stringify(b), { status: s || 200, headers: { "content-type": "application/json" } });
   if (u.includes("/rest/v1/guild_members") && m === "GET") return J(DB.guild_members.filter((r) => r.present));
-  if (u.includes("/rest/v1/season_registrations")) return J(DB.season_registrations);
+  if (u.includes("/rest/v1/season_registrations")) return DB.registrationsStatus ? J({ message: "boom" }, DB.registrationsStatus) : J(DB.season_registrations);
   if (u.includes("/rest/v1/guild_members") && m === "POST") {
     if (failMemberWrite) return J({ message: "boom" }, 500);
     JSON.parse(opts.body).forEach((r) => {
@@ -177,6 +177,38 @@ console.log("\n— a failed write does not half-report");
   A("a failed census write aborts before announcing", r.posts.length === 0 && r.departures.length === 0);
   A("...and surfaces the error", r.sum.errors.length > 0, JSON.stringify(r.sum.errors[0]));
   failMemberWrite = false;
+}
+
+/* v6.03 (cost-9, automations-5): the API answers at most 1,000 rows and says nothing when it cuts a list short. Each
+   job's sbGet now throws on an answer of exactly 1,000 rows, and the departures log no longer swallows that. Before, a
+   leaver past row 1,000 was written up as not signed up with the run still green. */
+console.log("\n# a list the API may have cut short is an error, never acted on quietly");
+{
+  seed(["1", "2", "3"]);
+  DB.season_registrations = Array.from({ length: 1000 }, (_, i) => ({ profile_id: "p" + i }));
+  let r = await run(["1", "2"]);
+  const capErr = r.sum.errors.find((e) => e.departRegistrations);
+  A("exactly 1,000 registrations is reported as a list that may be cut short", !!capErr && /exactly 1,000 rows/.test(capErr.departRegistrations) && /season_registrations/.test(capErr.departRegistrations), JSON.stringify(r.sum.errors));
+  A("...and the departure is still logged and announced", r.departures.length === 1 && r.posts.length === 1);
+
+  seed(["1", "2", "3"]);
+  DB.season_registrations = Array.from({ length: 999 }, (_, i) => ({ profile_id: "p" + i }));
+  r = await run(["1", "2"]);
+  A("999 rows is a whole list: no error", r.sum.errors.length === 0 && r.departures.length === 1, JSON.stringify(r.sum.errors));
+
+  seed(["1", "2", "3"]);
+  DB.season_registrations = []; DB.registrationsStatus = 500;
+  r = await run(["1", "2"]);
+  A("a registrations read that fails outright is reported too, with the log still written", r.sum.errors.some((e) => /GET season_registrations\S* -> 500/.test(e.departRegistrations || "")) && r.departures.length === 1, JSON.stringify(r.sum.errors));
+  DB.registrationsStatus = 0;
+
+  const fs = await import("node:fs");
+  for (const job of ["discord-sync", "discord-scheduler", "discord-welcome", "lfg-timers", "twitch-live-sync"]) {
+    const src = fs.readFileSync(new URL(`../jobs/${job}.js`, import.meta.url), "utf8");
+    const body = (src.match(/async function sbGet\(path\) \{[\s\S]*?\n\}/) || [""])[0];
+    A(`${job}: sbGet throws on exactly 1,000 rows unless the read asked for a page of 1,000`,
+      body.includes("rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)") && /throw Object\.assign\(new Error\(/.test(body) && /truncated: true/.test(body) && /return rows;/.test(body), body.slice(0, 80));
+  }
 }
 
 console.log("\n— @everyone belongs to the league office only");

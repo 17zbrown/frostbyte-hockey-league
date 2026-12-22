@@ -87,8 +87,11 @@ export function createDms(env, opts = {}) {
     return "failed";
   }
   async function release(ref) {
-    try { await timedFetch(`${SB_URL}/rest/v1/discord_post_log?kind=eq.dm&ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE", headers: { ...sbHead(), Prefer: "return=minimal" } }, SB_MS); }
-    catch (e) { note(e); }
+    /* v6.03: a release the database refused was read as done. It is noted now (the orphan stamp still catches the row). */
+    try {
+      const r = await timedFetch(`${SB_URL}/rest/v1/discord_post_log?kind=eq.dm&ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE", headers: { ...sbHead(), Prefer: "return=minimal" } }, SB_MS);
+      if (!r.ok) note(new Error(`release ${ref} -> ${r.status}`));
+    } catch (e) { note(e); }
   }
   const stamp = (rowId, body) => sbPatch(`discord_dms?id=eq.${encodeURIComponent(rowId)}`, body);
   /* v5.93: a stamp that lands only on a row still waiting (neither sent nor refused), and says whether it landed. The

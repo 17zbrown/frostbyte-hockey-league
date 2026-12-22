@@ -23,7 +23,13 @@ const sbHead = () => ({ apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Cont
 async function sbGet(path) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbHead() });
   if (!r.ok) throw new Error(`GET ${path} -> ${r.status} ${(await r.text()).slice(0, 140)}`);
-  return r.json();
+  const rows = await r.json();
+  /* v6.03: exactly 1,000 rows is the API's silent cap, so the list may be cut short. Thrown, never acted on.
+     KEEP IN SYNC with sbGet in jobs/discord-sync.js, which says why. */
+  if (Array.isArray(rows) && rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)) {
+    throw Object.assign(new Error(`GET ${path.split("?")[0]} answered exactly 1,000 rows, the API's cap, so the list may be cut short. This read needs paging.`), { truncated: true });
+  }
+  return rows;
 }
 // Claim a one-shot post; true only for the first caller (unique PK -> 409 for the rest).
 async function claim(kind, ref) {
@@ -123,13 +129,26 @@ async function postWebhook(url, content, opts = {}) {
 }
 // Game reminders go to a club's own private room and are addressed to that club — this ping is
 // the whole point of the message, so it keeps parse:["roles"].
-async function postChannel(channelId, content) {
+/* v6.03: no broad parse any more. This helper also carries text a member controls (the availability reminder prints a
+   gamertag raw when the player has no Discord id, and a club name), and with parse ["users", "roles"] a gamertag written
+   as a role mention would have pinged that role. Each caller now passes the ids it put in the text, as postWebhook
+   above has since v4.39, and nothing else in the copy can ping. Who is pinged is unchanged. */
+const mgmtRoleIds = (roles) => (roles["cghl management"] ? [roles["cghl management"]]
+  : ["owner", "general manager", "assistant general manager"].map((k) => roles[k]).filter(Boolean));
+async function postChannel(channelId, content, mention = {}) {
   if (!BOT || !channelId) return { ok: false, status: 0, error: BOT ? "no channel id" : "no bot token" };
   const url = `https://discord.com/api/v10/channels/${channelId}/messages`;
   const head = { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" };
+  /* shortcut: Discord honors at most 100 listed ids of a kind and past 100 the rest are named but not pinged, revisit
+     if one post ever tags more than 100 people (a club room holds a roster) */
+  const allowed = { parse: [] };
+  for (const k of ["users", "roles"]) {
+    const ids = [...new Set((mention[k] || []).filter(Boolean).map(String))].slice(0, 100);
+    if (ids.length) allowed[k] = ids;
+  }
   let first = null;
   for (const c of splitForDiscord(content)) {
-    const r = await postWithRetry(url, head, { content: c, allowed_mentions: { parse: ["users", "roles"] } });
+    const r = await postWithRetry(url, head, { content: c, allowed_mentions: allowed });
     if (!first) first = r;
     if (!r.ok) break;
   }
@@ -377,14 +396,22 @@ export default async (req) => {
   } catch (e) { sum.error = String(e.message || e); console.error("discord-scheduler:", sum.error); }
   console.log("discord-scheduler:", JSON.stringify(sum));
   const errs = (sum.error ? [sum.error] : []).concat(sum.errors);
+  /* v6.03: a result that did not save cannot say so in itself, and the page kept showing the last good run. The run
+     answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
+  let resultSaved = false;
   try {
-    await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
+    const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: "rl_discord-scheduler_result", value: JSON.stringify({
         at: new Date().toISOString(), ok: errs.length === 0, errCount: errs.length, lastError: errs[0] ? String(errs[0]).slice(0, 200) : null,
         unconfigured: sum.unconfigured, unconfiguredCount: sum.unconfigured.length
       }), updated_at: new Date().toISOString() }) });
-  } catch {}
-  return json(sum);
+    if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
+    resultSaved = true;
+  } catch (e) {
+    sum.errors.push(`the run result did not save: ${String(e.message || e)}`);
+    console.error("discord-scheduler: the run result did not save:", String(e.message || e));
+  }
+  return json(sum, resultSaved ? 200 : 500);
 };
 
 function computeStandings(games, teamById) {
@@ -449,7 +476,7 @@ function pickFeatured(weekGames, allGames, teamById, order) {
     }
     const gap = Math.abs(h.pts - a.pts), topClash = rank[g.home_team_id] <= 3 && rank[g.away_team_id] <= 3;
     const s = (h.pts + a.pts) - gap * 0.6 + (sameDiv ? 4 : 0) + (topClash ? 8 : 0);
-    if (topClash) whys.push(`top-of-the-table clash — #${rank[g.away_team_id]} at #${rank[g.home_team_id]}`);
+    if (topClash) whys.push(`top-of-the-table clash, #${rank[g.away_team_id]} at #${rank[g.home_team_id]}`);
     if (sameDiv && gap <= 3) whys.push(`${h.division} Division rivalry with seeding on the line`);
     if (sameDiv) whys.push(`${h.division} Division rivalry`);
     if (gap <= 3) whys.push("two clubs neck-and-neck in the table");
@@ -486,7 +513,7 @@ async function weeklySchedule(season, games, teamById, clubById, cfg, errors, un
   for (const day of Object.keys(byDay)) {
     lines.push(`__${day}__`);
     for (const g of byDay[day].sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at)))
-      lines.push(`• ${tag(g.away_team_id)} @ ${tag(g.home_team_id)} — ${fmtTime(g.scheduled_at)}`);
+      lines.push(`• ${tag(g.away_team_id)} @ ${tag(g.home_team_id)} · ${fmtTime(g.scheduled_at)}`);
     lines.push("");
   }
   /* v5.11: featured from the season's own clubs and divisions (loadWorld); with none on record the week still posts, and
@@ -495,7 +522,7 @@ async function weeklySchedule(season, games, teamById, clubById, cfg, errors, un
   const feat = pickFeatured(wk, games, clubById, order);
   if (feat.length) {
     lines.push("⭐ **Featured Matchups**");
-    for (const f of feat) lines.push(`• ${tag(f.g.away_team_id)} @ ${tag(f.g.home_team_id)}${f.why ? ` — **${f.why}**` : ""}`);
+    for (const f of feat) lines.push(`• ${tag(f.g.away_team_id)} @ ${tag(f.g.home_team_id)}${f.why ? `: **${f.why}**` : ""}`);
   }
   const res = await postWebhook(url, lines.join("\n"));
   if (!res.ok) {
@@ -531,10 +558,10 @@ async function weeklyStandings(season, games, teamById, cfg, errors, unconfigure
   }
   if (!(await claim("weekly_standings", ref))) return "already posted";
   // Ranked list rather than a code block so the club role mentions render as pills (they don't ping).
-  const lines = [`🏒 **CGHL Standings** — through ${fmtDay(anchor)}`, ""];
+  const lines = [`🏒 **CGHL Standings** through ${fmtDay(anchor)}`, ""];
   rows.forEach((t, i) => {
     const diff = (t.gf - t.ga >= 0 ? "+" : "") + (t.gf - t.ga);
-    lines.push(`\`${String(i + 1).padStart(2)}\` ${teamTag(teamById, t.id)} — **${t.pts}** PTS · ${t.w}-${t.l}-${t.otl} · ${diff}`);
+    lines.push(`\`${String(i + 1).padStart(2)}\` ${teamTag(teamById, t.id)} · **${t.pts}** PTS · ${t.w}-${t.l}-${t.otl} · ${diff}`);
   });
   const res = await postWebhook(url, lines.join("\n"));
   if (!res.ok) {
@@ -643,8 +670,8 @@ async function gameReminders(games, teamById, cfg, now, errors) {
       /* Say what the resolver settled, never a guess. The standard server is only the answer when
          neither club picked AND it was not the away club's veto, which is the resolver's call:
          asserting it here would put a wrong server in a message that calls itself final. */
-      const srv = row.server ? `server **${row.server}**` : "**server still settling** — check the schedule desk";
-      const code = row.game_code ? `lobby \`${row.game_code}\`` : "lobby code pending — ask the league office";
+      const srv = row.server ? `server **${row.server}**` : "**server still settling**, check the schedule desk";
+      const code = row.game_code ? `lobby \`${row.game_code}\`` : "lobby code pending, ask the league office";
       lines.push(`• ${ha} ${teamTag(teamById, oppId)} · ${fmtTime(g.scheduled_at)} · ${srv} · ${code}`);
     }
     /* Rule 5.3: a LINEUP locks 30 minutes before its OWN puck drop, so at the night's lock only
@@ -657,12 +684,12 @@ async function gameReminders(games, teamById, cfg, now, errors) {
     lines.push("",
       allSettled
         ? `🔒 Server picks are locked for the night and the servers above are final (Rule 4.2). The codes are yours alone: rostered players and your front office, never a public channel.`
-        : `🔒 Server picks are locked for the night (Rule 4.2). One or more servers had not settled when this went out — the schedule desk has the final word. The codes are yours alone: rostered players and your front office, never a public channel.`,
+        : `🔒 Server picks are locked for the night (Rule 4.2). One or more servers had not settled when this went out. The schedule desk has the final word. The codes are yours alone: rostered players and your front office, never a public channel.`,
       open.length
         ? `📋 Tonight's lineup deadline has passed: a game without a full lineup of six on file at the night's lock is forfeited (Rule 3.2). Each sheet is published to your opponent 30 minutes before its OWN puck drop (Rule 5.3): ${open.map((g) => `the ${fmtTime(g.scheduled_at).replace(" ET", "")} sheet at ${fmtTime(new Date(Date.parse(g.scheduled_at) - NIGHT_LOCK_MS).toISOString()).replace(" ET", "")}`).join(", ")}. Until 10 minutes after puck drop you can still swap a player at no cost.`
         : `📋 Every sheet for tonight is locked, which publishes it to your opponent but does not close it. You can still change a line at no cost until 10 minutes after puck drop, as long as the player is on your active roster or in training camp and the positions still work. The other club is told automatically (Rule 5.3).`,
       `https://chelgamingleague.com/#/hub/schedule`);
-    const res = await postChannel(team.discord_channel_id, lines.join("\n"));
+    const res = await postChannel(team.discord_channel_id, lines.join("\n"), { roles: [tid].concat(mine.map((g) => (g.home_team_id === tid ? g.away_team_id : g.home_team_id))).map((id) => (teamById[id] || {}).discord_role_id) });
     if (!res.ok) {
       errors.push(`game reminder ${team.name || tid}: ${res.error}`);
       if (!res.ambiguous) await release("game_reminder", ref); // nothing landed — a later tick can still catch it
@@ -725,16 +752,16 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
   const appLines = [];
   const owe = (key) => reviewers.filter((r) => !(votedBy[key] || new Set()).has(r.id));
   // the applicant/nominee and their club are named here too — all three render as mentions
-  for (const a of oa) { const o = owe("owner:" + a.id); if (o.length) appLines.push(`• **Owner application** — ${mention(a.profile_id)} · still needs: ${o.map((r) => mention(r.id)).join(" ")}`); }
-  for (const a of sa) { const o = owe("staff:" + a.id); if (o.length) appLines.push(`• **Staff application** — ${mention(a.profile_id)} · still needs: ${o.map((r) => mention(r.id)).join(" ")}`); }
+  for (const a of oa) { const o = owe("owner:" + a.id); if (o.length) appLines.push(`• **Owner application**: ${mention(a.profile_id)} · still needs: ${o.map((r) => mention(r.id)).join(" ")}`); }
+  for (const a of sa) { const o = owe("staff:" + a.id); if (o.length) appLines.push(`• **Staff application**: ${mention(a.profile_id)} · still needs: ${o.map((r) => mention(r.id)).join(" ")}`); }
   for (const a of ma) {
     const o = owe("management:" + a.id); if (!o.length) continue;
-    appLines.push(`• **${a.role === "gm" ? "GM" : "AGM"} application** — ${mention(a.nominee_id)} (${teamTag(teamById, a.team_id)}) · still needs: ${o.map((r) => mention(r.id)).join(" ")}`);
+    appLines.push(`• **${a.role === "gm" ? "GM" : "AGM"} application**: ${mention(a.nominee_id)} (${teamTag(teamById, a.team_id)}) · still needs: ${o.map((r) => mention(r.id)).join(" ")}`);
   }
   const caseLines = cases.map((c) => `• ${c.subject || c.type || "Case"} · ${mention(c.assigned_to)}`);
 
   if (!appLines.length && !caseLines.length) return "nothing outstanding";
-  const lines = ["🗳️ **League office — items awaiting you**"];
+  const lines = ["🗳️ **League office: items awaiting you**"];
   if (appLines.length) { lines.push("", "__Applications awaiting your vote__", ...appLines); }
   if (caseLines.length) { lines.push("", "__Claimed cases awaiting a ruling__", ...caseLines); }
   lines.push("", "Open the Staff Desk to act: https://chelgamingleague.com/#/hub/staffdesk");
@@ -816,7 +843,7 @@ async function lineupReminder(season, games, teamById, cfg, now, dry, forced, er
   if (dry) return { day: ymd, dueAt: new Date(dl).toISOString(), games: tonight.length, missing, total, body };
   const ref = `${season.id}-${ymd}`;
   if (!(await claim("lineup_reminder", ref))) return `already posted for ${ymd}`;
-  const res = await postChannel(room, body);
+  const res = await postChannel(room, body, { roles: mgmtRoleIds(roles) });
   if (!res.ok) {
     errors.push(`lineup reminder ${ymd}: ${res.error}`);
     if (!res.ambiguous) await release("lineup_reminder", ref);
@@ -885,16 +912,16 @@ async function serverPickReminder(season, games, teamById, cfg, now, dry, forced
   const ping = roles["cghl management"]
     ? `<@&${roles["cghl management"]}>`
     : ["owner", "general manager", "assistant general manager"].map((k) => roles[k]).filter(Boolean).map((id) => `<@&${id}>`).join(" ");
-  const body = `${ping}\n\ud83c\udf10 **Server picks for tonight are still open \u2014 they freeze at ${fmtTime(new Date(lock).toISOString())}.**`
-    + `\nHome clubs name a 1st and a 2nd choice; away clubs name the server they will not play on, plus a preferred. Picks are private to each club and the server resolves from both sides when the night locks (Rule 4.2).`
+  const body = `${ping}\n\ud83c\udf10 **Server picks for tonight are still open. They freeze at ${fmtTime(new Date(lock).toISOString())}.**`
+    + `\nHome clubs name a 1st and a 2nd choice. Away clubs name the server they will not play on and one they prefer. Picks are private to each club and the server resolves from both sides when the night locks (Rule 4.2).`
     + `\nStill to file: **${missing} of ${total}** (${short}).`
     + `\nThe four servers: ${SERVER_LIST.join(", ")}. **With no pick from either club the game is played on ${DEFAULT_SERVER}.**`
     + `\nYour roster's own suggestions are on the same page, under "What your roster suggests".`
-    + `\nTeam HQ, Schedule desk: https://chelgamingleague.com/#/hub/schedule`;
+    + `\nTeam HQ, Game nights: https://chelgamingleague.com/#/hub/schedule`;
   if (dry) return { day: ymd, opensAt: new Date(opensAt).toISOString(), locksAt: new Date(lock).toISOString(), games: tonight.length, missing, total, body };
   const ref = `${season.id}-${ymd}`;
   if (!(await claim("server_pick_reminder", ref))) return `already posted for ${ymd}`;
-  const res = await postChannel(room, body);
+  const res = await postChannel(room, body, { roles: mgmtRoleIds(roles) });
   if (!res.ok) {
     errors.push(`server pick reminder ${ymd}: ${res.error}`);
     if (!res.ambiguous) await release("server_pick_reminder", ref);
@@ -1033,7 +1060,7 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
     const still = Object.keys(owed).filter((tid) => owed[tid] > 0)
       .sort((a, b) => owed[b] - owed[a]).map((tid) => `${(teamById[tid] || {}).code || "?"} ${owed[tid]}`).join(" · ");
     return `${ping}\n🗓️ **Week ${wk} availability closes ${closes}** (Rule 5.1).`
-      + `\n**Lineups are set day by day**: each night's sheets are due when that night's FIRST game locks, ${linesBy.split(", ").pop()} on a normal night, and a club without a full lineup of six for a game by then forfeits that game (Rule 3.2); you get a reminder that afternoon, and you are never asked to file the whole week at once.`
+      + `\n**Lineups are set day by day**: each night's sheets are due when that night's FIRST game locks, ${linesBy.split(", ").pop()} on a normal night, and a club without a full lineup of six for a game by then forfeits that game (Rule 3.2). You get a reminder that afternoon, and you are never asked to file the whole week at once.`
       + `\nSheets filed for the week so far: **${total - sheets} of ${total}**${still ? ` (still to file: ${still})` : ""}.`
       + `\nTeam HQ, Lineups: https://chelgamingleague.com/#/hub/lineup`
       + `\nAvailability still outstanding: ${unanswered.length} player${unanswered.length === 1 ? "" : "s"}; each club's list is in its own room.`
@@ -1050,7 +1077,7 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
     }
     const ref = `${season.id}-${wkKey}-${team.code || tid}`;
     if (!(await claim("availability_reminder", ref))) continue;
-    const res = await postChannel(team.discord_channel_id, clubBody(tid));
+    const res = await postChannel(team.discord_channel_id, clubBody(tid), { users: (openByClub[tid] || []).map((m) => m.discord_id) });
     if (!res.ok) {
       errors.push(`availability reminder ${team.code || tid}: ${res.error}`);
       if (!res.ambiguous) await release("availability_reminder", ref);
@@ -1063,7 +1090,7 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
     const ref = `${season.id}-${wkKey}-management`;
     if (!(await claim("availability_reminder", ref))) mgmt = "already posted";
     else {
-      const res = await postChannel(mgmtRoom, mgmtBody());
+      const res = await postChannel(mgmtRoom, mgmtBody(), { roles: mgmtRoleIds(roles) });
       if (!res.ok) {
         errors.push(`lineup reminder (management): ${res.error}`);
         if (!res.ambiguous) await release("availability_reminder", ref);
@@ -1175,7 +1202,9 @@ async function signupReminder(cfg, et, dry, errors, unconfigured) {
   if (!tag) unconfigured.push("sign-up reminder ping (discord_not_signed_up_role_id)");
   const content = `${tag}⏰ **${s.name} sign-ups are open.** ${remaining} member${remaining === 1 ? " hasn't" : "s haven't"} registered yet.\n` +
     ((deadline && new Date(deadline).getTime() > Date.now())
-      ? `Sign up before **${fmtDay(deadline)}** to go into the draft. After that you can still join, and you'll be placed on a club: https://chelgamingleague.com/#/register`
+      /* v6.03: this promised a late sign-up a club. Rules 0.3 and 2.8: a player who registers after the cutoff joins the
+         training camp pool (Rule S2.5), which is what the database's own Season 2 announcement already says. */
+      ? `Sign up before **${fmtDay(deadline)}** to go into the draft. After that you can still join. You go into the training camp pool: https://chelgamingleague.com/#/register`
       : `Grab your spot: https://chelgamingleague.com/#/register`);
   if (dry) return { would_post: content, pings: tag ? [nsu] : [], remaining, everyDays: EVERY };
   /* Every N days rather than daily (commissioner's call, 2026-08-19: 3). The claim is keyed on the

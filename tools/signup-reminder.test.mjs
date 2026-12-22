@@ -92,7 +92,8 @@ console.log("\n— the deadline is described as a draft cutoff, not a close");
   await call();
   const c = posts[0].content;
   A("the deadline date appears", /Sign up before \*\*/.test(c));
-  A("...and says what missing it actually costs", /placed on a club/.test(c));
+  /* v6.03: a late sign-up joins the training camp pool (Rules 0.3 and 2.8). The post used to promise a club. */
+  A("...and says what missing it actually costs", /After that you can still join\. You go into the training camp pool: /.test(c) && !/placed on a club/.test(c));
   A("...without claiming registration shuts", !/closes|closed|last chance/i.test(c));
   A("the register link is present", /#\/register/.test(c));
 }

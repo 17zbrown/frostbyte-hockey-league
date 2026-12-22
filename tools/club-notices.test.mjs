@@ -40,7 +40,7 @@ console.log("— one row, one message in the club's room");
   const p = world.posts[0];
   A("...into the club's private room, with no pings", p.channel === "room-bos" && p.body.allowed_mentions.parse.length === 0);
   const e = p.body.embeds[0];
-  A("...styled by kind, titled by the database, signed by the actor", e.color === KIND_STYLE.waive.colour && /Waived: Jugg/.test(e.title) && /— Mr\. Plow$/.test(e.description));
+  A("...styled by kind, titled by the database, signed by the actor", e.color === KIND_STYLE.waive.colour && /Waived: Jugg/.test(e.title) && /\nBy Mr\. Plow$/.test(e.description) && !/[—–] Mr\. Plow/.test(e.description));   /* v6.03: signed "By <name>", not with a dash */
   A("...linking Team HQ's roster page", /#\/hub\/roster$/.test(e.url));
   A("posted_at stamped after delivery", world.patches.some((x) => x.id === "n1" && x.body.posted_at && x.body.post_error === null));
   A("a second event for the same row is refused by the claim", (await C.announce(row())) === "claimed-elsewhere" && world.posts.length === 1);

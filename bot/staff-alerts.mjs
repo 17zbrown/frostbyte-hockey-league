@@ -68,7 +68,10 @@ function routeCommittees(table, row, extra) {
   if (r.dept !== "applications") return { dept: null, suppressed: `no staff channel route for ${table}` };
   const who = extra.gamertag || "A member";
   const line = table === "staff_applications" ? `**${who}** applied to join the league staff.` : r.line;
-  return { ...r, line, one: true, cta: "Every staff member and commissioner votes on it." };
+  /* v6.03: an owner application keeps its own line (routeDepartments): a commissioner decides it. The alert said every
+     staff member and commissioner votes on it, which read as the vote deciding. Staff and management applications keep
+     their majority tally and their line. */
+  return { ...r, line, one: true, cta: table === "owner_applications" ? r.cta : "Every staff member and commissioner votes on it." };
 }
 
 /* One arrival -> one department, or null to stay silent. Pure: no I/O, so the test can walk every
@@ -84,13 +87,15 @@ function routeDepartments(table, row, extra = {}) {
   if (table === "owner_applications") {
     return { dept: "applications", kind: "Owner application",
       line: `**${who}** applied to own${extra.teamChoice ? ` **${extra.teamChoice}**` : " a club"}.`,
-      cta: "The board's vote decides it." };
+      /* v6.03: never decided by a vote. Commissioner, 2026-11-30 (v4.70, Rules 2.6 and S2.2): "do not auto decide any
+         owner applications. Commissioners will manually decide those". This said the board's vote decides it. */
+      cta: "A commissioner decides it. Staff ballots are advice." };
   }
   if (table === "staff_applications") {
     const want = Array.isArray(row.departments) && row.departments.length
       ? row.departments.map((k) => DEPT_LABEL[k] || k).join(" · ") : "unspecified";
     return { dept: "applications", kind: "Staff application",
-      line: `**${who}** applied to join league staff — ${want}.`,
+      line: `**${who}** applied to join league staff: ${want}.`,
       cta: "The board's vote decides it." };
   }
   if (table === "management_applications") {
@@ -110,7 +115,7 @@ function routeDepartments(table, row, extra = {}) {
       const dept = subjLower === DISCORD_SUBJECT ? "community" : "officiating";
       return { dept, kind: "New complaint",
         line: subject ? `Filed under **${subject}**.` : "A complaint was filed.",
-        cta: "Open the case to read it — the details are not repeated here." };
+        cta: "Open the case to read it. The details are not repeated here." };
     }
     if (type === "appeal") {
       return { dept: "officiating", kind: "Discipline appeal",

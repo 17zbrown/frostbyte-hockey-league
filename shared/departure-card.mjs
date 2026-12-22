@@ -26,7 +26,7 @@ export function standingLine(card) {
   const s = card.standing || "A member of the league site";
   switch (card.kind) {
     case "commissioner": return s + ".";
-    case "management":   return s + " — the club's front office has an open seat.";
+    case "management":   return s + ". The club's front office has an open seat.";
     case "staff":        return s + ".";
     case "player":       return s + ".";
     case "signed_up":    return s + ".";
@@ -40,7 +40,7 @@ export function buildDepartureEmbed({ who, card, days }) {
   const d = daysWording(days);
   const lines = [standingLine(card)];
   if (d) lines.push("With us for " + d + ".");
-  lines.push("The door stays open — anyone who leaves can come back through the invite on the site.");
+  lines.push("The door stays open. Anyone who leaves can come back through the invite on the site.");
   return {
     title: "👋 " + name + tag + " has left the server",
     description: lines.join("\n"),

@@ -98,7 +98,15 @@ async function ranRecently(key, sec) {
 async function sbGet(path) {
   const r = await rfetch(`${SB_URL}/rest/v1/${path}`, { headers: sbHead() });
   if (!r.ok) throw new Error(`GET ${path} -> ${r.status} ${await r.text()}`);
-  return r.json();
+  const rows = await r.json();
+  /* v6.03: the API answers at most 1,000 rows however many match, and says nothing when it cuts a list short. An answer
+     of exactly 1,000 to a read that did not ask for a page of 1,000 is treated as cut short and thrown, so a job stops
+     instead of acting on part of a table as if it were all of it (roles stripped from member 1,001, a second welcome).
+     Every job's sbGet carries this same check. A read that grows past the cap needs paging, and this names it. */
+  if (Array.isArray(rows) && rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)) {
+    throw Object.assign(new Error(`GET ${path.split("?")[0]} answered exactly 1,000 rows, the API's cap, so the list may be cut short. This read needs paging.`), { truncated: true });
+  }
+  return rows;
 }
 async function sbPatch(path, body) {
   const r = await rfetch(`${SB_URL}/rest/v1/${path}`, { method: "PATCH", headers: { ...sbHead(), Prefer: "return=minimal" }, body: JSON.stringify(body) });
@@ -217,7 +225,9 @@ async function trackDepartures(memberById, memberListOk, links, teams, sum) {
      so it is worth one small extra read */
   let registered = new Set();
   try { registered = new Set((await sbGet("season_registrations?select=profile_id")).map((r) => r.profile_id)); }
-  catch (e) { /* the log is still worth writing without it */ }
+  /* the log is still worth writing without it. v6.03: but never quietly. A failed or cut-short read (sbGet throws at
+     the 1,000-row cap) used to leave every leaver marked as not signed up with the run still green. */
+  catch (e) { sum.errors.push({ departRegistrations: String(e.message || e) }); }
 
   // 1) everyone seen now is present — written only where the row would actually change
   const seenAt = new Map(known.map((k) => [String(k.discord_id), k.last_seen ? Date.parse(k.last_seen) : 0]));
@@ -286,7 +296,7 @@ async function ensureDeparturesChannel(guildChannels, roleId, sum) {
   try {
     ch = await dApi("POST", `/guilds/${GUILD}/channels`, {
       name: NAME, type: 0, parent_id: cat ? cat.id : undefined,
-      topic: "Who left the server, posted automatically within a couple of minutes — how long they were around, and whether they had signed up or held a club seat."
+      topic: "Who left the server, posted automatically within a couple of minutes: how long they were around, and whether they had signed up or held a club seat."
       /* no overwrites: it inherits the category exactly as #welcome does */
     });
     if (ch && ch.id) {
@@ -294,7 +304,9 @@ async function ensureDeparturesChannel(guildChannels, roleId, sum) {
       sum.departChanCreated = 1;
       await dApi("POST", `/channels/${ch.id}/messages`, { embeds: [{
         title: "👋 Member departures",
-        description: "Anyone who leaves the server is logged here within a couple of minutes, with how long they were around and whether they had signed up or held a club seat.\n\nDiscord does not tell a bot who left unless it is running a live gateway connection, so this is worked out by comparing each member sweep to the last one. A sweep that fails is skipped rather than guessed at, so a quiet day here means a quiet day, not a broken job.",
+        /* v6.03: one line. The second paragraph explained that the server has no live connection, which stopped being true
+           when the gateway bot shipped (it posts the card and this sweep is the backstop). Posted only when the room is made. */
+        description: "Anyone who leaves the server is logged here within a couple of minutes, with how long they were around and whether they had signed up or held a club seat.",
         color: 0xFFE500 }] });
     }
     return ch;
@@ -388,10 +400,16 @@ async function removeDepartedSignups(sum) {
   }
 }
 
+/* v6.03: this never read the answer, so a write the database refused looked exactly like one that saved, and the four
+   `.catch(() => {})` callers below hid even a thrown one. It throws on a refusal now. Every caller either records it in
+   sum.errors or says in a comment why it may be dropped (the "observability only" stamps). */
 async function sbUpsertCfg(key, value) {
-  await rfetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
+  const r = await rfetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
     body: JSON.stringify({ key, value: String(value), updated_at: new Date().toISOString() }) });
+  if (!r.ok) throw new Error(`app_config ${key} did not save: ${r.status} ${(await r.text()).slice(0, 140)}`);
 }
+/* a channel id that did not save is looked up by name again next run, so the sweep goes on, but it says so */
+const cfgNotSaved = (sum, key) => (e) => { sum.errors.push({ cfgSave: key, error: String(e.message || e) }); };
 
 /* The "Team Management" category and its rooms, private to the front office (Owner / GM / AGM)
    plus the league office. Two things changed on 2026-09-17:
@@ -424,14 +442,14 @@ const MGMT_ROOMS = [
   { name: "owners-chat", slug: "owners_chat", type: 0, kind: "chat", audience: "owners",
     topic: "Club owners only (plus the league office). Talk shop with your fellow owners." },
   { name: "management-chat", slug: "management_chat", type: 0, kind: "chat", audience: "mgmt",
-    topic: "Everyone in club management — owners, GMs, and AGMs. Anything goes." },
+    topic: "Everyone in club management: owners, GMs, and AGMs. Anything goes." },
   /* v4.78: the help forum is #front-office-help (it carried the name #management-forums by hand), and #management-moves
      is folded into #management-announcements: its webhook moves there (shared/discord-layout.cjs HOOK_MOVES) and the room
      is no longer kept, so the approved reap removes it for good */
   { name: "front-office-help", slug: "management_help", type: 15, kind: "chat", audience: "mgmt",
     topic: "Ask the league office anything: post a thread and staff will help." },
   { name: "management-announcements", slug: "management_announcements", type: 0, kind: "feed", audience: "mgmt",
-    topic: "Notices from the league office to every club's front office. Read-only — questions go in #management-help." },
+    topic: "Notices from the league office to every club's front office. Read-only. Questions go in #front-office-help." },
   /* v5.10 (commissioner, 2026-12-04: "delete the club ids channel"): #club-ids is no longer kept. It had been removed by
      hand, and because it was still declared here the sweep rebuilt it empty on 2026-12-04; the rebuilt copy went through
      discord_reap. Do not declare it again. */
@@ -489,7 +507,7 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
       catch (e) { sum.errors.push({ mgmtCat: String(e.message || e) }); }
     }
   }
-  if (cat && cat.id && cfg[MGMT_CAT_KEY] !== cat.id) await sbUpsertCfg(MGMT_CAT_KEY, cat.id).catch(() => {});
+  if (cat && cat.id && cfg[MGMT_CAT_KEY] !== cat.id) await sbUpsertCfg(MGMT_CAT_KEY, cat.id).catch(cfgNotSaved(sum, MGMT_CAT_KEY));
   const catId = cat.id;
 
   async function ensure(spec) {
@@ -507,7 +525,7 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
         try { await dApi("PATCH", `/channels/${ch.id}`, { permission_overwrites: want }); ch.permission_overwrites = want; sum.mgmtRoomsHealed = (sum.mgmtRoomsHealed || 0) + 1; }
         catch (e) { sum.errors.push({ mgmtChan: spec.name, error: String(e.message || e) }); }
       }
-      if (cfg[key] !== ch.id) await sbUpsertCfg(key, ch.id).catch(() => {});
+      if (cfg[key] !== ch.id) await sbUpsertCfg(key, ch.id).catch(cfgNotSaved(sum, key));
       return ch;
     }
     const base = { name: spec.name, parent_id: catId, permission_overwrites: ours, topic: spec.topic };
@@ -521,7 +539,7 @@ async function ensureMgmtCategory(guildChannels, roleId, sum) {
     }
     if (!ch || !ch.id) return null;
     guildChannels.push(ch); sum.mgmtChansCreated = (sum.mgmtChansCreated || 0) + 1;
-    await sbUpsertCfg(key, ch.id).catch(() => {});
+    await sbUpsertCfg(key, ch.id).catch(cfgNotSaved(sum, key));
     return ch;
   }
   for (const spec of MGMT_ROOMS) await ensure(spec);
@@ -576,11 +594,13 @@ async function ensureFaqForums(guildChannels, roleId, sum) {
        privacy), posted and replied in exactly as #player-faq is */
     { name: "front-office-faq", key: "discord_management_faq_channel_id", old: ["management-faq", "mgnt-faq"], parent: mgmtCat,
       ow: overwrites(0n, 1024n, front),
-      topic: "How-to guides for club front offices: your front office, draft night, game night, waivers and trades, pool requests and bidding, and the banned X-Factors and builds. One post per guide, kept current by the league office. Ask under the guide it belongs to; for anything else, #front-office-help.",
+      topic: "How-to guides for club front offices: your front office, draft night, game night, waivers and trades, pool requests and bidding, and the banned X-Factors and builds. One post per guide, kept current by the league office. Ask under the guide it belongs to. For anything else, use #front-office-help.",
       tags: [{ name: "Front office" }, { name: "Draft" }, { name: "Game night" }, { name: "Trades and waivers" }, { name: "Bidding" }, { name: "Rules" }],
       retiredTags: ["Lineups", "Trades", "Waivers"] },
     { name: "player-faq", parent: genCat, ow: overwrites(FAQ_MEMBER_ALLOW, FAQ_MEMBER_DENY, []),
-      topic: "How-to guides for every player — signing up, availability, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to.",
+      /* v6.03: names the four player guides as they are (tools/guides/s2: sign-up, your game week, the training camp pool,
+         loadout bans). It said "availability, the banned-ability list", the September set. The sweep re-applies this topic. */
+      topic: "How-to guides for every player: signing up, your game week, the training camp pool and loadout bans. One post per guide, kept current by the league office. Ask under the guide it belongs to.",
       tags: [{ name: "Getting started" }, { name: "Game week" }, { name: "Training camp" }, { name: "Rules" }] },   /* v5.04: the Season 2 guides' */
   ];
   const keyOf = (f) => f.key || FAQ_CFG_KEY(f.name);
@@ -618,7 +638,7 @@ async function ensureFaqForums(guildChannels, roleId, sum) {
           Object.assign(ch, patch); sum.faqForumsHealed = (sum.faqForumsHealed || 0) + 1;
         }
       }
-      if (ch && ch.id && cfg[key] !== ch.id) await sbUpsertCfg(key, ch.id).catch(() => {});
+      if (ch && ch.id && cfg[key] !== ch.id) await sbUpsertCfg(key, ch.id).catch(cfgNotSaved(sum, key));
     } catch (e) { sum.errors.push({ faqForum: f.name, error: String(e.message || e) }); }
   }
 }
@@ -698,7 +718,7 @@ async function syncClubIdentity(guildChannels, guildRoles, teams, sum) {
     if (t.discord_channel_id) {
       const chan = guildChannels.find((c) => c.id === t.discord_channel_id);
       if (chan) {
-        const wantTopic = `Private room for the ${t.name} — roster, lineups, and team talk. Visible only to the club and staff.`;
+        const wantTopic = `Private room for the ${t.name}: roster, lineups, and team talk. Visible only to the club and staff.`;
         const patch = {};
         if (chan.name !== wantChan) patch.name = wantChan;
         if ((chan.topic || "") !== wantTopic) patch.topic = wantTopic;
@@ -1317,7 +1337,7 @@ async function enforceCommunitySettings(guild, guildChannels, sum) {
    the sign-up reminder and the "Registration is OPEN" announcement (both on discord_signup_webhook) would have posted
    nowhere. Now the sweep adopts it by name or builds it under Information, and keeps a "CGHL Sign-ups" hook on file. */
 const INFO_FEEDS = [
-  { name: "announcements", topic: "League announcements from the commissioners. Read-only: discussion goes in the forums or #general.",
+  { name: "announcements", topic: "League announcements from the commissioners. Read-only: discussion goes in #league-forums or #general-chat.",
     hookName: "CGHL Announcements", cfgKey: "discord_announcements_webhook", sumKey: "announcements" },
   /* v4.78: #season-signups is #season (the layout renames it in place, keeping this hook) */
   { name: "season", old: ["season-signups"], topic: "Season sign-ups: when they open, the deadline, and reminders. Sign up at chelgamingleague.com/#/register",
@@ -1521,7 +1541,7 @@ async function ensureClubRooms(guildChannels, guildRoles, teams, roleId, sum) {
           const overwrites = [{ id: GUILD, type: 0, deny: "1024", allow: "0" }];
           if (trole) overwrites.push({ id: trole, type: 0, allow, deny: "0" });
           for (const oid of office) overwrites.push({ id: oid, type: 0, allow, deny: "0" });
-          const topic = `Private room for the ${t.name} — roster, lineups, and team talk. Visible only to the club and staff.`;
+          const topic = `Private room for the ${t.name}: roster, lineups, and team talk. Visible only to the club and staff.`;
           const cc = await dApi("POST", `/guilds/${GUILD}/channels`,
             { name: slug(t.name), type: 0, parent_id: teamRoomsCat.id, topic, permission_overwrites: overwrites });
           if (cc && cc.id) { tchan = cc.id; guildChannels.push(cc); sum.clubRoomsCreated = (sum.clubRoomsCreated || 0) + 1; }
@@ -2009,7 +2029,13 @@ async function flushClubNotices(sum) {
   const teamIds = Array.from(new Set(rows.map((r) => r.team_id)));
   const teams = await sbGet(`teams?id=in.(${teamIds.join(",")})&select=id,discord_channel_id`);
   const roomOf = Object.fromEntries((teams || []).map((t) => [t.id, t.discord_channel_id]));
-  const releaseClaim = (ref) => rfetch(`${SB_URL}/rest/v1/discord_post_log?kind=eq.club&ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE", headers: { ...sbHead(), Prefer: "return=minimal" } }).catch(() => {});
+  /* v6.03: a claim that is not released is a club notice this lane never retries, so a release that fails is recorded */
+  const releaseClaim = async (ref) => {
+    try {
+      const r = await rfetch(`${SB_URL}/rest/v1/discord_post_log?kind=eq.club&ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE", headers: { ...sbHead(), Prefer: "return=minimal" } });
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 140)}`);
+    } catch (e) { sum.errors.push({ clubNoticeRelease: ref, error: String(e.message || e) }); }
+  };
   for (const row of rows) {
     const room = roomOf[row.team_id];
     if (!room) { sum.clubNoticesNoRoom = (sum.clubNoticesNoRoom || 0) + 1; continue; }
@@ -3293,7 +3319,7 @@ export const ops = {
             const overwrites = [{ id: GUILD, type: 0, deny: "1024", allow: "0" }];
             if (trole) overwrites.push({ id: trole, type: 0, allow, deny: "0" });
             for (const oid of office) overwrites.push({ id: oid, type: 0, allow, deny: "0" });
-            const topic = `Private room for the ${t.name} — roster, lineups, and team talk. Visible only to the club and staff.`;
+            const topic = `Private room for the ${t.name}: roster, lineups, and team talk. Visible only to the club and staff.`;
             const cc = await dApi("POST", `/guilds/${GUILD}/channels`, { name: slug(t.name), type: 0, parent_id: teamRoomsCat.id, topic, permission_overwrites: overwrites });
             if (cc && cc.id) { tchan = cc.id; out.createdRooms.push(cc.name); }
           }
@@ -4129,7 +4155,7 @@ export async function runSweep(opts = {}) {
       // The topic names the club, so a rename has to carry into it too. Syncing only the name is how
       // every team room ended up advertising a club that no longer exists ("Private room for the
       // Aurora Blades" sitting on #dallas-stars). Name and topic go in one PATCH — same rate limit.
-      const wantTopic = `Private room for the ${t.name} — roster, lineups, and team talk. Visible only to the club and staff.`;
+      const wantTopic = `Private room for the ${t.name}: roster, lineups, and team talk. Visible only to the club and staff.`;
       if (t.discord_channel_id && chanNameById[t.discord_channel_id]) {
         const cur = guildChannels.find((c) => c.id === t.discord_channel_id);
         const cpatch = {};
@@ -4238,7 +4264,9 @@ export async function runSweep(opts = {}) {
       } catch (e) { sum.errors.push({ roleProps: name, error: String(e.message || e) }); }
     }
   }
-  if (roleId["not signed up"]) await sbUpsertCfg("discord_not_signed_up_role_id", roleId["not signed up"]);
+  /* v6.03: caught on its own now that sbUpsertCfg throws on a refused write, so one refused key is an error on the
+     run and never the end of the sweep */
+  if (roleId["not signed up"]) await sbUpsertCfg("discord_not_signed_up_role_id", roleId["not signed up"]).catch(cfgNotSaved(sum, "discord_not_signed_up_role_id"));
   // Publish a name->id map of the league roles so the DATABASE can render @role pills too
   // (public._role_tag reads this). Without it the DB can only bold a role name.
   try {
@@ -4368,8 +4396,11 @@ export async function runSweep(opts = {}) {
 
   console.log("discord-sync:", JSON.stringify(sum));
   // per-run result for the Automations panel — red chip + last error when a run fails
+  /* v6.03: a result that did not save cannot say so in itself, and the panel kept showing the last good run. The sweep
+     answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
+  let resultSaved = false;
   try {
-    await fetch(`${SB_URL}/rest/v1/app_config`, sbOpts({ method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
+    const saved = await fetch(`${SB_URL}/rest/v1/app_config`, sbOpts({ method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: "rl_discord-sync_result", value: JSON.stringify({
         at: new Date().toISOString(), ok: sum.errors.length === 0, checked: sum.checked,
         /* a run cut short by the time budget is a fact the panel must show, not an error */
@@ -4422,8 +4453,13 @@ export async function runSweep(opts = {}) {
         seasonClubs: clubsOk ? teams.length : null,
         errCount: sum.errors.length, lastError: sum.errors[0] ? JSON.stringify(sum.errors[0]).slice(0, 200) : null
       }), updated_at: new Date().toISOString() }) }));
-  } catch {}
-  return { status: 200, body: sum };
+    if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
+    resultSaved = true;
+  } catch (e) {
+    sum.errors.push({ result: "the run result did not save: " + String(e.message || e) });
+    console.error("discord-sync: the run result did not save:", String(e.message || e));
+  }
+  return { status: resultSaved ? 200 : 500, body: sum };
 
   } catch (e) {
     // the heartbeat is already stamped — record the failure or the panel lies green
@@ -4433,7 +4469,7 @@ export async function runSweep(opts = {}) {
           at: new Date().toISOString(), ok: false, errCount: 1,
           lastError: String(e.message || e).slice(0, 200)
         }), updated_at: new Date().toISOString() }) }));
-    } catch {}
+    } catch (e2) { console.error("discord-sync: the failure result did not save either:", String(e2.message || e2)); }   /* the 500 below still marks the run failed */
     return { status: 500, body: { error: String(e.message || e) } };
   }
 }

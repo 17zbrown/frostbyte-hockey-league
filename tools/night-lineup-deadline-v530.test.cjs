@@ -71,7 +71,7 @@ console.log("\n## Discord");
 const SC = R("jobs/discord-scheduler.js");
 A("the nightly reminder: every sheet due at the night's first lock, or the game is forfeited", SC.includes("**All of tonight's sheets are due by ${fmtTime(new Date(dl).toISOString())}**, when the night's first game locks: a club without a full lineup of six for a game by then forfeits that game (Rule 3.2)."));
 A("the game-night post: the deadline has passed, each later sheet published at its own lock", SC.includes("📋 Tonight's lineup deadline has passed: a game without a full lineup of six on file at the night's lock is forfeited (Rule 3.2).") && SC.includes("sheet at ${fmtTime(") && !SC.includes("sheet until ${fmtTime("));
-A("the weekly post: the night's sheets are due at its first lock, or the game is forfeited", SC.includes("and a club without a full lineup of six for a game by then forfeits that game (Rule 3.2); you get a reminder that afternoon") && !SC.includes("The lock is unchanged:"));
+A("the weekly post: the night's sheets are due at its first lock, or the game is forfeited", SC.includes("and a club without a full lineup of six for a game by then forfeits that game (Rule 3.2). You get a reminder that afternoon") && !SC.includes("The lock is unchanged:"));
 A("the unconditional wording carries its marker", SC.includes("shortcut: the posts say the deadline without reading public.market_on"));
 
 console.log("\n## the rulebook and the changelog");

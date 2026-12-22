@@ -365,7 +365,7 @@ async function noteFinalStretch(game, kind, fsh, hs, as, summary) {
   (summary.warnings = summary.warnings || []).push({ game_id: game.id,
     warning: kind === "stopped" ? `stopped with ${fsh.left} left in the third (${how}); held for the league office (Rule 4.3.6)` : `reloaded after a stop with ${fsh.left} left in the third (${how}); combined as played and held for the league office (Rule 4.3.6)` });
   const text = kind === "stopped"
-    ? `⏱️ **Stopped in the final five minutes** · ${fx}: the game ended with ${fsh.left} left in the third (${score}), and ${how}. A disconnection in the final five minutes is played out, and one that ends the game is reloaded for the time left (Rule 4.3.6), so this one is yours to rule on: check the clubs' reports. If the disconnection came before the final five minutes, a reload is due as usual. The game is held; if a club goes on to another opponent first, it is filed as an unfinished game (Rule 4.3.9).`
+    ? `⏱️ **Stopped in the final five minutes** · ${fx}: the game ended with ${fsh.left} left in the third (${score}), and ${how}. A disconnection in the final five minutes is played out, and one that ends the game is reloaded for the time left (Rule 4.3.6), so this one is yours to rule on: check the clubs' reports. If the disconnection came before the final five minutes, a reload is due as usual. The game is held. If a club goes on to another opponent first, it is filed as an unfinished game (Rule 4.3.9).`
     : `🔁 **Reloaded after a stop in the final five minutes** · ${fx}: the game stopped with ${fsh.left} left in the third (${how}) and the clubs reloaded. The sittings are combined as played (${score}) but NOT published: under Rule 4.3.6 the league office rules on a stop like this. Publish it, or rule otherwise, in Control Center, Stats manager.`;
   try { await tellStaff(text); } catch (e) { console.warn("final-stretch note failed:", String((e && e.message) || e)); }
   /* durable: the officiating desk's bell, so the ruling does not hang on one Discord post */
@@ -390,7 +390,7 @@ async function noteUnattributed(game, homeClub, awayClub, summary) {
   const what = off.map(([tid, c]) => `${code(tid)} ${c.score} on EA's record, ${c.goals_sum != null ? c.goals_sum : c.score - c.unattributed} by its players`).join("; ");
   (summary.warnings = summary.warnings || []).push({ game_id: game.id, warning: `filed on EA's official score; goals no player holds: ${what}` });
   try {
-    await tellStaff(`\u2139\ufe0f **A goal no player holds** \u00b7 ${code(game.away_team_id)} @ ${code(game.home_team_id)}: filed on EA's official score (${what}). Usually an own goal or a player who left the lobby; the box score lines are EA's as sent. Check it in Control Center, Stats manager if it looks wrong.`);
+    await tellStaff(`\u2139\ufe0f **A goal no player holds** \u00b7 ${code(game.away_team_id)} @ ${code(game.home_team_id)}: filed on EA's official score (${what}). Usually an own goal or a player who left the lobby. The box score lines are EA's as sent. Check it in Control Center, Stats manager if it looks wrong.`);
   } catch (e) { console.warn("unattributed-goal note failed:", String((e && e.message) || e)); }
 }
 
@@ -1833,7 +1833,7 @@ export const handler = async (event) => {
     if (taken[0]) return { statusCode: 422, body: JSON.stringify({ error: `That EA club is already linked to ${taken[0].code}.` }) };
     if (team.ea_club_id == null) {
       await sbSend("PATCH", `teams?id=eq.${encodeURIComponent(teamId)}`, { ea_club_id: clubId }, "return=minimal");
-      await tellStaff(`🔗 **EA club linked** — ${actor.who} (staff) linked ${team.code} to EA club “${clubName || clubId}” (${clubId}) from the fixture desk. Auto-imports now cover ${team.code}. Correct it in the Control Center if it's wrong.`);
+      await tellStaff(`🔗 **EA club linked** · ${actor.who} (staff) linked ${team.code} to EA club “${clubName || clubId}” (${clubId}) from the fixture desk. Auto-imports now cover ${team.code}. Correct it in the Control Center if it's wrong.`);
     }
     return { statusCode: 200, body: JSON.stringify({ ok: true, teamCode: team.code, clubId }) };
   }
@@ -2480,7 +2480,7 @@ export const handler = async (event) => {
     if (derivedOpp) {
       const oppTeam = ourLinked.side === "home" ? away : home;   /* v4.37: the side with no club, own or recorded */
       await sbSend("PATCH", `teams?id=eq.${oppTeam.id}`, { ea_club_id: derivedOpp.id }, "return=minimal");
-      await tellStaff(`🔗 **EA club linked by evidence** — merging sittings into ${away.code} @ ${home.code} established that ` +
+      await tellStaff(`🔗 **EA club linked by evidence** · merging sittings into ${away.code} @ ${home.code} established that ` +
         `${oppTeam.code}'s EA club is “${derivedOpp.name || derivedOpp.id}” (${derivedOpp.id}). Auto-imports now cover ${oppTeam.code}. ` +
         `Correct it in the Control Center if that looks wrong.`);
     }
@@ -2649,7 +2649,7 @@ async function closeOutAbandoned(ctx, summary, batch) {
         const ruled = r && (Array.isArray(r) ? r[0] : r);
         if (!ruled || ruled.ok !== true) continue;
         summary.warnings.push({ game_id: g.id, warning: `abandoned game ruled a forfeit: ${codeOf(winner)} keeps the win, both clubs keep their stats` });
-        await tellStaff(`\u26a0\ufe0f **Abandoned game ruled (Rule 4.3)** \u00b7 ${codeOf(g.away_team_id)} at ${codeOf(g.home_team_id)}, week ${g.week}: only ${mins} min of game clock was played and a club went on to another opponent instead of resuming. **${codeOf(winner)} takes the win ${hs}-${as}; both clubs keep their statistics.** Only a commissioner can reverse it, if the clubs were still going to replay it: report it to the commissioners from the game.`);
+        await tellStaff(`\u26a0\ufe0f **Abandoned game ruled (Rule 4.3)** \u00b7 ${codeOf(g.away_team_id)} at ${codeOf(g.home_team_id)}, week ${g.week}: only ${mins} min of game clock was played and a club went on to another opponent instead of resuming. **${codeOf(winner)} takes the win ${hs}-${as}. Both clubs keep their statistics.** Only a commissioner can reverse it, if the clubs were still going to replay it: report it to the commissioners from the game.`);
       } catch (e) {
         summary.errors.push({ game_id: g.id, error: `could not rule the abandoned game: ${String((e && e.message) || e)}` });
       }

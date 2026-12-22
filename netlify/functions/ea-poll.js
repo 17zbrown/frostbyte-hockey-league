@@ -64,10 +64,12 @@ async function ranRecently(key, sec) {
 async function recordResult(key, obj) {
   if (!SB_SVC) return;
   const h = { apikey: SB_SVC, Authorization: `Bearer ${SB_SVC}`, "Content-Type": "application/json" };
+  /* v6.03: a result that did not save left the old one standing as current, with nothing said. It is logged now. */
   try {
-    await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...h, Prefer: "resolution=merge-duplicates" },
+    const r = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...h, Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: `rl_${key}_result`, value: JSON.stringify({ at: new Date().toISOString(), ...obj }), updated_at: new Date().toISOString() }) });
-  } catch {}
+    if (!r.ok) throw new Error(String(r.status));
+  } catch (e) { console.error(`${key}: the run result did not save: ${String((e && e.message) || e)}`); }
 }
 
 /* The VM lane's heartbeat. bot/ea-poll.mjs stamps rl_ea-poll-vm each cycle; while it is fresh the
@@ -113,7 +115,7 @@ async function nhl27Canary(dispatcher, uFetch) {
     const hook = wh && wh[0] && wh[0].value;
     /* no link previews in anything the league posts (commissioner, 2026-10-01) */
     if (hook) await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(noLinkPreviews({ content: "**EA's club registry is live again** — clubs/search is returning NHL 27 clubs (" + n + " for \"hockey\"). Clubs can now be created in-game and their EA ids linked in Control Center \u2192 Clubs / Team HQ. The stats auto-import starts working as soon as clubs are linked.\n\nContract check first: https://chelgamingleague.com/api/pickup-import?diag=ea27check&club=<your club name>", username: "CGHL Automations" })) });
+      body: JSON.stringify(noLinkPreviews({ content: "**EA's club registry is live again**: clubs/search is returning NHL 27 clubs (" + n + " for \"hockey\"). Clubs can now be created in-game and their EA ids linked in Control Center \u2192 Clubs / Team HQ. The stats auto-import starts working as soon as clubs are linked.\n\nContract check first: https://chelgamingleague.com/api/pickup-import?diag=ea27check&club=<your club name>", username: "CGHL Automations" })) });
     await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...h, Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: "ea27_canary_alerted", value: new Date().toISOString(), updated_at: new Date().toISOString() }) });
     console.log("ea-poll: NHL 27 canary fired — registry live, staff alerted");

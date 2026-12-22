@@ -49,7 +49,8 @@ const ROLES = () => [
 const CHANS = () => [
   { id: "CAT_CLUBS", name: "Clubs", type: 4, position: 5, permission_overwrites: [] },
   { id: "C_BOS", name: "boston-bruins", type: 0, parent_id: "CAT_CLUBS", position: 1,
-    topic: "Private room for the Boston Bruins \u2014 roster, lineups, and team talk. Visible only to the club and staff.",
+    /* v6.03: the topic the sweep keeps today (a colon, no dash), so this room is already in step and is not rewritten */
+    topic: "Private room for the Boston Bruins: roster, lineups, and team talk. Visible only to the club and staff.",
     permission_overwrites: [{ id: GUILD, type: 0, deny: "1024", allow: "0" }, { id: "R_BOS", type: 0, allow: "68608", deny: "0" },
       { id: "R_COMM", type: 0, allow: "68608", deny: "0" }, { id: "R_STAFF", type: 0, allow: "68608", deny: "0" }] },
   /* the retired room: kept on its row with its history, open to nobody but its old role; the lock pass and the topic

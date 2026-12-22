@@ -14,6 +14,9 @@
 const code = (s) => "`" + s.replace(/`/g, "'") + "`";
 const first = (...xs) => xs.map((x) => String(x == null ? "" : x).trim()).find(Boolean) || "";
 
+/* v6.03: the same inline code for any other member text the Drop-In bot prints (a server nickname in a kick line). */
+exports.inCode = (s) => code(String(s == null ? "" : s));
+
 /* The only profile columns the Drop-In readers select. */
 exports.DROP_IN_NAME_COLUMNS = "discord_id,ea_id,gamertag,display_name";
 

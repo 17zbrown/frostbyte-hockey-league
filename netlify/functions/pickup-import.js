@@ -70,8 +70,8 @@ async function closePlayedLobby(rows) {
       /* no link previews in anything the league posts (commissioner, 2026-10-01) */
       await fetch(`https://discord.com/api/v10/channels/${hit.lobby.thread_id}/messages`, {
         method: "POST", headers: { Authorization: `Bot ${BOT}`, "Content-Type": "application/json", "User-Agent": "DiscordBot (https://chelgamingleague.com,1.0)" },
-        body: JSON.stringify(noLinkPreviews({ embeds: [{ title: "\uD83D\uDCCA Box score is in \u2014 GG!",
-          description: `${hit.overlap} of this lobby's players matched the imported game. Stats are on your profiles at chelgamingleague.com \u2014 this channel clears itself in a couple of minutes.`,
+        body: JSON.stringify(noLinkPreviews({ embeds: [{ title: "\uD83D\uDCCA Box score is in. GG!",
+          description: `${hit.overlap} of this lobby's players matched the imported game. Stats are on your profiles at chelgamingleague.com. This channel clears itself in a couple of minutes.`,
           color: 0xFFE500 }] })), signal: AbortSignal.timeout(4000) });
     } catch (e) { /* the announcement is a courtesy; the close below is the point */ }
   }

@@ -94,6 +94,7 @@ console.log("— the call itself");
   A("one post, to the management room", posts.length === 1 && posts[0].channel === "mgmtroom");
   const c = posts[0].content;
   A("it pings the one management role", /<@&MGMT>/.test(c) && !/<@&OWN>/.test(c));
+  A("...by listing that role, with no broad parse (v6.03)", JSON.stringify(posts[0].allowed_mentions) === JSON.stringify({ parse: [], roles: ["MGMT"] }), JSON.stringify(posts[0].allowed_mentions));
   A("it says tonight, and how many games", /\*\*Tonight: 3 games/.test(c), c.split("\n")[1].slice(0, 90));
   A("it names the deadline as the night's FIRST lock", /All of tonight's sheets are due by .* when the night's first game locks/.test(c.replace(/\*/g, "")), c.split("\n")[2]);
   A("...counting only tonight's sheets (6 slots, 1 filed)", /Still to file tonight: \*\*5 of 6\*\*/.test(c), c.split("\n")[3]);
@@ -143,6 +144,7 @@ console.log("\n— the window");
   /* v2.96: the server-pick ask shares this room and this window. The two are separate posts with
      separate claims, so one must never be mistaken for, or suppressed by, the other. */
   A("...and the server-pick ask is its own post, not folded into it", serverCalls().length === 1, String(body.serverPicks));
+  A("...which lists the management role to ping, with no broad parse (v6.03)", JSON.stringify((serverCalls()[0] || {}).allowed_mentions) === JSON.stringify({ parse: [], roles: ["MGMT"] }), JSON.stringify((serverCalls()[0] || {}).allowed_mentions));
 
   reset({ leadH: 0.4, count: 1 });          // first lock already passed
   body = await (await tick()).json();

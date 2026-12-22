@@ -9,8 +9,11 @@
 //   (2) The public summary stays the last message in the channel, rebuilt whenever the roster
 //       actually moves — never on a quiet tick, which would be pure churn.
 //   (3) A lobby that empties out is retired, so the next /join starts clean.
-//   (4) A full lobby nobody claimed /captain on within 5 minutes gets the first two signups as
-//       captains and starts the draft itself.
+//   (4) A full lobby nobody claimed /captain on within 5 minutes gets the first two of its room list as
+//       captains and starts the draft itself. The room lists its twelve by position, Centers first, so that is
+//       the two Centers (v6.03: the posts said "the first two signups". That was true until 2026-08-04, when the
+//       board became a queue and selectTwelve began listing a room by position. Sign-up order across positions is
+//       not kept, so giving the spot to the first two to sign up needs a ruling and a change there, not here).
 //
 // Cadence is every 2 minutes and the warning band is deliberately WIDER than the tick (4 min vs 2),
 // so some tick always lands inside it: nobody is ever dropped without being warned first. The ping
@@ -37,12 +40,18 @@ const WARN_MS = 4 * 60 * 1000;       // ping once when this little is left (> th
 const CAPTAIN_MS = 5 * 60 * 1000;    // full lobby, nobody volunteered -> auto-assign captains
 const EMPTY_GRACE_MS = 5 * 60 * 1000; // don't retire a row in the seconds between its creation and the click that made it
 
-const json = (o) => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const sbHead = () => ({ apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" });
 async function sbGet(path) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbHead() });
   if (!r.ok) throw new Error(`GET ${path} -> ${r.status} ${(await r.text()).slice(0, 140)}`);
-  return r.json();
+  const rows = await r.json();
+  /* v6.03: exactly 1,000 rows is the API's silent cap, so the list may be cut short. Thrown, never acted on.
+     KEEP IN SYNC with sbGet in jobs/discord-sync.js, which says why. */
+  if (Array.isArray(rows) && rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)) {
+    throw Object.assign(new Error(`GET ${path.split("?")[0]} answered exactly 1,000 rows, the API's cap, so the list may be cut short. This read needs paging.`), { truncated: true });
+  }
+  return rows;
 }
 // Column-scoped patch (PostgREST only writes the keys you send, so this never touches `state`).
 async function patchLobby(id, body) {
@@ -100,7 +109,7 @@ const POS = [
 const POS_LABEL = POS.reduce((m, p) => (m[p.key] = p.label, m), {});
 const PER_POS = 2, FULL = POS.length * PER_POS;
 const posCount = (s, pos) => (s.signups || []).filter((x) => x.pos === pos).length;
-const teamNames = (s, side, ea) => ((s.teams && s.teams[side]) || []).map((id) => nameWithEa(id, ea)).join(", ") || "—";
+const teamNames = (s, side, ea) => ((s.teams && s.teams[side]) || []).map((id) => nameWithEa(id, ea)).join(", ") || "nobody yet";
 
 /* KEEP IN SYNC with summaryView in discord-interactions.js — same queue semantics, same shape. */
 function summaryEmbed(s, ea) {
@@ -111,11 +120,11 @@ function summaryEmbed(s, ea) {
     return { name: `${p.label} (${line.length})`, value: who || "_nobody yet_", inline: true };
   });
   return { title: "🏒 Drop-in queue: who's in",   /* v4.78: one name, drop-in (commissioner, 2026-12-01) */
-    description: `**${(s.signups || []).length}** signed up. Sign-ups are unlimited — run **/join** anytime.\n` +
+    description: `**${(s.signups || []).length}** signed up. Sign-ups are unlimited. Run **/join** anytime.\n` +
       (need.length
         ? `A game forms once every position has two. Still needed: **${need.map((p) => `${p.label} ×${PER_POS - posCount(s, p.key)}`).join(", ")}**.`
-        : "Every position is covered — the next **/join** forms a lobby.") +
-      `\nThe first two at each position (**bold**) play; everyone else keeps their place in line for the next lobby.\n\nEach spot is held for **30 minutes**. You'll get a ping here before yours lapses — run **/join** again to renew it (renewing keeps your place in line).`,
+        : "Every position is covered. The next **/join** forms a lobby.") +
+      `\nThe first two at each position (**bold**) play. Everyone else keeps their place in line for the next lobby.\n\nEach spot is held for **30 minutes**. You'll get a ping here before yours lapses. Run **/join** again to renew it (renewing keeps your place in line).`,
     color: BRAND, fields };
 }
 /* KEEP IN SYNC with discord-interactions.js: EA gamertags beside names so players can find each
@@ -146,9 +155,10 @@ function draftView(lobby, ea) {
   const filled = ((s.teams && s.teams[s.turn]) || []).map((id) => posOf[id]);
   const options = pool.filter((x) => !filled.includes(x.pos)).slice(0, 25).map((x) => ({ label: `${x.name}`.slice(0, 100), description: POS_LABEL[x.pos], value: x.id }));
   return { embeds: [{ title: "🧢 Captains' draft",
-    description: `<@${cur}> is on the clock — pick a player.\n\n**Home** (<@${s.captains[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${s.captains[1]}>): ${teamNames(s, "B", ea)}`,
+    description: `<@${cur}> is on the clock. Pick a player.\n\n**Home** (<@${s.captains[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${s.captains[1]}>): ${teamNames(s, "B", ea)}`,
     color: BRAND, footer: { text: `${pool.length} player${pool.length === 1 ? "" : "s"} left on the board` } }],
-    components: [{ type: 1, components: [{ type: 3, custom_id: `lfg:pick:${lobby.id}`, placeholder: "Captain — pick a player", options, min_values: 1, max_values: 1 }] }] };
+    /* v6.03, KEEP IN SYNC with discord-interactions.js: Discord refuses a menu with no options, so none is sent */
+    components: options.length ? [{ type: 1, components: [{ type: 3, custom_id: `lfg:pick:${lobby.id}`, placeholder: "Captain: pick a player", options, min_values: 1, max_values: 1 }] }] : [] };
 }
 
 // Wind a lobby down and turn its summary into a "start a fresh one" notice. Claims the row FIRST:
@@ -213,12 +223,12 @@ async function sweepOpen(errors, out) {
     const warned = [];
     if (atRisk.length) {
       const ids = atRisk.map((w) => w.p.id);
-      const lines = atRisk.map((w) => `<@${w.p.id}> — **${w.mins} min** left at ${POS_LABEL[w.p.pos] || w.p.pos}`);
+      const lines = atRisk.map((w) => `<@${w.p.id}>: **${w.mins} min** left at ${POS_LABEL[w.p.pos] || w.p.pos}`);
       try {
         const posted = await dApi("POST", `/channels/${lo.channel_id}/messages`, {
           content: lines.join("\n"),
           embeds: [{ title: "⏳ Your spot is about to lapse",
-            description: "Run **/join** again to renew your 30 minutes and stay on the board. Do nothing and you'll be taken off so the queue stays honest about who's actually around.",
+            description: "Run **/join** again to renew your 30 minutes and stay on the board. If you don't, you'll be taken off the board.",
             color: BRAND }],
           allowed_mentions: { users: ids.slice(0, 100) },
         });
@@ -260,7 +270,7 @@ async function sweepOpen(errors, out) {
       try {
         await dApi("POST", `/channels/${lo.channel_id}/messages`, {
           embeds: [{ title: "⌛ Taken off the board",
-            description: `${dropped.map((p) => `<@${p.id}>`).join(", ")} — your 30 minutes ran out. Run **/join** to get back on.`,
+            description: `${dropped.map((p) => `<@${p.id}>`).join(", ")}, your 30 minutes ran out. Run **/join** to get back on.`,
             color: BRAND }],
           allowed_mentions: { parse: [] },
         });
@@ -298,24 +308,27 @@ async function keepSummaryLast(lo, st, errors, out, force) {
 function roomCardEmbed(s, ea) {
   const stage = !((s.captains || []).length >= 2) ? "captains"
     : s.code ? "done" : (s.server || s.vetoed != null) ? "server" : "drafting";
-  const roster = (s.signups || []).map((x) => `${nameWithEa(x.id, ea)} · ${POS_LABEL[x.pos] || x.pos}`).join("\n") || "—";
+  const roster = (s.signups || []).map((x) => `${nameWithEa(x.id, ea)} · ${POS_LABEL[x.pos] || x.pos}`).join("\n") || "nobody yet";
   const teams = `**Home** (<@${(s.captains || [])[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${(s.captains || [])[1]}>): ${teamNames(s, "B", ea)}`;
   if (stage === "captains") {
-    return { title: "🏒 This lobby — waiting on captains", color: BRAND,
+    return { title: "🏒 This lobby: waiting on captains", color: BRAND,
       description: `Two of you run **/captain** to start the draft.\n\n**In this lobby**\n${roster}`,
       footer: { text: DROP_IN_NAMES_FOOTER } };
   }
   if (stage === "done") {
-    return { title: "✅ This lobby — ready to play", color: BRAND,
+    return { title: "✅ This lobby: ready to play", color: BRAND,
       description: `${teams}\n\n**Server:** ${s.server}\n**Private lobby code:** \`${s.code}\`\n\n${STATS_HOWTO}`,
       footer: { text: DROP_IN_NAMES_FOOTER } };
   }
-  return { title: stage === "server" ? "🌐 This lobby — picking the server" : "🧢 This lobby — drafting", color: BRAND,
+  return { title: stage === "server" ? "🌐 This lobby: picking the server" : "🧢 This lobby: drafting", color: BRAND,
     description: `${teams}\n\n**In this lobby**\n${roster}`,
     footer: { text: DROP_IN_NAMES_FOOTER } };
 }
+/* v6.03: a masked link with https:// so it can be clicked (the bare address was plain text). It sits inside a rich
+   embed, where a link never unfurls, so it carries no angle brackets (KEEP IN SYNC with discord-interactions.js). The
+   label does not repeat the address. */
 const STATS_HOWTO =
-  "📊 **After the game**: import at chelgamingleague.com/#/drop-in-import. Search your EASHL club, pick the game. " +
+  "📊 **After the game**: [open the Drop-In import page](https://chelgamingleague.com/#/drop-in-import). Search your EASHL club, pick the game. " +
   "**Lagged out?** Tick every session you played and press **Import as one game** so they combine into one full-length game.";
 
 async function sweepRoomCards(errors, out) {
@@ -375,8 +388,13 @@ async function sweepCaptains(errors, out) {
     try {
       const dv = draftView({ id: lo.id, state: st });
       await dApi("POST", `/channels/${lo.thread_id}/messages`, {
-        content: `🧢 No one claimed **/captain**, so the first two signups are your captains: <@${capA}> (Home) & <@${capB}> (Away). Draft time!`,
-        embeds: dv.embeds, components: dv.components });
+        /* v6.03: this said "the first two signups are your captains". The room lists its twelve by position, Centers
+           first, so an open spot goes to a Center whoever signed up first, and a volunteer keeps Home. The post now
+           says what happened, with an explicit mention list. */
+        content: have.length
+          ? `🧢 Nobody took the second captain spot, so it goes to a Center: <@${capA}> (Home) & <@${capB}> (Away). Draft time!`
+          : `🧢 Nobody ran **/captain**, so the two Centers are your captains: <@${capA}> (Home) & <@${capB}> (Away). Draft time!`,
+        embeds: dv.embeds, components: dv.components, allowed_mentions: { parse: [], users: [capA, capB] } });
     } catch (e) { errors.push(`lfg autocap post: ${String(e.message || e)}`); }
     out.autoCaptained++;
   }
@@ -399,13 +417,21 @@ export default async () => {
   if (errors.length) console.error("lfg-timers:", JSON.stringify(errors));
   // Heartbeat + result for the Automations page and the database watchdog.
   const stamp = new Date().toISOString();
+  /* v6.03: a result that did not save cannot say so in itself, and the page kept showing the last good run. The run
+     answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
+  let resultSaved = false;
   try {
-    await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
+    const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify([
         { key: "rl_lfg-timers", value: stamp, updated_at: stamp },
         { key: "rl_lfg-timers_result", value: JSON.stringify({ at: stamp, ok: errors.length === 0, ...out,
             errCount: errors.length, lastError: errors[0] ? String(errors[0]).slice(0, 200) : null }), updated_at: stamp },
       ]) });
-  } catch {}
-  return json({ ok: errors.length === 0, ...out, errors });
+    if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
+    resultSaved = true;
+  } catch (e) {
+    errors.push(`the run result did not save: ${String(e.message || e)}`);
+    console.error("lfg-timers: the run result did not save:", String(e.message || e));
+  }
+  return json({ ok: errors.length === 0, ...out, errors }, resultSaved ? 200 : 500);
 };

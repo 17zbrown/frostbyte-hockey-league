@@ -18,7 +18,13 @@ const sbHeaders = () => ({ apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "C
 async function sbGet(path) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbHeaders() });
   if (!r.ok) throw new Error(`GET ${path} -> ${r.status} ${await r.text()}`);
-  return r.json();
+  const rows = await r.json();
+  /* v6.03: exactly 1,000 rows is the API's silent cap, so the list may be cut short. Thrown, never acted on.
+     KEEP IN SYNC with sbGet in jobs/discord-sync.js, which says why. */
+  if (Array.isArray(rows) && rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)) {
+    throw Object.assign(new Error(`GET ${path.split("?")[0]} answered exactly 1,000 rows, the API's cap, so the list may be cut short. This read needs paging.`), { truncated: true });
+  }
+  return rows;
 }
 async function sbPatch(path, body) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, { method: "PATCH", headers: { ...sbHeaders(), Prefer: "return=minimal" }, body: JSON.stringify(body) });
@@ -86,23 +92,34 @@ export default async () => {
   }
   const msg = `twitch-live-sync: ${logins.length} handles checked, ${live.size} live, ${changed} updated`;
   console.log(msg);
+  /* v6.03: a result that did not save cannot say so in itself, and the page kept showing the last good run. The run
+     answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
   try {
-    await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" },
+    const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: "rl_twitch-live-sync_result", value: JSON.stringify({
         at: new Date().toISOString(), ok: true, checked: logins.length, live: live.size
       }), updated_at: new Date().toISOString() }) });
-  } catch {}
+    if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
+  } catch (e) {
+    console.error("twitch-live-sync: the run result did not save:", String(e.message || e));
+    return new Response(`${msg}, but the run result did not save`, { status: 500 });
+  }
   return new Response(msg, { status: 200 });
   } catch (e) {
     console.error("twitch-live-sync error:", e && (e.message || e));
     try {
-      await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" },
+      const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" },
         body: JSON.stringify({ key: "rl_twitch-live-sync_result", value: JSON.stringify({
           /* capped, with any query string cut off: an error message can quote the URL it failed on */
           at: new Date().toISOString(), ok: false, errCount: 1,
           lastError: String(e && (e.message || e)).replace(/\?[^\s)]*/g, "?...").slice(0, 300)
         }), updated_at: new Date().toISOString() }) });
-    } catch {}
+      if (!saved.ok) throw new Error(`${saved.status}`);
+    } catch (e2) {
+      /* v6.03: the failure is on record nowhere, so the host must hear of it */
+      console.error("twitch-live-sync: the failure result did not save either:", String(e2.message || e2));
+      return new Response("error, and the run result did not save", { status: 500 });
+    }
     return new Response("skipped: error", { status: 200 });
   }
 };

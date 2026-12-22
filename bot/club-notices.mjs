@@ -40,7 +40,7 @@ export const KIND_STYLE = {
 };
 export function buildNoticeEmbed(row, actorName) {
   const st = KIND_STYLE[row.kind] || { colour: 0x8899A6, icon: "🧾" };
-  const tail = actorName ? "\n— " + actorName : "";
+  const tail = actorName ? "\nBy " + actorName : "";
   return {
     title: st.icon + " " + String(row.title || "Roster move"),
     description: String(row.body || "") + tail,

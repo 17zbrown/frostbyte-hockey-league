@@ -135,7 +135,11 @@ console.log("— the club rooms");
   A("...and a player with nothing answered carries no count",
     /<@d1> <@d2> <@d4>/.test(bos.content) && !/<@d1> \(/.test(bos.content));
   A("a player with no Discord link is named in text rather than dropped", /NoDiscord/.test(club("ch2").content));
-  A("the mention actually notifies him", JSON.stringify(bos.allowed_mentions) === JSON.stringify({ parse: ["users", "roles"] }));
+  /* v6.03: explicit lists on the real payload. The tagged players are listed and nothing else in the text can ping: a
+     gamertag printed raw (a player with no Discord id) used to ride a broad parse of users and roles. */
+  A("the mention actually notifies them", JSON.stringify(bos.allowed_mentions) === JSON.stringify({ parse: [], users: ["d1", "d2", "d4"] }), JSON.stringify(bos.allowed_mentions));
+  A("...a club with nobody tagged lists nobody, and no text can ping", JSON.stringify(club("ch2").allowed_mentions) === JSON.stringify({ parse: [] }) && JSON.stringify(club("ch3").allowed_mentions) === JSON.stringify({ parse: [] }));
+  A("...and the management post lists the one management role", JSON.stringify(club("mgmtroom").allowed_mentions) === JSON.stringify({ parse: [], roles: ["MGMT"] }), JSON.stringify(club("mgmtroom").allowed_mentions));
   A("the link does not unfurl into a preview card (SUPPRESS_EMBEDS)", bos.flags === 4, JSON.stringify(bos.flags));
   A("the club's own games for the week are listed, grouped by night",
     /BOS this week \(times ET\): /.test(bos.content) && /vs DAL/.test(bos.content) && /at VAN/.test(bos.content)
@@ -156,7 +160,7 @@ console.log("\n— the management announcement");
   A("it does not ask for the whole week's lineups at once",
     /Lineups are set day by day/.test(mg.content) && /never asked to file the whole week at once/.test(mg.content), mg.content.split("\n")[2]);
   A("...it names the nightly deadline as that night's FIRST lock",
-    /each night's sheets are due when that night's FIRST game locks/.test(mg.content) && /you get a reminder that afternoon/.test(mg.content));
+    /each night's sheets are due when that night's FIRST game locks/.test(mg.content) && /You get a reminder that afternoon/.test(mg.content));
   {
     /* on the week's first night that deadline is an hour after the window closes, which is the
        whole reason the hour was chosen; both times appear and must differ by 60 minutes */
@@ -194,6 +198,7 @@ console.log("\n— the management announcement");
   await now();
   const fb = club("mgmtroom");
   A("without that role it falls back to the three seats", /<@&OWN>/.test(fb.content) && /<@&GM>/.test(fb.content) && /<@&AGM>/.test(fb.content), fb.content.split("\n")[0]);
+  A("...and lists those three roles to ping", JSON.stringify(fb.allowed_mentions) === JSON.stringify({ parse: [], roles: ["OWN", "GM", "AGM"] }), JSON.stringify(fb.allowed_mentions));
   posts.length = 0; posts.push(...keep);
 }
 

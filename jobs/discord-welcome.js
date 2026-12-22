@@ -53,22 +53,43 @@ async function cfgGet(key) {
     return rows && rows[0] ? rows[0].value : null;
   } catch (e) { return null; }
 }
+/* v6.03: this and markWelcomed never read the answer, so a refused write looked like a saved one: a seed that did not
+   save, or a greeting posted and never recorded, with the run still green. Both throw now, and the caller records it. */
 async function cfgSet(key, value) {
-  await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key, value, updated_at: new Date().toISOString() }) });
+  const r = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key, value, updated_at: new Date().toISOString() }) });
+  if (!r.ok) throw new Error(`app_config ${key} did not save: ${r.status} ${(await r.text()).slice(0, 140)}`);
 }
 async function sbGet(path) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbHead() });
   if (!r.ok) throw new Error(`GET ${path} -> ${r.status} ${await r.text()}`);
-  return r.json();
+  const rows = await r.json();
+  /* v6.03: exactly 1,000 rows is the API's silent cap, so the list may be cut short. Thrown, never acted on.
+     KEEP IN SYNC with sbGet in jobs/discord-sync.js, which says why. */
+  if (Array.isArray(rows) && rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)) {
+    throw Object.assign(new Error(`GET ${path.split("?")[0]} answered exactly 1,000 rows, the API's cap, so the list may be cut short. This read needs paging.`), { truncated: true });
+  }
+  return rows;
 }
 // Insert a discord_id; ON CONFLICT DO NOTHING via Prefer merge-duplicates + resolution.
 async function markWelcomed(ids) {
   if (!ids.length) return;
-  await fetch(`${SB_URL}/rest/v1/welcomed_members`, {
+  const r = await fetch(`${SB_URL}/rest/v1/welcomed_members`, {
     method: "POST",
     headers: { ...sbHead(), Prefer: "resolution=ignore-duplicates,return=minimal" },
     body: JSON.stringify(ids.map((id) => ({ discord_id: id }))),
   });
+  if (!r.ok) throw new Error(`welcomed_members did not save: ${r.status} ${(await r.text()).slice(0, 140)}`);
+}
+/* v6.03: which of these members are already welcomed, asked 100 ids at a time. The job used to read the whole table in
+   one unpaged call, and the API stops at 1,000 rows without a word: from row 1,001 on, long-time members would have read
+   as new and been greeted again. A chunk can never answer more than it asked for. */
+async function welcomedAmong(ids) {
+  const out = new Set();
+  for (let i = 0; i < ids.length; i += 100) {
+    const rows = await sbGet(`welcomed_members?discord_id=in.(${ids.slice(i, i + 100).map(encodeURIComponent).join(",")})&select=discord_id`);
+    for (const r of rows) out.add(String(r.discord_id));
+  }
+  return out;
 }
 async function dApi(method, path, body) {
   /* No link previews (commissioner, 2026-10-01): a message created or edited through here goes
@@ -144,9 +165,13 @@ export default async () => {
       textByName = {};
       for (const c of channels) if (c.type === 0) textByName[c.name] = c.id;
       chanResolved = true;
-      await cfgSet("discord_welcome_chan_cache", JSON.stringify({
-        welcome: textByName["welcome"] || null, rules: textByName["rules"] || null,
-        general: textByName["general-chat"] || null }));
+      /* v6.03: its own try. cfgSet throws on a refused write now, and a cache that did not save is not a channel lookup
+         that failed: the ids just read are good, so the run goes on and says the cache is stale. */
+      try {
+        await cfgSet("discord_welcome_chan_cache", JSON.stringify({
+          welcome: textByName["welcome"] || null, rules: textByName["rules"] || null,
+          general: textByName["general-chat"] || null }));
+      } catch (e) { sum.warnings.push({ channelCache: String(e.message || e) }); }
     } catch (e) {
       sum.warnings.push({ channels: String(e.message || e), recovered: "using cached channel ids" });
       try {
@@ -174,7 +199,7 @@ export default async () => {
     sum.members = members.length;
     const memberIds = members.map((m) => m.user.id);
 
-    const already = new Set((await sbGet("welcomed_members?select=discord_id")).map((r) => r.discord_id));
+    const already = await welcomedAmong(memberIds);
     // With Community membership screening on, a member sits as `pending` until they accept the rules.
     // Skip them so we greet them only once they're actually through the gate (a later sweep catches
     // them when `pending` clears); they're not marked welcomed, so nothing is lost.
@@ -203,16 +228,28 @@ export default async () => {
     }
 
     // Post a welcome for each new member, then record them (post-first = safe retry).
+    /* v6.03: recorded only once Discord answers with a message id. dApi answers a 404 (the room is gone) without
+       throwing, so a greeting that never posted used to be recorded as given, and that member was never welcomed. */
     for (const m of fresh) {
+      let posted = null;
       try {
-        await dApi("POST", `/channels/${welcomeChan}/messages`, {
+        posted = await dApi("POST", `/channels/${welcomeChan}/messages`, {
           content: welcomeText(m.user.id, ch, guide),
-          allowed_mentions: { users: [m.user.id] },
+          allowed_mentions: { parse: [], users: [m.user.id] },
         });
+        if (!posted || !posted.id) throw new Error(`no message id came back from #welcome (${posted && posted.__notfound ? "the channel was not found" : "empty answer"}), so the welcome is not recorded`);
+      } catch (e) {
+        sum.errors.push({ discord_id: m.user.id, error: String(e.message || e) });
+        continue;
+      }
+      try {
         await markWelcomed([m.user.id]);
         sum.welcomed++;
       } catch (e) {
-        sum.errors.push({ discord_id: m.user.id, error: String(e.message || e) });
+        /* the greeting is up but not on record, so the next sweep greets this member again. Stop here: every further
+           greeting this run would be repeated too while the table refuses writes. */
+        sum.errors.push({ discord_id: m.user.id, error: "welcomed, but not recorded: " + String(e.message || e) });
+        break;
       }
     }
   } catch (e) {
@@ -220,14 +257,22 @@ export default async () => {
     if (String(e.message || e) !== "__no_welcome_channel") sum.errors.push({ fatal: String(e.message || e) });
   }
   console.log("discord-welcome:", JSON.stringify(sum));
+  /* v6.03: a result that did not save cannot say so in itself, and the page kept showing the last good run. The run
+     answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
+  let status = 200;
   try {
-    await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
+    const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify({ key: "rl_discord-welcome_result", value: JSON.stringify({
         at: new Date().toISOString(), ok: (sum.errors || []).length === 0,
         errCount: (sum.errors || []).length, lastError: sum.errors && sum.errors[0] ? JSON.stringify(sum.errors[0]).slice(0, 200) : null,
         warnCount: (sum.warnings || []).length,
         lastWarning: sum.warnings && sum.warnings[0] ? JSON.stringify(sum.warnings[0]).slice(0, 200) : null
       }), updated_at: new Date().toISOString() }) });
-  } catch {}
-  return new Response(JSON.stringify(sum), { status: 200, headers: { "content-type": "application/json" } });
+    if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
+  } catch (e) {
+    status = 500;
+    sum.errors.push({ result: "the run result did not save: " + String(e.message || e) });
+    console.error("discord-welcome: the run result did not save:", String(e.message || e));
+  }
+  return new Response(JSON.stringify(sum), { status, headers: { "content-type": "application/json" } });
 };

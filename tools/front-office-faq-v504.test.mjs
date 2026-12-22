@@ -33,15 +33,18 @@ const DASH = /[—–]|\s-\s/;
 const VIEW = 1024n, SEND = 2048n, REACT = 64n, HIST = 65536n, MANAGE_THREADS = 1n << 34n, PUB = 1n << 35n, PRIV = 1n << 36n, IN_THREADS = 1n << 38n;
 const ROLE = { commissioner: "r-comm", staff: "r-staff", owner: "r-own", "general manager": "r-gm", "assistant general manager": "r-agm" };
 const SEPT_TOPIC = "How-to guides for the front office — lineups, trades, waivers, the draft, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to; for anything else, #front-office-help.";
-const PLAYER_TOPIC = "How-to guides for every player — signing up, availability, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to.";
+/* v6.03: the topic the sweep keeps on #player-faq today (it names the four Season 2 player guides, with no dash), and the
+   September text it replaces on the live room */
+const PLAYER_TOPIC = "How-to guides for every player: signing up, your game week, the training camp pool and loadout bans. One post per guide, kept current by the league office. Ask under the guide it belongs to.";
+const PLAYER_TOPIC_SEPT = "How-to guides for every player — signing up, availability, the banned-ability list. One post per guide, kept current by the league office. Ask under the guide it belongs to.";
 
-let chans, cfg, calls;
+let chans, cfg, calls, cfgRefuse = false;
 const J = (b, s = 200) => (s === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } }));
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url), m = (opts.method || "GET").toUpperCase(), body = opts.body ? JSON.parse(opts.body) : undefined;
   calls.push({ m, u, body });
   if (u.startsWith("https://sb.invalid/rest/v1/app_config")) {
-    if (m === "POST") { cfg[body.key] = body.value; return J([], 201); }
+    if (m === "POST") { if (cfgRefuse) return J({ message: "refused" }, 500); cfg[body.key] = body.value; return J([], 201); }
     const keys = decodeURIComponent((u.match(/key=in\.\(([^)]*)\)/) || [])[1] || "").split(",");
     return J(keys.filter((k) => k in cfg).map((k) => ({ key: k, value: cfg[k] })));
   }
@@ -103,7 +106,7 @@ console.log("\n— the sweep on today's server: adopted by its stored id, given 
   A("...the stored id stays (no config write)", !calls.some((c) => c.m === "POST" && c.u.includes("app_config")));
   const topic = (p[0] || {}).topic || "";
   A("the Season 2 topic: what the guides cover, where else to ask, no dash as punctuation", /^How-to guides for club front offices: your front office, draft night, game night, waivers and trades, pool requests and bidding, and the banned X-Factors and builds\./.test(topic)
-    && /for anything else, #front-office-help\.$/.test(topic) && !DASH.test(topic), topic);
+    && /Ask under the guide it belongs to\. For anything else, use #front-office-help\.$/.test(topic) && !DASH.test(topic) && !topic.includes(";"), topic);
   const tags = (p[0] || {}).available_tags || [];
   A("the tags: the Season 2 guides', in order", JSON.stringify(tags.map((t) => t.name)) === JSON.stringify(["Front office", "Draft", "Game night", "Trades and waivers", "Bidding", "Rules"]), tags.map((t) => t.name).join(","));
   A("...Draft and Rules kept by id (a post's tag stays), the new ones made fresh", tags[1].id === "t3" && tags[5].id === "t4" && [0, 2, 3, 4].every((i) => !tags[i].id));
@@ -206,6 +209,44 @@ console.log("\n— the guides and the poster");
   A("the command passes a bare --forum on as a refusal", /flag\("--forum"\) \? val\("--forum"\) \|\| "" : null/.test(P));
   fs.rmSync(tmp, { recursive: true, force: true });
   A("diag=guild reads a forum's tags by name", /tags: c\.type === 15 \? \(c\.available_tags \|\| \[\]\)\.map\(\(t\) => t\.name\) : undefined,/.test(R("jobs/discord-sync.js")));
+}
+
+/* v6.03: the live #player-faq still carries the September topic (a dash, and "availability, the banned-ability list").
+   The sweep re-applies the topic, so the first run after a deploy replaces it, once. */
+console.log("\n# #player-faq: the September topic is replaced by the one naming the four player guides");
+{
+  reset();
+  chans.find((c) => c.id === "f-player").topic = PLAYER_TOPIC_SEPT;
+  const sum = { errors: [] };
+  await I.ensureFaqForums(chans, ROLE, sum);
+  const pp = patchesOf("f-player").filter((b) => "topic" in b);
+  A("the sweep writes the new topic", pp.length === 1 && pp[0].topic === PLAYER_TOPIC, JSON.stringify(pp));
+  A("...which names the four guides players have and carries no dash or semicolon", /signing up, your game week, the training camp pool and loadout bans\./.test(PLAYER_TOPIC) && !DASH.test(PLAYER_TOPIC) && !PLAYER_TOPIC.includes(";"));
+  A("...and no error", sum.errors.length === 0, JSON.stringify(sum.errors));
+  calls = [];
+  await I.ensureFaqForums(chans, ROLE, { errors: [] });
+  A("the next sweep leaves it alone", !patchesOf("f-player").some((b) => "topic" in b));
+}
+
+/* v6.03: sbUpsertCfg never read the answer and its callers caught and dropped a thrown one, so a forum id the database
+   refused looked saved. The sweep still goes on (the forum is found by name next run), and the run says so. */
+console.log("\n# a forum id the database refuses to save is an error on the run, never silence");
+{
+  reset();
+  delete cfg.discord_management_faq_channel_id;
+  cfgRefuse = true;
+  const sum = { errors: [] };
+  await I.ensureFaqForums(chans, ROLE, sum);
+  cfgRefuse = false;
+  const e = sum.errors.find((x) => x.cfgSave === "discord_management_faq_channel_id");
+  A("the refused write is recorded with its key and the answer", !!e && /did not save: 500/.test(e.error), JSON.stringify(sum.errors));
+  A("...the forum is still found by name and brought up to date", patchesOf("f-made").length === 1 && !sum.faqForumsCreated);
+  A("...and nothing was stored", !("discord_management_faq_channel_id" in cfg));
+  reset();
+  delete cfg.discord_management_faq_channel_id;
+  const again = { errors: [] };
+  await I.ensureFaqForums(chans, ROLE, again);
+  A("a write that saves stores the id with no error", cfg.discord_management_faq_channel_id === "f-made" && again.errors.length === 0, JSON.stringify(again.errors));
 }
 
 console.log("\n— the changelog");

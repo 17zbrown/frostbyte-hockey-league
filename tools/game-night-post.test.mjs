@@ -147,6 +147,9 @@ console.log("\n— at the lock, one message per club with everything in it");
   A("both roomed clubs are posted to", clubPosts().length === 2, String(body.reminders));
   const bos = clubPosts().find((p) => p.channel === "ch1");
   A("BOS got its own room", !!bos);
+  /* v6.03: the roles in the text are listed one by one (the club and tonight's opponents), with no broad parse */
+  const am = bos.allowed_mentions || {}, tagged = [...new Set((bos.content.match(/<@&\w+>/g) || []).map((t) => t.slice(3, -1)))];
+  A("its ping lists exactly the club roles in its text", JSON.stringify(am.parse) === "[]" && !am.users && tagged.includes("r1") && JSON.stringify((am.roles || []).slice().sort()) === JSON.stringify(tagged.slice().sort()), JSON.stringify(am));
   const c = bos.content;
   A("it names all three of the night's games", (c.match(/^• /gm) || []).length === 3, (c.match(/^• /gm) || []).length);
   A("...each with its time", /9:|10:|:\d\d [AP]M ET/.test(c));

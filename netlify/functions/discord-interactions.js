@@ -3,7 +3,7 @@
 // open spots. A public roster SUMMARY in #pickup-games updates as people join and gets bumped to the
 // bottom (lfg-timers keeps it there and runs each signup's own 30-minute clock). On the 12th signup a dedicated
 // CHANNEL is spun up (under "Pickup Lobbies") with a full how-to briefing; two players run /captain to
-// volunteer (first two become the captains — lfg-timers auto-assigns the first two signups if
+// volunteer (first two become the captains. lfg-timers fills an open spot from the top of the room list, a Center, if
 // nobody claims it), then the captains' snake draft -> server pick -> a private lobby code.
 // State lives in lfg_lobbies: the summary message id in message_id, the room channel id in thread_id.
 //
@@ -17,12 +17,22 @@ import { noLinkPreviews, noLinkPreviewsEdit } from "../../shared/discord-links.c
 import { DROP_IN_CHANNEL, DROP_IN_ROOM_PREFIX } from "../../shared/discord-layout.cjs";
 /* v5.50: the name beside each player on a Drop-In card (EA ID, else site name, never the console name), one definition */
 import { DROP_IN_NAME_COLUMNS, dropInTag, DROP_IN_NAMES_FOOTER } from "../../shared/drop-in-names.cjs";
+/* v6.03: a server nickname in a kick line goes in the same inline code (its markdown shows literally). A line of its
+   own because tools/dropin-card-name-v550.test.cjs pins the import above word for word. */
+import { inCode } from "../../shared/drop-in-names.cjs";
 
 const PUBLIC_KEY = "4a2af92fd2cdfa5fdad8d2f1e3fd2eb9e8e17f76dc2c82a154491ebabac3d369";
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const BOT = process.env.DISCORD_BOT_TOKEN;   // for the public summary + spinning up the per-lobby channel
-const CLUB_SEARCH = "chelgamingleague.com/#/hub/statsmgr";   // staff stats-manager (add game by club search)
+/* v6.03: Discord only makes a link of an address that carries https://, so the bare addresses in the lobby cards were
+   plain text a player had to retype. They are masked links now, with a label that does not repeat the address. Each
+   sits inside a rich embed, where a link never unfurls (shared/discord-links.cjs), so it is written plain, as the
+   rulebook post (jobs/discord-scheduler.js) and the desk link (bot/staff-alerts.mjs) are: the angle brackets are for
+   links in a message's content. The import page is linked ONLY from the lobby room messages (commissioner, 2026-11-30),
+   and tools/pickup-import-links-v472.test.cjs counts the address: twice in this file (the how-to card and STATS_HOWTO),
+   once in jobs/lfg-timers.js. Keep it written out in each. */
+const CLUB_SEARCH = "[the Stats manager](https://chelgamingleague.com/#/hub/statsmgr)";   // staff stats-manager (add game by club search)
 
 const POS = [
   { key: "C",  label: "Center" },
@@ -229,7 +239,8 @@ function previewSafe(method, path, body) {
 async function dApi(method, path, body, ms) {
   body = previewSafe(method, path, body);
   const r = await fetch(`https://discord.com/api/v10${path}`, {
-    method, headers: { Authorization: `Bot ${BOT}`, "Content-Type": "application/json" },
+    /* v6.03: the User-Agent Discord asks every bot for, the same one the jobs and the gateway bot send */
+    method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": "DiscordBot (https://chelgamingleague.com,1.0)", "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(ms || 1600),
   });
   if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${(await r.text()).slice(0, 140)}`);
@@ -255,6 +266,11 @@ async function ensureSummary(channelId, state, curMsgId, ea) {
 // On fill: create the dedicated lobby channel (under the Pickup Lobbies category if configured) and
 // post the how-to briefing + Delete button, pinging the 12. Returns the channel id. Throws if the
 // channel can't be made (caller still confirms the signup).
+/* v6.03: the room id is saved on the lobby the moment the room exists, BEFORE the how-to is posted. It used to be
+   saved by the caller afterwards, so a how-to post that failed or timed out (twelve pings on a 1.6 second budget) left
+   the row with no room: /captain, /kick and /delete found no lobby there, and sbActiveGameOf held all twelve out of
+   /join for up to 12 hours. The how-to is best effort now. The lobby clock's room card (jobs/lfg-timers.js
+   sweepRoomCards) restates the next step within a minute, and the failure is logged. */
 async function launchLobbyRoom(lobby, guildId, categoryId) {
   const shortId = String(lobby.id).slice(0, 4).toLowerCase();
   const ids = (lobby.state.signups || []).map((p) => p.id);
@@ -268,30 +284,36 @@ async function launchLobbyRoom(lobby, guildId, categoryId) {
       .concat(ids.map((id) => ({ id, type: 1, allow: ALLOW, deny: "0" }))) };
   if (categoryId) body.parent_id = categoryId;
   const ch = await dApi("POST", `/guilds/${guildId}/channels`, body);
+  await sbStashThread(lobby.id, ch.id);
   const pings = ids.map((id) => `<@${id}>`).join(" ");
-  await dApi("POST", `/channels/${ch.id}/messages`, {
-    content: `${pings}\n**Lobby's full — let's set it up! 🏒**`,
-    embeds: [instructionsEmbed()],
-    allowed_mentions: { users: ids.slice(0, 100) },
-  });
+  try {
+    await dApi("POST", `/channels/${ch.id}/messages`, {
+      content: `${pings}\n**Lobby's full. Let's set it up! 🏒**`,
+      embeds: [instructionsEmbed()],
+      allowed_mentions: { parse: [], users: ids.slice(0, 100) },
+    });
+  } catch (e) { console.error("lfg: lobby", lobby.id, "room", ch.id, "is up but its how-to post failed:", String(e.message || e)); }
   return ch.id;
 }
 function instructionsEmbed() {
   return {
     title: "🏒 Drop-in lobby: how to run it",
     description:
-      "**1 · Captains** — two of you run **/captain** to volunteer. The first volunteer captains **Home**, the second **Away**. " +
-      "(Nobody claims it within ~5 min? The first two who signed up are set automatically.)\n\n" +
-      "**2 · Mini draft** — the other player at each captain's position starts on the opposite team automatically. Captains then take turns picking (snake order), one of each position per team — the dropdown only shows who's legal.\n\n" +
-      "**3 · Server & code** — **Away** vetoes the server they don't want, **Home** picks between the other two, then the bot drops a **private 6-digit lobby code**.\n\n" +
-      "**4 · Play** — set a private match with that code on the chosen server.\n\n" +
-      `**5 · Stats**: after the game, import the box score at chelgamingleague.com/#/drop-in-import. If the game lagged out, select **every session** you played and press **Import as one game** so the combined stats count as one full game. (Staff can also enter it by club search at ${CLUB_SEARCH}.)\n\n` +
-      "**6 · Done**: entering the box score clears this channel on its own a couple of minutes later. Want it gone sooner? When a **majority of the lobby runs /delete**, it closes, and any quiet room clears within 12 hours regardless. Someone no-show or out of line? A captain can start a vote with **/kick**; the other captain approves, and the spot refills from #drop-ins.",
+      "**1 · Captains**: two of you run **/captain** to volunteer. The first volunteer captains **Home**, the second **Away**. " +
+      /* v6.03: the card said the first two to sign up are set, but the room lists its twelve by position, Centers first
+         (selectTwelve), and the clock (jobs/lfg-timers.js sweepCaptains) fills an open captain spot from the top of that
+         list. So it is a Center, whoever signed up first. No ruling says otherwise, so the text now says what happens. */
+      "(A captain spot still open after 5 minutes goes to a Center.)\n\n" +
+      "**2 · Mini draft**: the other player at each captain's position starts on the opposite team automatically. Captains then take turns picking (snake order), one of each position per team. The dropdown only shows who's legal.\n\n" +
+      "**3 · Server & code**: **Away** vetoes the server they don't want, **Home** picks one of the others, then the bot drops a **private 6-digit lobby code**.\n\n" +
+      "**4 · Play**: set a private match with that code on the chosen server.\n\n" +
+      `**5 · Stats**: after the game, import the box score on [the Drop-In import page](https://chelgamingleague.com/#/drop-in-import). If the game lagged out, select **every session** you played and press **Import as one game** so the combined stats count as one full game. (Staff can also enter it by club search in ${CLUB_SEARCH}.)\n\n` +
+      "**6 · Done**: entering the box score clears this channel on its own a couple of minutes later. Want it gone sooner? When a **majority of the lobby runs /delete**, it closes, and any quiet room clears within 12 hours regardless. Someone no-show or out of line? A captain can start a vote with **/kick**. The other captain approves, and the spot refills from #drop-ins.",
     color: BRAND,
   };
 }
 const fullSummaryEmbed = (roomId) => ({
-  title: "🔒 Lobby full — 12/12",
+  title: "🔒 Lobby full: 12/12",
   description: `Head to <#${roomId}> to set captains and draft.\n\nRun **/join** anytime to start the next lobby.`,
   color: BRAND,
 });
@@ -304,11 +326,31 @@ const nameOf = (interaction) => {
 };
 const userIdOf = (interaction) => (interaction.member && interaction.member.user && interaction.member.user.id) || (interaction.user && interaction.user.id);
 const posCount = (s, pos) => (s.signups || []).filter((x) => x.pos === pos).length;
-const teamNames = (s, side, ea) => (s.teams[side] || []).map((id) => nameWithEa(id, ea)).join(", ") || "—";
+const teamNames = (s, side, ea) => (s.teams[side] || []).map((id) => nameWithEa(id, ea)).join(", ") || "nobody yet";
 const draftOrder = () => ["A", "B", "B", "A", "A", "B", "B", "A", "A", "B"]; // snake for 2 teams x 10 picks
 const currentCaptain = (s) => (s.turn === "A" ? s.captains[0] : s.captains[1]);
 const remainingPool = (s) => (s.signups || []).filter((x) => x.id !== s.captains[0] && x.id !== s.captains[1] &&
   !s.teams.A.includes(x.id) && !s.teams.B.includes(x.id));
+/* Who a side may still take: one of each position per team, and the captain fills their own. */
+function legalPicks(s, side) {
+  const posOf = {}; (s.signups || []).forEach((x) => { posOf[x.id] = x.pos; });
+  const filled = ((s.teams && s.teams[side]) || []).map((id) => posOf[id]);
+  return remainingPool(s).filter((x) => !filled.includes(x.pos));
+}
+/* v6.03: put the clock on the next side that has somebody it can take, and say whether the draft goes on. A kick with
+   nobody waiting at that position leaves one player there, so one side can never fill it. The snake order alone then gave
+   the turn to a captain with no legal pick: a menu with no options, which Discord refuses, and the draft was dead
+   (tools/lfg-kick.test.mjs reproduces it). A side with nothing to take is passed over. When the order is spent and a side
+   can still pick it gets the turn. False means nobody can pick, so the draft is over and that side plays short. */
+function settleTurn(s) {
+  for (let i = s.pickIndex; i < s.order.length; i++) {
+    if (legalPicks(s, s.order[i]).length) { s.pickIndex = i; s.turn = s.order[i]; return true; }
+  }
+  const side = ["A", "B"].find((k) => legalPicks(s, k).length);
+  if (!side) return false;
+  s.pickIndex = s.order.length; s.turn = side;
+  return true;
+}
 
 /* ---------- EA gamertags beside names ----------
    Once teams are set, players have to FIND each other in EA's client, where the site gamertag is
@@ -345,10 +387,10 @@ function pickerView(channelId, s, userId, renewedPos) {
     embeds: [{
       title: renewedPos ? "\uD83D\uDD04 Spot renewed" : "\uD83C\uDFD2 Pick your position",
       description: (renewedPos
-          ? `Thirty fresh minutes at **${POS_LABEL[renewedPos] || renewedPos}** — you're safe, and you keep your place in line. Tap a different position to move there, or just dismiss this.`
+          ? `Thirty fresh minutes at **${POS_LABEL[renewedPos] || renewedPos}**. You're safe, and you keep your place in line. Tap a different position to move there, or just dismiss this.`
           : mine ? `You're in at **${POS_LABEL[mine.pos]}**. Tap a different position to move there, or **Leave** to drop.`
-                 : "Tap your position to jump in — sign-ups are unlimited.") +
-        `\n\n**${(s.signups || []).length}** signed up. A game forms as soon as **every position has two** — the first two at each spot play, everyone else stays in line for the next one. The number on each button is how many are waiting there.`,
+                 : "Tap your position to jump in. Sign-ups are unlimited.") +
+        `\n\n**${(s.signups || []).length}** signed up. A game forms as soon as **every position has two**. The first two at each spot play and everyone else stays in line for the next one. The number on each button is how many are waiting there.`,
       color: BRAND,
     }],
     components: [
@@ -373,11 +415,11 @@ function summaryView(s, ea) {
   return {
     embeds: [{
       title: "🏒 Drop-in queue: who's in",
-      description: `**${(s.signups || []).length}** signed up. Sign-ups are unlimited — run **/join** anytime.\n` +
+      description: `**${(s.signups || []).length}** signed up. Sign-ups are unlimited. Run **/join** anytime.\n` +
         (need.length
           ? `A game forms once every position has two. Still needed: **${need.map((p) => `${p.label} ×${PER_POS - posCount(s, p.key)}`).join(", ")}**.`
-          : "Every position is covered — the next **/join** forms a lobby.") +
-        `\nThe first two at each position (**bold**) play; everyone else keeps their place in line for the next lobby.`,
+          : "Every position is covered. The next **/join** forms a lobby.") +
+        `\nThe first two at each position (**bold**) play. Everyone else keeps their place in line for the next lobby.`,
       color: BRAND, fields,
     }],
   };
@@ -387,28 +429,29 @@ function draftView(lobby, ea) {
   const pool = remainingPool(s);
   const capName = `<@${currentCaptain(s)}>`;
   /* the dropdown only offers LEGAL picks — a position the team already holds isn't a choice */
-  const posOf = {}; (s.signups || []).forEach((x) => { posOf[x.id] = x.pos; });
-  const filled = ((s.teams && s.teams[s.turn]) || []).map((id) => posOf[id]);
-  const options = pool.filter((x) => !filled.includes(x.pos)).slice(0, 25).map((x) => ({ label: `${x.name}`.slice(0, 100), description: POS_LABEL[x.pos], value: x.id }));
+  const options = legalPicks(s, s.turn).slice(0, 25).map((x) => ({ label: `${x.name}`.slice(0, 100), description: POS_LABEL[x.pos], value: x.id }));
   return {
     embeds: [{
       title: "🧢 Captains' draft",
-      description: `${capName} is on the clock — pick a player.\n\n**Home** (<@${s.captains[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${s.captains[1]}>): ${teamNames(s, "B", ea)}`,
+      description: `${capName} is on the clock. Pick a player.\n\n**Home** (<@${s.captains[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${s.captains[1]}>): ${teamNames(s, "B", ea)}`,
       color: BRAND,
       footer: { text: `${pool.length} player${pool.length === 1 ? "" : "s"} left on the board` },
     }],
-    components: [{ type: 1, components: [{ type: 3, custom_id: `lfg:pick:${lobby.id}`, placeholder: "Captain — pick a player", options, min_values: 1, max_values: 1 }] }],
+    /* v6.03: Discord refuses a menu with no options, and with it the whole message, so a card with nobody to pick
+       carries no menu. settleTurn keeps a live draft from reaching that. KEEP IN SYNC with jobs/lfg-timers.js. */
+    components: options.length ? [{ type: 1, components: [{ type: 3, custom_id: `lfg:pick:${lobby.id}`, placeholder: "Captain: pick a player", options, min_values: 1, max_values: 1 }] }] : [],
   };
 }
 /* The server is settled by VETO: Away first knocks out the server they don't want, then Home
-   picks between the remaining two. One view, two stages, keyed on s.vetoed. */
+   picks any of the rest (three, while SERVERS holds four. v6.03: this comment and the how-to card still said
+   "the other two" from the three-server list). One view, two stages, keyed on s.vetoed. */
 function serverView(lobby, ea) {
   const s = lobby.state;
   const teams = `**Home**: ${teamNames(s, "A", ea)}\n**Away**: ${teamNames(s, "B", ea)}`;
   if (s.vetoed == null) {
     return {
       embeds: [{
-        title: "🚫 Server veto — Away goes first",
+        title: "🚫 Server veto: Away goes first",
         description: `Teams are set. <@${s.captains[1]}> (Away), knock out the server you **don't** want. <@${s.captains[0]}> (Home) then picks any of the other ${SERVERS.length - 1}.\n\n${teams}`,
         color: BRAND,
       }],
@@ -422,22 +465,22 @@ function serverView(lobby, ea) {
       color: BRAND,
     }],
     components: [{ type: 1, components: SERVERS.map((sv, i) => (i === s.vetoed
-      ? { type: 2, style: 2, label: `${sv} — vetoed`, custom_id: `lfg:server:${lobby.id}:${i}`, disabled: true }
+      ? { type: 2, style: 2, label: `${sv} (vetoed)`, custom_id: `lfg:server:${lobby.id}:${i}`, disabled: true }
       : { type: 2, style: 1, label: sv, custom_id: `lfg:server:${lobby.id}:${i}` })) }],
   };
 }
 const STATS_HOWTO =
-  "📊 **After the game — entering stats**\n" +
-  "Import the box score at chelgamingleague.com/#/drop-in-import: search your EASHL club, then pick the game.\n" +
-  "**Lagged out?** Tick the circle on **every session** you played — the first half plus each relaunch — and press " +
+  "📊 **After the game: entering stats**\n" +
+  "[Open the Drop-In import page](https://chelgamingleague.com/#/drop-in-import), search your EASHL club, then pick the game.\n" +
+  "**Lagged out?** Tick the circle on **every session** you played (the first half plus each relaunch) and press " +
   "**Import as one game**. They combine into a single full-length game: stats summed, score aggregated, so nobody " +
-  "loses a period's worth of numbers. (Staff can also enter it by club search at " + CLUB_SEARCH + ".)";
+  "loses a period's worth of numbers. (Staff can also enter it by club search in " + CLUB_SEARCH + ".)";
 
 function doneView(lobby, ea) {
   const s = lobby.state;
   return {
     embeds: [{
-      title: "✅ Lobby ready — good luck out there",
+      title: "✅ Lobby ready. Good luck out there",
       description: `**Home** (<@${s.captains[0]}>): ${teamNames(s, "A", ea)}\n**Away** (<@${s.captains[1]}>): ${teamNames(s, "B", ea)}\n\n**Server:** ${s.server}${s.vetoed != null ? ` (Away vetoed ${vetoName(s)})` : ""}\n**Private lobby code:** \`${s.code}\`\n\n${STATS_HOWTO}`,
       color: BRAND,
       footer: { text: DROP_IN_NAMES_FOOTER },
@@ -518,9 +561,9 @@ function applyCaptain(lobby, userId) {
 function applyKickPropose(lobby, byId, targetId) {
   const s = lobby.state;
   const caps = s.captains || [];
-  if (caps.length < 2) return { error: "Captains aren't set yet — run **/captain** first; kicks are a captains' vote." };
+  if (caps.length < 2) return { error: "Captains aren't set yet. Run **/captain** first. Kicks are a captains' vote." };
   if (!caps.includes(byId)) return { error: "Only a captain can start a kick vote." };
-  if (caps.includes(targetId)) return { error: "Captains can't be vote-kicked — flag a staff member instead." };
+  if (caps.includes(targetId)) return { error: "Captains can't be vote-kicked. Flag a staff member instead." };
   if (byId === targetId) return { error: "You can't kick yourself." };
   const entry = (s.signups || []).find((x) => x.id === targetId);
   if (!entry) return { error: "They're not in this lobby." };
@@ -543,10 +586,10 @@ function applyKickApprove(lobby, presserId, openSignups) {
   if (!kv) return { error: "There's no kick vote open." };
   const caps = s.captains || [];
   if (!caps.includes(presserId)) return { error: "Only a captain can approve a kick." };
-  if (presserId === kv.by) return { error: "Your vote is already counted — the **other** captain has to approve." };
+  if (presserId === kv.by) return { error: "Your vote is already counted. The **other** captain has to approve." };
   const entry = (s.signups || []).find((x) => x.id === kv.target);
   delete s.kickVote;
-  if (!entry) return { error: "They already left the lobby — vote closed.", state: s };
+  if (!entry) return { error: "They already left the lobby. Vote closed.", state: s };
   s.signups = s.signups.filter((x) => x.id !== kv.target);
   s.kicked = (s.kicked || []).concat([kv.target]);
   /* same position, not previously kicked from this lobby, not already in this lobby */
@@ -558,7 +601,11 @@ function applyKickApprove(lobby, presserId, openSignups) {
     if (i >= 0){ side = k; if (sub) s.teams[k][i] = sub.id; else s.teams[k].splice(i, 1); }
   });
   if (sub) s.signups = s.signups.concat([{ id: sub.id, name: sub.name, pos: sub.pos, at: new Date().toISOString() }]);
-  return { state: s, target: kv.target, targetName: entry.name, pos: entry.pos, replacement: sub || null, side: side };
+  /* v6.03: a kick in the middle of the draft can take the only player the side on the clock could pick, or the last
+     player on the board. The turn is settled again here, and the draft ends when nobody is left to take. */
+  let status = lobby.status;
+  if (status === "drafting" && s.order && !settleTurn(s)) status = "server";
+  return { state: s, status: status, target: kv.target, targetName: entry.name, pos: entry.pos, replacement: sub || null, side: side };
 }
 /* ---------- /delete: majority vote to close the lobby ----------
    The only manual way a lobby room goes away: each member runs /delete, and when a MAJORITY of the
@@ -583,20 +630,20 @@ function applyPick(lobby, userId, pickId) {
      blocked from the start and every other position caps at one */
   const posOf = {}; (s.signups || []).forEach((x) => { posOf[x.id] = x.pos; });
   const filled = (s.teams[s.turn] || []).map((id) => posOf[id]);
-  if (filled.includes(posOf[pickId])) return { error: `${s.turn === "A" ? "Home" : "Away"} already has a ${POS_LABEL[posOf[pickId]] || posOf[pickId]} — pick a different position.` };
+  if (filled.includes(posOf[pickId])) return { error: `${s.turn === "A" ? "Home" : "Away"} already has a ${POS_LABEL[posOf[pickId]] || posOf[pickId]}. Pick a different position.` };
   s.teams[s.turn] = s.teams[s.turn].concat([pickId]);
   s.pickIndex += 1;
-  if (s.pickIndex >= s.order.length || remainingPool(s).length === 0) {
+  /* v6.03: the draft ends when nobody has a legal pick left (settleTurn), not only when the order runs out */
+  if (!settleTurn(s)) {
     lobby.status = "server";
     return { view: serverView(lobby), status: "server", state: s };
   }
-  s.turn = s.order[s.pickIndex];
   return { view: draftView(lobby), status: "drafting", state: s };
 }
 function applyVeto(lobby, userId, idx) {
   const s = lobby.state;
   if (userId !== s.captains[1]) return { error: "Only the Away captain vetoes a server." };
-  if (s.vetoed != null) return { error: `The veto is in — **${vetoName(s)}** is out. Waiting on the Home captain to pick.` };
+  if (s.vetoed != null) return { error: `The veto is in: **${vetoName(s)}** is out. Waiting on the Home captain to pick.` };
   if (!(idx >= 0 && idx < SERVERS.length)) return { error: "Unknown server." };
   s.vetoed = idx;
   s.vetoedName = SERVERS[idx];   /* the name, not just the index: see SERVERS above */
@@ -607,7 +654,7 @@ function applyServer(lobby, userId, idx) {
   if (userId !== s.captains[0]) return { error: "Only the Home captain picks the server." };
   /* guards for stale buttons: a pick can't jump the veto, and can't land on the vetoed server */
   if (s.vetoed == null) return { error: `The Away captain (<@${s.captains[1]}>) vetoes a server first.` };
-  if (idx === s.vetoed) return { error: `**${SERVERS[idx]}** was vetoed — pick one of the other ${SERVERS.length - 1}.` };
+  if (idx === s.vetoed) return { error: `**${SERVERS[idx]}** was vetoed. Pick one of the other ${SERVERS.length - 1}.` };
   s.server = SERVERS[idx] || SERVERS[0];
   s.code = cleanLobbyCode();
   lobby.status = "done";
@@ -659,7 +706,7 @@ async function handleComponent(interaction) {
   }
   // Only players with a Chel Gaming website account may sign up. Checked before any lobby is touched.
   if (action === "join" && !(await sbHasAccount(userId))) {
-    return ephemeral("You need a CGHL website account to join drop-in games. Sign in at **chelgamingleague.com** first (10 seconds with Discord), then run /join again.");
+    return ephemeral("You need a CGHL website account to join drop-in games. Sign in at https://chelgamingleague.com first (10 seconds with Discord), then run /join again.");
   }
   // One game at a time: a player whose lobby hasn't closed yet can't queue for the next one.
   if (action === "join") {
@@ -673,7 +720,7 @@ async function handleComponent(interaction) {
   if (action === "kickok" || action === "kickno") {
     for (let attempt = 0; attempt < 4; attempt++) {
       const lobby = await sbGetLobby(key);
-      if (!lobby || KICKABLE_STATES.indexOf(lobby.status) < 0) return ephemeral("This lobby has closed — the vote is moot.");
+      if (!lobby || KICKABLE_STATES.indexOf(lobby.status) < 0) return ephemeral("This lobby has closed. The vote is moot.");
       if (action === "kickno") {
         const out = applyKickDecline(lobby, userId);
         if (out.error) return ephemeral(out.error);
@@ -686,7 +733,7 @@ async function handleComponent(interaction) {
       try { openLobby = await sbGetOpenLobby(lobby.channel_id); } catch (e) {}
       const out = applyKickApprove(lobby, userId, (openLobby && openLobby.state && openLobby.state.signups) || []);
       if (out.error && !out.state) return ephemeral(out.error);
-      const saved = await sbSaveLobby(lobby.id, lobby.updated_at, out.state, lobby.status);
+      const saved = await sbSaveLobby(lobby.id, lobby.updated_at, out.state, out.status || lobby.status);
       if (!saved) continue;
       if (out.error) return respond({ type: UPDATE, data: { content: out.error, embeds: [], components: [], allowed_mentions: { parse: [] } } });
       /* Take the replacement OFF the public sheet. Room-first ordering on purpose: if this write
@@ -716,12 +763,21 @@ async function handleComponent(interaction) {
       }
       const posName = POS_LABEL[out.pos] || out.pos || "player";
       const line = out.replacement
-        ? `\u2705 **${out.targetName}** was kicked. <@${out.replacement.id}> steps in at **${posName}**${out.side ? (out.side === "A" ? " for Home" : " for Away") : ""} — welcome!`
-        : `\u2705 **${out.targetName}** was kicked. Nobody is waiting at **${posName}** on the #drop-ins sheet right now, so the lobby plays one short; anyone who signs up there can be pulled in by staff.`;
-      return respond({ type: UPDATE, data: { content: line, embeds: [], components: [],
+        ? `\u2705 ${inCode(out.targetName)} was kicked. <@${out.replacement.id}> steps in at **${posName}**${out.side ? (out.side === "A" ? " for Home" : " for Away") : ""}. Welcome!`
+        : `\u2705 ${inCode(out.targetName)} was kicked. Nobody is waiting at **${posName}** on the #drop-ins sheet right now, so the lobby plays one short. Anyone who signs up there can be pulled in by staff.`;
+      /* v6.03: a kick during the draft changes who can be picked and maybe whose turn it is, and the draft card above
+         still shows the old menu. The result carries the live card (or the server vote when the kick ended the draft),
+         so the captain on the clock always has a menu that works. */
+      let card = { embeds: [], components: [] };
+      if (lobby.status === "drafting") {
+        const now = { ...lobby, state: out.state };
+        const ea = await sbEaIds((out.state.signups || []).map((x) => x.id));
+        card = out.status === "server" ? serverView(now, ea) : draftView(now, ea);
+      }
+      return respond({ type: UPDATE, data: { content: line, embeds: card.embeds, components: card.components,
         allowed_mentions: out.replacement ? { users: [out.replacement.id] } : { parse: [] } } });
     }
-    return ephemeral("The lobby was busy — try that again.");
+    return ephemeral("The lobby was busy. Try that again.");
   }
   // Delete-lobby button — NO LONGER RENDERED anywhere (removed 2026-08-03 so a delete control
   // never sits in front of players; cleanup is the stats-import auto-close plus the 12-hour
@@ -731,7 +787,7 @@ async function handleComponent(interaction) {
   if (action === "closelobby") {
     /* the delete button is retired — messages posted before the removal still carry it, and a
        click must degrade into directions, not an error */
-    return ephemeral("The delete button is retired \u2014 a lobby closes when a **majority of its players run /delete**, when its box score is entered, or on its own after 12 quiet hours.");
+    return ephemeral("The delete button is retired. A lobby closes when a **majority of its players run /delete**, when its box score is entered, or on its own after 12 quiet hours.");
   }
 
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -748,10 +804,10 @@ async function handleComponent(interaction) {
     }
     let out;
     if (action === "join") {
-      if (lobby.status !== "open") return ephemeral("Signups are closed — the lobby is already full.");
+      if (lobby.status !== "open") return ephemeral("Sign-ups are closed. The lobby is already full.");
       out = applyJoin(lobby, userId, name, arg);
     } else if (action === "leave") {
-      if (lobby.status !== "open") return ephemeral("Signups are closed — the lobby is already full.");
+      if (lobby.status !== "open") return ephemeral("Sign-ups are closed. The lobby is already full.");
       out = applyLeave(lobby, userId);
     } else if (action === "pick") {
       out = applyPick(lobby, userId, (interaction.data.values || [])[0]);
@@ -776,19 +832,19 @@ async function handleComponent(interaction) {
       const iPlay = out.formed.chosen.some((x) => x.id === userId);
       try {
         const categoryId = await sbGetConfig("pickup_lobby_category_id");
+        /* /captain, the auto-captain sweep and the room cleanup ALL find the lobby by thread_id, and losing that write
+           strands the room. v6.03: launchLobbyRoom saves it (sbStashThread) as soon as the room exists. */
         const roomId = await launchLobbyRoom({ id: room.id, state: roomState }, guildId, categoryId);
-        await sbStashThread(room.id, roomId);   // await: /captain, the auto-captain sweep and the
-        // room cleanup ALL find the lobby by thread_id — losing this write strands the room.
         /* the board message stays: it now shows the leftover queue, not a "full" card */
         if (lobby.message_id) { try { await dApi("PATCH", `/channels/${lobby.channel_id}/messages/${lobby.message_id}`, { embeds: summaryView(boardState, await sbEaIds((boardState.signups || []).map((x) => x.id))).embeds }, 1600); } catch (e) {} }
         return respond({ type: UPDATE, data: { embeds: [{ title: "🔒 Lobby formed!",
           description: iPlay
-            ? `You're in this one — head to <#${roomId}> to set captains and draft.`
+            ? `You're in this one. Head to <#${roomId}> to set captains and draft.`
             : `A lobby just formed from the first two at each position. You're still signed up and **next in line** for the following one.`,
           color: BRAND }], components: [] } });
       } catch (e) {
         console.error("lfg: lobby", room.id, "formed but room setup failed:", String(e.message || e));
-        return respond({ type: UPDATE, data: { embeds: [{ title: "🔒 Lobby formed — 12 players",
+        return respond({ type: UPDATE, data: { embeds: [{ title: "🔒 Lobby formed: 12 players",
           description: "The room is being set up. Captains, run **/captain** in the new channel.", color: BRAND }], components: [] } });
       }
     }
@@ -801,7 +857,7 @@ async function handleComponent(interaction) {
       let newMsgId = lobby.message_id;
       if (BOT) { try { newMsgId = await ensureSummary(lobby.channel_id, out.state, lobby.message_id, await sbEaIds((out.state.signups || []).map((x) => x.id))); } catch (e) {} }
       if (newMsgId && newMsgId !== lobby.message_id) await sbStashMessage(lobby.id, newMsgId);  // await: the fn freezes on response, so a fire-and-forget PATCH never lands
-      const held = `Your spot is held for **30 minutes** — you'll get a ping in <#${lobby.channel_id}> before it lapses, and running **/join** again renews it.`;
+      const held = `Your spot is held for **30 minutes**. You'll get a ping in <#${lobby.channel_id}> before it lapses, and running **/join** again renews it.`;
       const confirm = action === "join"
         ? { title: out.renewed ? "🔄 Spot renewed" : "✅ You're in",
             description: (out.moved ? `Moved to **${POS_LABEL[arg]}**. `
@@ -821,7 +877,7 @@ async function handleComponent(interaction) {
       : out.view;
     return respond({ type: UPDATE, data: rebuilt });
   }
-  return ephemeral("The lobby was busy — try that again.");
+  return ephemeral("The lobby was busy. Try that again.");
 }
 
 /* ---------- slash commands ---------- */
@@ -832,7 +888,7 @@ async function handleCommand(interaction) {
     return handleJoin(interaction);
   }
   if (cmd === "leave") {
-    if (!inPickupChannel(interaction)) return ephemeral("**/leave** only works in **#drop-ins**, where the sign-up sheet lives. A full lobby that's moved to its own room can't be left; flag a staff member there instead.");
+    if (!inPickupChannel(interaction)) return ephemeral("**/leave** only works in **#drop-ins**, where the sign-up sheet lives. A full lobby that's moved to its own room can't be left. Flag a staff member there instead.");
     return handleLeaveCmd(interaction);
   }
   if (cmd === "captain") return handleCaptain(interaction);
@@ -874,9 +930,9 @@ async function handleLeaveCmd(interaction) {
   for (let attempt = 0; attempt < 4; attempt++) {
     let lobby = null;
     try { lobby = await sbGetOpenLobby(channelId); } catch (e) {}
-    if (!lobby || lobby.status !== "open") return ephemeral("There's no open signup sheet here right now — nothing to leave.");
+    if (!lobby || lobby.status !== "open") return ephemeral("There's no open sign-up sheet here right now, so there is nothing to leave.");
     const onSheet = ((lobby.state && lobby.state.signups) || []).some((x) => x.id === userId);
-    if (!onSheet) return ephemeral("You're not on the current signup sheet.");
+    if (!onSheet) return ephemeral("You're not on the current sign-up sheet.");
     const out = applyLeave(lobby, userId);
     if (out.error) return ephemeral(out.error);
     out.state.lastSignupAt = new Date().toISOString();
@@ -888,7 +944,7 @@ async function handleLeaveCmd(interaction) {
     return respond({ type: REPLY, data: { embeds: [{ title: "👋 You left the lobby",
       description: "Your spot is open again. Run **/join** anytime to jump back in.", color: BRAND }], flags: EPHEMERAL } });
   }
-  return ephemeral("The lobby was busy — try that again.");
+  return ephemeral("The lobby was busy. Try that again.");
 }
 /* v5.75 (commissioner, 2026-12-17: "If a player has the "Disabled Tagging" role, they should not be able to tag members
    or roles at all."): /kick is the one command that names a member, and its proposal pings the player named and the
@@ -919,9 +975,9 @@ async function handleKick(interaction) {
     const saved = await sbSaveLobby(lobby.id, lobby.updated_at, out.state, lobby.status);
     if (!saved) continue;   // CAS lost — re-read and retry
     return respond({ type: REPLY, data: {
-      content: `\u2696\uFE0F <@${userId}> proposes kicking <@${targetId}> — <@${out.otherCaptain}>, your call.`,
+      content: `\u2696\uFE0F <@${userId}> proposes kicking <@${targetId}>. <@${out.otherCaptain}>, your call.`,
       embeds: [{ title: "Kick vote", color: BRAND,
-        description: `**${out.targetName}** would be removed and their **${POS_LABEL[(out.state.signups.find((x)=>x.id===targetId)||{}).pos] || "spot"}** refilled from the #drop-ins sign-up sheet if anyone's waiting at that position.\n\nOnly the other captain's vote counts.` }],
+        description: `${inCode(out.targetName)} would be removed and their **${POS_LABEL[(out.state.signups.find((x)=>x.id===targetId)||{}).pos] || "spot"}** refilled from the #drop-ins sign-up sheet if anyone's waiting at that position.\n\nOnly the other captain's vote counts.` }],
       components: [{ type: 1, components: [
         { type: 2, style: 4, label: "Approve kick", custom_id: `lfg:kickok:${lobby.id}:${targetId}` },
         { type: 2, style: 2, label: "Decline", custom_id: `lfg:kickno:${lobby.id}` },
@@ -929,7 +985,7 @@ async function handleKick(interaction) {
       allowed_mentions: kickMentions(interaction, tagRoleId, targetId, out.otherCaptain),
     } });
   }
-  return ephemeral("The lobby was busy — try that again.");
+  return ephemeral("The lobby was busy. Try that again.");
 }
 // /delete (in a lobby's room) -> vote to close it; a majority of the current roster closes the
 // lobby and the sync sweep removes the channel a couple of minutes later.
@@ -948,10 +1004,10 @@ async function handleDelete(interaction) {
       color: BRAND }], allowed_mentions: { parse: [] } } });
     return respond({ type: REPLY, data: { embeds: [{ title: "\uD83D\uDDF3\uFE0F Vote to close this lobby",
       description: (out.already ? `<@${userId}>'s vote was already counted.` : `<@${userId}> voted to close.`) +
-        `\n\n**${out.votes} / ${out.needed}** needed — a majority of the lobby closes it. Run **/delete** to add yours.`,
+        `\n\n**${out.votes} / ${out.needed}** needed. A majority of the lobby closes it. Run **/delete** to add yours.`,
       color: BRAND }], allowed_mentions: { parse: [] } } });
   }
-  return ephemeral("The lobby was busy — try that again.");
+  return ephemeral("The lobby was busy. Try that again.");
 }
 // /captain (in a full lobby's channel) -> volunteer as a captain; the second volunteer starts the draft.
 async function handleCaptain(interaction) {
@@ -959,18 +1015,21 @@ async function handleCaptain(interaction) {
   const userId = userIdOf(interaction);
   for (let attempt = 0; attempt < 4; attempt++) {
     const lobby = await sbGetRoomLobby(channelId, "captains");
-    if (!lobby) return ephemeral("There's no lobby waiting on captains here — run **/captain** inside a full lobby's channel.");
+    if (!lobby) return ephemeral("There's no lobby waiting on captains here. Run **/captain** inside a full lobby's channel.");
     const out = applyCaptain(lobby, userId);
     if (out.error) return ephemeral(out.error);
     const saved = await sbSaveLobby(lobby.id, lobby.updated_at, out.state, out.status);
     if (!saved) continue;   // CAS lost — retry
     if (out.started) {
       const dv = draftView({ id: lobby.id, state: out.state });
-      return respond({ type: REPLY, data: { content: `🧢 Captains set: <@${out.state.captains[0]}> (Home) & <@${out.state.captains[1]}> (Away). Draft time!`, embeds: dv.embeds, components: dv.components } });
+      /* v6.03: explicit mention lists, as everywhere else. The text is built from user ids only. */
+      return respond({ type: REPLY, data: { content: `🧢 Captains set: <@${out.state.captains[0]}> (Home) & <@${out.state.captains[1]}> (Away). Draft time!`, embeds: dv.embeds, components: dv.components,
+        allowed_mentions: { parse: [], users: out.state.captains.slice(0, 2) } } });
     }
-    return respond({ type: REPLY, data: { content: `🧢 <@${userId}> is the **Home captain**. One more — someone else run **/captain** to take **Away** and start the draft.` } });
+    return respond({ type: REPLY, data: { content: `🧢 <@${userId}> is the **Home captain**. One more: someone else run **/captain** to take **Away** and start the draft.`,
+      allowed_mentions: { parse: [], users: [userId] } } });
   }
-  return ephemeral("The lobby was busy — try /captain again.");
+  return ephemeral("The lobby was busy. Try /captain again.");
 }
 
 const DIAG = "lfgdiag9x";

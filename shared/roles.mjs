@@ -15,14 +15,14 @@
    `topic` and `alt` belong to the sweep's room provisioning; they ride along so there is exactly
    one list of departments in the backend. */
 export const STAFF_DEPARTMENTS = [
-  { key: "applications", role: "Review Board", channel: "review-board", topic: "Review Board — the deciding vote on owner, GM, AGM, and staff applications." },
-  { key: "officiating",  role: "Officials",    channel: "officials",    topic: "Officials — game-night disputes, forfeits, and rule calls." },
-  { key: "operations",   role: "Operations",   channel: "operations",   topic: "Operations — scheduling, reschedules, game codes, and no-show follow-up." },
-  { key: "draft",        role: "Draft Room",   channel: "draft-room",   topic: "Draft Room — draft night." },
-  { key: "transactions", role: "Transactions", channel: "transactions-desk", alt: ["transactions"], topic: "Transactions — trades, waivers, and cap & contract compliance." },
-  { key: "community",    role: "Community",     channel: "community",    topic: "Community — Discord moderation, welcome, and onboarding." },
-  { key: "statistics",   role: "Statistics",   channel: "statistics",   topic: "Statistics — EA import accuracy and the record book." },
-  { key: "media",        role: "Media",         channel: "media",        topic: "Media — news, recaps, broadcast, and socials." },
+  { key: "applications", role: "Review Board", channel: "review-board", topic: "Review Board: the deciding vote on owner, GM, AGM, and staff applications." },
+  { key: "officiating",  role: "Officials",    channel: "officials",    topic: "Officials: game-night disputes, forfeits, and rule calls." },
+  { key: "operations",   role: "Operations",   channel: "operations",   topic: "Operations: scheduling, reschedules, game codes, and no-show follow-up." },
+  { key: "draft",        role: "Draft Room",   channel: "draft-room",   topic: "Draft Room: draft night." },
+  { key: "transactions", role: "Transactions", channel: "transactions-desk", alt: ["transactions"], topic: "Transactions: trades, waivers, and cap & contract compliance." },
+  { key: "community",    role: "Community",     channel: "community",    topic: "Community: Discord moderation, welcome, and onboarding." },
+  { key: "statistics",   role: "Statistics",   channel: "statistics",   topic: "Statistics: EA import accuracy and the record book." },
+  { key: "media",        role: "Media",         channel: "media",        topic: "Media: news, recaps, broadcast, and socials." },
 ];
 
 export const POS_LABEL = { C: "Center", LW: "Left Wing", RW: "Right Wing", LD: "Left Defense", RD: "Right Defense", G: "Goalie" };

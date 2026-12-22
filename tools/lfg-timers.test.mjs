@@ -22,6 +22,7 @@ const assert = (label, pass, extra) => {
 
 /* ---------- stubbed Supabase + Discord ---------- */
 let LOBBIES = [], CAPT = [], CAS_LOSES = false, DISCORD_POST = "ok";   // "ok" | "throw" | "null"
+let CFG_REFUSED = false;   // v6.03: the database refuses the run result
 const log = { posts: [], patches: [] };
 const asJson = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 globalThis.fetch = async (url, opts = {}) => {
@@ -36,7 +37,7 @@ globalThis.fetch = async (url, opts = {}) => {
     if (row) Object.assign(row, body);
     return asJson([row || { id }]);
   }
-  if (u.includes("/rest/v1/app_config")) return asJson([]);
+  if (u.includes("/rest/v1/app_config")) return CFG_REFUSED && m === "POST" ? new Response("refused", { status: 500 }) : asJson([]);
   if (u.includes("discord.com")) {
     if (m === "GET") return asJson([{ id: "some-other-message" }]);
     if (m === "DELETE") return new Response("", { status: 204 });
@@ -49,15 +50,17 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 
 const timers = await import(TIMERS);
+const INTER_SRC = (await import("node:fs")).readFileSync(INTERACTIONS, "utf8");
 const { _internals: I } = await import(INTERACTIONS);
 
 const sweep = async (lobbies, captains = [], casLoses = false, discordPost = "ok") => {
   LOBBIES = structuredClone(lobbies); CAPT = structuredClone(captains); CAS_LOSES = casLoses; DISCORD_POST = discordPost;
   log.posts.length = log.patches.length = 0;
-  const out = await (await timers.default()).json();
+  const res = await timers.default();
+  const out = await res.json();
   const state = (log.patches.find((p) => p.state) || {}).state;
   const said = (re) => log.posts.find((p) => re.test(JSON.stringify(p)));
-  return { out, state, said, kept: state ? state.signups.map((x) => x.id) : null };
+  return { out, state, said, status: res.status, kept: state ? state.signups.map((x) => x.id) : null };
 };
 const P = (id, minsAgo, pos = "C", extra = {}) => ({ id, name: id, pos, at: ago(minsAgo), ...extra });
 const lobby = (signups, extra = {}) => ({
@@ -108,6 +111,27 @@ console.log("\n— lobby lifecycle");
   assert("a lobby whose every spot lapsed is retired", all.out.retired === 1 && !!all.said(/lobby reset/i));
 }
 
+/* v6.03: exactly 1,000 rows is the API's silent cap, so the clock stops and says so instead of working on part of the list */
+console.log("\n# a list the API may have cut short stops the clock, loudly");
+{
+  const capped = await sweep(Array.from({ length: 1000 }, (_, i) => lobby([P("a" + i, 33, "C", { warned: true })], { id: "L" + i })));
+  assert("1,000 open lobbies is reported as a list that may be cut short", capped.out.ok === false && capped.out.errors.some((e) => /lfg open load: GET lfg_lobbies answered exactly 1,000 rows/.test(e)), JSON.stringify(capped.out.errors).slice(0, 160));
+  assert("...and nobody is dropped off a partial list", capped.out.dropped === 0 && capped.out.retired === 0);
+}
+
+/* v6.03: the result write was in a try with an empty catch and never read its answer, so a run whose result did not
+   save left the last good one standing as current. The run answers 500 now, which the job host records as a failure. */
+console.log("\n# a run result the database refuses is a failed run, never a quiet one");
+{
+  const fine = await sweep([lobby([P("a", 5, "C")])]);
+  assert("a result that saves answers 200 with no error", fine.status === 200 && fine.out.ok === true && fine.out.errors.length === 0, JSON.stringify(fine.out.errors));
+  CFG_REFUSED = true;
+  const lost = await sweep([lobby([P("a", 5, "C")])]);
+  CFG_REFUSED = false;
+  assert("a refused result answers 500", lost.status === 500, String(lost.status));
+  assert("...and says the result did not save", lost.out.ok === false && lost.out.errors.some((e) => /the run result did not save: 500/.test(e)), JSON.stringify(lost.out.errors));
+}
+
 console.log("\n— races against a live click (compare-and-swap)");
 {
   const r = await sweep([lobby([P("a", 31, "C", { warned: true }), P("b", 27)])], [], true);
@@ -124,7 +148,19 @@ console.log("\n— auto-captain fallback (5 min)");
     state: { filledAt: ago(mins), signups: Array.from({ length: 12 }, (_, i) => P("u" + i, mins)), captains: [], teams: { A: [], B: [] } } });
   const late = await sweep([], [full(6)]);
   assert("captains are auto-assigned after 5 min", late.out.autoCaptained === 1);
-  assert("the first two signups become the captains", JSON.stringify(late.state.captains) === '["u0","u1"]');
+  assert("the first two on the room's list become the captains", JSON.stringify(late.state.captains) === '["u0","u1"]');
+  /* v6.03: the room's list is by position, Centers first (selectTwelve), so the captains are the two Centers even when
+     they were the last two to sign up. The post and the how-to card said "the first two who signed up". */
+  const lastIn = ["G", "RD", "LD", "RW", "LW", "C"].flatMap((k) => [1, 2].map((n) => P(k + n, 6, k)));   // goalies first, Centers last
+  const room = I.selectTwelve(lastIn).chosen;
+  const auto = await sweep([], [{ id: "L8", thread_id: "room", updated_at: ago(6), state: { filledAt: ago(6), signups: room, captains: [], teams: { A: [], B: [] } } }]);
+  const post = auto.said(/Centers/) || {};
+  assert("the two Centers are the captains, though they signed up last", JSON.stringify(auto.state.captains) === '["C1","C2"]');
+  assert("...and the post says so, not \"the first two signups\"", /the two Centers are your captains: <@C1> \(Home\) & <@C2> \(Away\)/.test(post.content || "") && !/first two/.test(JSON.stringify(log.posts)), JSON.stringify(log.posts).slice(0, 200));
+  assert("...pinging only those two", JSON.stringify(post.allowed_mentions) === '{"parse":[],"users":["C1","C2"]}', JSON.stringify(post.allowed_mentions));
+  const one = await sweep([], [{ id: "L7", thread_id: "room", updated_at: ago(6), state: { filledAt: ago(6), signups: room, captains: ["G2"], teams: { A: [], B: [] } } }]);
+  assert("a lone volunteer keeps Home and a Center takes Away", JSON.stringify(one.state.captains) === '["G2","C1"]' && !!one.said(/second captain spot, so it goes to a Center: <@G2> \(Home\) & <@C1> \(Away\)/));
+  assert("the how-to card says the same thing", /A captain spot still open after 5 minutes goes to a Center\./.test(INTER_SRC) && !/first two who signed up/.test(INTER_SRC));
   assert("the draft starts on Team A", late.state.turn === "A" && late.state.pickIndex === 0);
   assert("nothing happens before 5 min", (await sweep([], [full(3)])).out.autoCaptained === 0);
   assert("a real /captain landing first is not overridden", (await sweep([], [full(6)], true)).out.autoCaptained === 0);

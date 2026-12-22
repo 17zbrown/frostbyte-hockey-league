@@ -139,6 +139,11 @@ A("before the flip: an owner application still goes to the applications room", r
 A("after it: the one staff channel, claimed under the same key", route("owner_applications", { id: "o1" }, {}, true).one === true && route("owner_applications", { id: "o1" }, {}, true).dept === "applications");
 A("...a staff application names no department", route("staff_applications", { id: "s1", departments: ["media"] }, { gamertag: "Frosty" }, true).line === "**Frosty** applied to join the league staff.");
 A("...a front-office nomination too", route("management_applications", { id: "m1", role: "gm" }, {}, true).one === true);
+/* v6.03: a commissioner decides an owner application (ruling 2026-11-30, v4.70). The other two keep their vote. */
+A("an owner application says a commissioner decides it, under either staff model",
+  [true, false].every((m) => route("owner_applications", { id: "o1" }, {}, m).cta === "A commissioner decides it. Staff ballots are advice."));
+A("...and a staff application or a nomination still says who votes",
+  ["staff_applications", "management_applications"].every((t) => route(t, { id: "x1", role: "gm" }, {}, true).cta === "Every staff member and commissioner votes on it."));
 A("...a complaint is left to the database's own post in that channel", /notify_action_request/.test(route("action_requests", { id: "c1", type: "complaint" }, {}, true).suppressed || ""));
 A("...so is an appeal", /notify_action_request/.test(route("action_requests", { id: "c1", type: "appeal", subject: "x" }, {}, true).suppressed || ""));
 A("...and a staff vote, whatever its departments", /staff_vote_create/.test(route("staff_votes", { id: "v1", departments: ["officiating", "media"] }, {}, true).suppressed || ""));
@@ -170,7 +175,8 @@ const AENV = { SB_URL: "https://sb.invalid", SB_KEY: "k", BOT: "tok" };
   const r = await D.announce("owner_applications", { id: "o1", profile_id: "p9" });
   A("an owner application is announced once, through notify_staff_ch, tagging the Staff role",
     r === "announced" && AL.rpc.length === 1 && JSON.stringify(AL.rpc[0]) === JSON.stringify({ p_channel: "casework",
-      p_content: "\u{1F4E5} **Owner application** · **Frosty** applied to own a club. Every staff member and commissioner votes on it. Open the Staff Desk: https://chelgamingleague.com/#/hub/staffdesk",
+      /* v6.03: a commissioner decides an owner application and the staff ballots are advice (ruling 2026-11-30, v4.70) */
+      p_content: "\u{1F4E5} **Owner application** · **Frosty** applied to own a club. A commissioner decides it. Staff ballots are advice. Open the Staff Desk: https://chelgamingleague.com/#/hub/staffdesk",
       p_ping: true }), JSON.stringify(AL.rpc));
   A("...never into a department room", AL.chanPosts.length === 0);
   A("...under the claim the department model used", AL.claimed.join() === "owner_applications:o1:applications");

@@ -58,16 +58,20 @@ console.log("\n— Discord: only the LFG bot's lobby room messages link it");
   const inter = R("netlify/functions/discord-interactions.js");
   const timers = R("jobs/lfg-timers.js");
   const instr = inter.slice(inter.indexOf("function instructionsEmbed()"), inter.indexOf("const fullSummaryEmbed"));
-  A("the instructions posted into a new lobby room link the page", /chelgamingleague\.com\/#\/drop-in-import/.test(instr));
+  /* v6.03: each of the three is a masked link that can be clicked (the bare address was plain text in Discord), under a
+     label that does not repeat the address (so the counts below hold). Written plain, with no angle brackets: all three
+     sit inside a rich embed, where a link never unfurls */
+  A("the instructions posted into a new lobby room link the page", /import the box score on \[the Drop-In import page\]\(https:\/\/chelgamingleague\.com\/#\/drop-in-import\)/.test(instr));
   A("...and they are posted into that room (the channel just created for the lobby)",
     /const ch = await dApi\("POST", `\/guilds\/\$\{guildId\}\/channels`, body\);[\s\S]{0,200}await dApi\("POST", `\/channels\/\$\{ch\.id\}\/messages`, \{[\s\S]{0,160}embeds: \[instructionsEmbed\(\)\]/.test(inter));
-  A("the Lobby ready view links it (STATS_HOWTO)", /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game — entering stats\*\*\\n" \+\s*\n\s*"Import the box score at chelgamingleague\.com\/#\/drop-in-import/.test(inter)
+  A("the Lobby ready view links it (STATS_HOWTO)", /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game: entering stats\*\*\\n" \+\s*\n\s*"\[Open the Drop-In import page\]\(https:\/\/chelgamingleague\.com\/#\/drop-in-import\), search your EASHL club/.test(inter)
     && /function doneView\([\s\S]{0,600}\$\{STATS_HOWTO\}/.test(inter));
   A("lfg-timers' room card links it and is posted only into the lobby room",
-    /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game\*\*: import at chelgamingleague\.com\/#\/drop-in-import/.test(timers)
+    /const STATS_HOWTO =\s*\n\s*"📊 \*\*After the game\*\*: \[open the Drop-In import page\]\(https:\/\/chelgamingleague\.com\/#\/drop-in-import\)/.test(timers)
     && /dApi\("POST", `\/channels\/\$\{lo\.thread_id\}\/messages`, \{ embeds: \[roomCardEmbed\(s, ea\)\]/.test(timers));
   const hub = inter.slice(inter.indexOf("const fullSummaryEmbed"), inter.indexOf("/* ---------- state helpers"));
   A("the public #drop-ins summary does not link it", hub.length > 50 && !/(pickup|drop-in)-import/.test(hub));
+  A("no lobby message carries the address bare (Discord would not make a link of it)", !/[^/]chelgamingleague\.com\/#\/(pickup|drop-in)-import/.test(strip(inter)) && !/[^/]chelgamingleague\.com\/#\/(pickup|drop-in)-import/.test(strip(timers)));
   const discord = linkers(["jobs", "netlify/functions", "bot", "shared", "edge"]);
   A("no other Discord writer links it: exactly those three messages in those two files",
     discord.length === 2 && discord.some((x) => x[0] === path.join("jobs", "lfg-timers.js") && x[1] === 1)
