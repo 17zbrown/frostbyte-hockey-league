@@ -15,34 +15,46 @@ const sec = (id) => { for (const c of rb.chapters) for (const x of c.sections) i
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the whole binding text, so a check can prove deleted Season 1 text is gone from every chapter */
 const book = rb.chapters.flatMap((c) => c.sections.flatMap((x) => x.paragraphs)).join("\n");
 
-console.log("\n— 1. position locks are lifted, as a setting");
+console.log("\n— 1. no position lock in the book (v5.84, Q1 (a)); the classic client still reads the retired column");
 {
   A("the client mirrors the season setting", /CG\.posLocksOn = function\(s\)\{ var sn = s \|\| CG\.SEASON; return !!\(sn && sn\.position_locks\); \}/.test(live));
   A("the lineup builder reads it", /var locksOn = !CG\.posLocksOn \|\| CG\.posLocksOn\(\);/.test(hub));
   A("...and flex() is everybody when it is off", /function flex\(p\)\{ return !locksOn \|\|/.test(hub));
   A("the line creator reads it too", /if \(\(!CG\.posLocksOn \|\| CG\.posLocksOn\(\)\) && p\.squad!=="tc"/.test(hub));
-  A("2.1 makes the lock a season setting",
-    /Whether that assignment governs where the player may be dressed is a season setting, the position lock/.test(sec("2.1")));
+  /* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"; the ruling: "there is no
+     position lock, so any player can play any position at the end of the day"): Q1 (a) deletes the lock from the book
+     instead of keeping it as the season setting v3.40 made it (the "(for now)" of 2026-09-26), so the checks below that
+     pinned the setting now pin its absence. The v3.40 record checks at the end of this block stay: they are history. */
+  A("2.1: the assignment places a player in a group for the roster's composition and does not limit where they are dressed",
+    /The assignment places the player in a position group \(forward, defense or goaltender\) for the composition of the roster under the preceding paragraph, and it does not limit where the player may be dressed: any player on a club's roster may be dressed at any position, goal included\./.test(sec("2.1")) &&
+    !/Whether that assignment governs where the player may be dressed is a season setting, the position lock/.test(book));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the Season 1 record (lifted September 26, 2026) gave way to "The lock is not in force for Season 2 (Rule S2.7)." */
-  A("...records that it is off for Season 2 (Rule S2.7), no longer the Season 1 lifting and its date",
-    /The lock is not in force for Season 2 \(Rule S2\.7\)\./.test(sec("2.1")) && !/The lock is not in force for Season 1/.test(book) && !/lifted by announcement of the league office on September 26, 2026/.test(book));
+  /* v5.84 (Q1 (a), above): and that sentence went with the lock, so no season has one to be in force or not */
+  A("...no lock is left to be in force or not, in Season 2 or any season, and the Season 1 lifting stays deleted",
+    !/position lock/i.test(book) && !/The lock is not in force/.test(book) && !/lifted by announcement of the league office on September 26, 2026/.test(book));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the weekly limits are deleted, so "the appearance limits of Rule 5.2 were not changed" went; 5.2 now sets no weekly limit */
   A("...and no longer ties any appearance limit to it: Rule 5.2 sets no weekly limit (Rule S2.7)",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     !/the appearance limits of Rule 5\.2 were not changed by that decision/.test(book) && /There is no weekly limit on the games a player, rostered or in the training camp pool, may play \(Rule S2\.7\)\./.test(sec("5.2")));
-  A("composition is now a separate question from dressing",
+  A("composition is still a separate question from dressing: 2.1 paragraph 2 sends the reader to paragraph 3, where any player may be dressed anywhere",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /Where a club may dress each of those players is governed by the position lock of the next paragraph\./.test(sec("2.1")));
-  A("5.2 conditions the group rule on the lock",
+    /* v5.84 (Q1 (a), above): the pointer to "the position lock of the next paragraph" now points to a paragraph with no lock */
+    /A club may dress any of those players at any position, goal included, as the next paragraph provides\./.test(sec("2.1")) && !/governed by the position lock of the next paragraph/.test(book));
+  A("5.2 states the rule with no condition: any player at any position, goal included, and listed positions are preferences",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /Where the position lock is in force \(Rule 2\.1\), position assignment operates by group/.test(sec("5.2")));
+    /* v5.84 (Q1 (a), above): "While the position lock is lifted" and the group paragraph it opened onto are deleted */
+    /Any player may be dressed at any position, goal included, and the positions a player lists are preferences rather than limits \(Rules 2\.1 and S2\.5\)\./.test(sec("5.2")) && !/position assignment operates by group/.test(book));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): with no weekly caps, 5.2 ends the sentence at "may be dressed at any position." in place of "the appearance limits of this rule apply to that player unchanged" */
-  A("...and says only that any rostered player may be dressed anywhere when it is off, with no caps left to apply",
-    /Where the lock is not in force, any player on the club's roster may be dressed at any position\. The league's lineup tools apply whatever is in force/.test(sec("5.2")) && !/the appearance limits of this rule apply to that player unchanged/.test(book));
-  A("5.3 only reports an out-of-group box score while the lock is on",
-    /who, where the position lock is in force, appears outside their position group, is reported automatically/.test(sec("5.3")));
-  A("10.1 defines the position lock", /“Position lock” means the season setting/.test(sec("10.1")));
-  A("...and lists it among the season settings", /and whether the position lock is in force/.test(sec("10.1")));
+  /* v5.84 (Q1 (a), above): and with no lock, no group rule is left for the lineup tools to apply */
+  A("...with no group rule left for the lineup tools to apply, and no caps",
+    !/The league's lineup tools apply whatever is in force/.test(book) && !/Where the lock is not in force/.test(book) && !/the appearance limits of this rule apply to that player unchanged/.test(book));
+  /* v5.84 (Q1 (a), above): "The rule is only that" an off-group game does not count toward eligibility, so nothing reports it */
+  A("5.3 no longer reports a box score for a player outside their position group",
+    !/appears outside their position group, is reported automatically/.test(book) &&
+    /\(Rule S2\.5\) is reported automatically to the league office and dealt with under Rules 4\.2 and 5\.2 as the case requires\./.test(sec("5.3")));
+  A("10.1 no longer defines a position lock", !/“Position lock” means/.test(book));
+  A("...nor lists it among the season settings", !/whether the position lock is in force/.test(book) &&
+    /the minimum number of forwards, defensemen and goaltenders it must carry\) and the number of draft rounds\./.test(sec("10.1")));
   A("the record says why it is a setting rather than a deletion", /"\(for now\)" is doing work in that sentence/.test(flat));
   A("...and names the two places that would have contradicted it within hours",
     /review_game_records/.test(flat) && /would have paged the Officials' desk about every legal lineup/.test(flat));

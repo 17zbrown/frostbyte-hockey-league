@@ -166,6 +166,12 @@ console.log("\n— at the lock, one message per club with everything in it");
   A("...and it names when each later sheet is published, before its OWN puck drop (Rule 5.3)",
     /published to your opponent 30 minutes before its OWN puck drop/.test(c) && /the \d?\d:\d\d [AP]M sheet at \d?\d:\d\d [AP]M/.test(c) && /at no cost/.test(c),
     c.split("\n").find((l) => /sheet at/.test(l)));
+  /* v5.84 (edits 19 and 20 to Rule 5.3, commissioner, 2026-12-17: "Approve 19 and 20"): the post sent at the night's lock,
+     while later sheets are still open, gives a swap the same three conditions as the catch-up below, S2.5's order among
+     them, and no position rule (the adversarial check of 2026-12-17, late evening Eastern, found this branch with none) */
+  A("...and a swap is free only within Rule 5.3's three conditions, S2.5's order among them, any position allowed",
+    /swap a player at no cost, as long as the player is on your active roster or is a training camp player who accepted your request for that game, the lineup stays eligible \(Rule 5\.2\), and no eligible rostered player who said Available for the game sits for a training camp player \(Rule S2\.5\)\. Any player may play any position, goal included\./.test(c)
+      && !/at no cost\.\s*$/m.test(c), c.split("\n").find((l) => /sheet at/.test(l)));
   A("no link preview", bos.flags === 4);
   A("the board was asked for exactly one night", new Set(boardCalls).size === 1, boardCalls.join(","));
 }
@@ -187,6 +193,13 @@ console.log("\n— it never double-posts, and it catches up");
      before its own game), so every sheet is locked: the clock is fixed, so this is exact now. */
   A("...and says every sheet for tonight is locked",
     /Every sheet for tonight is locked/.test(c), c.split("\n").find((l) => /\u{1F4CB}/u.test(l)));
+  /* v5.84 (commissioner, 2026-12-17: "there is no position lock, so any player can play any position"; "A team MUST play a
+     roster player over a training camp player regardless of position as long as they are available"): a late change needs
+     a rostered or accepted camp player and an eligible lineup (Rule 5.3), never "the positions still work". Edits 19 and 20
+     to Rule 5.3 (commissioner, 2026-12-17: "Approve 19 and 20"): S2.5's order is the third condition of a free late change */
+  A("...with Rule 5.3's three late-change conditions, S2.5's order among them, and no position rule",
+    /or is a training camp player who accepted your request for that game, the lineup stays eligible \(Rule 5\.2\), and no eligible rostered player who said Available for the game sits for a training camp player \(Rule S2\.5\)\. Any player may play any position, goal included\./.test(c)
+      && !/plays before any training camp player/.test(c) && !/positions still work/.test(c), c.split("\n").find((l) => /\u{1F4CB}/u.test(l)));
 
   reset({ atMin: 6, spacing: 4 });        // the first game is under way, the last is not
   await tick();

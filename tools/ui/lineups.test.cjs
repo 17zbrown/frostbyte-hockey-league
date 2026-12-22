@@ -422,6 +422,38 @@ function tablesFor(X, staff) {
   A("then the night reads all three set, the toast says how many, and the focus stays on the night's actions", /3 of 3 set/.test(r.text) && fnT.some((t) => /^Filed 2 lineups/.test(t)) && /night/.test(fnFocus || ""), { k: r.text.slice(0, 60), t: fnT.slice(-1), fnFocus });
   await p.context().close();
 
+  /* v5.84 (commissioner, 2026-12-17: "even if both team goalies do no have availability to play, someone else on the roster
+     can still play goalie"; edit 17 to Rule S2.5, approved the same day, "Approve all (a)"): Fill fills goal from the club's
+     own players when no goaltender said Available, and the sheet offers a camp request only for a game below six */
+  console.log("## v5.84: goal from the club's own players, and a camp request only below six");
+  p = await open("#/hq?tab=lineups", "gm");
+  X = await fx(p);
+  H.T.availability = H.T.availability.filter((a) => X.G.indexOf(a.profile_id) < 0);
+  await p.evaluate(() => S2.live.emit("rosters", {})); await wait(400);
+  await route(p);
+  await sheetOpen(p, X.g3);
+  await p.click('.sheet [data-x="fill"]'); await wait(400);
+  s = await sheet(p);
+  A("v5.84: no goaltender said Available: Fill fills all six from the players who did, a skater in goal marked Skater in goal, and writes nothing",
+    Object.values(s.slots).filter(Boolean).length === 6 && X.G.indexOf(s.slots.G) < 0 && X.act.indexOf(s.slots.G) >= 0 && /Skater in goal/.test(s.text) && calls().length === 0, s.slots);
+  A("v5.84: ...with six or more of its own Available, the sheet offers no camp request and says why (Rule S2.5)",
+    !(await p.$('.sheet a[href="#/camp"]')) && / of your eligible rostered players said they are available for this game, enough for a lineup of six, so your club may not request a camp player for it: each of them plays before any camp player/.test(s.text), s.text.slice(-420));
+  await close(p);
+  /* five who said Available for the night: Fill places those five, a second press says so honestly, and the request is offered.
+     v5.84: the count is of the club's ELIGIBLE rostered players, as edit 17 to Rule S2.5 words it (approved 2026-12-17,
+     "Approve all (a)"): a suspended player is not one */
+  H.T.availability = H.T.availability.slice(0, 5);
+  await p.evaluate(() => S2.live.emit("rosters", {})); await wait(400);
+  await sheetOpen(p, X.g3);
+  await p.click('.sheet [data-x="clear"]'); await wait(300);
+  await p.click('.sheet [data-x="fill"]'); await wait(300);
+  await p.click('.sheet [data-x="fill"]'); await wait(300);
+  s = await sheet(p);
+  A("v5.84: five Available: Fill places those five, then says everyone who said Available is in (never that no one is) and that a camp request may be made",
+    Object.values(s.slots).filter(Boolean).length === 5 && s.err === "Everyone on the roster who said they are available for this game, and is not suspended, is already in this lineup, so the empty spots stay open. Fewer than six of your eligible rostered players said they are available, so your club may request a camp player for this game (Rule S2.5).", s.err);
+  A("v5.84: ...and the sheet offers the camp request", !!(await p.$('.sheet a[href="#/camp"]')));
+  await p.context().close();
+
   /* QA motion 16 (2026-11-25): the drag ghost lifted 7% in one frame (scale(1.04) in its first transform write). Now the
      lift is a transition on the scale property from the pressed card's .97, the finger is tracked 1:1 on the translate
      property, and the card settles back to 1 on the spring home */

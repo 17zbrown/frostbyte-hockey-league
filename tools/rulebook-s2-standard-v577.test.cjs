@@ -87,8 +87,10 @@ const REMOVED = "A player the league office removes from a club's roster in Seas
 A("2.5.4: the v5.67 removal sentence is kept once, right after 'no club signs a waived player. '", count(ALL, REMOVED) === 1 && P("2.5", 4).includes("no club signs a waived player. " + REMOVED), P("2.5", 4));
 A("2.5.4: a waived player goes on waivers in waiver order (Rule S2.5), with no Season 1 'no claim'",
   P("2.5", 4).includes("A waived player is offered to the other clubs in waiver order for up to twenty-four (24) hours of waiver clock and may be claimed as Rule S2.5 provides") && !/There is no waiver period and no claim/.test(ALL));
-A("2.4.1: after the deadline a commissioner may still remove a player and assign one from the pool, an emergency goaltender included",
-  P("2.4", 1).includes("except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club (Rule S2.4), including an emergency goaltender for a club unable to ice a goaltender through no fault of its own."));
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)", edit 4; the ruling: "even if both team goalies do no have availability to play, someone else on the
+   roster can still play goalie"): the power stays, the emergency goaltender rider goes */
+A("2.4.1: after the deadline a commissioner may still remove a player and assign one from the pool, with no emergency goaltender rider",
+  P("2.4", 1).includes("except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club (Rule S2.4).") && !/emergency goaltender|unable to ice a goaltender/.test(P("2.4", 1)));
 A("8.3.4: a goaltender a commissioner assigns after the deadline is playoff-eligible notwithstanding the floor",
   P("8.3", 4).includes("A goaltender a commissioner assigns to a club after the movement deadline (Rule S2.4) is playoff-eligible notwithstanding the floor and the date on which the goaltender joined."));
 const exempt = (R("sql/2026-11-24-s2-playoff-rules-v461.rehearsal.sql").match(/create or replace function public\._playoff_floor_exempt[\s\S]*?\$f\$;/) || [""])[0];
@@ -126,7 +128,9 @@ cites.forEach((c) => (c.match(/[0-9S]+\.[0-9]+(?:\.[0-9]+)?/g) || []).forEach((i
   if (!secs[sid]) bad.push(id); else if (parts[2] && !secs[sid].paragraphs[Number(parts[2]) - 1]) bad.push(id);
 }));
 A("every Rule X.Y and Rule X.Y.Z cited in the binding text exists", !bad.length && cites.length > 300, bad.slice(0, 10));
-A("2.1's next and preceding paragraphs still mean the position lock and the composition", /next paragraph/.test(P("2.1", 2)) && /position lock/.test(P("2.1", 3)) && /preceding paragraph/.test(P("2.1", 3)) && /composition/.test(P("2.1", 2)));
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"; the ruling: "there is no position lock"): paragraph 3 no longer holds a lock, so "the next paragraph" of
+   paragraph 2 now means where any player may be dressed, and "the preceding paragraph" still means the composition */
+A("2.1's next and preceding paragraphs still mean where a player may be dressed and the composition", /next paragraph/.test(P("2.1", 2)) && /does not limit where the player may be dressed/.test(P("2.1", 3)) && !/position lock/.test(P("2.1", 3)) && /preceding paragraph/.test(P("2.1", 3)) && /composition/.test(P("2.1", 2)));
 A("2.2 no longer sends the reader to a paragraph after next", !/paragraph after next/.test((secs["2.2"].paragraphs || []).join(" ")));
 A("Rule 2.3.3 is still the reversal paragraph", /reverse it, before or after the movement deadline/.test(P("2.3", 3)));
 

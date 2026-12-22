@@ -263,7 +263,9 @@
       if (!p.lines[role] && p.lines[role === "G" ? "S" : "G"]) role = role === "G" ? "S" : "G";
       var oRole = role === "G" ? "S" : "G", L = p.lines[role] || null, O = p.lines[oRole] || null;
       var main = L ? roleEval(pid, L, role) : null;
-      /* the position they would play is their registered one (the live builder places by position group, Rule 2.1) */
+      /* the position they would play is their registered one (the live builder places by position group, Rule 2.1). v5.84
+         (commissioner, 2026-12-17: "there is no position lock, so any player can play any position"): it is the likely spot,
+         not a limit; Rule S2.7 expects a player to play the position they signed up for */
       var grp = M.GROUP[p.pos], rows = M.ratings(pid), at = rows.filter(function (r) { return r.pos === grp; })[0] || null, head = headRow(pid);
       return { pid: pid, missing: false, tag: p.tag, href: p.href, club: p.rostered ? p.club : null, pos: p.pos, posName: p.posName, unit: p.unit, squad: p.squad,
         salary: num(p.salary), seat: p.seat || null, role: role,

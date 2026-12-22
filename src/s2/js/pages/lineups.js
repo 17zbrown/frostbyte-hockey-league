@@ -24,7 +24,7 @@
   if (!S2 || !S2.page) return;
   var HQ = S2._hq;
   var M = HQ.M, SLOTS = HQ.SLOTS, archErr = HQ.archErr,
-    availWord = HQ.availWord, byNight = HQ.byNight,
+    availWord = HQ.availWord, byNight = HQ.byNight, canIce = HQ.canIce,
     cd = HQ.cd, clock = HQ.clock, club = HQ.club, curNight = HQ.curNight, empty = HQ.empty,
     esc = HQ.esc, filledN = HQ.filledN, head = HQ.head, ic = HQ.ic,
     keep = HQ.keep, lockOf = HQ.lockOf, lockState = HQ.lockState,
@@ -101,16 +101,33 @@
      luAuto) still ranks no-answer players after the yeses. An unrated player sorts below every rated one: the bottom of
      the 75 to 99 scale (v4.48). The one definition since the demo's copy in hq.js (suggest) went (i3c, 2026-11-25) */
   function fit(p, s) { return ((p.ovr && p.ovr.ovr) || M.OVR_FLOOR) + (p.pos === s ? 30 : M.GROUP[p.pos] === M.GROUP[s] ? 18 : M.UNIT[p.pos] === M.UNIT[s] ? 10 : 0); }
+  /* v5.84 (commissioner, 2026-12-17: "even if both team goalies do no have availability to play, someone else on the roster
+     can still play goalie"; Rule 5.2): two passes over the same players, the club's own who said Available and are not
+     suspended. The first puts a goaltender in goal and skaters at the skater spots, best fit first, as before; the second
+     fills any spot still empty with whoever is left, goal included, so a club with six who said Available always gets a
+     full six to review before filing (the spot says "Skater in goal" or "Goaltender skating"; Fill writes nothing). Until
+     v5.84 goal took only a goaltender, so with its goaltenders out a club's goal stayed open while skaters who said
+     Available sat on the bench, and Fill said no one else was available */
   function fill(code, g, slots) {
     var out = {}, used = {}, r = M.roster(code); if (!r) return out;
     SLOTS.forEach(function (s) { if (slots[s]) { out[s] = slots[s]; used[slots[s]] = 1; } });
-    ["G", "C", "LD", "RD", "LW", "RW"].forEach(function (s) {
-      if (out[s]) return;
-      var c = (g.stage === "playoff" ? r.all : r.active).filter(function (p) { return !used[p.id] && !p.suspended && avail(p, g) === "yes" && (s === "G" ? p.pos === "G" : p.pos !== "G"); })
-        .sort(function (a, b) { return fit(b, s) - fit(a, s); })[0];
-      if (c) { out[s] = c.id; used[c.id] = 1; }
+    var can = (g.stage === "playoff" ? r.all : r.active).filter(function (p) { return !p.suspended && avail(p, g) === "yes"; });
+    [function (p, s) { return (s === "G") === (p.pos === "G"); }, function () { return true; }].forEach(function (ok) {
+      ["G", "C", "LD", "RD", "LW", "RW"].forEach(function (s) {
+        if (out[s]) return;
+        var c = can.filter(function (p) { return !used[p.id] && ok(p, s); }).sort(function (a, b) { return fit(b, s) - fit(a, s); })[0];
+        if (c) { out[s] = c.id; used[c.id] = 1; }
+      });
     });
     return out;
+  }
+  /* v5.84: Fill's words when it can place no one more. Fill gives a club with six who said Available a full six, so this is
+     a club below six: said as it is, never that no one is available while players who said Available are in the lineup,
+     and the camp request named only while one may be made (a regular-season game before the night's lock, Rule S2.5) */
+  function fillShort(code, g) {
+    var ask = g.stage !== "playoff" && now() < lockOf(g).due && !canIce(code, g).ok;
+    return "Everyone on the roster who said they are available for this game, and is not suspended, is already in this lineup, so the empty spots stay open." +
+      (ask ? " Fewer than six of your eligible rostered players said they are available, so your club may request a camp player for this game (Rule S2.5)." : "");
   }
 
   /* one read for the club's week: its sheets, the roster's availability, its camp requests, its lines and night plans.
@@ -150,6 +167,19 @@
       throw e;
     });
     return p;
+  }
+  /* v5.84 (adversarial review, 2026-12-17): the read a count may be taken on. load answers false when a newer read replaced
+     it (the pulse re-reads the club on any roster, score or camp change), and LV then still holds the older read until the
+     newer one lands, so a count taken at once read answers from before the press (the training camp request's count,
+     "when the request is made", Rule S2.5). This follows the newer read until one lands; a newer read of another club,
+     or one that fails, rejects (fail loud: never a count nobody read) */
+  function loadLanded(code) {
+    var follow = function (ok) {
+      if (ok !== false) return ok;
+      if (LV.code !== code || !LV.p) throw new Error("The lineups were read for another club in the meantime.");
+      return LV.p.then(follow);
+    };
+    return load(code).then(follow);
   }
   /* read the club's sheets when its pane or a sheet opens, unless this club was read in the last minute (the pulse
      re-reads it on every roster, score or camp change in between) */
@@ -294,7 +324,10 @@
     var filed = n.games.filter(function (g) { return luOf(code, g).filed; }).length;
     var gn = nightGuests(code, n.games[0]), unsaved = n.games.filter(function (g) { var L = luOf(code, g); return L.saved && dirty(L) && ls(g) !== "underway"; });
       return head({ k: "Week " + n.games[0].week + " · " + filed + " of " + n.games.length + " set", h: esc(n.label),
-          p: "Every lineup of the night is due by " + esc(clock(lockOf(n.games[0]).due)) + ", 30 minutes before the night's first puck drop: a club that has not set a full lineup of six for a game by then forfeits that game (Rule 3.2). Each lineup locks 30 minutes before its own puck drop and is published to the opponent; until 10 minutes after puck drop a club may still swap players, and the opponent is told at once (Rule 5.3)." +
+          /* v5.84 (edits 19 and 20 to Rule 5.3, commissioner, 2026-12-17: "Approve 19 and 20"): a late swap is free only while the
+             lineup stays eligible and no eligible rostered player who said Available sits for a camp player. set_game_lineup takes
+             the swap either way and Rule S2.5 sends a breach to the league office, so the heading states the condition */
+          p: "Every lineup of the night is due by " + esc(clock(lockOf(n.games[0]).due)) + ", 30 minutes before the night's first puck drop: a club that has not set a full lineup of six for a game by then forfeits that game (Rule 3.2). Each lineup locks 30 minutes before its own puck drop and is published to the opponent; until 10 minutes after puck drop a club may still swap players, as long as the lineup stays eligible (Rule 5.2) and no eligible rostered player who said Available for the game sits for a camp player (Rule S2.5); the opponent is told at once (Rule 5.3)." +
             (n.games[0].stage === "playoff" ? " In the playoffs a player may play four games of a series and two of its first four, goaltenders included (Rule S2.7)." :
               " Camp players tonight: " + gn + " of " + CAMP_NIGHT + "; at least three of each six must be the club's own players (Rule S2.5)."),
           /* an archive (or a later season typed by hand) draws no write control, as hq.js does with ro(); the doors refuse
@@ -413,6 +446,16 @@
     var units = [["F", "Forwards"], ["D", "Defense"], ["G", "Goaltenders"]], lines = [1, 2, 3].filter(function (x) { return LV.lines[x]; });
     var own = ownCount(code, L), counter = po ? "" : '<p class="hqx-own' + (own < 3 && n >= 4 ? " is-short" : "") + '" aria-live="polite"><b class="num">' + own + "</b> of 6 from your club (minimum 3)</p>";
     var tag = function (id) { return esc((M.player(id) || {}).tag || "a camp player"); };
+    /* v5.84 (edit 17 to Rule S2.5, approved by the commissioner 2026-12-17: "Approve all (a)"): a pool player "may be
+       requested only for a game in which, when the request is made, fewer than six (6) of the club's eligible rostered
+       players have said they are available". The door to a request shows only for a game below six (Team HQ's canIce, a
+       suspended player left out) and only before the night's lock, when requests close (k.due; until v5.84 it read the
+       game's own lock, so the night's second and third games offered it after requests had closed); otherwise the sheet
+       says why.
+       shortcut: the count is as of the club's last read (availability has no pulse, and ensure skips a re-read inside a
+       minute), so an answer changed since shows at the next read, and the camp page's press reads again before it sends
+       (camp.js askable); revisit if a club misses a request it was entitled to, or when availability joins the pulse */
+    var ice = po ? null : canIce(code, g);
     return banner +
       '<div class="hqx-rink" role="group" aria-label="Lineup spots">' + [["f", ["LW", "C", "RW"]], ["d", ["LD", "RD"]], ["g", ["G"]]].map(function (row) {
         return '<div class="hqx-rink-row ' + row[0] + '">' + row[1].map(function (s2) { return slotHtml(code, g, L, s2, ro); }).join("") + "</div>"; }).join("") + "</div>" +
@@ -422,7 +465,7 @@
           (n ? '<button class="btn plain sm" data-x="save-line">Save as a line</button>' : "") + (n && !(st !== "open" && L.filed) ? '<button class="btn plain sm" data-x="clear">Clear</button>' : "") + "</span></div>") +
       counter + (po ? "" : '<div class="hqx-pooled"><p class="t-foot">' + (guests.length ? "Camp players who accepted this game: " + guests.map(tag).join(", ") + ". They are on the bench for this game only. " : "No camp player has accepted this game. ") +
         (asks.length ? "Waiting for an answer: " + asks.map(tag).join(", ") + ". " : "") + "A club may use up to three camp players a night (" + nightGuests(code, g) + " of 3 tonight), and at least three of each six must be its own players (Rule S2.5). Requests are made on the site and close at the night's lock.</p>" +
-        (st === "open" ? '<a class="btn secondary sm" href="#/camp">Request a camp player</a>' : "") + "</div>") +
+        (past ? "" : ice.ok ? '<p class="t-foot">' + ice.n + " of your eligible rostered players said they are available for this game, enough for a lineup of six, so your club may not request a camp player for it: each of them plays before any camp player, whatever their positions (Rule S2.5).</p>" : '<a class="btn secondary sm" href="#/camp">Request a camp player</a>') + "</div>") +
       '<div class="hqx-bench' + (o.sel && o.sel.slot ? " is-target" : "") + '" data-bench>' + units.map(function (u) {
         var list = bench.filter(function (p) { return p.unit === u[0]; });
         return list.length ? '<div class="hqx-bench-g"><h4 class="t-cap">' + u[1] + '</h4><div class="hqx-chips">' + list.map(function (p) { return chipHtml(code, g, p, ro); }).join("") + "</div></div>" : "";
@@ -538,7 +581,7 @@
   function sheetAction(x, L, el) {
     var o = OPEN;
     if (o.busy) return;
-    if (x === "fill") { o.sel = null; var nx = fill(o.code, o.g, L.slots); if (filledN({ slots: nx }) === filledN(L)) return err("No one else on the roster has said they are available for this game, so the empty spots stay open."); return commit(function (LL) { LL.slots = nx; }); }
+    if (x === "fill") { o.sel = null; var nx = fill(o.code, o.g, L.slots); if (filledN({ slots: nx }) === filledN(L)) return err(fillShort(o.code, o.g)); return commit(function (LL) { LL.slots = nx; }); }
     if (x === "line-fill") return lineFill(L, +el.dataset.n);
     if (x === "save-line") return saveLineSheet(o.code, L);
     if (x === "discard") { o.sel = null; L.slots = Object.assign({}, L.saved || {}); sync(L); paintSheet(); afterLineupChange(); return; }
@@ -558,7 +601,10 @@
   function fileLive() {
     var o = OPEN, code = o.code, g = o.g, L = luOf(code, g), missing = SLOTS.filter(function (s) { return !L.slots[s]; });
     var half = halfProblem(code, g, L); if (half) return err(half.text);
-    if (missing.length) return err("A lineup is set only with all six spots named: three forwards, two defense and a goaltender. Still empty: " + missing.join(", ") + ". A club without a full six by the night's deadline forfeits the game (Rule 3.2).");
+    /* v5.84 (commissioner, 2026-12-17: "there is no position lock, so any player can play any position at the end of the
+       day"; Rule 5.2): the refusal names the empty spots and says any player may fill any of them. It counted the six as
+       forwards, defense and a goaltender, which read as a rule on who may fill them */
+    if (missing.length) return err("A lineup is set only with all six spots named, and any player may fill any spot, goal included (Rule 5.2). Still empty: " + missing.join(", ") + ". A club without a full six by the night's deadline forfeits the game (Rule 3.2).");
     busy(true);
     sendSheet(code, g, L).then(function (res) {
       if (!OPEN || OPEN.g !== g) return afterLineupChange();
@@ -642,16 +688,23 @@
   /* Fill empty spots from ratings, live: each open sheet of the night starts from the night's line, then ratings; nothing
      is filed until File all lineups or the sheet's own File */
   function fillNightLive(code) {
-    var n = curNight(byNight(weekGames(code))), changed = 0; if (!n) return;
+    var n = curNight(byNight(weekGames(code))), changed = 0, open = 0, full = 0, inGoal = 0; if (!n) return;
     var plan = LV.plan[nightOf(n.games[0])];
     n.games.forEach(function (g) {
       var L = luOf(code, g); if (ls(g) !== "open") return;
+      open++; if (filledN(L) === SLOTS.length) { full++; return; }
       var base = Object.assign({}, L.slots), f = plan ? lineFrom(code, g, plan) : null;
       if (f) SLOTS.forEach(function (s) { var id = f.slots[s]; if (!base[s] && id && avail(M.player(id) || {}, g) === "yes" && slotOf({ slots: base }, id) == null) base[s] = id; });
-      var nx = fill(code, g, base); if (filledN({ slots: nx }) > filledN(L)) { L.slots = nx; sync(L); changed++; }
+      var nx = fill(code, g, base); if (filledN({ slots: nx }) > filledN(L)) { if (!base.G && nx.G && (M.player(nx.G) || {}).pos !== "G") inGoal++; L.slots = nx; sync(L); changed++; }
     });
     afterLineupChange();
-    S2.toast(changed ? "Filled " + plural(changed, "sheet") + (plan ? " from the night's line and ratings" : " from ratings") + ", with players who said they are available. Review, then file each one." : "Nothing to fill: no one else has said they are available", changed ? "ok" : undefined);
+    /* v5.84: the night's Fill says when it put a skater in goal (no goaltender said Available for that game; any player may
+       play goal, Rule 5.2), since a night can be filed with no sheet opened, and says why nothing was filled instead of "no
+       one else has said they are available", which it said while players who said Available were already in the lineups */
+    S2.toast(changed ? "Filled " + plural(changed, "sheet") + (plan ? " from the night's line and ratings" : " from ratings") + ", with players who said they are available." +
+        (inGoal ? " No goaltender said they are available for " + (inGoal === 1 ? "one of them" : inGoal + " of them") + ", so a skater is in goal there: any player may play goal (Rule 5.2)." : "") + " Review, then file each one."
+      : !open ? "Nothing to fill: tonight's lineups are locked." : full === open ? "Nothing to fill: every open lineup tonight already has six."
+      : "Nothing to fill: each open lineup tonight with an empty spot already has everyone on the roster who said they are available for that game, and is not suspended.", changed ? "ok" : undefined);
   }
   /* the pane's controls are this file's own (data-lux), so hq.js's dispatcher never sees them */
   document.addEventListener("click", function (e) {
@@ -735,7 +788,7 @@
   function endDrag() { if (DRAG && DRAG.ghost) DRAG.ghost.remove(); DRAG = null; window.removeEventListener("pointermove", onMove); }
   /* what js/pages/hq.js uses from this file, looked up by name when called */
   /* the live sheets' public face: Your week and Today answer availability through it, and hq.js may read a game's answer */
-  S2.lineups = { load: function (code) { return load(code); }, availOf: avail, saveAvailability: saveAvailability, state: function () { return { code: LV.code, state: LV.state, error: LV.err ? LV.err.message : null }; },
+  S2.lineups = { load: function (code) { return load(code); }, loadLanded: loadLanded, availOf: avail, saveAvailability: saveAvailability, state: function () { return { code: LV.code, state: LV.state, error: LV.err ? LV.err.message : null }; },
     /* the member's own answers (MINE): read for weeks, their state, a game's answer, and a game's week key */
     loadMine: loadMine, mineState: mineState, myAnswer: myAnswer, myLate: myLate, weekKey: weekKey,
     /* v5.72: THE reading of a game's answer from a week row's nights, and of a game_lineups row's six, for a page that

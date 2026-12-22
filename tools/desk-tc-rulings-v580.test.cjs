@@ -57,8 +57,10 @@ if (canIce) {
 A("the count reads no position: no unit, no group, the lineup's size from Team HQ's SLOTS", !/unit|GROUP|\.F >=|\.G >=/.test(src) && src.includes("return { n: n, ok: n >= SLOTS.length };"), src);
 const hqf = flat(hq);
 A("...and its comment quotes both rulings, after the v5.72 note it keeps", count(hqf, Q1) === 1 && count(hqf, Q2) === 1 && hqf.indexOf(Q1) > hqf.indexOf("v5.72: av and list let the Staff Desk's Availability page") && hqf.indexOf(Q2) < hqf.indexOf("function canIce(code, g, av, list) {"));
+/* v5.84 (edit 17 to Rule S2.5, approved 2026-12-17: "fewer than six (6) of the club's eligible rostered players"): the
+   caption counts eligible rostered players, as its count (canIce with no list) does since v5.84 (adversarial review) */
 A("Lineup readiness says any six at any position, and when a camp player may be requested",
-  hq.includes("p: \"From the players who said Available: any six for each game, at any position, goal included (Rule 5.2). A camp player may be requested only for a game with fewer than six (Rule S2.5).\" })")
+  hq.includes("p: \"From the eligible rostered players who said Available (a suspended player is not one): any six for each game, at any position, goal included (Rule 5.2). A camp player may be requested only for a game with fewer than six of them (Rule S2.5).\" })")
   && !/"[^"\n]*three forwards, two defense and a goaltender/.test(hq));
 A("Team HQ's availability heading says no camp player plays while a player who said Available sits",
   hq.includes("(Rule 5.1). Availability informs the lineup, and no camp player plays while a player who said Available sits, whatever their position (Rule S2.5).\" });") && !hq.includes("it does not bind it"));
@@ -107,17 +109,19 @@ A("the changed code keeps the house rules: no dashes", !DASHES.test(av) && !DASH
 
 console.log("\n2b. The Training camp page, where a club asks, says when it may (Rule S2.5)");
 const camp = R("src/s2/js/pages/camp.js");
+/* v5.84 (edit 17 to Rule S2.5, approved by the commissioner 2026-12-17: "Approve all (a)"): the copy counts the club's
+   ELIGIBLE rostered players, as the rule does (a suspended player is not one), so the pins say "eligible" */
 A("the request sheet: only for a game with fewer than six of the club's rostered players available, who all play first",
-  camp.includes("and they play for one club a night. Ask only for a game in which fewer than six of \" + esc(city(c)) + \"'s rostered players said Available: each of them who did plays before any camp player, whatever their positions (\" + rule(\"S2.5\") + \").</p>\" +"));
-A("How the pool works, Game nights: the same rule, in the pool's own words", count(camp, "A club may ask only for a game in which fewer than six of its rostered players said Available, and each of them who did plays before any camp player, whatever their positions.") === 1);
+  camp.includes("and they play for one club a night. Ask only for a game in which fewer than six of \" + esc(city(c)) + \"'s eligible rostered players said Available: each of them who did plays before any camp player, whatever their positions (\" + rule(\"S2.5\") + \").</p>\" +"));
+A("How the pool works, Game nights: the same rule, in the pool's own words", count(camp, "A club may ask only for a game in which fewer than six of its eligible rostered players said Available, and each of them who did plays before any camp player, whatever their positions.") === 1);
 A("...both quote the ruling once, by version (the pinned words above carry no dash; the page's own en dash marks an empty cell)",
   count(flat(camp), Q2) === 1 && /v5\.80: Game nights says the commissioner's ruling of 2026-12-17/.test(camp));
 A("the camp suite drives both (its v5.80 checks are there)", count(R("tools/ui/camp.test.cjs"), "(v5.80") >= 2);
-A("tonight's line on the same page says a club requests a camp player only below six", camp.includes("'. A club requests a camp player only for a game in which fewer than six of its rostered players said Available, and the player accepts or declines that game on the site;")
+A("tonight's line on the same page says a club requests a camp player only below six", camp.includes("'. A club requests a camp player only for a game in which fewer than six of its eligible rostered players said Available, and the player accepts or declines that game on the site;")
   && /v5\.80: tonight's line says when a club may request \(Rule S2\.5; the ruling is quoted at gamesBody\)/.test(camp));
 const league = R("src/s2/js/pages/league.js");
 A("the league page's bidding sheet says it too, who plays first included, with the ruling quoted",
-  league.includes("at least half of every lineup comes from the club's own roster. A club may ask only for a game in which fewer than six of its rostered players said Available, and each of them who did plays before any pool player, whatever their positions (Rule S2.5).")
+  league.includes("at least half of every lineup comes from the club's own roster. A club may ask only for a game in which fewer than six of its eligible rostered players said Available, and each of them who did plays before any pool player, whatever their positions (Rule S2.5).")
   && !league.includes("which it may do only when fewer than six") && count(flat(league), Q2) === 1);
 
 console.log("\n3. The style");
@@ -130,14 +134,18 @@ const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForF
 vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const secOf = (sid) => ctx.CG.rulebookForFormat(rb, "basic").chapters.filter((ch) => !ch.shelved).flatMap((ch) => ch.sections).find((x) => x.id === sid) || { paragraphs: [] };
-const S25_0 = "A club may dress a pool player in a game only when every one of its eligible rostered players who has said they are available for that game (Rule 5.1) is dressed in it, whatever their positions, because any player may be dressed at any position (Rule 5.2); a pool player may therefore be requested only for a game in which fewer than six (6) of the club's eligible rostered players have said they are available.";
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"): Q3 (a) counts the answers given when the request is made, so the request limit no longer follows
+   "therefore" from the dressing condition (which counts the answers standing at game time), and Q2 (a) adds that a breach
+   of either is the league office's under Chapter 7, not an ineligible lineup (edits 17 and 18) */
+const S25_0 = "A club may dress a pool player in a game only when every one of its eligible rostered players who has said they are available for that game (Rule 5.1) is dressed in it, whatever their positions, because any player may be dressed at any position (Rule 5.2); a pool player may be requested only for a game in which, when the request is made, fewer than six (6) of the club's eligible rostered players have said they are available.";
+const S25_0b = "A club that breaks either condition, whether before or after the lineup locks (Rule 5.3), is dealt with by the league office under Chapter 7, and its lineup is not for that reason ineligible under Rule 5.2.";
 const S25_2 = "On the Staff Desk, each request also shows the number of the club's rostered players who have said they are available for that game and, where the pool player is on the club's filed lineup for it, any of those rostered players who are not.";
 const R51_2 = "An eligible rostered player who has said they are available for a game nonetheless takes precedence in that game over any training camp pool player, whatever the positions of either (Rule S2.5).";
 const R53_3 = "The pool player may be dressed only when every one of the club's eligible rostered players who has said they are available for that game is dressed in it, whatever their positions (Rule S2.5).";
 const p53 = secOf("5.3").paragraphs;
 const s25 = secOf("S2.5").paragraphs, p51 = secOf("5.1").paragraphs;
 A("Rule S2.5 (rendered): a pool player only when every eligible rostered player who said Available is dressed, so a request only below six, right after how a request is made",
-  count(s25[0] || "", S25_0) === 1 && (s25[0] || "").indexOf("The request is made on the site, for that one game, and the player accepts or declines it on the site. " + S25_0) >= 0
+  count(s25[0] || "", S25_0) === 1 && (s25[0] || "").indexOf("The request is made on the site, for that one game, and the player accepts or declines it on the site. " + S25_0 + " " + S25_0b) >= 0
   && (s25[0] || "").indexOf("A club's management may request a pool player to play one specific game for the club. The request is made on the site,") >= 0, s25[0]);
 A("...and league staff see the count and any rostered player left out on the Staff Desk, right after the v5.72 sentence it keeps",
   count(s25[2] || "", S25_2) === 1 && (s25[2] || "").indexOf("together with the club's availability (Rule 5.1). " + S25_2) >= 0, s25[2]);
@@ -147,7 +155,7 @@ A("Rule 5.3 (rendered): where it says when an accepted pool player may be dresse
   p53.join(" ").indexOf("provided no more than three (3) pool players are in the lineup (Rule S2.5). " + R53_3) >= 0 && count(p53.join(" "), R53_3) === 1, p53.join(" | "));
 A("the changed sections keep the house rules: no dashes, neutral pronouns", !DASHES.test(s25.concat(p51, p53).join(" ")) && !/\b(he|his|him|she|her)\b/.test(s25.concat(p51, p53).join(" ")));
 const s2rb = R("src/s2/js/rulebook.js");
-A("the Season 2 site's copy of the book carries all four (src/s2/js/rulebook.js)", count(s2rb, S25_0) === 1 && count(s2rb, S25_2) === 1 && count(s2rb, R51_2) === 1 && count(s2rb, R53_3) === 1);
+A("the Season 2 site's copy of the book carries all four (src/s2/js/rulebook.js)", count(s2rb, S25_0) === 1 && count(s2rb, S25_0b) === 1 && count(s2rb, S25_2) === 1 && count(s2rb, R51_2) === 1 && count(s2rb, R53_3) === 1);
 const log = (rb.changelog || []).find((x) => x.version === "5.80"), logT = log ? [log.summary].concat(log.items || []).join(" ") : "";
 A("the changelog has a 5.80 entry dated 2026-12-17, its keys in the order the build reads", !!log && log.dateIso === "2026-12-17" && same(Object.keys(log), ["version", "dateIso", "summary", "items"]), JSON.stringify(log && Object.keys(log)));
 A("...it says what changed: Team HQ's count, the Staff Desk's counts and marks, Rules S2.5 and 5.1, and why",

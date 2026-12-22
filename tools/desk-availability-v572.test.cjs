@@ -53,9 +53,13 @@ A("a camp request's change re-reads the week on screen (the market pulse)", av.i
 console.log("\n2. One definition, read-only, readable columns");
 A("every answer is read by the lineup layer (avGame) and every filed six by its slotsOf, exported for this page",
   lu.includes("avGame: avGame, slotsOf: slotsOf,") && av.includes("LU.avGame(R.av[p.id], g)") && av.includes("LU.slotsOf(row)"));
-/* v5.80: the foot's total is the dress list too (the list canIce counts), so Team HQ passes no "of" list any more */
-A("the grid is Team HQ's own (gridFor), and Team HQ draws its grid through the same function, from the same lists as before",
-  hq.includes("function gridFor(o) {") && hq.includes('return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; } });')
+/* v5.80: the foot's total is the dress list too (the list canIce counts), so Team HQ passes no "of" list any more.
+   v5.84 (edit 17 to Rule S2.5, approved 2026-12-17): the dress list leaves out a player suspended now, as canIce does with no list.
+   v5.84 (adversarial review, 2026-12-17): a player suspended now is drawn in a group of their own, so the rows under Active
+   roster are the players the foot counts */
+A("the grid is Team HQ's own (gridFor), and Team HQ draws its grid through the same function: the active roster it counts, a suspended player apart, the camp squad",
+  hq.includes("function gridFor(o) {") && hq.includes("var able = rv.pro.filter(function (p) { return !p.suspended; }), out = rv.pro.filter(function (p) { return p.suspended; });")
+  && hq.includes('return gridFor({ code: code, n: n, groups: [["Active roster", able], ["Suspended, cannot dress (Rule 7.2)", out], ["Training camp", rv.tc]], dress: function () { return able; } });')
   && /S2\._hq = \{[\s\S]*gridFor: gridFor[\s\S]*\}/.test(hq) && /canIce: canIce/.test(hq) && av.includes("return HQ.gridFor({"));
 A("Can ice a lineup counts as Team HQ counts it, over the players the caller dresses", hq.includes("function canIce(code, g, av, list) {"));
 /* v5.80: the spot line names no answer word and no position group since the commissioner's 2026-12-17 rulings ("there is no

@@ -57,7 +57,9 @@ rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.53");
 A("changelog records 3.53", !!e);
 A("4.2.3: regular season reviewed; playoffs by the series cap; suspensions everywhere", /^Every completed regular-season game is checked/.test(secs["4.2"].paragraphs[2]) && /Every game, playoffs included, is checked for a suspended player/.test(secs["4.2"].paragraphs[2]));
-A("4.2.3: the position check only where the lock is in force", /Where the position lock is in force \(Rule 2\.1\)/.test(secs["4.2"].paragraphs[2]));
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"), edit 5; the ruling: "there is no position lock ... The rule is only that if you do not play the game in your
+   position group, the game will not count as a playoff eligibility game": the position check is deleted with the lock */
+A("4.2.3: no position check, since there is no lock (v5.84)", !/position lock/.test(secs["4.2"].paragraphs[2]) && !/outside their position group/.test(secs["4.2"].paragraphs[2]));
 A("4.3.2: the early restart", /within the first ten \(10\) minutes of the first period, the game is not resumed/.test(secs["4.3"].paragraphs[1]));
 /* v4.50: the sixty-minute test is the import's; staff filing by hand publish a decided score at any clock */
 A("4.3.3: published only at a full, decided game", /The league's import publishes a game as a result only once its sittings together make a full game of sixty \(60\) minutes of game clock with a decided score/.test(secs["4.3"].paragraphs[2]));

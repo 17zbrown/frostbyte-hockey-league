@@ -158,10 +158,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await p.evaluate(() => document.querySelector('#rb-2\\.6 .lg-rb-p').textContent);
   /* the published 2.6 keeps the standing windows and hands Season 2's to Rule S2.3 in its last sentence (v4.58) */
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("2.6: the Owner and GM seats before the draft, the AGM's later, and Season 2's windows from Rule S2.3: the AGM only after the draft, from the club's own roster",
+  /* v5.77 (commissioner, 2026-12-17, "Delete them": the rulebook states the Season 2 rules as the standing rules) wrote the windows
+     as standing text, with no "For Season 2" sentence: in season the nominee comes from the club's own active roster and the
+     AGM only once the draft is complete (Rule S2.3); between the playoffs and the next draft the Owner may nominate as
+     General Manager anyone signed up. Re-pinned in v5.84: the
+     tools/ui suites are not in npm test, so v5.77's re-pin of 58 tests missed this one */
+  A("2.6: the Owner and GM seats before the draft, the AGM's later, and the windows of Rule S2.3: in season the nominee from the club's own active roster, the AGM only after the draft",
     /Every club must hold its Owner and General Manager seats before the entry draft begins; the Assistant General Manager's seat may be filled later \(Rule 2\.8\)\./.test(r) &&
-    /For Season 2, Rule S2\.3 governs the windows: once the draft starts, a General Manager is nominated only from the players on the club's own active roster, and the Assistant General Manager only after the draft is complete and only from that roster, never from another club or the training camp pool\.$/.test(r) &&
-    /Between the end of the playoffs and the next entry draft, the Owner may nominate anyone signed up for the coming season/.test(r), r.slice(-400));
+    /During the season, which runs from the start of the entry draft to the end of the playoffs, the Owner nominates the club's General Manager and Assistant General Manager from within the club: the nominee must be on the club's active roster at the time of the nomination, and an Assistant General Manager is nominated only once the draft is complete \(Rule S2\.3\)\./.test(r) &&
+    /Between the end of the playoffs and the next entry draft, the Owner may nominate as General Manager anyone signed up for the coming season/.test(r), r.slice(-400));
   await done(p);
   console.log("## 10. the waiver, in the book");
   p = await page("#/rulebook?rule=S2.5");
@@ -215,8 +220,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /A selection the assignment cannot fill, because the club's roster is full or no player who was not selected keeps the club able to meet the minimums, lapses: the selection is not filled later, the commissioners are notified, and the club fills the spot by a waiver claim or in a bidding event \(Rules S2\.5 and S2\.6\)\./.test(r.s23.p[1]), r.s23.p[1].slice(-300));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   /* v5.30 (commissioner, 2026-12-11: "Can you make the deadline for all 3 games each night to be 30 minutes before the first game?"): the deadline is the night's lineup lock for every game */
+  /* v5.77 (commissioner, 2026-12-17, "Delete them": the rulebook states the Season 2 rules as the standing rules): the forfeit at
+     the night's lineup deadline is a standing rule, no longer a "For Season 2" sentence. Re-pinned in v5.84: the
+     tools/ui suites are not in npm test, so v5.77's re-pin of 58 tests missed this one */
   A("3.2: no full lineup of six by the night's lineup deadline forfeits it, ruled once at the deadline, in every stage",
-    /^For Season 2, a club that has not set a full lineup of six \(6\) for a game by the night's lineup deadline, thirty \(30\) minutes before the night's first scheduled puck drop \(Rule 5\.3\), forfeits the game; the deadline is the same for every game of the night\. If neither club has set a full lineup, the game is voided\. The forfeit, or the void, is ruled once, at the deadline, and a lineup filed after the deadline does not undo it\. This provision applies in every stage of the season, the playoffs included \(Rule S2\.5\)\.$/.test(r.r32.p[r.r32.p.length - 1]), r.r32.p[r.r32.p.length - 1]);
+    /^A club that has not set a full lineup of six \(6\) for a game by the night's lineup deadline, thirty \(30\) minutes before the night's first scheduled puck drop \(Rule 5\.3\), forfeits the game; the deadline is the same for every game of the night\. If neither club has set a full lineup, the game is voided\. The forfeit, or the void, is ruled once, at the deadline, and a lineup filed after the deadline does not undo it\. This provision applies in every stage of the season, the playoffs included \(Rule S2\.5\)\.$/.test(r.r32.p[r.r32.p.length - 1]), r.r32.p[r.r32.p.length - 1]);
   /* the staffing flip rewrites paragraph 2's first sentence (no staff department left to name); the sentence pinned here survives it */
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("Rule 2.7: no exception, the submission rule (staff never apply to own, seat holders never apply to the staff, until they leave the seat), and no sit-out for a member who leaves before the decision",
@@ -230,14 +238,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = (id) => { const e = document.getElementById("rb-" + id); return e ? { p: [...e.querySelectorAll(".lg-rb-p")].map((x) => x.textContent.slice(1)) } : null; };
     return { r83: s("8.3"), s27: s("S2.7") };
   });
-  /* v5.99: these two pins carry the book's words since v5.77 (the rules state Season 2's standard outright, with no "From
+  /* v5.77 (commissioner, 2026-12-17, "Delete them": the rulebook states the Season 2 rules as the standing rules): a training camp
+     pool player plays in no playoff game (Rule S2.7), so the cap names skaters and goaltenders, and two of the first four is a
+     standing rule that takes the cap's one exception. Re-pinned in v5.84: the
+     tools/ui suites are not in npm test, so v5.77's re-pin of 58 tests missed this one. v5.99 re-pinned it on its own:
+     these two pins carry the book's words since v5.77 (the rules state Season 2's standard outright, with no "From
      Season 2", and no camp player is dressed in the playoffs), and the floor's pin gained the restart of the count */
-  A("8.3: four games of a series, goaltenders included, removed automatically at four, and two of the first four",
+  A("8.3: four games of a series, skaters and goaltenders alike, removed automatically at four, and two of the first four under the same exception",
     /No player, whether a skater or a goaltender, may play in more than four \(4\) games of a single series\./.test(r.r83.p[2]) &&
     /Once the box scores show that a player has played four \(4\) games of a series, that player is removed automatically from every lineup filed for the remaining games of that series/.test(r.r83.p[2]) &&
     /A player may also play in no more than two \(2\) of the first four \(4\) games of a series, subject to the same exception \(Rule S2\.7\)\.$/.test(r.r83.p[2]), r.r83 && r.r83.p[2].slice(-300));
-  A("8.3: the floor is twelve (v5.34), prorated by share, only games at the signed-up group count, and a change of group starts the count over (v5.99)",
-    /\(the playoff eligibility floor\) is twelve \(12\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /Where a player's position is changed to a different position group, the count toward the floor starts over at zero \(Rule 2\.9\)\. Only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
+  /* v5.77 (commissioner, 2026-12-17, "Delete them": the rulebook states the Season 2 rules as the standing rules) made the floor's
+     group rule standing text, and v5.84 (edit 16, approved 2026-12-17, "Approve all (a)") states the other half of the
+     commissioner's ruling the same day: "if you do not play the game in your position group, the game will not count as a
+     playoff eligibility game, however the game would still count towards your stats". v5.99 (commissioner,
+     2026-12-21) added the restart of the count at a change of group, the sentence before it */
+  A("8.3: the floor is twelve (v5.34), prorated by share, a change of group starts the count over (v5.99), and only games at the signed-up group count toward it, while a game outside the group still counts for statistics (v5.84)",
+    /\(the playoff eligibility floor\) is twelve \(12\)/.test(r.r83.p[3]) && /needs the same share of that figure/.test(r.r83.p[3]) && /Where a player's position is changed to a different position group, the count toward the floor starts over at zero \(Rule 2\.9\)\. A game that a player plays outside their signed-up position group \(forward, defense or goaltender\) still counts toward the player's statistics \(Rule 6\.1\), but only games played at the player's signed-up position group count toward the floor \(Rule S2\.7\)\.$/.test(r.r83.p[3]), r.r83.p[3].slice(-400));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.7: twelve games at the signed-up group (v5.34), any position any night, two of the first four and four of a series",
     /a player must have appeared, at the position group they signed up for that season \(forward, defense or goaltender\), in at least the playoff eligibility floor of Rule 8\.3: twelve \(12\) regular-season games, prorated for a player first placed after opening night\./.test(r.s27.p[0]) &&

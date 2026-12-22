@@ -705,7 +705,7 @@
 
   /* ---------- the Season 2 survey: what members said (anonymous) ----------
      Commissioner, 2026-10-20: "I do not need to see names but I would like to see answer statistics in the control center
-     somewhere." The answers inform this tab's settings (nights a week, position locks, the X-Factor bans of Rule 4.5), so
+     somewhere." The answers inform this tab's settings (nights a week, the X-Factor bans of Rule 4.5; position locks until v5.84 retired them), so
      they sit here, under the stepper, as the live site keeps them under Control Center > Seasons (v4.23). Counted by
      S2.survey.tally from the survey's one question set and X-Factor list (js/survey.js), so this view can only name a choice
      the survey offered. The rows: season_survey_results(), the league's every finished survey (i3d, 2026-11-25: the

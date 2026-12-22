@@ -32,7 +32,9 @@ const p = secs["2.9"].paragraphs;
 A("requests are open until the trade deadline", /A position-change request may be filed at any time until the movement deadline of Rule 2\.4 \(the trade deadline\)\./.test(p[1]));
 A("after it the position is fixed", /After the movement deadline a member's position is fixed for the season: no request may be filed and none may be approved\./.test(p[1]));
 A("an approved change moves the sign-up position and the roster position", /changes both the member's signed-up position and, where the member is rostered, the position at which the club carries them\./.test(p[1]));
-A("twelve games at the assigned position group (v5.34)", /a player must have played at least twelve \(12\) regular-season games at their assigned position group \(Rules 8\.3 and S2\.7\)\./.test(p[2]));
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)", edit 15): the floor's group is
+   named as everywhere else, the signed-up position group, which an approved change rewrites (the paragraph above) */
+A("twelve games at the signed-up position group (v5.34; v5.84 names it as Rules 0.8, 2.1, 6.1, 8.3 and S2.7 do)", /a player must have played at least twelve \(12\) regular-season games at their signed-up position group \(Rules 8\.3 and S2\.7\)\./.test(p[2]) && !/at their assigned position group/.test(p[2]));
 /* v5.99 (commissioner, 2026-12-21: "If a player changes position, their playoff eligibility game counter should reset for their
    new position."): the count starts over. Until then every game at the new group counted, before the change or after it */
 A("after a change of group the count starts over at zero (v5.99)", /Where a player's position is changed to a different position group \(forward, defense or goaltender\), the count toward that figure starts over at zero\./.test(p[2]) && !/whether played before or after the change/.test(p[2]));

@@ -80,7 +80,7 @@ module.exports = function marketWorld(mock) {
       board: { [MINE]: [boardRow(L1, 1, 1500000, "first target", NOW - 86400e3)] },
       /* draftDone: the default world is Season 2 under way, the draft complete; false is the schedule set with the draft
          still to come (QA round 2). The calendar's draft_done and the league read's draft both follow it */
-      calendar: null, rules: MK, spots: [], draftDone: true,
+      calendar: null, rules: MK, spots: [], av: [], draftDone: true,   /* v5.84: av, the availability rows a check adds */
       /* a club's roster as market_club_state counts it: nine active and $20M by default; active[code] overrides the count
          and signed[code] lists the players the club signed tonight ({ pid, amt }) */
       active: {}, signed: {}
@@ -155,7 +155,10 @@ module.exports = function marketWorld(mock) {
       /* the requesting club's, the player's and the staff's until the night's lock, everyone's after it */
       market_pool_requests: t(() => X.w.reqs.filter((q) => X.w.locked || office || persona === "staff" || q.team_id === mine || q.profile_id === me)),
       market_boards: t((q, u) => { const team = String(u.searchParams.get("team_id") || "").slice(3), code = CODE(team);
-        return office || team === mine ? (X.w.board[code] || []).map((x) => Object.assign({}, x, { team_id: team })) : []; })
+        return office || team === mine ? (X.w.board[code] || []).map((x) => Object.assign({}, x, { team_id: team })) : []; }),
+      /* v5.84: the request sheet reads the club's week through the lineup layer (camp.js iceFor, askable): the answers a
+         check puts in X.w.av, and no lines or night plans (game_lineups is the harness's own empty answer) */
+      availability: t(() => X.w.av), team_lines: t(() => []), team_line_plan: t(() => [])
     };
   }
   /* the writes: each door changes the world as the database would, or refuses in the database's own words */

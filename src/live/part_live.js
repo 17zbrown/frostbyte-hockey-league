@@ -220,6 +220,11 @@ CG.faMovesClosedNow = function(){
 CG.faMovesClosedForMe = function(){ return CG.faMovesClosedNow() && CG.role() !== "commish"; };
 CG.FA_MOVES_CLOSED = "Signings and releases have closed for the season (Rule 2.4).";
 
+/* v5.84 (commissioner, 2026-12-17: "there is no position lock, so any player can play any position at the end of the day";
+   Q1 (a), "Approve all (a)"): the lock is retired. seasons_no_position_lock_chk holds position_locks false in every season,
+   so this answers false and the lock branches of the lineup builder and the line creator (part6_hub.js) never run.
+   shortcut: the classic builder's lock branches stay in a page the root no longer serves (tools/site-build.cjs,
+   ROOT = "s2"); delete them with the column, in the release that deletes the database's dead readers. */
 CG.posLocksOn = function(s){ var sn = s || CG.SEASON; return !!(sn && sn.position_locks); };
 
 CG.canMovePlayer = function(p){

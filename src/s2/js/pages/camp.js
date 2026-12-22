@@ -242,6 +242,19 @@
      player plays for one club a night */
   function gameWord(list) { return list.length === 1 ? "game " + list[0] : "games " + list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
   function myAsks(pid) { return office() ? K.asks(club()).filter(function (a) { return a.pid === pid; }) : []; }
+  /* v5.84 (edit 17 to Rule S2.5, approved by the commissioner 2026-12-17: "Approve all (a)"): a pool player "may be
+     requested only for a game in which, when the request is made, fewer than six (6) of the club's eligible rostered
+     players have said they are available". The club's count for one of its games is the lineup sheet's own: Team HQ's
+     canIce (a suspended player left out) over the lineup layer's read of the club's week (S2.lineups, the one reading of
+     availability). null until that read is in, or for a game outside the week it read; the sheet then shows the door, and
+     the press reads again before anything is sent (askable).
+     shortcut: a game's line ("Not open: N of ...") is the count as of the last read, as on the lineup sheet (lineups.js,
+     the same marker); revisit with it */
+  function iceFor(c, gid) {
+    var st = S2.lineups.state(), g = S2._lineups.gameById(gid);
+    if (st.code !== c || st.state !== "ready" || !g || !S2._hq.weekGames(c).some(function (x) { return x.id === gid; })) return null;
+    return S2._hq.canIce(c, g);
+  }
   function tnRow(x, tn) {
     var by = x.tonight.requestedBy, before = tn.state === "before", c = club(), open = seesClub(by, tn), mine = myAsks(x.pid);
     var waiting = mine.filter(function (a) { return a.state === "pending"; }).map(function (a) { return a.game; });
@@ -260,34 +273,62 @@
     if (!tn || !x) return '<p class="t-sub">' + esc(tagOf(pid)) + " is not in the pool tonight.</p>";
     var games = K.clubGames(c, tn.key);
     if (!games.length) return '<p class="t-sub">' + esc(city(c)) + " has no game " + esc(tn.short) + ", so there is nothing to request.</p>";
-    return '<p class="t-sub">Ask ' + esc(x.tag) + " for one of " + esc(city(c)) + "'s games " + esc(tn.short) + ". They accept or decline each game on the site before the night's lock at " + esc(lockTime(tn)) + ", and they play for one club a night. Ask only for a game in which fewer than six of " + esc(city(c)) + "'s rostered players said Available: each of them who did plays before any camp player, whatever their positions (" + rule("S2.5") + ").</p>" +
+    return '<p class="t-sub">Ask ' + esc(x.tag) + " for one of " + esc(city(c)) + "'s games " + esc(tn.short) + ". They accept or decline each game on the site before the night's lock at " + esc(lockTime(tn)) + ", and they play for one club a night. Ask only for a game in which fewer than six of " + esc(city(c)) + "'s eligible rostered players said Available: each of them who did plays before any camp player, whatever their positions (" + rule("S2.5") + ").</p>" +
       '<div class="list cp-games">' + games.map(function (g) {
         var k = g.k, a = mine.filter(function (q) { return q.game === k; }).pop(), st = placed.indexOf(k) >= 0 ? "accepted" : a ? a.state : "";
         var time = M.etTime(iso(g.at)) + (g.opp ? " vs " + city(g.opp) : "");
+        /* v5.84: a game the club could ask for whose count reads six or more who said Available offers no Request door, and
+           its line says why, a request the club withdrew or that closed included (iceFor, Rule S2.5); Withdraw and Release
+           stay, and an answer given since the sheet was drawn is counted at the press (askable) */
+        var n = /^(pending|accepted|lapsed|declined)$/.test(st) ? null : iceFor(c, g.id), full = !!(n && n.ok);
         /* a club releases an accepted guest until the lock (sql v4.59, decision 2026-11-24). v4.95 (audit item 24): a game the
            player declined, or withdrew from after accepting (stored as declined), cannot be asked again by this club
            (market_pool_request: "already declined this game"), so it offers no Request button; a request the club itself
            withdrew may be made again */
         var btn = st === "pending" ? '<button type="button" class="btn sm secondary" data-cg="release" data-game="' + k + '">Withdraw</button>' :
           st === "accepted" ? '<button type="button" class="btn sm secondary" data-cg="release" data-game="' + k + '">Release</button>' :
+          full ? "" :
           st === "lapsed" || st === "declined" ? "" : '<button type="button" class="btn sm" data-cg="request" data-game="' + k + '">Request this game</button>';
-        var line = { accepted: "Accepted: add them to this game's lineup in Team HQ", pending: "Waiting for their answer", declined: "Declined: your club cannot ask them for this game again", withdrawn: "Withdrawn", closed: "Closed: " + ((a && a.why) || "no longer open"), lapsed: "Lapsed unanswered" }[st] || "Not requested";
+        var line = full ? "Not open: " + n.n + " of " + city(c) + "'s eligible rostered players said Available" : { accepted: "Accepted: add them to this game's lineup in Team HQ", pending: "Waiting for their answer", declined: "Declined: your club cannot ask them for this game again", withdrawn: "Withdrawn", closed: "Closed: " + ((a && a.why) || "no longer open"), lapsed: "Lapsed unanswered" }[st] || "Not requested";
         return '<div class="row cp-game" data-game="' + k + '"><span class="grow"><span class="title">Game ' + k + " · " + esc(time) + '</span><span class="sub">' + esc(line) + "</span></span>" + btn + "</div>";
-      }).join("") + '</div><p class="cp-say" role="alert" data-cg-say></p>';
+      }).join("") + '</div><p class="cp-say" role="alert" tabindex="-1" data-cg-say></p>';
+  }
+  /* v5.84: the press reads the club's week again, so an answer changed since the sheet was drawn is counted "when the
+     request is made" (edit 17, Rule S2.5), and sends nothing for a game with six or more who said Available, or when that
+     count cannot be read (fail loud: never a request on a count nobody read). Resolves with the words to say, else null.
+     v5.84 (adversarial review, 2026-12-17): the count waits for a read that landed (S2.lineups.loadLanded), never one a
+     newer read replaced while LV still held the answers from before the press */
+  function askable(c, k) {
+    var g = K.clubGames(c, (K.tonight() || {}).key).filter(function (x) { return x.k === k; })[0];
+    return S2.lineups.loadLanded(c).then(function () {
+      var n = g ? iceFor(c, g.id) : null;
+      if (!n) return "Your club's availability for game " + k + " could not be read, so the request was not sent. Reload the page and try again.";
+      return n.ok ? cap(word(n.n)) + " of " + city(c) + "'s eligible rostered players said they are available for game " + k + ", enough for a lineup of six, so a camp player may not be requested for it: each of them plays before any camp player, whatever their positions (Rule S2.5)." : null;
+    }, function (e) { return "Your club's availability could not be read, so the request was not sent: " + e.message; });
   }
   function gamesSheet(pid) {
     var sh = S2.sheet({ title: "Request " + tagOf(pid), html: '<div class="cp-gsheet">' + gamesBody(pid) + "</div>" });
-    var host = S2.$(".cp-gsheet", sh.el);
+    var host = S2.$(".cp-gsheet", sh.el), c0 = club();
+    /* v5.84: the club's week is read as the sheet opens, and the sheet is drawn again in place once it lands (S2.keepFocus),
+       so a game with six or more who said Available shows no Request door (iceFor). Never while a door waits on the
+       database (its answer repaints); a failed read is logged by the lineup layer, and the press reads again (askable) */
+    /* v5.84 (adversarial review, 2026-12-17): the open-time redraw happens once, and only if nothing was pressed first: a
+       press that has answered paints its own words in the say line, which a redraw would wipe a moment later (a refused
+       Withdraw or Release seemed to do nothing). The press's paint and askable's read carry the sheet from there */
+    var pressed = false;
+    var redraw = function () { if (!pressed && host.isConnected && !S2.$("[aria-busy]", host)) S2.keepFocus(function () { host.innerHTML = gamesBody(pid); }, sh.el); };
+    if (c0) S2.lineups.loadLanded(c0).then(redraw, redraw);
     sh.el.addEventListener("click", function (e) {
       var b = e.target.closest("[data-cg]"); if (!b) return;
       if (b.disabled) return;
-      var k = +b.getAttribute("data-game"), what = b.getAttribute("data-cg"), was = b.textContent;
-      var paint = function (msg) { host.innerHTML = gamesBody(pid); var say = S2.$("[data-cg-say]", host); if (say && msg) say.textContent = msg; var f = S2.$('[data-game="' + k + '"] button', host) || S2.$("button", host); if (f) f.focus({ preventScroll: true }); };
+      pressed = true;
+      var k = +b.getAttribute("data-game"), what = b.getAttribute("data-cg"), was = b.textContent, c = club();
+      var paint = function (msg) { host.innerHTML = gamesBody(pid); var say = S2.$("[data-cg-say]", host); if (say && msg) say.textContent = msg; var f = S2.$('[data-game="' + k + '"] button', host) || S2.$("button", host) || (msg ? say : null); if (f) f.focus({ preventScroll: true }); };
       busy(b, true);
-      (what === "request" ? K.request(pid, { club: club(), game: k }) : K.release(pid, { club: club(), game: k })).then(function (r) {
+      (what === "request" ? askable(c, k).then(function (no) { return no ? { ok: false, said: no } : K.request(pid, { club: c, game: k }); }) : K.release(pid, { club: c, game: k })).then(function (r) {
         busy(b, false);
         if (r.ok) { paint(""); S2.toast(what === "request" ? tagOf(pid) + " requested for game " + k + "; they answer on the site." : was === "Release" ? tagOf(pid) + " released from game " + k + "." : "Request for game " + k + " withdrawn.", "ok"); return; }
-        paint(texts(r).join(" "));
+        paint(r.said || texts(r).join(" "));
       });
     });
     return sh;
@@ -373,7 +414,7 @@
       : tn.state === "done" ? "Tonight's games are done" : "Requests closed at the night's lock";
     /* v5.80: tonight's line says when a club may request (Rule S2.5; the ruling is quoted at gamesBody) */
     var text = tn.state === "before" ? cap(plural(nAv, "pool player")) + " can be asked, and " + (nAsk ? word(nAsk) + (nAsk === 1 ? " has" : " have") + " been requested" : "no club has requested one yet") +
-        '. A club requests a camp player only for a game in which fewer than six of its rostered players said Available, and the player accepts or declines that game on the site; the first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close at the night\'s lock, ' + lockTime(tn) + ', when the server picks freeze; an unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
+        '. A club requests a camp player only for a game in which fewer than six of its eligible rostered players said Available, and the player accepts or declines that game on the site; the first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close at the night\'s lock, ' + lockTime(tn) + ', when the server picks freeze; an unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
       : tn.state === "live" ? cap(plural(nAsk, "camp player")) + (nAsk === 1 ? " is" : " are") + " filling in for the clubs whose games they accepted. Each game counts toward " + sixW() + " once the night ends."
       : cap(plural(nAsk, "camp player")) + " filled in tonight, one game toward " + sixW() + " for each game played. Requests for the next game night open at midnight.";
     var waits = office() ? K.asks(c).filter(function (a) { return a.state === "pending"; }) : [];
@@ -469,7 +510,7 @@
     var blocks = [
       ["Who is in it", "S2.5", "Every player signed up for the season who holds no club roster spot, the players not drafted included. A rostered player joins only through waivers: they are offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to " + hours() + " hours of waiver clock (stopped from " + K.WAIVER_QUIET + "). The club on turn may claim them at their salary with an open roster spot and cap room, and a claim wins at once; a club that claims goes to the back of the line. A player must play one game for a club before it may waive or trade them. A club never waives a player for being inactive; it reports them to the league office instead.",
         '<button type="button" class="cp-link" data-flow="case" data-type="complaint">Report an inactive player</button>'],
-      ["Game nights", "S2.5", "A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night, and the same club may ask for more of its games. A club may ask only for a game in which fewer than six of its rostered players said Available, and each of them who did plays before any camp player, whatever their positions. A club uses up to three different camp players a night and three in any one game, so at least half of every lineup, three of its six, comes from its own roster. Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock. An accepted request is a one-game permission slip, with no roster spot, contract or cap figure; the player's stats count in full and toward " + sixW() + ". A club cannot ask again for a game the player declined. Requests and withdrawals both close at the night's lock, when the server picks freeze, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 PM first game), while each game's lineup locks 30 minutes before its own puck drop; until the night's lock only the requesting club and the staff see who asked, and after it everyone does. The pool's Discord channel, #training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts. It gets one automatic post at the movement deadline.", ""],
+      ["Game nights", "S2.5", "A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night, and the same club may ask for more of its games. A club may ask only for a game in which fewer than six of its eligible rostered players said Available, and each of them who did plays before any camp player, whatever their positions. A club uses up to three different camp players a night and three in any one game, so at least half of every lineup, three of its six, comes from its own roster. Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock. An accepted request is a one-game permission slip, with no roster spot, contract or cap figure; the player's stats count in full and toward " + sixW() + ". A club cannot ask again for a game the player declined. Requests and withdrawals both close at the night's lock, when the server picks freeze, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 PM first game), while each game's lineup locks 30 minutes before its own puck drop; until the night's lock only the requesting club and the staff see who asked, and after it everyone does. The pool's Discord channel, #training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts. It gets one automatic post at the movement deadline.", ""],
       ["Saturday bidding", "S2.6", "Once a pool player has " + K.bidGames() + ", clubs may bid on them on Saturdays from 9 to 10 PM ET before the movement deadline. Bids open at " + (K.MIN != null ? M.money(K.MIN) + " and rise by exactly " + M.money(K.STEP) : "the season's opening price and rise by exactly one step") + "; a player drafted this season opens at the salary they carried when they left their club. A club holding the top bid waits for another club to raise it. A player nobody bids on stays in the pool, still eligible." +
         (off.length ? " No bidding on " + off.join(" or ") + ": holiday weeks." : ""), '<a class="cp-link" href="#/bidding">The bid room</a>'],
       ["Roster and cap", "S2.4", "A club carries up to " + word(M.RULES.s2.limit) + " active players all season and keeps at least " + word(M.RULES.s2.min.F) + " forwards, " + word(M.RULES.s2.min.D) + " defense and " + word(M.RULES.s2.min.G) + (M.RULES.s2.min.G === 1 ? " goaltender" : " goaltenders") + ". Season 2 cap room is the " + M.money(M.RULES.s2.cap) + " cap less the active roster, and no claim or bid may take a club past " + word(M.RULES.s2.limit) + " or over the cap, counting every bid it leads.", ""]

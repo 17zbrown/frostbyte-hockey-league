@@ -461,6 +461,16 @@ window.S2.fillModel = function (D) {
     return !!(st && st.status === "complete") || !!(k && k.loaded && k.draftDone);
   };
   M.suspensions = arr(D.suspensions);
+  /* v5.84 (edit 17 to Rule S2.5, approved by the commissioner 2026-12-17: "Approve all (a)": a pool player may be requested
+     only while fewer than six of the club's ELIGIBLE rostered players said Available): a player under a suspension that
+     runs now and covers play (scope play or both, the reading of public.is_suspended, on which public.set_game_lineup
+     refuses them) carries suspended. The lineup sheet reads it (Fill and a night's line leave them off, their spot and
+     chip say Suspended) and so does the count of who may play (hq.js canIce). Until v5.84 no player carried it, so each of
+     those checks read nothing.
+     shortcut: running is as of the league read (suspension_record.running), refreshed by the discipline pulse and not as
+     time passes, so a date suspension that ends between reads still counts until the next read; set_game_lineup decides
+     at filing. Revisit if a club is kept from a lineup or a camp request by a suspension that has ended */
+  M.suspensions.forEach((x) => { if (x.running && (x.scope === "play" || x.scope === "both") && P[x.profile_id]) P[x.profile_id].suspended = true; });
   M.config = { site: obj(obj(D.config).site), flags: obj(obj(D.config).flags) };
   M.careerGames = obj(D.career);
   /* games a member played in seasons other than the one on screen (QA functional 2026-11-25: on Season 2 a Season 1
@@ -1130,28 +1140,65 @@ window.S2.fillModel = function (D) {
      started in the snapshot. -> { floor, base, prorated, leftAtPlacement, total, since } | null */
   /* PROPOSED, commissioner, 2026-11-24: "A player can play up to 4 games in a series, but can only play 2 of the first 4 games in each series. Goalies included. Remember, players sign up for a position and are expected to play there, but we allow players to play any position on any given night, but to be playoff eligible, a player must play at least 6 games at their signed up position group, so forward, defense, or goalie."
      Games toward the floor are the regular-season games the box score records at a position in the player's signed-up
-     group (C, LW or RW for a forward, D, G); every game still counts for their statistics. Proration is unchanged. */
+     group (C, LW or RW for a forward, D, G); every game still counts for their statistics. Proration is unchanged.
+     v5.84 (position rulings of 2026-12-17, code item 9; Rule 2.9 para 3 now says "at their signed-up position group"):
+     the group is public._registered_group's and the count public.playoff_eligibility_gp's. The group, in the database's
+     order: the season's sign-up (s2_league signups, from public.registration_pool), else the roster spot, else the latest
+     stint (league_tenures keeps one stint per club, squad and position, so the last one is the archived spot); with none of
+     the three there is no group and no game counts, as the database counts none. It read p.unit before, the roster spot
+     first and the most-played position last, so a player rostered at another group than their sign-up was counted at the
+     roster's (hq.js reported it). p.unit stays the roster's group, for the composition (Rule 2.1). A game counts once: a
+     regular-season final, not voided (isFinal), with a line in goal (role G, game_stats.is_goalie) for a goaltender, else
+     a skater line recorded at D, LD or RD for defense and at any other position for a forward (public.pos_group; it counted
+     only D for defense, only C, LW and RW for a forward, and games not yet final or voided). A season without the Season 2
+     market (public.season_rules: from Season 2, basic format) counts every regular-season final with a line, as
+     public.regular_gp does, and has no group.
+     shortcut: public.registration_pool() leaves out a banned member's sign-up, and the league office's credits (gp_credits)
+     are private (no page of this site reads them, js/pages/lineups.js), so the site counts neither; revisit if a banned
+     member can keep a roster spot or a page may read credits */
   /* v5.99 (commissioner, 2026-12-21: "If a player changes position, their playoff eligibility game counter should reset for
      their new position."; Rule 2.9): a change of position group starts the count over. The sign-up carries the moment
      (public.playoff_count_starts through s2_league), and only games with puck drop at or after it count, as
-     public.playoff_eligibility_gp counts them. */
-  const GROUP_POS = { F: ["C", "LW", "RW"], D: ["D"], G: ["G"] };
+     public.playoff_eligibility_gp counts them.
+     v5.84, rebased onto v5.99: the moment applies to floorGroup's group (public._playoff_counts_from takes the latest
+     change into the group public._registered_group names) and, as in the database, only in a season with the market */
+  const MARKET = VIEW_N >= 2 && VIEW.format !== "full";
+  const floorGroup = (pid) => {
+    const p = P[pid]; if (!p || !MARKET) return null;
+    const tens = arr(p.tenures).slice().sort(by("from", "asc")), pos = (p.signup && p.signup.pos) || (p.rostered ? p.pos : null) || (tens.length ? tens[tens.length - 1].pos : null);
+    return pos ? M.UNIT[pos] || "F" : null;
+  };
+  /* v5.84 (review of the rebase, 2026-12-22): one definition each for the pages that must agree with this count. The Staff
+     Desk's position-change sheet asks floorGroup which group a change leaves (public._note_position_group_change compares
+     the sign-up's group, which floorGroup reads first), and Team HQ's floor captions name a group only where floorByGroup */
+  M.floorGroup = floorGroup;
+  M.floorByGroup = MARKET;
   M.floorGames = (pid) => {
-    const p = P[pid]; if (!p || !GROUP_POS[p.unit]) return 0;
-    const at = PLAYED[pid + "|" + (p.unit === "G" ? "G" : "S")] || {}, seen = new Set(), since = p.signup && p.signup.countsFrom ? Date.parse(p.signup.countsFrom) : 0;
-    GROUP_POS[p.unit].forEach((pos) => { (at[pos] || new Set()).forEach((gid) => { const g = GAME[gid]; if (g && g.stage === "regular" && (!since || Date.parse(g.at) >= since)) seen.add(gid); }); });
+    const g = floorGroup(pid), seen = new Set(), p = P[pid], since = MARKET && p && p.signup && p.signup.countsFrom ? Date.parse(p.signup.countsFrom) : 0;
+    if (MARKET && !g) return 0;
+    ["S", "G"].forEach((role) => { const at = PLAYED[pid + "|" + role] || {};
+      Object.keys(at).forEach((pos) => { if (!MARKET || g === (role === "G" ? "G" : M.UNIT[pos] === "D" ? "D" : "F")) at[pos].forEach((gid) => { const x = GAME[gid]; if (x.isFinal && (!since || Date.parse(x.at) >= since)) seen.add(gid); }); }); });
     return seen.size;
   };
+  /* v5.84: the club is public.player_playoff_floor's, the one the player is on now, else the one they last left (it read the
+     first stint's club, so a player traded after a late placement was prorated on the schedule of the club they left), and
+     a voided game is no game. shortcut: before a club has any regular-season game the floor reads zero here while the
+     database keeps the whole floor (the You page's None for a member on no roster, v4.95, reads the same zero); revisit
+     with the first preseason that shows Team HQ before the schedule is made. shortcut: Rule 8.3 para 4's goaltender exemption
+     (public._playoff_floor_exempt: a goaltender a commissioner assigns after the movement deadline is playoff-eligible
+     notwithstanding the floor; kept by the commissioner's 2026-12-17 answer to Q5) is not read here, so such a goaltender
+     reads short of the floor on Team HQ and the You page; revisit before the Season 2 movement deadline (2027-01-23) */
   M.playoffFloor = (pid) => {
     const p = P[pid]; if (!p) return null;
-    const base = M.playoffFormat.minGp, ten = arr(p.tenures).slice().sort(by("from", "asc"))[0], club = (ten && ten.club) || p.club;
-    const games = M.games.filter((g) => g.stage === "regular" && (g.home === club || g.away === club)), total = games.length || 1;
+    const base = M.playoffFormat.minGp, tens = arr(p.tenures).slice().sort(by("from", "asc")), ten = tens[0], club = p.rostered ? p.club : (tens.length ? tens[tens.length - 1].club : p.club);
+    const games = M.games.filter((g) => g.stage === "regular" && !g.voided && (g.home === club || g.away === club)), total = games.length || 1;
     const from = ten && ten.from ? Date.parse(ten.from) : 0, left = games.filter((g) => Date.parse(g.at) >= from).length;
     const share = base * left / total, whole = Math.floor(share), floor = Math.min(base, share - whole > 0.4 ? whole + 1 : whole);
-    /* gp: games toward the floor, at the signed-up group (2026-11-24); group: that group (F, D or G); restarted: the day the
-       count started over at a change of group, null for a player who never changed (v5.99) */
-    return { floor: floor, base: base, prorated: floor < base, leftAtPlacement: left, total: total, since: ten ? ten.fromLabel : null, gp: M.floorGames(pid), group: p.unit || null,
-      restarted: p.signup && p.signup.countsFrom ? M.etMonthDay(p.signup.countsFrom) : null };
+    /* gp: games toward the floor, at the signed-up group (2026-11-24); group: that group (F, D or G), floorGroup's, null in a
+       season without the market or for a member with no group; restarted: the day the count started over at a change of
+       group, null for a player who never changed (v5.99) and in a season without the market (v5.84, rebased) */
+    return { floor: floor, base: base, prorated: floor < base, leftAtPlacement: left, total: total, since: ten ? ten.fromLabel : null, gp: M.floorGames(pid), group: floorGroup(pid),
+      restarted: MARKET && p.signup && p.signup.countsFrom ? M.etMonthDay(p.signup.countsFrom) : null };
   };
   M.roster = (code) => {
     const t = M.team(code); if (!t) return null;

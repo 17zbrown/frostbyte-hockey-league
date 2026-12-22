@@ -199,7 +199,9 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("page 2: hand-built created players only; pre-built loadouts, every class the rule names, mascots and their cosmetics are out",
     /Hand-built created players only: no pre-built loadouts, special characters \(/.test(p2) && classes.every((c) => p2.includes(c)) && /mascots or their cosmetics/.test(p2) &&
     /standard created players only, built by hand/.test(r45) && /Every pre-built loadout the game offers is banned/.test(r45) && /every special or mascot character/.test(r45));
-  A("page 2: a legal build for the position played", /Use a legal build for the position you play\./.test(p2) && /a legal build for their position/.test(r45));
+  /* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"), edit 6: Rule 4.5 now says "the position they play", as the deck already did, so a registered defenseman
+     playing forward is not read as bound to a defense build */
+  A("page 2: a legal build for the position played", /Use a legal build for the position you play\./.test(p2) && /a legal build for the position they play/.test(r45));
   A("page 2: anything banned restarts the game with its stats wiped and costs the player a minor; refusing forfeits (Rule 3.2)",
     /Anything banned: the game restarts with its stats wiped and the player serves a minor\. Refusing to restart forfeits \(Rule 3\.2\)\./.test(p2) &&
     /the statistics of the stopped sitting are removed/.test(r45) && /serves one \(1\) minor penalty/.test(r45) && /declines to restart forfeits the game under Rule 3\.2/.test(r45));

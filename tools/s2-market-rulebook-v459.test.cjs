@@ -134,8 +134,10 @@ A("no section of Chapter S2 has a full text", S2.sections.every((s) => !s.full))
 A("S2.6 keeps two paragraphs (the v4.33 pin)", raw("S2.6").paragraphs.length === 2);
 A("S2.5 has three paragraphs: requests, waivers, then the game rules", raw("S2.5").paragraphs.length === 3 && /^A waived player|^A player on a club's roster joins the training camp pool only by being placed on waivers/.test(raw("S2.5").paragraphs[1]) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
 A("3.2, 4.2 and 5.3 have no full text, so Appendix A is untouched", ["3.2", "4.2", "5.3"].every((id) => !raw(id).full));
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)", edit 5): the position-check sentence this anchor used is deleted with the lock, so 4.2[2] is found by its
+   opening sentence instead, the one tools/game-length-v353.test.cjs reads it by; the paragraph has not moved */
 A("the paragraphs other tests read by index stay where they were (3.2[5], 4.2[2], 4.2[5])",
-  /ten \(10\) forfeits in a season/.test(raw("3.2").paragraphs[5]) && /Where the position lock is in force/.test(raw("4.2").paragraphs[2]) && /Away club's preferred server/.test(raw("4.2").paragraphs[5]));
+  /ten \(10\) forfeits in a season/.test(raw("3.2").paragraphs[5]) && /^Every completed regular-season game is checked/.test(raw("4.2").paragraphs[2]) && /Away club's preferred server/.test(raw("4.2").paragraphs[5]));
 ["S2.5", "S2.6", "S2.7", "S2.8", "3.2", "4.2", "5.3"].forEach((id) => {
   const t = raw(id).paragraphs.join(" ");
   A("Rule " + id + ": no dash as punctuation, no gendered pronoun, American spelling",

@@ -134,11 +134,16 @@ function finish() {
   A("...and that it is referred, not ruled automatically", /the league office is notified and the matter is referred to the league staff\./.test(body));
   A("...and points at Chapter 7 for the consequence", /Chapter 7/.test(body));
   /* v3.53 (audit F-4-5): the position check applies only where the lock is in force (lifted v3.40) */
-  A("4.2 says positions are checked where the position lock is in force", /Where the position lock is in force \(Rule 2\.1\), a player on a club's active roster who appears in a box score at a position outside their position group/.test(body));
+  /* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"; the ruling: "there is no
+     position lock ... The rule is only that if you do not play the game in your position group, the game will not count
+     as a playoff eligibility game"): Q1 (a) deletes the lock, so the position check and its referral are deleted from
+     Rule 4.2 with it (edit 5), and these three checks now pin that they are gone. */
+  A("4.2 no longer checks positions or refers a player who played outside their position group",
+    !/position lock/.test(body) && !/appears in a box score at a position outside their position group/.test(body));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the club camp's "training-camp player" became the league-wide "training camp pool player" (Rule S2.5) */
-  A("...naming the training camp pool exemption", /a training camp pool player fills any position \(Rule S2\.5\)\./.test(body) && !/training-camp player fills any position/.test(body));
+  A("...so no pool exemption from a position check is left to name", !/a training camp pool player fills any position \(Rule S2\.5\)\./.test(body) && !/training-camp player fills any position/.test(body));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-  A("...and why the check is by group", /The check is made by group, because the game does not report which side a defenseman played\./.test(body));
+  A("...nor why the check was by group", !/The check is made by group, because the game does not report which side a defenseman played\./.test(body));
   /* pin that the release EXISTS, not that it is newest: "newest" breaks on every later release,
      which teaches people to re-point pins without reading them */
   A("the changelog records 3.00", obj.rulebook.changelog.some((c) => c.version === "3.00"),

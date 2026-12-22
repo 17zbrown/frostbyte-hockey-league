@@ -67,8 +67,10 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   /* v5.80 (commissioner, 2026-12-17: "A team MUST play a roster player over a training camp player regardless of position
      as long as they are available"): the sheet says when a request is allowed (Rule S2.5) */
   r = await p.evaluate(() => (document.querySelector(".cp-gsheet .t-sub, .sheet .t-sub") || {}).textContent || "");
-  A("...and says a club asks only for a game with fewer than six of its rostered players available, who all play first, at any position (v5.80)",
-    r.indexOf("Ask only for a game in which fewer than six of " + myCity + "'s rostered players said Available: each of them who did plays before any camp player, whatever their positions (") > 0, r);
+  /* v5.84 (edit 17 to Rule S2.5, approved by the commissioner 2026-12-17: "Approve all (a)"): the copy counts the club's
+     ELIGIBLE rostered players, as the rule does (a suspended player is not one), so the pins say "eligible" */
+  A("...and says a club asks only for a game with fewer than six of its eligible rostered players available, who all play first, at any position (v5.80; eligible, v5.84 edit 17)",
+    r.indexOf("Ask only for a game in which fewer than six of " + myCity + "'s eligible rostered players said Available: each of them who did plays before any camp player, whatever their positions (") > 0, r);
   await p.click('.sheet [data-cg="request"][data-game="1"]'); await settled(p);
   r = await p.evaluate(() => ({ line: document.querySelector('.sheet .cp-game[data-game="1"] .sub').textContent, wd: !!document.querySelector('.sheet [data-cg="release"][data-game="1"]') }));
   let c = calls(ctx, "market_pool_request");
@@ -98,6 +100,38 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   await p.click('#cpTn [data-cp="games"][data-pid="' + L2 + '"]'); await p.waitForSelector(".cp-gsheet");
   r = await p.evaluate(() => document.querySelector('.sheet .cp-game[data-game="3"] .sub').textContent);
   A("a request the database closed says why, in the database's words", r === "Closed: They signed with another club at Saturday bidding.", r);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await ctx.close();
+
+  /* v5.84, edit 17 to Rule S2.5 (approved by the commissioner 2026-12-17, "Approve all (a)"): a pool player "may be requested
+     only for a game in which, when the request is made, fewer than six (6) of the club's eligible rostered players have said
+     they are available". The gm's club gets seven rostered players, all Available for game 1, with no answer for 2 and 3 */
+  console.log("## v5.84: a club asks for a camp player only for a game with fewer than six of its own Available (Rule S2.5)");
+  W = X.reset(); X.fill(0, 0, 0, { [MINE]: { F: 4, D: 2, G: 1 } });
+  W.av = W.spots.filter((x) => x.team === MINE).map((x) => ({ profile_id: x.profile_id, season_id: X.S, week_key: "w1", nights: { n1: { games: { [X.G.g1]: "yes" }, st: null } }, submitted_at: null, late: false }));
+  ({ ctx, p } = await open("gm"));
+  await p.click('#cpTn [data-cp="games"][data-pid="' + L1 + '"]'); await p.waitForSelector(".cp-gsheet"); await p.waitForTimeout(600);
+  r = await p.evaluate(() => [...document.querySelectorAll(".sheet .cp-game")].map((x) => ({ sub: x.querySelector(".sub").textContent, req: !!x.querySelector('[data-cg="request"]') })));
+  A("v5.84: game 1, with seven of the club's rostered players Available, offers no Request door and says so; games 2 and 3, with no answers yet, still do",
+    r.length === 3 && !r[0].req && r[0].sub === "Not open: 7 of " + myCity + "'s eligible rostered players said Available" && r[1].req && r[2].req, r);
+  /* an answer given after the sheet was drawn counts at the press: all seven now say Available for game 2 too */
+  W.av.forEach((a) => { a.nights.n1.games[X.G.g2] = "yes"; });
+  await p.click('.sheet [data-cg="request"][data-game="2"]'); await settled(p);
+  r = await p.evaluate(() => ({ say: document.querySelector(".sheet [data-cg-say]").textContent, req: !!document.querySelector('.sheet [data-cg="request"][data-game="2"]') }));
+  A("v5.84: ...the press reads the club's answers again: seven now say Available for game 2, so nothing is sent and the sheet says why in place",
+    calls(ctx, "market_pool_request").length === 0 && r.say.indexOf("Seven of " + myCity + "'s eligible rostered players said they are available for game 2, enough for a lineup of six, so a camp player may not be requested for it") === 0 && !r.req, r);
+  await p.click('.sheet [data-cg="request"][data-game="3"]'); await settled(p);
+  c = calls(ctx, "market_pool_request");
+  A("v5.84: ...and game 3, with none of them Available, is requested as before", c.length === 1 && c[0].args.p_game === X.G.g3, c.length);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await ctx.close();
+  /* the club's week cannot be read: the press sends nothing and says so in the read's words (fail loud) */
+  W = X.reset();
+  ({ ctx, p } = await open("gm", { tables: { team_lines: () => mock.fail("42501", "permission denied for table team_lines") }, quiet: /lineups could not be read/ }));
+  await p.click('#cpTn [data-cp="games"][data-pid="' + L1 + '"]'); await p.waitForSelector(".cp-gsheet");
+  await p.click('.sheet [data-cg="request"][data-game="1"]'); await settled(p);
+  r = await p.evaluate(() => document.querySelector(".sheet [data-cg-say]").textContent);
+  A("v5.84: a club whose week cannot be read sends no request and says why", calls(ctx, "market_pool_request").length === 0 && /^Your club's availability could not be read, so the request was not sent: .*permission denied/.test(r), r);
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   await ctx.close();
 
@@ -182,8 +216,8 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("How the pool works says per game, first acceptance, one club a night, three and three, the withdrawals, the lapse, the permission slip", /A club requests them for one of its games, and they accept or decline each game on the site: the first acceptance wins, a camp player plays for one club a night/.test(r) &&
     /up to three different camp players a night and three in any one game/.test(r) && /Until the lock a club may withdraw a request or release a player who accepted, and the player may withdraw an acceptance; an unanswered request lapses at the lock/.test(r) &&
     /one-game permission slip, with no roster spot, contract or cap figure/.test(r) && !/marks themselves available/.test(r), r.length);
-  A("...and that a club asks only for a game with fewer than six of its rostered players available, every one of whom plays before a camp player (v5.80, Rule S2.5)",
-    /and the same club may ask for more of its games\. A club may ask only for a game in which fewer than six of its rostered players said Available, and each of them who did plays before any camp player, whatever their positions\. A club uses up to three/.test(r), r.length);
+  A("...and that a club asks only for a game with fewer than six of its eligible rostered players available, every one of whom plays before a camp player (v5.80, Rule S2.5; eligible, v5.84 edit 17)",
+    /and the same club may ask for more of its games\. A club may ask only for a game in which fewer than six of its eligible rostered players said Available, and each of them who did plays before any camp player, whatever their positions\. A club uses up to three/.test(r), r.length);
   /* v4.95 (FAQ rewrite audit, item 7): the channel is #training-camp since v4.78; the night's lock, not "when lineups lock" */
   A("and says who sees a request, and that #training-camp is private to staff, management and the pool, where only a site request counts", /until the night's lock only the requesting club and the staff see who asked, and after it everyone does/.test(r) && /#training-camp, is private to league staff, club management and the pool: management may ask there who can fill in, but only a request on the site counts/.test(r) && !/#free-agency/.test(r) && /one automatic post at the movement deadline\./.test(r) && !/proposed/.test(r), r.length);
   A("and the bid ladder in the season's own figures", /Bids open at \$750K and rise by exactly \$250K/.test(r), r.length);

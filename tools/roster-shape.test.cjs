@@ -61,9 +61,11 @@ console.log("— the rulebook is the authority, and it says 'beyond'");
     /the goaltending group holds only goaltenders/.test(r21));
   /* v3.40 split the two questions apart: what a club may CARRY (this rule, unchanged) and where it
      may DRESS him (the position lock, now a setting and lifted for Season 1). */
-  A("...and composition is now distinguished from dressing",
+  /* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)"; the ruling: "there is no position lock, so any player can play any position at the end of the day"): Q1 (a) deletes the lock, so the pointer from what a club may carry now leads to a paragraph where any rostered
+     player may be dressed at any position (edits 1 and 3); composition and dressing stay two questions */
+  A("...and composition is still distinguished from dressing, with no lock",
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    /Where a club may dress each of those players is governed by the position lock of the next paragraph\./.test(r21));
+    /A club may dress any of those players at any position, goal included, as the next paragraph provides\./.test(r21) && !/position lock/.test(r21));
   A("the shelved full-format text still carries the seventeen-man, 2-goaltender shape (v2.41)",
     /up to three \(3\) training-camp players beyond its seventeen active spots/.test(r21f) &&
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed): the aside on the goaltender

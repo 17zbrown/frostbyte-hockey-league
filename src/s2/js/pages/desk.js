@@ -2254,8 +2254,13 @@
     var a = c.raw, ok = v === "approve", line = (a.current_position || "?") + " to " + (a.requested_position || "?");
     /* v5.99 (commissioner, 2026-12-21; Rule 2.9): a change of position group starts their playoff count over. The group they
        are registered at is the league's own, not the one the request names. A change put back before they play again leaves
-       the count as it was, so a player who already changed group this season is approved with that said */
-    var p = M.player(a.profile_id), over = ((p && p.unit) || M.UNIT[a.current_position]) !== M.UNIT[a.requested_position];
+       the count as it was, so a player who already changed group this season is approved with that said.
+       v5.84 (review of the rebase onto v5.99, 2026-12-22): that group is M.floorGroup's, the sign-up's first, the one
+       public._note_position_group_change compares. p.unit is the roster spot's, and the two part when a change is approved
+       while the player is off a roster and a claim or a reinstatement seats them at the old position. A view with no group
+       (?season=1 has no market, while decide_position_change acts on the running season) and a member the model does not
+       know read the request's own position; a position M.UNIT does not name is a forward, as public.pos_group counts it */
+    var p = M.player(a.profile_id), from = (p && M.floorGroup(a.profile_id)) || M.UNIT[a.current_position] || "F", over = from !== (M.UNIT[a.requested_position] || "F");
     writeSheet({ title: ok ? "Approve this position change" : "Deny this position change", ok: ok ? "Approve the change" : "Deny the request", danger: !ok,
       why: ok ? "Their registration changes to the requested position (" + line + ") and the case closes." + (over ? " Their playoff eligibility count starts over at zero" + (p && p.signup && p.signup.countsFrom ? ", unless this puts back their last change before another regular-season game" : "") + " (Rule 2.9)." : "") : "The registration stays as it is and the case closes as denied.",
       html: stmtField("They see this on the request and in the notice that tells them of the decision."), read: readStmt,

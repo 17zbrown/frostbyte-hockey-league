@@ -142,9 +142,13 @@
   function inkAttrs() { return ' data-theme="dark" data-look-scope data-finish="' + esc(S2.state.finish) + '"'; }
 
   /* ---------- schedule, availability, floor, roster ---------- */
-  var WEEK = {};
+  /* v5.84 (adversarial review, 2026-12-17): the week list follows the league read it came from. It was kept for good, so a
+     tab left open into the next game week drew the old week (and the camp request count, camp.js iceFor, answered
+     nothing). model.js assigns a new M.games on every read, so a new array starts the lists over */
+  var WEEK = {}, WEEK_OF = null;
   function clubGames(code) { return M.games.filter(function (g) { return g.home === code || g.away === code; }); }
   function weekGames(code) {   /* the club's next game week: the first week with an upcoming game, oldest first */
+    if (WEEK_OF !== M.games) { WEEK = {}; WEEK_OF = M.games; }
     if (WEEK[code]) return WEEK[code];
     var up = clubGames(code).filter(function (g) { return g.state === "upcoming"; });
     return (WEEK[code] = up.length ? up.filter(function (g) { return g.week === up[0].week; }) : []);
@@ -197,7 +201,10 @@
   /* "games at forward": the signed-up group the floor counts (commissioner, 2026-11-24; shipped v4.61, Rule S2.7 para 1
      and 8.3 para 4, public.playoff_eligibility_gp). fl.group is the model's p.unit: the roster spot's group, else the
      sign-up's. The database's _registered_group takes the SIGN-UP first when the two disagree; reported to the model's
-     owner, because M.playoffFloor is the one definition */
+     owner, because M.playoffFloor is the one definition.
+     v5.84 (position rulings of 2026-12-17, code item 9): fixed in the model. fl.group now follows _registered_group's order
+     (the sign-up, else the roster spot, else the latest stint), and it is null in a season without the market (Season 1
+     counted every position) and for a member with none of the three, so atGroup then names no group */
   var GROUP_AT = { F: "forward", D: "defense", G: "goaltender" };
   function atGroup(fl) { return fl.group ? " at " + GROUP_AT[fl.group] : ""; }
   /* v5.99 (commissioner, 2026-12-21; Rule 2.9): a change of position group starts the count over; its mark beside the count,
@@ -1199,7 +1206,7 @@
     var bar = function (label, a, b, note) { return '<div class="hqx-ready-r"><div class="hqx-ready-t"><span class="hqx-ink">' + esc(label) + '</span><span class="num hqx-b">' + a + ' <span class="t-foot">of ' + b + "</span></span></div>" +
       '<div class="hqx-meter"><i style="width:' + (a / Math.max(1, b) * 100).toFixed(1) + '%"></i></div>' + (note ? '<span class="t-foot">' + esc(note) + "</span>" : "") + "</div>"; };
     return '<section class="hqx-block">' + head({ size: "d-2 sec-h-sm", k: "Lineup readiness", h: esc(ice + " of " + plural(n.games.length, "game") + " can ice a lineup"),
-        p: "From the players who said Available: any six for each game, at any position, goal included (Rule 5.2). A camp player may be requested only for a game with fewer than six (Rule S2.5)." }) +
+        p: "From the eligible rostered players who said Available (a suspended player is not one): any six for each game, at any position, goal included (Rule 5.2). A camp player may be requested only for a game with fewer than six of them (Rule S2.5)." }) +
       '<div class="hqx-bars">' + bar("Sheets filed for " + n.short.split(",")[0], filed, n.games.length, "Each sheet locks 30 minutes before its puck drop (Rule 5.3)") +
       bar("Games with enough available players", ice, n.games.length, "") +
       bar("Players who answered every game this week", answered, all, "Availability is due " + stamp(dueOf(wk)) + " (Rule 5.1)") + "</div></section>";
@@ -1212,10 +1219,15 @@
      (Rule 5.2), and only a club that cannot may ask for a camp player (Rule S2.5; the same day: "A team MUST play a roster
      player over a training camp player regardless of position as long as they are available"). Until v5.80 it asked for
      three forwards, two defense and a goaltender, which called a club with its goaltenders out short of a lineup. n is the
-     count of those who said Available, the number the grid's foot shows */
+     count of those who said Available, the number the grid's foot shows.
+     v5.84 (edit 17 to Rule S2.5, approved 2026-12-17): a camp player may be requested only while fewer than six of the club's
+     eligible rostered players said Available, so with no list the count leaves out a player suspended now (model.js
+     suspended). The lineup sheet (lineups.js) and the training camp page (camp.js iceFor) gate their request doors on it,
+     and Team HQ's grid dresses the same players (gridInner). A caller that passes its own list decides who is on it (the
+     Staff Desk's count as of each request is its own work) */
   function canIce(code, g, av, list) {
     var r = M.roster(code); av = av || availOf;
-    var n = (list || (r ? r.active : [])).filter(function (p) { return av(p, g) === "yes"; }).length;
+    var n = (list || (r ? r.active.filter(function (p) { return !p.suspended; }) : [])).filter(function (p) { return av(p, g) === "yes"; }).length;
     return { n: n, ok: n >= SLOTS.length };
   }
   /* No-show forfeits, for the club's own management (commissioner, 2026-11-02: "I would like the team management to know how
@@ -1273,9 +1285,15 @@
   /* Season 2 view (2026-11-02): the Season 1 Rule 2.1 composition card and its squad freeze went with the club camps.
      Its 7 F / 5 D / 3 G maximums flagged legal claims and bid signings as violations (review: "8 of 7 Forwards" in red),
      so the Season 1 figures now sit in About this data, labeled with their date, and nothing live is measured by them */
+  /* v5.84 (review of the rebase, 2026-12-22): a season without the market (Season 1) counts every regular-season game at
+     any position (public.regular_gp, M.floorGames), so this caption and the ledger's name a group, and Rules S2.7 and 2.9,
+     only where M.floorByGroup. Today's Rule 8.3 describes the floor counted at the group, so Season 1's caption cites no
+     rule, as the Season page's does */
   function paneRoster(code) {
     return '<div class="hqx-stack"><div data-w="cap">' + capCard(code) + "</div>" + '<div data-w="ledger">' + ledgerInner(code) + "</div>" + gaugeCard(code) +
-      about("The roster, salaries, seats and games played are the league's own records for " + esc(M.view.name) + ". The playoff floor counts regular-season games at each player's signed-up position group (Rules 8.3 and S2.7) and starts over when that group changes (Rule 2.9). The league's lineup check has the final word on who may play a playoff game.") + "</div>";
+      about("The roster, salaries, seats and games played are the league's own records for " + esc(M.view.name) + ". " +
+        (M.floorByGroup ? "The playoff floor counts regular-season games at each player's signed-up position group (Rules 8.3 and S2.7) and starts over when that group changes (Rule 2.9)." : "The playoff floor counts every regular-season game a player played, at any position.") +
+        " The league's lineup check has the final word on who may play a playoff game.") + "</div>";
   }
   /* Rule S2.4 (v4.52, commissioner 2026-11-17: "Keep the roster size at 12 for the full season"): one limit from the draft
      through the playoffs, so the gauge has no before and after the draft any more (its Before/After switch went with it) */
@@ -1320,7 +1338,7 @@
     };
     /* Season 2 has no club camps (Rule S2.5): the ledger is the active roster */
     return '<section class="hqx-block">' + head({ k: "The roster", h: esc(plural(rv.n.pro.total, "player") + " on the active roster"),
-        p: "Rink order, then number. Each player's bar counts regular-season games at their signed-up position group against the playoff floor; * marks a floor prorated for a late placement" +
+        p: "Rink order, then number. Each player's bar counts " + (M.floorByGroup ? "regular-season games at their signed-up position group" : "every regular-season game they played, at any position,") + " against the playoff floor; * marks a floor prorated for a late placement" +
           (rv.pro.some(function (p) { return floorOf(p).restarted; }) ? ", † a count that started over when their position group changed" : "") + ". Tap a player for waivers or the trade block." }) +
       sec("Active roster", rv.pro, "No one on the active roster.") + "</section>";
   }
@@ -1917,8 +1935,13 @@
   }
   function gridInner() {
     var code = club(), n = curNight(byNight(weekGames(code))), rv = rosterView(code); if (!n || !rv) return "";
+    /* v5.84 (edit 17 to Rule S2.5): the foot counts the players canIce counts with no list, the active roster less a player
+       suspended now, so Can ice a lineup and Lineup readiness never disagree over one.
+       v5.84 (adversarial review, 2026-12-17): a player suspended now is drawn in a group of their own, so the rows under
+       Active roster are the players the foot counts, and a check the foot leaves out says why (Rule 7.2) */
+    var able = rv.pro.filter(function (p) { return !p.suspended; }), out = rv.pro.filter(function (p) { return p.suspended; });
     if (!availRead(code)) return availWait(code);
-    return gridFor({ code: code, n: n, groups: [["Active roster", rv.pro], ["Training camp", rv.tc]], dress: function () { return rv.pro; } });
+    return gridFor({ code: code, n: n, groups: [["Active roster", able], ["Suspended, cannot dress (Rule 7.2)", out], ["Training camp", rv.tc]], dress: function () { return able; } });
   }
   /* v5.72: the grid for one night, for any reader. o.code the club, o.n the night (byNight), o.groups [heading, players] in
      order, o.av(p, g) a player's answer (availOf when absent; "off" for a game the player was not on the club for, which the

@@ -108,8 +108,14 @@ console.log("— the call itself");
   A("...and it says what the lock actually does",
     /publishes the sheet to your opponent, it does not close it/.test(c), c.split("\n").pop().slice(0, 150));
   A("...that a late change is free", /at no cost/.test(c) && !/in-game minor/.test(c));
+  /* v5.84 (commissioner, 2026-12-17: "there is no position lock, so any player can play any position"; "A team MUST play a
+     roster player over a training camp player regardless of position as long as they are available"): the conditions are
+     Rule 5.3's (a rostered or accepted camp player, an eligible lineup) and Rule S2.5's precedence; no position rule, and
+     no weekly appearance limit (deleted in v5.77). Edits 19 and 20 to Rule 5.3 (commissioner, 2026-12-17: "Approve 19 and
+     20"): S2.5's order is the third condition of a free late change */
   A("...with the conditions it still has to meet",
-    /active roster or in training camp/.test(c) && /position rules/.test(c) && /appearance limits/.test(c));
+    /active roster or is a training camp player who accepted your request for that game, the lineup stays eligible \(Rule 5\.2\), and no eligible rostered player who said Available for the game sits for a training camp player \(Rule S2\.5\)\. Any player may play any position, goal included\./.test(c)
+      && !/plays before any training camp player/.test(c) && !/position rules/.test(c) && !/appearance limits/.test(c), c.split("\n").pop().slice(0, 400));
   A("...and that the opponent is told", /reported to the other club automatically/.test(c));
   A("no link preview", posts[0].flags === 4);
 }

@@ -27,7 +27,11 @@ const WHO = {
   never:   { pos: "RW", club: true, from: null, lines: [["g1", "D"], ["g2", "RW"], ["g3", "C"], ["g5", "RW"]] },
   pool:    { pos: "RD", club: false, from: CHANGED, lines: [["g1", "D"], ["g2", "D"], ["g5", "D"]] },
   goalie:  { pos: "G", club: true, from: CHANGED, lines: [["g1", "G", 1], ["g3", "G", 1], ["g5", "G", 1]] },
-  justNow: { pos: "C", club: true, from: "2027-01-08T00:00:00+00:00", lines: [["g1", "C"], ["g5", "C"]] } };
+  justNow: { pos: "C", club: true, from: "2027-01-08T00:00:00+00:00", lines: [["g1", "C"], ["g5", "C"]] },
+  /* v5.84 (the check of the rebase, 2026-12-22): rostered at left defense, signed up at center. A change approved while a
+     player is off a roster leaves the spot a claim or a reinstatement makes at the old position (reinstate_roster_spot,
+     market_claim), so the two can part; spot is the roster spot's position where it is not the sign-up's */
+  split:   { pos: "C", spot: "LD", club: true, from: null, lines: [["g1", "C"], ["g2", "LD"]] } };
 const KEYS = Object.keys(WHO), pid = (k) => id(500 + KEYS.indexOf(k));
 function model() {
   const teams = ["BOS", "NYI"].map((c, i) => ({ id: id(100 + i), code: c, city: c, name: c, division: null, color: "#123456", color2: "#654321", logo_url: null, founded_season: 1, seasons: [{ n: 2, division: null }] }));
@@ -40,7 +44,7 @@ function model() {
     league: { leagues: [{ code: "CGHL", name: "CGHL", sort_order: 1 }], divisions: [] }, teams, seasons: [row], config: {}, pct: { min_gp: 6 },
     games: GAMES.map((g) => ({ id: g[0], week: 1, stage: g[2] || "regular", scheduled_at: g[1], status: "final", home: "BOS", away: "NYI", home_team_id: id(100), away_team_id: id(101), home_score: 3, away_score: 2 })),
     box: { cols, byGame },
-    rosters: { spots: KEYS.filter((k) => WHO[k].club).map((k) => ({ id: id(900 + KEYS.indexOf(k)), team: "BOS", squad: "pro", origin: "drafted", salary: 750000, status: "active", team_id: id(100), on_block: false, position: WHO[k].pos, created_at: "2026-12-13T03:00:00Z", profile_id: pid(k) })), contracts: [] },
+    rosters: { spots: KEYS.filter((k) => WHO[k].club).map((k) => ({ id: id(900 + KEYS.indexOf(k)), team: "BOS", squad: "pro", origin: "drafted", salary: 750000, status: "active", team_id: id(100), on_block: false, position: WHO[k].spot || WHO[k].pos, created_at: "2026-12-13T03:00:00Z", profile_id: pid(k) })), contracts: [] },
     ratings: [], people: [], career: {}, honors: [], tenures: [], suspensions: [], draft: {},
     /* the sign-up row as public.s2_league returns it: counts_from null for a player who never changed group */
     signups: KEYS.map((k) => ({ id: id(700 + KEYS.indexOf(k)), profile_id: pid(k), gamertag: "Player " + k, status: WHO[k].club ? "assigned" : "pending", position: WHO[k].pos, created_at: "2026-11-01T00:00:00Z", waived_at: null, counts_from: WHO[k].from })) };
@@ -79,15 +83,32 @@ const DK = R("src/s2/js/pages/desk.js"), HQ = R("src/s2/js/pages/hq.js"), YOU = 
   A("...a change inside the group says nothing about the count", !/count/.test(ask("never", "C")) && !/count/.test(ask("moved", "LW")), ask("never", "C"));
   A("...denying it says nothing either", !/count/.test(ask("never", "LD", "deny")));
   A("...a member the model does not know is read from the request", /starts over at zero \(Rule 2\.9\)\.$/.test(ask(null, "G")) && !/count/.test(ask(null, "LW")));
+  /* v5.84 (the check of the rebase, 2026-12-22): the group the sheet reads is M.floorGroup's, the sign-up's, which the
+     database's trigger compares (public._note_position_group_change), not the roster spot's (p.unit) */
+  A("a player rostered at left defense and signed up at center: the roster says defense, the sign-up and the floor say forward",
+    M.player(pid("split")).unit === "D" && M.floorGroup(pid("split")) === "F" && M.playoffFloor(pid("split")).group === "F", JSON.stringify([M.player(pid("split")).unit, M.floorGroup(pid("split"))]));
+  A("...center to left defense: the sheet says the count starts over, as the trigger restarts it (forward to defense)", /starts over at zero \(Rule 2\.9\)\.$/.test(ask("split", "LD")), ask("split", "LD"));
+  A("...center to left wing: the sheet says nothing of the count, since the sign-up stays a forward", !/count/.test(ask("split", "LW")), ask("split", "LW"));
+  {
+    /* a view with no group (?season=1 has no market, while decide_position_change acts on the running season) reads the
+       request's own position, not the roster spot's */
+    const keep = ctx.M; ctx.M = Object.assign(Object.create(M), { floorGroup: () => null });
+    const toD = ask("split", "LD"), toLW = ask("split", "LW"); ctx.M = keep;
+    A("...and a view with no group reads the request's own position, not the roster spot's", /starts over at zero \(Rule 2\.9\)\.$/.test(toD) && !/count/.test(toLW), JSON.stringify([toD, toLW]));
+  }
 }
 {
   const ctx = vm.createContext({ atGroup: (f) => " at " + f.group });
-  const src = slice(YOU, "    sub += !fl.floor ?", "    var logs = ");
+  /* v5.84 (rebased onto v5.99): the line also says nothing without a group to name (fl.group null), so it opens
+     "sub += !fl.floor || !fl.group ?"; the anchor follows it and what it says is pinned as before */
+  const src = slice(YOU, "    sub += !fl.floor || !fl.group ?", "    var logs = ");
   const say = (f) => { ctx.fl = f; return vm.runInContext("(function () { var sub = \"\";\n" + src + "\nreturn sub; })()", ctx); };
   A("the You pane tells the member the day it started over, and that every game still counts for their statistics",
     say({ floor: 12, group: "forward", restarted: "Dec 19" }) === " The count started over Dec 19, when your position changed: only games at forward since then count toward it (Rule 2.9), and every game still counts for your statistics.", say({ floor: 12, group: "forward", restarted: "Dec 19" }));
   A("...a member who never changed group reads what they read before", say({ floor: 12, group: "forward", restarted: null }) === " Only games at forward, the position group you signed up for, count toward it; a night elsewhere still counts for your statistics.");
-  A("...no floor, nothing to say", say({ floor: 0, group: null, restarted: "Dec 19" }) === "");
+  /* v5.84 (the check of the rebase, 2026-12-22): a group is given, so the floor's own guard is what makes this empty */
+  A("...no floor, nothing to say", say({ floor: 0, group: "forward", restarted: "Dec 19" }) === "");
+  A("...nor a floor with no group to name, a restarted count included (v5.84)", say({ floor: 12, group: null, restarted: "Dec 19" }) === "" && say({ floor: 12, group: null, restarted: null }) === "");
   A("...its figure is labeled Counted: after a restart \"Played 0\" would be untrue", YOU.includes('<dl class="spec hqx-floor-spec"><div><dt>Counted</dt>') && !YOU.includes("hqx-floor-spec\"><div><dt>Played</dt>"));
 }
 {

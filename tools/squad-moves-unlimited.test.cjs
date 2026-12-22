@@ -30,8 +30,12 @@ A("...and no weekly roster freeze is left in the binding book",
 /* v5.77 (commissioner 2026-12-17, "Delete them"): no freeze and no signings; trades stay open until the movement deadline with waivers, claims and bids (Rule 2.4) */
 A("...and trades stay open until the movement deadline, with waivers, claims and bids", /All player movement \(trades, waivers, waiver claims and bidding events\) closes at midnight Eastern Time at the end of the Friday of the fourth \(4th\) game-week/.test(p24) && !/Trades and the signing of waived players stay open during the freeze/.test(book) && !/but never by its own call-up or send-down/.test(p21));
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the league-office door is a commissioner's assignment from the pool (Rule S2.4), after the deadline too; the freeze door is gone */
-A("...and a league-office door for a club that cannot ice a lineup",
-  /* v3.76: the freeze binds the club's management; a commissioner moves players at any time */ /except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club \(Rule S2\.4\), including an emergency goaltender for a club unable to ice a goaltender through no fault of its own\./.test(p24) && !/The freeze binds the club's own management only/.test(book));
+/* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)", edit 4; the ruling: "even if both
+   team goalies do no have availability to play, someone else on the roster can still play goalie"): the door stays, a
+   commissioner's removal and assignment from the pool at any time, but the emergency goaltender rider is deleted, since
+   no club is unable to ice a goaltender while any rostered player may play goal */
+A("...and a league-office door for a club that cannot ice a lineup, with no emergency goaltender rider",
+  /* v3.76: the freeze binds the club's management; a commissioner moves players at any time */ /except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club \(Rule S2\.4\)\./.test(p24) && !/emergency goaltender|unable to ice a goaltender/.test(p24) && !/The freeze binds the club's own management only/.test(book));
 A("...and no longer caps them at three", !/three \(3\) times/.test(p21) && !/swap cap/.test(p21));
 /* v3.55: moves stay unlimited; the CAMP itself is capped at eight (commissioner, 2026-09-28) */
 /* v5.77 (commissioner 2026-12-17, "Delete them"): no club camp, so the camp of ten (v3.58) is gone */
