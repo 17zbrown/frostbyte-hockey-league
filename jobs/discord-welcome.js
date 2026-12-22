@@ -19,6 +19,8 @@
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
 /* v4.78: the greeting is one definition shared with the gateway bot (it was a copy marked KEEP IN SYNC) */
 import { welcomeText, WELCOME_GUIDE_KEY, guideOn } from "../shared/welcome-text.cjs";
+/* v6.11: the run result carries its last failure (shared/job-io.cjs says why) */
+import { withLastFailure } from "../shared/job-io.cjs";
 
 /* v4.06: no schedule here. The database decides which host runs this job (public.job_hosts) and pg_cron's edge-discord-welcome fires it every 5 minutes (edge/serve-job.mjs). */
 
@@ -46,12 +48,14 @@ async function ranRecently(key, sec) {
     return false;
   } catch (e) { return false; }
 }
+/* v6.11: a failed read used to come back as null, the same answer as "not set", and every caller acted on it. The worst
+   one: welcome_seeded read as never seeded, so the job recorded everyone in the server as welcomed without a greeting,
+   and a member who had joined minutes before was never greeted. A lost channel override would have sent greetings to
+   the default room. A failed read throws now (sbGet), null means only "no such key", and the run records the error and
+   tries again in five minutes. */
 async function cfgGet(key) {
-  try {
-    const r = await fetch(`${SB_URL}/rest/v1/app_config?key=eq.${key}&select=value`, { headers: sbHead() });
-    const rows = await r.json();
-    return rows && rows[0] ? rows[0].value : null;
-  } catch (e) { return null; }
+  const rows = await sbGet(`app_config?key=eq.${encodeURIComponent(key)}&select=value`);
+  return rows && rows[0] ? rows[0].value : null;
 }
 /* v6.03: this and markWelcomed never read the answer, so a refused write looked like a saved one: a seed that did not
    save, or a greeting posted and never recorded, with the run still green. Both throw now, and the caller records it. */
@@ -178,7 +182,7 @@ export default async () => {
         const cached = JSON.parse((await cfgGet("discord_welcome_chan_cache")) || "{}");
         textByName = { welcome: cached.welcome, rules: cached.rules, "general-chat": cached.general };
         chanResolved = !!cached.welcome;
-      } catch (e2) { textByName = {}; }
+      } catch (e2) { textByName = {}; sum.warnings.push({ channelCacheRead: String(e2.message || e2) }); }   /* v6.11: cfgGet throws on a failed read, and the reason is kept */
     }
     const override = await cfgGet("discord_welcome_channel_id");
     const welcomeChan = override || textByName["welcome"];
@@ -261,13 +265,16 @@ export default async () => {
      answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
   let status = 200;
   try {
+    /* v6.11: rewritten every 5 minutes and read every 15, so a failed run was gone before the watchdog looked. The
+       result carries its last failure for six hours now (lastFailure, shared/job-io.cjs). */
+    const result = await withLastFailure(sbGet, "rl_discord-welcome_result", {
+      at: new Date().toISOString(), ok: (sum.errors || []).length === 0,
+      errCount: (sum.errors || []).length, lastError: sum.errors && sum.errors[0] ? JSON.stringify(sum.errors[0]).slice(0, 200) : null,
+      warnCount: (sum.warnings || []).length,
+      lastWarning: sum.warnings && sum.warnings[0] ? JSON.stringify(sum.warnings[0]).slice(0, 200) : null
+    });
     const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify({ key: "rl_discord-welcome_result", value: JSON.stringify({
-        at: new Date().toISOString(), ok: (sum.errors || []).length === 0,
-        errCount: (sum.errors || []).length, lastError: sum.errors && sum.errors[0] ? JSON.stringify(sum.errors[0]).slice(0, 200) : null,
-        warnCount: (sum.warnings || []).length,
-        lastWarning: sum.warnings && sum.warnings[0] ? JSON.stringify(sum.warnings[0]).slice(0, 200) : null
-      }), updated_at: new Date().toISOString() }) });
+      body: JSON.stringify({ key: "rl_discord-welcome_result", value: JSON.stringify(result), updated_at: new Date().toISOString() }) });
     if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
   } catch (e) {
     status = 500;

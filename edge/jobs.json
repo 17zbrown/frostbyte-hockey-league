@@ -29,6 +29,7 @@
         "shared/departure-card.mjs",
         "shared/discord-layout.cjs",
         "shared/discord-links.cjs",
+        "shared/job-io.cjs",
         "shared/roles.mjs",
         "shared/welcome-text.cjs"
       ]
@@ -38,7 +39,8 @@
       "inputs": [
         "edge/serve-job.mjs",
         "edge/twitch-live-sync.entry.mjs",
-        "jobs/twitch-live-sync.js"
+        "jobs/twitch-live-sync.js",
+        "shared/job-io.cjs"
       ]
     },
     "lfg-timers": {
@@ -48,7 +50,8 @@
         "edge/serve-job.mjs",
         "jobs/lfg-timers.js",
         "shared/discord-links.cjs",
-        "shared/drop-in-names.cjs"
+        "shared/drop-in-names.cjs",
+        "shared/job-io.cjs"
       ]
     },
     "discord-scheduler": {
@@ -57,7 +60,8 @@
         "edge/discord-scheduler.entry.mjs",
         "edge/serve-job.mjs",
         "jobs/discord-scheduler.js",
-        "shared/discord-links.cjs"
+        "shared/discord-links.cjs",
+        "shared/job-io.cjs"
       ]
     },
     "discord-welcome": {
@@ -67,6 +71,7 @@
         "edge/serve-job.mjs",
         "jobs/discord-welcome.js",
         "shared/discord-links.cjs",
+        "shared/job-io.cjs",
         "shared/welcome-text.cjs"
       ]
     }

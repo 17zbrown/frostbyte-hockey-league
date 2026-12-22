@@ -26,7 +26,8 @@ console.log("1. The door");
   A("runSignupReminder calls the same step, so the window claim still holds",
     i > 0 && /await signupReminder\(w\.cfg, etParts\(new Date\(\)\), dry, errors, unconfigured\)/.test(fn));
   const body = sched.slice(sched.indexOf("async function signupReminder"));
-  A("the step still claims each window once", /if \(!\(await claim\("signup_reminder", windowRef\)\)\) return `already posted this \$\{EVERY\}-day window`;/.test(body));
+  /* v6.11: claim() takes the run's error list, so a claim the database cannot answer is reported (the pin moved with it) */
+  A("the step still claims each window once", /if \(!\(await claim\("signup_reminder", windowRef, errors\)\)\) return `already posted this \$\{EVERY\}-day window`;/.test(body));
   A("the ruling is recorded where the old one was", /v4\.39 \(commissioner, 2026-10-31\): "ensure you tag the not signed up role in the season signup reminders\."/.test(sched)
     && /the commissioner removed that ping on 2026-09-08/.test(sched));
 }

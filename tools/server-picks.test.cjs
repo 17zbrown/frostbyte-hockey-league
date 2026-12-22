@@ -103,7 +103,8 @@ console.log("\n— the nightly ask for picks that are still open");
   A("it opens 90 minutes before the night's first puck drop", /const SERVER_PICK_LEAD_MS = 90 \* 60000;/.test(sched));
   A("it reads the night's own first puck drop, not a clock", /const opensAt = firstAt - SERVER_PICK_LEAD_MS;/.test(sched));
   A("it stays open until the picks actually freeze", /const l = nightLockAt\(byDay\[d\]\);/.test(sched));
-  A("it is claimed once per ET day", /claim\("server_pick_reminder", ref\)/.test(sched));
+  /* v6.11: claim() takes the run's error list, so a claim the database cannot answer is reported (the pin moved with it) */
+  A("it is claimed once per ET day", /claim\("server_pick_reminder", ref, errors\)/.test(sched));
   A("a failed post keeps its retry", /release\("server_pick_reminder", ref\)/.test(sched));
   A("it can be paused with no deploy", /app_config\.server_pick_reminder_enabled/.test(sched));
   A("a night where everyone has filed gets NO post", /if \(!missing\) return `\$\{ymd\}: every club has filed its picks, nothing to ask`;/.test(sched));

@@ -26,6 +26,8 @@
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
 /* v5.50: the name beside each player on a Drop-In card (EA ID, else site name, never the console name), one definition */
 import { DROP_IN_NAME_COLUMNS, dropInTag, DROP_IN_NAMES_FOOTER } from "../shared/drop-in-names.cjs";
+/* v6.11: the run result carries its last failure (shared/job-io.cjs says why) */
+import { withLastFailure } from "../shared/job-io.cjs";
 
 /* v4.06: no schedule here. The database decides which host runs this job (public.job_hosts) and pg_cron's edge-lfg-timers fires it every 2 minutes (edge/serve-job.mjs). */
 
@@ -39,6 +41,9 @@ const HOLD_MS = 30 * 60 * 1000;      // how long one signup holds its spot
 const WARN_MS = 4 * 60 * 1000;       // ping once when this little is left (> the tick, so it can't be skipped)
 const CAPTAIN_MS = 5 * 60 * 1000;    // full lobby, nobody volunteered -> auto-assign captains
 const EMPTY_GRACE_MS = 5 * 60 * 1000; // don't retire a row in the seconds between its creation and the click that made it
+/* v6.11: how many players one lapse warning names. A line is about 60 characters, so 25 of them stay well under
+   Discord's 2,000, and under its limit of 100 pinged members a message. */
+const LAPSE_BATCH = 25;
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const sbHead = () => ({ apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" });
@@ -220,26 +225,32 @@ async function sweepOpen(errors, out) {
     // that returns null without throwing) silently consume somebody's only warning — and the next
     // tick, seeing the flag, would drop them having told them nothing. That is the precise failure
     // the guarantee above exists to prevent, so the flag has to mean "delivered", not "attempted".
+    /* v6.11: one message for every LAPSE_BATCH players. The warning used to be a single message with a line a player
+       and no limit. Sign-ups are unlimited, and about forty players at risk in one tick put it past Discord's 2,000
+       characters: Discord refused it, nobody was marked warned, everyone stayed held, and the same oversized message
+       failed again on every tick. Each message is confirmed on its own, so a player is marked warned only when the
+       message naming them landed. */
     const warned = [];
-    if (atRisk.length) {
-      const ids = atRisk.map((w) => w.p.id);
-      const lines = atRisk.map((w) => `<@${w.p.id}>: **${w.mins} min** left at ${POS_LABEL[w.p.pos] || w.p.pos}`);
+    for (let i = 0; i < atRisk.length; i += LAPSE_BATCH) {
+      const batch = atRisk.slice(i, i + LAPSE_BATCH);
+      const ids = batch.map((w) => w.p.id);
+      const lines = batch.map((w) => `<@${w.p.id}>: **${w.mins} min** left at ${POS_LABEL[w.p.pos] || w.p.pos}`);
       try {
         const posted = await dApi("POST", `/channels/${lo.channel_id}/messages`, {
           content: lines.join("\n"),
           embeds: [{ title: "⏳ Your spot is about to lapse",
             description: "Run **/join** again to renew your 30 minutes and stay on the board. If you don't, you'll be taken off the board.",
             color: BRAND }],
-          allowed_mentions: { users: ids.slice(0, 100) },
+          allowed_mentions: { users: ids },
         });
         if (posted && posted.id) {
-          for (const w of atRisk) {
+          for (const w of batch) {
             w.p.warned = true;
             // the rescue only hands back its window once the player has actually been told
             if (w.rescue) w.p.at = new Date(now - (HOLD_MS - WARN_MS)).toISOString();
             warned.push(w);
           }
-          out.warned += warned.length;
+          out.warned += batch.length;
         } else {
           // dApi maps 404 to null: the channel is gone, so nobody was told. Leave the flags unset —
           // they stay held and we retry next tick rather than dropping them on an undelivered ping.
@@ -424,8 +435,10 @@ export default async () => {
     const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify([
         { key: "rl_lfg-timers", value: stamp, updated_at: stamp },
-        { key: "rl_lfg-timers_result", value: JSON.stringify({ at: stamp, ok: errors.length === 0, ...out,
-            errCount: errors.length, lastError: errors[0] ? String(errors[0]).slice(0, 200) : null }), updated_at: stamp },
+        /* v6.11: rewritten every 2 minutes and read every 15, so a failed tick was gone before the watchdog looked.
+           The result carries its last failure for six hours now (lastFailure). */
+        { key: "rl_lfg-timers_result", value: JSON.stringify(await withLastFailure(sbGet, "rl_lfg-timers_result", { at: stamp, ok: errors.length === 0, ...out,
+            errCount: errors.length, lastError: errors[0] ? String(errors[0]).slice(0, 200) : null })), updated_at: stamp },
       ]) });
     if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
     resultSaved = true;

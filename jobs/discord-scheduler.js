@@ -10,6 +10,8 @@
 
 import crypto from "node:crypto";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+/* v6.11: whole reads walk a key in pages, and the run result carries its last failure (shared/job-io.cjs says why) */
+import { sbAllBy, withLastFailure } from "../shared/job-io.cjs";
 
 /* v4.06: no schedule here. The database decides which host runs this job (public.job_hosts) and pg_cron's edge-discord-scheduler fires it every 5 minutes (edge/serve-job.mjs). */
 
@@ -32,14 +34,27 @@ async function sbGet(path) {
   return rows;
 }
 // Claim a one-shot post; true only for the first caller (unique PK -> 409 for the rest).
-async function claim(kind, ref) {
-  const r = await fetch(`${SB_URL}/rest/v1/discord_post_log`, {
-    method: "POST", headers: { ...sbHead(), Prefer: "return=minimal" }, body: JSON.stringify({ kind, ref }),
-  });
+/* v6.11: a claim the database could not answer (anything but 201 or 409, or no answer at all) used to return false with
+   a console line, and every caller reads false as "already posted". So a database error at 5:00 PM on a Tuesday read as
+   a schedule that had gone out, and the run reported clean. It still returns false (never post without the claim), but
+   the failure goes on the run's error list. It never throws: weeklySchedule and weeklyStandings are not in their own
+   try, and a throw there would skip the game-night, casework, lineup and server reminders below them. */
+async function claim(kind, ref, errors) {
+  const fail = (why) => {
+    const msg = `claim ${kind}/${ref} failed (${why}), so nothing was posted`;
+    console.error(msg);
+    if (errors) errors.push(msg);
+    return false; // stay safe and don't post
+  };
+  let r;
+  try {
+    r = await fetch(`${SB_URL}/rest/v1/discord_post_log`, {
+      method: "POST", headers: { ...sbHead(), Prefer: "return=minimal" }, body: JSON.stringify({ kind, ref }),
+    });
+  } catch (e) { return fail(String(e.message || e).slice(0, 120)); }
   if (r.status === 201) return true;
   if (r.status === 409) return false;
-  console.error(`claim ${kind}/${ref} -> ${r.status} ${(await r.text()).slice(0, 120)}`);
-  return false; // on any other error, stay safe and don't post
+  return fail(`${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 }
 // Hand a one-shot claim back so the next tick can retry. Only call this when Discord PROVABLY
 // never took the message (non-2xx, or 429s we gave up on) — a transport error is ambiguous, the
@@ -341,7 +356,9 @@ async function loadWorld() {
       if (teamById[m.team_id]) clubById[m.team_id] = { ...teamById[m.team_id], division: m.division || null };
     }
   } catch (e) { clubsError = `season clubs (team_seasons): ${String(e.message || e)}`; }
-  const cfg = Object.fromEntries((await sbGet("app_config?select=key,value")).map((c) => [c.key, c.value]));
+  /* v6.11: read by key in pages. app_config gains a row for every once-marker and never loses one, and past the API's
+     1,000 rows a webhook key could have fallen off the end of this read, which stops that post. */
+  const cfg = Object.fromEntries((await sbAllBy(sbGet, "app_config?select=key,value", "key")).map((c) => [c.key, c.value]));
   /* v2.98: no game_code here. The private lobby codes come from public.night_board, which hands
      them over only once the night has locked. Pulling them into every 5-minute tick with the
      service key, where nothing reads them, was a masked column fetched for no reason. */
@@ -400,11 +417,14 @@ export default async (req) => {
      answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
   let resultSaved = false;
   try {
+    /* v6.11: this result is rewritten every 5 minutes and read every 15, so a failed run was gone before the watchdog
+       looked. It carries its last failure for six hours now (shared/job-io.cjs). */
+    const result = await withLastFailure(sbGet, "rl_discord-scheduler_result", {
+      at: new Date().toISOString(), ok: errs.length === 0, errCount: errs.length, lastError: errs[0] ? String(errs[0]).slice(0, 200) : null,
+      unconfigured: sum.unconfigured, unconfiguredCount: sum.unconfigured.length
+    });
     const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify({ key: "rl_discord-scheduler_result", value: JSON.stringify({
-        at: new Date().toISOString(), ok: errs.length === 0, errCount: errs.length, lastError: errs[0] ? String(errs[0]).slice(0, 200) : null,
-        unconfigured: sum.unconfigured, unconfiguredCount: sum.unconfigured.length
-      }), updated_at: new Date().toISOString() }) });
+      body: JSON.stringify({ key: "rl_discord-scheduler_result", value: JSON.stringify(result), updated_at: new Date().toISOString() }) });
     if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
     resultSaved = true;
   } catch (e) {
@@ -505,7 +525,7 @@ async function weeklySchedule(season, games, teamById, clubById, cfg, errors, un
   let order = null;
   try { order = await sbGet(`rpc/standings_order?p_season=${season.id}`); }
   catch (e) { errors.push(`weekly schedule: the standings order could not be read (${String(e.message || e)}), so the featured matchups rank by points`); }
-  if (!(await claim("weekly_schedule", ref))) return "already posted";
+  if (!(await claim("weekly_schedule", ref, errors))) return "already posted";
   const tag = (id) => teamTag(teamById, id);
   const byDay = {};
   for (const g of wk) (byDay[fmtDay(g.scheduled_at)] = byDay[fmtDay(g.scheduled_at)] || []).push(g);
@@ -556,7 +576,7 @@ async function weeklyStandings(season, games, teamById, cfg, errors, unconfigure
     errors.push(`weekly standings: Season ${season.number} has ${Object.keys(st).length} club(s) in public.team_seasons and the standings order placed ${rows.length}; nothing posted`);
     return "standings incomplete";
   }
-  if (!(await claim("weekly_standings", ref))) return "already posted";
+  if (!(await claim("weekly_standings", ref, errors))) return "already posted";
   // Ranked list rather than a code block so the club role mentions render as pills (they don't ping).
   const lines = [`🏒 **CGHL Standings** through ${fmtDay(anchor)}`, ""];
   rows.forEach((t, i) => {
@@ -660,7 +680,7 @@ async function gameReminders(games, teamById, cfg, now, errors) {
       continue;
     }
     const ref = `${tid}:${ymd}`;
-    if (!(await claim("game_reminder", ref))) { skipped++; continue; }
+    if (!(await claim("game_reminder", ref, errors))) { skipped++; continue; }
     const mine = byTeam[tid];
     const lines = [`${teamTag(teamById, tid)} 🚨 **Game night.** ${mine.length} matchup${mine.length > 1 ? "s" : ""} tonight, and everything below is settled:`, ""];
     for (const g of mine) {
@@ -713,12 +733,13 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
   const url = cfg.discord_staff_casework_webhook || cfg.discord_staff_webhook;   // staff channels only — NEVER the public default
   if (!url) { unconfigured.push("casework nudge (discord_staff_casework_webhook)"); return "no casework webhook"; }
   const [profs, links, oaAll, sa, ma, ballots, cases, seasons] = await Promise.all([
-    sbGet("profiles?select=id,role,gamertag"),
-    sbGet("discord_links?select=profile_id,discord_id"),
+    /* v6.11: the three whole-table reads walk a key in pages (shared/job-io.cjs), so none stops at 1,000 rows */
+    sbAllBy(sbGet, "profiles?select=id,role,gamertag"),
+    sbAllBy(sbGet, "discord_links?select=profile_id,discord_id", "profile_id"),
     sbGet("owner_applications?status=eq.pending&select=id,profile_id,season_id,filed_at"),
     sbGet("staff_applications?status=eq.pending&select=id,profile_id,filed_at"),
     sbGet("management_applications?status=eq.pending&select=id,role,team_id,nominee_id"),
-    sbGet("application_ballots?select=app_type,application_id,voter_id,updated_at"),
+    sbAllBy(sbGet, "application_ballots?select=id,app_type,application_id,voter_id,updated_at"),
     /* v4.92 (review of v4.89, L4): a case routed to a club's front office (a trade request, Rule 2.3) is never the office's,
        so it never appears here; _staff_attention leaves it out the same way */
     sbGet("action_requests?status=not.in.(resolved,denied)&assigned_to=not.is.null&or=(route.is.null,route.neq.manager)&select=id,subject,type,assigned_to"),
@@ -774,7 +795,7 @@ async function caseworkNudge(cfg, teamById, et, dry, errors, unconfigured) {
   lines.push("", "Open the Staff Desk to act: https://chelgamingleague.com/#/hub/staffdesk");
   const content = lines.join("\n");
   if (dry) return { would_post: content, apps: appLines.length, cases: caseLines.length, pings: Array.from(pinged) };
-  if (!(await claim("casework_nudge", et.ymd))) return "already posted today";
+  if (!(await claim("casework_nudge", et.ymd, errors))) return "already posted today";
   const res = await postWebhook(url, content, { users: Array.from(pinged) });
   if (!res.ok) { errors.push(`casework nudge: ${res.error}`); if (!res.ambiguous) await release("casework_nudge", et.ymd); return `post failed: ${res.error}`; }
   return `nudged (${appLines.length} apps, ${caseLines.length} cases)`;
@@ -854,7 +875,7 @@ async function lineupReminder(season, games, teamById, cfg, now, dry, forced, er
     + `\nEach later game still has its own lock 30 minutes before its own puck drop. The lock publishes the sheet to your opponent, it does not close it: you can still change a line **at no cost** until 10 minutes after puck drop, provided the player is on your active roster or is a training camp player who accepted your request for that game, the lineup stays eligible (Rule 5.2), and no eligible rostered player who said Available for the game sits for a training camp player (Rule S2.5). Any player may play any position, goal included. A change after the lock is reported to the other club automatically (Rule 5.3).`;
   if (dry) return { day: ymd, dueAt: new Date(dl).toISOString(), games: tonight.length, missing, total, body };
   const ref = `${season.id}-${ymd}`;
-  if (!(await claim("lineup_reminder", ref))) return `already posted for ${ymd}`;
+  if (!(await claim("lineup_reminder", ref, errors))) return `already posted for ${ymd}`;
   const res = await postChannel(room, body, { roles: mgmtRoleIds(roles) });
   if (!res.ok) {
     errors.push(`lineup reminder ${ymd}: ${res.error}`);
@@ -932,7 +953,7 @@ async function serverPickReminder(season, games, teamById, cfg, now, dry, forced
     + `\nTeam HQ, Game nights: https://chelgamingleague.com/#/hub/schedule`;
   if (dry) return { day: ymd, opensAt: new Date(opensAt).toISOString(), locksAt: new Date(lock).toISOString(), games: tonight.length, missing, total, body };
   const ref = `${season.id}-${ymd}`;
-  if (!(await claim("server_pick_reminder", ref))) return `already posted for ${ymd}`;
+  if (!(await claim("server_pick_reminder", ref, errors))) return `already posted for ${ymd}`;
   const res = await postChannel(room, body, { roles: mgmtRoleIds(roles) });
   if (!res.ok) {
     errors.push(`server pick reminder ${ymd}: ${res.error}`);
@@ -1093,7 +1114,7 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
       continue;
     }
     const ref = `${season.id}-${wkKey}-${team.code || tid}`;
-    if (!(await claim("availability_reminder", ref))) continue;
+    if (!(await claim("availability_reminder", ref, errors))) continue;
     const res = await postChannel(team.discord_channel_id, clubBody(tid), { users: (openByClub[tid] || []).map((m) => m.discord_id) });
     if (!res.ok) {
       errors.push(`availability reminder ${team.code || tid}: ${res.error}`);
@@ -1105,7 +1126,7 @@ async function availabilityReminder(season, games, teamById, cfg, now, dry, forc
   let mgmt = "no management room configured";
   if (mgmtRoom) {
     const ref = `${season.id}-${wkKey}-management`;
-    if (!(await claim("availability_reminder", ref))) mgmt = "already posted";
+    if (!(await claim("availability_reminder", ref, errors))) mgmt = "already posted";
     else {
       const res = await postChannel(mgmtRoom, mgmtBody(), { roles: mgmtRoleIds(roles) });
       if (!res.ok) {
@@ -1205,8 +1226,9 @@ async function signupReminder(cfg, et, dry, errors, unconfigured) {
      yet still gets the notice. */
   if (deadline && Date.parse(deadline) <= Date.now()) return `draft sign-up cutoff passed (${fmtDay(deadline)}): no notice until the next season's sign-ups`;
   const [members, regs] = await Promise.all([
-    sbGet("profiles?select=id&role=eq.member&banned=eq.false&in_guild=eq.true"),
-    sbGet(`season_registrations?season_id=eq.${s.id}&select=profile_id`),
+    /* v6.11: both walk a key in pages (shared/job-io.cjs) */
+    sbAllBy(sbGet, "profiles?select=id&role=eq.member&banned=eq.false&in_guild=eq.true"),
+    sbAllBy(sbGet, `season_registrations?season_id=eq.${s.id}&select=id,profile_id`),
   ]);
   const reg = new Set(regs.map((r) => r.profile_id));
   const remaining = members.filter((m) => !reg.has(m.id)).length;
@@ -1230,7 +1252,7 @@ async function signupReminder(cfg, et, dry, errors, unconfigured) {
      firing day. With a window key the first successful run inside each window posts and the rest
      are refused, so a missed tick simply catches up the next evening. */
   const windowRef = `w${EVERY}-${Math.floor(etDayNum(et.ymd) / EVERY)}`;
-  if (!(await claim("signup_reminder", windowRef))) return `already posted this ${EVERY}-day window`;
+  if (!(await claim("signup_reminder", windowRef, errors))) return `already posted this ${EVERY}-day window`;
   const res = await postWebhook(url, content, tag ? { roles: [nsu] } : {});   /* only the sign-up role can be pinged */
   if (!res.ok) { errors.push(`signup reminder: ${res.error}`); if (!res.ambiguous) await release("signup_reminder", windowRef); return `post failed: ${res.error}`; }
   return `posted the sign-up notice, ${tag ? "tagging the sign-up role" : "untagged (no sign-up role id)"} (${remaining} remaining, every ${EVERY} days)`;

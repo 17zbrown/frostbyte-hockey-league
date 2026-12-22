@@ -1,0 +1,140 @@
+-- v6.11 (2026-12-22): the pg_cron schedule, written down. From the full audit of 2026-12-22, finding automations-15.
+--
+-- THIS FILE IS A RECORD AND IS NEVER APPLIED. Every statement in it is a comment. No migration, rehearsal or test runs
+-- a line of it, and it changes nothing in the database.
+--
+-- Why it exists: the schedule lived only in cron.job. Of the 33 jobs, 12 were scheduled by hand before records were
+-- kept, and no file in sql/ holds their schedule or their command. Others are named in a record only in passing. If
+-- one job were dropped by mistake, or the league moved to a new database, nobody could say what ran and when. This
+-- file is that answer for 2026-12-22.
+--
+-- Source: cron.job as the main session read it on 2026-12-22 (33 rows, all active), in
+-- audit-2026-12-22/prod-facts-wave2.md of the audit notes. Two lines differ from a plain copy of that reading:
+--   owner-app-resolve     the reading did not copy this job's function name. The command below is the one
+--                         sql/2026-10-13-owner-decision-week-v396.sql scheduled it with. Confirm it against cron.job
+--                         when the watchdog record of this audit is rehearsed.
+--   cron-history-purge    the reading shows the command on one line. The record that scheduled it wrote it on two.
+--                         The words are the same.
+-- No command holds a key, a token or a webhook address. Each one calls a function or clears old run history.
+--
+-- pg_cron keeps time in UTC, so a job set for a clock hour moves by one hour in Eastern time with daylight saving.
+-- '10 seconds' is pg_cron's own form for a job that runs every 10 seconds.
+--
+-- To put back a lost job: run its line without the leading "-- ". cron.schedule with a job name replaces the job of
+-- that name, so running a line twice does no harm. The job numbers are the ones cron.job held on 2026-12-22 and a
+-- job that is put back gets a new one.
+--
+-- Keeping it true: a record that schedules, reschedules or unschedules a job also writes a new dated copy of this file
+-- and brings the watchdog's list up to date (public.automation_watchdog, section 4, or the ignore list of section 4c).
+-- Two guards watch for a miss. On the database, section 4c of the watchdog raises "Database job list out of date" when
+-- cron.job and its list disagree. In the repo, tools/watchdog-upkeep-v611.test.cjs fails when the list of
+-- sql/2026-12-22-watchdog-upkeep-v611.sql and this file disagree.
+--
+-- Watched by: every job below is on the watchdog's list of section 4 (jobs that stopped firing) once the watchdog
+-- record of this audit is applied, except automation-watchdog, which cannot report its own silence and sits on the
+-- ignore list of section 4c. 32 on the list and one ignored make the 33.
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every 10 seconds
+-- ---------------------------------------------------------------------------------------------------------------------
+-- live-flush (job 27). The live site pulse. Scheduled by sql/2026-10-14-live-pulse-v405.sql.
+-- select cron.schedule('live-flush', '10 seconds', $cmd$select public.live_flush()$cmd$);
+-- market-tick (job 56). Waivers and the training camp market. Scheduled by sql/2026-11-24-s2-waivers-v458.sql.
+-- select cron.schedule('market-tick', '10 seconds', $cmd$select public.market_tick()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every minute
+-- ---------------------------------------------------------------------------------------------------------------------
+-- awards-close (job 59). The voted awards. Scheduled by sql/2026-11-25-awards-close-v465.sql.
+-- select cron.schedule('awards-close', '* * * * *', $cmd$select public.close_season_awards()$cmd$);
+-- draft-watchdog (job 6). Moves a live draft on when a pick's clock has run out. No record in sql/ scheduled it.
+-- select cron.schedule('draft-watchdog', '* * * * *', $cmd$select public._draft_auto_advance(ds.season_number) from public.draft_state ds where ds.status='live' and ds.clock_ends_at is not null and ds.clock_ends_at < now()$cmd$);
+-- network-check (job 65). The second-tagging check. Scheduled by sql/2026-12-11-second-tag-network-check-v532.sql.
+-- select cron.schedule('network-check', '* * * * *', $cmd$select public.network_check_sweep()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every 2 minutes
+-- ---------------------------------------------------------------------------------------------------------------------
+-- edge-discord-sync (job 31). Starts the discord-sync Edge job. Written, as comments, in sql/2026-10-14-edge-jobs-v406.sql.
+-- select cron.schedule('edge-discord-sync', '*/2 * * * *', $cmd$select public.invoke_edge_job('discord-sync')$cmd$);
+-- edge-lfg-timers (job 33). Starts the lfg-timers Edge job. Written, as comments, in sql/2026-10-14-edge-jobs-v406.sql.
+-- select cron.schedule('edge-lfg-timers', '*/2 * * * *', $cmd$select public.invoke_edge_job('lfg-timers')$cmd$);
+-- edge-twitch-live-sync (job 32). Starts the twitch-live-sync Edge job. Written, as comments, in sql/2026-10-14-edge-jobs-v406.sql.
+-- select cron.schedule('edge-twitch-live-sync', '*/2 * * * *', $cmd$select public.invoke_edge_job('twitch-live-sync')$cmd$);
+-- resolve-servers (job 14). Sets the server of a game that is about to start. Scheduled by sql/2026-09-17-audit-fixes-b.sql.
+-- select cron.schedule('resolve-servers', '*/2 * * * *', $cmd$select public.resolve_due_servers()$cmd$);
+-- rookie-distribution (job 1). The fill for unused draft picks after a draft. No record in sql/ scheduled it.
+-- select cron.schedule('rookie-distribution', '*/2 * * * *', $cmd$select public.distribute_unproven_rookies()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every 5 minutes
+-- ---------------------------------------------------------------------------------------------------------------------
+-- deadline-sweep (job 26). What the movement deadline ends, such as open trade offers. Scheduled by sql/2026-10-13-deadline-holds-v398.sql.
+-- select cron.schedule('deadline-sweep', '*/5 * * * *', $cmd$select public._deadline_sweep()$cmd$);
+-- edge-discord-scheduler (job 34). Starts the discord-scheduler Edge job. Written, as comments, in sql/2026-10-14-edge-jobs-v406.sql.
+-- select cron.schedule('edge-discord-scheduler', '*/5 * * * *', $cmd$select public.invoke_edge_job('discord-scheduler')$cmd$);
+-- edge-discord-welcome (job 35). Starts the discord-welcome Edge job. Written, as comments, in sql/2026-10-14-edge-jobs-v406.sql.
+-- select cron.schedule('edge-discord-welcome', '*/5 * * * *', $cmd$select public.invoke_edge_job('discord-welcome')$cmd$);
+-- flush-mgmt-moves (job 13). Posts the management changes that were waiting to be sent. No record in sql/ scheduled it.
+-- select cron.schedule('flush-mgmt-moves', '*/5 * * * *', $cmd$select public.flush_mgmt_move_pending();$cmd$);
+-- latecomer-assign (job 5). Late sign-ups. No record in sql/ scheduled it.
+-- select cron.schedule('latecomer-assign', '*/5 * * * *', $cmd$select public.auto_assign_latecomers()$cmd$);
+-- lifecycle-announcements (job 3). The season's dated announcements. No record in sql/ scheduled it.
+-- select cron.schedule('lifecycle-announcements', '*/5 * * * *', $cmd$select public.announce_lifecycle()$cmd$);
+-- playoff-autopilot (job 40). The playoff draw. Scheduled by sql/2026-11-01-playoff-autopilot-v442.sql.
+-- select cron.schedule('playoff-autopilot', '*/5 * * * *', $cmd$select public.playoff_autopilot()$cmd$);
+-- suspension-served (job 16). Marks a suspension served once it is over. No record in sql/ scheduled it.
+-- select cron.schedule('suspension-served', '*/5 * * * *', $cmd$select public.mark_served_suspensions()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every 10 minutes
+-- ---------------------------------------------------------------------------------------------------------------------
+-- club-season-close (job 43). Closes a club 24 hours after its season ends. Scheduled by sql/2026-11-20-club-season-close-v453.sql.
+-- select cron.schedule('club-season-close', '*/10 * * * *', $cmd$select public.close_finished_clubs()$cmd$);
+-- live-site-build (job 28). Reads which build of the site is live. Scheduled by sql/2026-10-14-live-pulse-v405.sql.
+-- select cron.schedule('live-site-build', '*/10 * * * *', $cmd$select public.live_site_build_check()$cmd$);
+-- season-status-flip (job 4). Moves a season to its next stage on its date. No record in sql/ scheduled it.
+-- select cron.schedule('season-status-flip', '*/10 * * * *', $cmd$select public.flip_season_status()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every 15 minutes
+-- ---------------------------------------------------------------------------------------------------------------------
+-- automation-watchdog (job 7). Watches every job on this page and the jobs outside the database. No record in sql/ scheduled it.
+-- select cron.schedule('automation-watchdog', '*/15 * * * *', $cmd$select public.automation_watchdog()$cmd$);
+-- availability-nudge (job 15). The availability reminder. Named, in a comment, in sql/2026-09-20-availability-nudge.sql.
+-- select cron.schedule('availability-nudge', '*/15 * * * *', $cmd$select public.availability_nudge_tick()$cmd$);
+-- contract-enforcement (job 9). Unsigned contracts past their deadline. No record in sql/ scheduled it.
+-- select cron.schedule('contract-enforcement', '*/15 * * * *', $cmd$select public.enforce_unsigned_contracts()$cmd$);
+-- night-recap (job 23). One recap post a game night. Scheduled by sql/2026-10-08-night-recap-v390.sql.
+-- select cron.schedule('night-recap', '*/15 * * * *', $cmd$select public.night_recap_sweep()$cmd$);
+-- owner-app-resolve (job 24). The backstop for staff and committee votes. The job's name is older than its work.
+-- Scheduled by sql/2026-10-13-owner-decision-week-v396.sql.
+-- select cron.schedule('owner-app-resolve', '*/15 * * * *', $cmd$select public.resolve_all_pending_applications()$cmd$);
+-- relink-unlinked-lines (job 37). Links box score lines to members. Scheduled by sql/2026-10-15-two-way-stats-v408.sql.
+-- select cron.schedule('relink-unlinked-lines', '*/15 * * * *', $cmd$select public._relink_all_unlinked()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every hour, at 7 minutes past
+-- ---------------------------------------------------------------------------------------------------------------------
+-- owner-decision-watch (job 25). Reminds the commissioners of owner applications that wait on a decision. Scheduled by sql/2026-10-13-owner-decision-week-v396.sql.
+-- select cron.schedule('owner-decision-watch', '7 * * * *', $cmd$select public.owner_decision_watch()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every day
+-- ---------------------------------------------------------------------------------------------------------------------
+-- cron-history-purge (job 30), 4:23 AM UTC. Clears run history older than three days and keeps each job's last run.
+-- Scheduled by sql/2026-10-14-live-pulse-v405.sql.
+-- select cron.schedule('cron-history-purge', '23 4 * * *', $cmd$delete from cron.job_run_details d where d.end_time < now() - interval '3 days' and d.runid not in (select max(x.runid) from cron.job_run_details x group by x.jobid)$cmd$);
+-- member-deletions-purge (job 67), 8:41 AM UTC. Clears the kept copy of a deleted member once it can no longer be
+-- restored. Scheduled by sql/2026-12-11-member-delete-v536.sql.
+-- select cron.schedule('member-deletions-purge', '41 8 * * *', $cmd$select public.member_deletions_purge()$cmd$);
+-- staff-briefing (job 10), 2:00 PM UTC. The daily staff briefing. No record in sql/ scheduled it.
+-- select cron.schedule('staff-briefing', '0 14 * * *', $cmd$select public.staff_briefing()$cmd$);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Every Monday, 3:00 PM UTC
+-- ---------------------------------------------------------------------------------------------------------------------
+-- weekly-potw (job 8). Players of the Week. No record in sql/ scheduled it.
+-- select cron.schedule('weekly-potw', '0 15 * * 1', $cmd$select public.compute_potw()$cmd$);
+-- weekly-staff-report (job 11). The weekly staff report. No record in sql/ scheduled it.
+-- select cron.schedule('weekly-staff-report', '0 15 * * 1', $cmd$select public.weekly_staff_report()$cmd$);

@@ -58,10 +58,11 @@ console.log("\n— the day index is calendar-based, so clocks cannot shift a win
 
 console.log("\n— wired into the job, and tunable without a deploy");
 {
-  A("the claim uses the window ref, not the date", /claim\("signup_reminder", windowRef\)/.test(src));
+  /* v6.11: claim() takes the run's error list, so a claim the database cannot answer is reported (the pins moved with it) */
+  A("the claim uses the window ref, not the date", /claim\("signup_reminder", windowRef, errors\)/.test(src));
   A("...and so does the release, or a failed post would strand the window",
     /release\("signup_reminder", windowRef\)/.test(src));
-  A("nothing still claims on et.ymd for this job", !/claim\("signup_reminder", et\.ymd\)/.test(src));
+  A("nothing still claims on et.ymd for this job", !/claim\("signup_reminder", et\.ymd/.test(src));
   A("the interval is a setting defaulting to 3",
     /parseInt\(cfg\.signup_reminder_days \|\| "3", 10\) \|\| 3/.test(src));
   A("...and can never be 0, which would divide by zero", /Math\.max\(1, parseInt\(cfg\.signup_reminder_days/.test(src));

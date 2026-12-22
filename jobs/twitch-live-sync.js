@@ -7,6 +7,9 @@
 // Env: TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // Node 18+ runtime (global fetch, no dependencies).
 
+/* v6.11: the profile read walks a key in pages, and the run result carries its last failure (shared/job-io.cjs says why) */
+import { sbAllBy, withLastFailure } from "../shared/job-io.cjs";
+
 /* v4.06: no schedule here. The database decides which host runs this job (public.job_hosts) and pg_cron's edge-twitch-live-sync fires it every 2 minutes (edge/serve-job.mjs). */
 
 const SB_URL = process.env.SUPABASE_URL;
@@ -60,7 +63,7 @@ export default async () => {
 
   try {
   // 1. members who have set a Twitch handle
-  const profs = await sbGet("profiles?twitch=not.is.null&select=id,twitch,live");
+  const profs = await sbAllBy(sbGet, "profiles?twitch=not.is.null&select=id,twitch,live");   /* v6.11: paged by id, one row a member with a channel */
   const withHandle = profs.filter((p) => cleanHandle(p.twitch));
   if (!withHandle.length) return new Response("no twitch handles set", { status: 200 });
 
@@ -96,9 +99,10 @@ export default async () => {
      answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
   try {
     const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify({ key: "rl_twitch-live-sync_result", value: JSON.stringify({
+      /* v6.11: a clean run carries the last failure for six hours (lastFailure), so the watchdog still reads it */
+      body: JSON.stringify({ key: "rl_twitch-live-sync_result", value: JSON.stringify(await withLastFailure(sbGet, "rl_twitch-live-sync_result", {
         at: new Date().toISOString(), ok: true, checked: logins.length, live: live.size
-      }), updated_at: new Date().toISOString() }) });
+      })), updated_at: new Date().toISOString() }) });
     if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
   } catch (e) {
     console.error("twitch-live-sync: the run result did not save:", String(e.message || e));
@@ -109,11 +113,11 @@ export default async () => {
     console.error("twitch-live-sync error:", e && (e.message || e));
     try {
       const saved = await fetch(`${SB_URL}/rest/v1/app_config`, { method: "POST", headers: { ...sbHeaders(), Prefer: "resolution=merge-duplicates" },
-        body: JSON.stringify({ key: "rl_twitch-live-sync_result", value: JSON.stringify({
+        body: JSON.stringify({ key: "rl_twitch-live-sync_result", value: JSON.stringify(await withLastFailure(sbGet, "rl_twitch-live-sync_result", {
           /* capped, with any query string cut off: an error message can quote the URL it failed on */
           at: new Date().toISOString(), ok: false, errCount: 1,
           lastError: String(e && (e.message || e)).replace(/\?[^\s)]*/g, "?...").slice(0, 300)
-        }), updated_at: new Date().toISOString() }) });
+        })), updated_at: new Date().toISOString() }) });
       if (!saved.ok) throw new Error(`${saved.status}`);
     } catch (e2) {
       /* v6.03: the failure is on record nowhere, so the host must hear of it */

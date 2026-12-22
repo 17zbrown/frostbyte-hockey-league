@@ -34,6 +34,8 @@ import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
 import { CATEGORY_LAYOUT, RETIRED_CATEGORIES, CHANNEL_LAYOUT, COMMUNITY_SETTINGS, HOOK_MOVES, DROP_IN_CHANNEL } from "../shared/discord-layout.cjs";
 import { WELCOME_GUIDE_KEY } from "../shared/welcome-text.cjs";
+/* v6.11: whole reads walk a key in pages, and the run result carries its last failure (shared/job-io.cjs says why) */
+import { sbAllBy, withLastFailure } from "../shared/job-io.cjs";
 /* This file's folder, for the role-icon fallback below. v4.06: guarded, because on Supabase the module URL
    need not be a file: URL, and a throw here would stop the whole sweep from loading over one icon. */
 const HERE = (() => { try { return path.dirname(fileURLToPath(import.meta.url)); } catch (e) { return ""; } })();
@@ -102,7 +104,11 @@ async function sbGet(path) {
   /* v6.03: the API answers at most 1,000 rows however many match, and says nothing when it cuts a list short. An answer
      of exactly 1,000 to a read that did not ask for a page of 1,000 is treated as cut short and thrown, so a job stops
      instead of acting on part of a table as if it were all of it (roles stripped from member 1,001, a second welcome).
-     Every job's sbGet carries this same check. A read that grows past the cap needs paging, and this names it. */
+     Every job's sbGet carries this same check. A read that grows past the cap needs paging, and this names it.
+     v6.11: the reads that grow with the league (members, profiles, links, sign-ups, roster history, picks, contracts)
+     are paged now: sbAllBy(sbGet, path, key) in shared/job-io.cjs walks a unique key 1,000 rows at a time, and its
+     pages pass this check because they ask for limit=1000. So this is the backstop for a read nobody paged, and no
+     longer the day the sweep stops (guild_members held 626 rows and contracts 580 on 2026-12-22). */
   if (Array.isArray(rows) && rows.length === 1000 && !/[?&]limit=1000(&|$)/.test(path)) {
     throw Object.assign(new Error(`GET ${path.split("?")[0]} answered exactly 1,000 rows, the API's cap, so the list may be cut short. This read needs paging.`), { truncated: true });
   }
@@ -214,7 +220,7 @@ const DEPART_TOUCH_MS = 60 * 60 * 1000;
 async function trackDepartures(memberById, memberListOk, links, teams, sum) {
   if (!memberListOk || memberById.size === 0) { sum.departSkipped = "no complete census"; return; }
   let known = [];
-  try { known = await sbGet("guild_members?present=is.true&select=discord_id,username,display_name,profile_id,joined_guild_at,is_bot,last_seen"); }
+  try { known = await sbAllBy(sbGet, "guild_members?present=is.true&select=discord_id,username,display_name,profile_id,joined_guild_at,is_bot,last_seen", "discord_id"); }
   catch (e) { sum.errors.push({ departLoad: String(e.message || e) }); return; }
 
   const nowMs = Date.now();
@@ -224,9 +230,10 @@ async function trackDepartures(memberById, memberListOk, links, teams, sum) {
   /* whether a leaver had signed up for the season is the part a commissioner actually reacts to,
      so it is worth one small extra read */
   let registered = new Set();
-  try { registered = new Set((await sbGet("season_registrations?select=profile_id")).map((r) => r.profile_id)); }
+  try { registered = new Set((await sbAllBy(sbGet, "season_registrations?select=id,profile_id")).map((r) => r.profile_id)); }
   /* the log is still worth writing without it. v6.03: but never quietly. A failed or cut-short read (sbGet throws at
-     the 1,000-row cap) used to leave every leaver marked as not signed up with the run still green. */
+     the 1,000-row cap) used to leave every leaver marked as not signed up with the run still green.
+     v6.11: both reads above walk a key in pages (every season's sign-ups is the first list here to pass 1,000). */
   catch (e) { sum.errors.push({ departRegistrations: String(e.message || e) }); }
 
   // 1) everyone seen now is present — written only where the row would actually change
@@ -3182,8 +3189,9 @@ export const ops = {
     const season = (await sbGet("seasons?select=id,registration_open&registration_open=is.true&order=number.desc&limit=1"))[0]
       || (await sbGet("seasons?select=id,registration_open,status&status=neq.complete&order=number.asc&limit=1"))[0] || {};
     const regOpen = !!season.registration_open;
-    const registered = new Set((await sbGet(`season_registrations?season_id=eq.${season.id}&select=profile_id&limit=10000`)).map((r) => r.profile_id));
-    const linkRows = await sbGet("discord_links?select=profile_id,gamertag,discord_id");
+    /* v6.11: paged by key. The limit=10000 this asked for never lifted the API's cap: it still answered 1,000 rows. */
+    const registered = new Set((await sbAllBy(sbGet, `season_registrations?season_id=eq.${season.id}&select=id,profile_id`)).map((r) => r.profile_id));
+    const linkRows = await sbAllBy(sbGet, "discord_links?select=profile_id,gamertag,discord_id", "profile_id");
     const byDiscord = {}; for (const l of linkRows) if (l.discord_id) byDiscord[String(l.discord_id)] = l;
     const nsu = rid["not signed up"], player = rid["player"], nsi = rid[NOT_SIGNED_IN];
     const out = {
@@ -3615,7 +3623,9 @@ export async function runSweep(opts = {}) {
      the managed roles are left exactly as they are for this run. */
   let inputsOk = true; const inputsErr = [];
   /* v4.55: season_over, a member whose roster spot in a season still being played is on a closed club (shared/roles.mjs) */
-  const links = await sbGet("discord_links?select=profile_id,gamertag,role,discord_id,team_id,discord_username,season_over");
+  /* v6.11: one row a member, so it is read by key in pages (shared/job-io.cjs). Cut short, member 1,001 would read as
+     not linked and lose every managed role. */
+  const links = await sbAllBy(sbGet, "discord_links?select=profile_id,gamertag,role,discord_id,team_id,discord_username,season_over", "profile_id");
   // staff department picks (site) -> department Discord roles for the officials who chose them
   const deptByProfile = {};
   try { for (const p of await sbGet("profiles?select=id,departments&role=in.(staff,commissioner)")) deptByProfile[p.id] = p.departments || []; }
@@ -3640,7 +3650,7 @@ export async function runSweep(opts = {}) {
      index on profiles.gamertag is case-sensitive while every consumer of the tag (stat linking,
      @-pills, fuzzyProfile) is case-insensitive, so "the tag is free" must be answered without case */
   const tagOwner = new Map();
-  for (const p of await sbGet("profiles?select=id,in_guild,avatar_url,gamertag")) {
+  for (const p of await sbAllBy(sbGet, "profiles?select=id,in_guild,avatar_url,gamertag")) {   /* v6.11: paged by id */
     inGuildById[p.id] = p.in_guild; avatarById[p.id] = p.avatar_url;
     if (p.gamertag) tagOwner.set(String(p.gamertag).trim().toLowerCase(), p.id);
   }
@@ -3681,7 +3691,8 @@ export async function runSweep(opts = {}) {
     const seasons = await sbGet("seasons?select=id,number,status,registration_open&status=neq.complete&order=number.asc");
     const curSeason = seasons.find((s) => s.status === "active") || seasons[0] || null;
     const regSeasonRow = seasons.filter((s) => s.registration_open).sort((a, b) => b.number - a.number)[0] || curSeason;
-    if (regSeasonRow) for (const r of await sbGet(`season_registrations?season_id=eq.${regSeasonRow.id}&select=profile_id,position`)) if (r.position) posOf[r.profile_id] = r.position;
+    /* v6.11: a season's sign-ups are paged by id */
+    if (regSeasonRow) for (const r of await sbAllBy(sbGet, `season_registrations?season_id=eq.${regSeasonRow.id}&select=id,profile_id,position`)) if (r.position) posOf[r.profile_id] = r.position;
     if (curSeason) for (const s of await sbGet(`roster_spots?season_id=eq.${curSeason.id}&select=profile_id,position,squad,status`)) {
       if (s.position) posOf[s.profile_id] = s.position; // roster spot wins over signup
       if (s.squad === "tc" && (s.status || "active") === "active") camp.add(s.profile_id);
@@ -3759,12 +3770,14 @@ export async function runSweep(opts = {}) {
     const RFA_YEARS = Math.max(1, parseInt((cfgRows[0] && cfgRows[0].value) || "4", 10) || 4);
 
     const priorSeasons = {};          // profile_id -> Set of prior season ids held
-    for (const r of await sbGet("roster_spots?select=profile_id,season_id")) {
+    /* v6.11: every season's roster spots, picks and contracts, and every profile: these four only grow, so each is
+       paged by id (shared/job-io.cjs). Contracts held 580 rows on 2026-12-22. */
+    for (const r of await sbAllBy(sbGet, "roster_spots?select=id,profile_id,season_id")) {
       if (!r.profile_id || !r.season_id || r.season_id === curId) continue;
       (priorSeasons[r.profile_id] = priorSeasons[r.profile_id] || new Set()).add(r.season_id);
     }
     const draftedBefore = new Set();
-    for (const d of await sbGet("draft_picks?select=player_id,season_number")) {
+    for (const d of await sbAllBy(sbGet, "draft_picks?select=id,player_id,season_number")) {
       if (d.player_id && (d.season_number || 0) < curNum) draftedBefore.add(d.player_id);
     }
     // who is on a roster right now, and whose contract still runs — neither is a free agent
@@ -3772,7 +3785,7 @@ export async function runSweep(opts = {}) {
     if (curId) for (const r of await sbGet(`roster_spots?season_id=eq.${curId}&select=profile_id`)) onRosterNow.add(r.profile_id);
     const underContract = new Set();
     // a deal SIGNED for this season (an extension from last season's window, v2.34) holds the player as an active one does
-    for (const c of await sbGet(`contracts?status=in.(active,signed)&select=profile_id,is_manager,start_season,end_season`)) {
+    for (const c of await sbAllBy(sbGet, `contracts?status=in.(active,signed)&select=id,profile_id,is_manager,start_season,end_season`)) {
       if (c.is_manager) continue;
       if ((c.start_season || 1) <= curNum && (c.end_season || 1) >= curNum) underContract.add(c.profile_id);
     }
@@ -3780,7 +3793,7 @@ export async function runSweep(opts = {}) {
       if (onRosterNow.has(pid) || underContract.has(pid)) continue;   // not a free agent at all
       if (rightsOn && priorSeasons[pid].size < RFA_YEARS) rfa.add(pid);   // rights still held (full format only)
     }
-    for (const p of await sbGet("profiles?select=id")) {
+    for (const p of await sbAllBy(sbGet, "profiles?select=id")) {
       if (!priorSeasons[p.id] && !draftedBefore.has(p.id)) rookies.add(p.id);
     }
     sum.rights = { rfa: rfa.size, rookies: rookies.size, rfaYears: RFA_YEARS, format: rightsOn ? "full" : "basic" };
@@ -4311,7 +4324,7 @@ export async function runSweep(opts = {}) {
     if (s) {
       regOpen = !!s.registration_open;   /* Rule 1.1 (v2.8): the deadline never closes registration */
       regNumber = s.number || null;
-      for (const r of await sbGet(`season_registrations?season_id=eq.${s.id}&select=profile_id`)) registered.add(r.profile_id);
+      for (const r of await sbAllBy(sbGet, `season_registrations?season_id=eq.${s.id}&select=id,profile_id`)) registered.add(r.profile_id);   /* v6.11: paged by id */
       regSeasonId = s.id;
     }
   } catch (e) { inputsOk = false; inputsErr.push("registrations"); sum.errors.push({ regStatus: String(e.message || e) }); }
@@ -4331,7 +4344,7 @@ export async function runSweep(opts = {}) {
   try {
     const act = (await sbGet("seasons?select=id&status=eq.active&order=number.asc&limit=1"))[0];
     if (act && act.id !== regSeasonId)
-      for (const r of await sbGet(`season_registrations?season_id=eq.${act.id}&select=profile_id`)) playing.add(r.profile_id);
+      for (const r of await sbAllBy(sbGet, `season_registrations?season_id=eq.${act.id}&select=id,profile_id`)) playing.add(r.profile_id);   /* v6.11: paged by id */
   } catch (e) { inputsOk = false; inputsErr.push("in-play registrations"); sum.errors.push({ playing: String(e.message || e) }); }
 
   if (!inputsOk) sum.errors.push({ inputs: "load failed (" + inputsErr.join("; ") + ") — managed roles left untouched this run" });
@@ -4400,8 +4413,10 @@ export async function runSweep(opts = {}) {
      answers 500 instead, which the job host records as a failed run (edge/serve-job.mjs, jobs/host-gate.mjs). */
   let resultSaved = false;
   try {
+    /* v6.11: this result is rewritten every 2 minutes and read every 15, so one failed sweep was gone before the
+       watchdog looked. It carries its last failure for six hours now (lastFailure, shared/job-io.cjs). */
     const saved = await fetch(`${SB_URL}/rest/v1/app_config`, sbOpts({ method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify({ key: "rl_discord-sync_result", value: JSON.stringify({
+      body: JSON.stringify({ key: "rl_discord-sync_result", value: JSON.stringify(await withLastFailure(sbGet, "rl_discord-sync_result", {
         at: new Date().toISOString(), ok: sum.errors.length === 0, checked: sum.checked,
         /* a run cut short by the time budget is a fact the panel must show, not an error */
         partial: !!sum.partial, membersLeft: sum.membersLeft || 0, elapsedMs: sum.elapsedMs,
@@ -4452,7 +4467,7 @@ export async function runSweep(opts = {}) {
            so the switch never runs while the sweep that walks every teams row is still deployed (review 2026-12-05) */
         seasonClubs: clubsOk ? teams.length : null,
         errCount: sum.errors.length, lastError: sum.errors[0] ? JSON.stringify(sum.errors[0]).slice(0, 200) : null
-      }), updated_at: new Date().toISOString() }) }));
+      })), updated_at: new Date().toISOString() }) }));
     if (!saved.ok) throw new Error(`${saved.status} ${(await saved.text()).slice(0, 140)}`);
     resultSaved = true;
   } catch (e) {
@@ -4464,11 +4479,12 @@ export async function runSweep(opts = {}) {
   } catch (e) {
     // the heartbeat is already stamped — record the failure or the panel lies green
     try {
+      /* v6.11: a failed run is its own lastFailure (withLastFailure reads nothing for one), so the next clean sweep carries it */
       await fetch(`${SB_URL}/rest/v1/app_config`, sbOpts({ method: "POST", headers: { ...sbHead(), Prefer: "resolution=merge-duplicates" },
-        body: JSON.stringify({ key: "rl_discord-sync_result", value: JSON.stringify({
+        body: JSON.stringify({ key: "rl_discord-sync_result", value: JSON.stringify(await withLastFailure(sbGet, "rl_discord-sync_result", {
           at: new Date().toISOString(), ok: false, errCount: 1,
           lastError: String(e.message || e).slice(0, 200)
-        }), updated_at: new Date().toISOString() }) }));
+        })), updated_at: new Date().toISOString() }) }));
     } catch (e2) { console.error("discord-sync: the failure result did not save either:", String(e2.message || e2)); }   /* the 500 below still marks the run failed */
     return { status: 500, body: { error: String(e.message || e) } };
   }

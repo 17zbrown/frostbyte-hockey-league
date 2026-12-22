@@ -2188,6 +2188,10 @@
        cron     a pg_cron job's (its name, with _ read as -, or the job's name ends with it, as automation-watchdog for
                 rl_watchdog): that job's own run in the database jobs list is its health, so the key is listed, not counted;
        retired  nothing schedules it: listed under Show all, never counted.
+     v6.11 (audit of 2026-12-22, automations-8): the two examples above were not what they seemed. Fifteen database
+     writers saved a heartbeat's value without its updated_at, the column ops_job_health reads, so their age stood still
+     (rl_rookie-distribution at 129 days, rl_night-recap looking idle). The v611 watchdog record makes every writer stamp
+     the row, so those ages are true from each job's next run, and the footnote below now says what the code does.
      shortcut: VM_WORKERS names the bot server's workers by hand (bot/: the gateway bot, the EA poller and its fallback, the
      EA club search relay); a new worker outside the database joins this list, or it reads as retired */
   var VM_WORKERS = { "ea-poll-vm": 1, "ea-poll": 1, "gateway-bot": 1, "ea-lookup": 1 };
@@ -2255,7 +2259,7 @@
       band("w", netHtml(), first) +
         tail([["Automations", "Host from job_hosts. The Netlify stand-ins stay as the rollback path. Healthy means the last run succeeded with no drift and no lost runs. Read from ops_job_health(), commissioners only."],
           ["Database jobs", "cron.job and each job's last run, through ops_job_health(). Run now exists for discord-sync only."],
-          ["Heartbeats", "A heartbeat counts as stale at twice its schedule and at least five minutes past it, or after an hour for a worker with no fixed schedule. Close means inside the last quarter before that. Freshness is read from each heartbeat's own value, never the row's update time. Source: app_config heartbeats."],
+          ["Heartbeats", "A heartbeat counts as stale at twice its schedule and at least five minutes past it, or after an hour for a worker with no fixed schedule. Close means inside the last quarter before that. Freshness is read from the time each heartbeat was last written. Source: app_config heartbeats."],
           ["League checks", "Read and saved through network_check_switch(), commissioners only. Each change is written to admin_audit."],
           ["Audit log", "admin_audit is not shown on this page."]]);
   }

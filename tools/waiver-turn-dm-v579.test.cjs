@@ -89,7 +89,9 @@ const dms = R("bot/dms.mjs");
 A("bot/dms.mjs sends a DM through the shared no-link-preview helper and pings nobody",
   dms.includes('import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";')
   && dms.includes("const payload = method === \"POST\" && MSG_CREATE.test(path) ? noLinkPreviews(body)")
-  && dms.includes("{ content: String(row.content).slice(0, 1990), allowed_mentions: { parse: [] } }"));
+  /* v6.11: a DM over Discord's 2,000 characters is cut with an ellipsis and noted (cutText), where it was sliced at
+     1,990 with no mark. The pin moved with it. Still one content field, and still no pings. */
+  && dms.includes("{ content: cutText(row.content, DM_MAX), allowed_mentions: { parse: [] } }"));
 
 console.log("\n5. The rulebook and the changelog");
 const ctx = { window: {}, CG: {} }; vm.createContext(ctx);

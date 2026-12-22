@@ -107,7 +107,8 @@ A("one counting-ballots helper, read by the detail page, the Review Board and th
   /function ballots\(type, a\)\{ return CG\.appCountingBallots\(type, a\) \|\| \[\]; \}/.test(R("src/live/part9_staffdesks.js")));
 const sched = R("jobs/discord-scheduler.js");
 A("the daily casework nudge counts only fresh votes too", /select=id,profile_id,season_id,filed_at/.test(sched) && /staff_applications\?status=eq\.pending&select=id,profile_id,filed_at/.test(sched) &&
-  /application_ballots\?select=app_type,application_id,voter_id,updated_at/.test(sched) && /if \(filedAt\[key\] && Date\.parse\(b\.updated_at\) < filedAt\[key\]\) continue;/.test(sched));
+  /* v6.11: the ballots are read in pages by id, so the select carries id (the pin moved with it) */
+  /application_ballots\?select=id,app_type,application_id,voter_id,updated_at/.test(sched) && /if \(filedAt\[key\] && Date\.parse\(b\.updated_at\) < filedAt\[key\]\) continue;/.test(sched));
 A("an approved staff application reads green and offers Apply again; saving an existing one repaints in place", /app\.status==="approved"\?"chip-win":"chip-loss"/.test(live) &&
   /app\.status==="approved"\?"Apply again"/.test(live) && /if \(prevSt\) CG\.repaintStaffParts\(\); else CG\.router\(\);/.test(live));
 A("an undecided application with no reviewers names the override (v4.58: no waitlisted exception left)", /\} else if \(!decided\)\{/.test(live));

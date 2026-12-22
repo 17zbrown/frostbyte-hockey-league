@@ -21,8 +21,18 @@
 //   - Only the message POST can deliver anything. A 5xx, timeout or network error opening the DM channel posted nothing,
 //     so it is deferred like a 429 (claim released, retried by a later sweep), not marked unconfirmed for good.
 //   - drain(): on SIGTERM no new claim is taken and the sends under way get a few seconds to finish (bot/chel-bot.mjs).
-import { timedFetch, withRetries, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
+//
+// v6.11 (audit 2026-12-22):
+//   - The catch-up read one page of 100, oldest first. After a long outage the rest waited for later passes, and rows
+//     that can never settle here kept their slots at the front of that page. It walks every waiting row by id now
+//     (shared/job-io.cjs sbAllBy), sends oldest first, and one catch-up runs at a time.
+//   - A DM over Discord's 2,000 characters was sliced at 1,990 with no mark and no record. It is cut with an ellipsis
+//     (cutText), counted in sum.cut (the heartbeat's dmsCut) and noted, so the writer that made it can be shortened.
+import { timedFetch, withRetries, cutText, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+import { sbAllBy } from "../shared/job-io.cjs";
+
+const DM_MAX = 2000;   // Discord's limit on one message
 
 const UA = "DiscordBot (https://chelgamingleague.com,1.0)";
 /* the Discord calls that write a message: a create (or a forum post carrying one) and an edit */
@@ -37,7 +47,7 @@ export function createDms(env, opts = {}) {
      minutes, not the watchdog's fifteen: the 5-minute catch-up then stamps an orphan before automation_watchdog's DM
      backlog section (rows waiting over 15 minutes) can page for the same row; the stamp's own note() pages instead. */
   const ORPHAN_MS = opts.orphanMs ?? 10 * 60 * 1000;
-  const sum = { sent: 0, skipped: 0, refused: 0, deferred: 0, failed: 0, unconfirmed: 0, stale: 0, stampFailed: 0, errors: 0, lastErrorAt: null, lastError: null };
+  const sum = { sent: 0, skipped: 0, refused: 0, deferred: 0, failed: 0, unconfirmed: 0, stale: 0, cut: 0, stampFailed: 0, errors: 0, lastErrorAt: null, lastError: null };
   const errors = [];
   const note = (e) => {
     const msg = String((e && e.message) || e).slice(0, 180);
@@ -159,7 +169,7 @@ export function createDms(env, opts = {}) {
       let ch = dmChannels.get(row.discord_id);
       if (!ch) { const c = await discord("POST", "/users/@me/channels", { recipient_id: row.discord_id }); ch = c.id; dmChannels.set(row.discord_id, ch); }
       posting = true;
-      await discord("POST", `/channels/${ch}/messages`, { content: String(row.content).slice(0, 1990), allowed_mentions: { parse: [] } });
+      await discord("POST", `/channels/${ch}/messages`, { content: cutText(row.content, DM_MAX), allowed_mentions: { parse: [] } });
     } catch (e) {
       const msg = String(e.message || e).slice(0, 200);
       /* a 429, or (v5.93) a 5xx, timeout or network error opening the DM channel: nothing was posted, so not yet */
@@ -183,6 +193,12 @@ export function createDms(env, opts = {}) {
       return "unconfirmed";
     }
     sum.sent++;
+    /* v6.11: delivered, but without its end. Noted (which fails the heartbeat for an hour), because the fix is a
+       shorter message from whatever wrote the row, and nobody would look for that without being told. */
+    if (String(row.content).length > DM_MAX) {
+      sum.cut++;
+      note(new Error(`${ref}: the ${row.kind || "DM"} message is ${String(row.content).length} characters, over Discord's ${DM_MAX}, and was sent cut short`));
+    }
     try { await withRetries(() => stamp(row.id, { sent_at: new Date().toISOString(), send_error: null })); }
     catch (e) {
       unstamped.set(ref, row.id);
@@ -205,17 +221,26 @@ export function createDms(env, opts = {}) {
 
   /* anything unsent and unrefused after a couple of minutes: a realtime event that never arrived, a restart before the
      claim. A restart after it leaves the claim held: send() stamps that row once it is ORPHAN_MS old (v5.93). */
+  /* v6.11: every waiting row, read by id a page at a time until a short page, then sent oldest first (ids are not in
+     time order). One catch-up at a time: a backlog longer than the 5 minutes between passes would otherwise have two
+     passes sending side by side at twice the pace Discord is given. A pass that finds one running sends nothing. */
+  let catching = false;
   async function catchUp(minAgeMs = opts.catchUpAgeMs ?? 2 * 60 * 1000) {
-    const before = new Date(Date.now() - minAgeMs).toISOString();
-    let rows = [];
-    try { rows = await sbGet(`discord_dms?sent_at=is.null&send_error=is.null&created_at=lt.${encodeURIComponent(before)}&order=created_at.asc&limit=100`); }
-    catch (e) { note(e); return 0; }
-    let n = 0;
-    for (const row of rows) {
-      if (String(await send(row)).startsWith("sent")) n++;
-      await new Promise((r) => setTimeout(r, opts.gapMs ?? 350));
-    }
-    return n;
+    if (catching) return 0;
+    catching = true;
+    try {
+      const before = new Date(Date.now() - minAgeMs).toISOString();
+      let rows = [];
+      try { rows = await sbAllBy(sbGet, `discord_dms?sent_at=is.null&send_error=is.null&created_at=lt.${encodeURIComponent(before)}`, "id", opts.catchUpPage ?? 100); }
+      catch (e) { note(e); return 0; }
+      rows.sort((a, b) => (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0));
+      let n = 0;
+      for (const row of rows) {
+        if (String(await send(row)).startsWith("sent")) n++;
+        await new Promise((r) => setTimeout(r, opts.gapMs ?? 350));
+      }
+      return n;
+    } finally { catching = false; }
   }
 
   /* Discord's DM limits are per-recipient AND global, and the availability nudge writes one row per

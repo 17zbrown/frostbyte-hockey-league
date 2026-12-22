@@ -157,7 +157,8 @@ A("one message carries the time, the server and the code", /\$\{srv\} \u00b7 \$\
 A("a voided game is not announced", /for \(const g of games\) \{\n    if \(g\.voided\) continue;/.test(sched));
 A("the window closes when the night's LAST game starts, so a dead cron cannot post at midnight",
   /\.find\(\(d\) => Math\.max\(\.\.\.nights\[d\]\.map\(\(g\) => Date\.parse\(g\.scheduled_at\)\)\) > nowMs\)/.test(sched));
-A("the whole night goes in one post, claimed once per club per night", /claim\("game_reminder", ref\)/.test(sched) && /const ref = `\$\{tid\}:\$\{ymd\}`;/.test(sched));
+/* v6.11: claim() takes the run's error list, so a claim the database cannot answer is reported (the pin moved with it) */
+A("the whole night goes in one post, claimed once per club per night", /claim\("game_reminder", ref, errors\)/.test(sched) && /const ref = `\$\{tid\}:\$\{ymd\}`;/.test(sched));
 A("a club with no Discord room is REPORTED, not skipped in silence", /errors\.push\(\{ gameReminder: /.test(sched));
 
 console.log("\n— a Rule 4.3 merge that ends level");

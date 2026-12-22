@@ -19,8 +19,16 @@ let failMemberWrite = false;
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url), m = opts.method || "GET";
   const J = (b, s) => new Response(JSON.stringify(b), { status: s || 200, headers: { "content-type": "application/json" } });
-  if (u.includes("/rest/v1/guild_members") && m === "GET") return J(DB.guild_members.filter((r) => r.present));
-  if (u.includes("/rest/v1/season_registrations")) return DB.registrationsStatus ? J({ message: "boom" }, DB.registrationsStatus) : J(DB.season_registrations);
+  /* v6.11: the two lists are read in pages now (shared/job-io.cjs sbAllBy), so the stub answers as the API does: the
+     rows after <key>=gt.<last>, in key order, and never more than the limit asked for (1,000 at most). DB.ignorePaging
+     makes it answer the whole list every time, the way a read that is not paged would look. */
+  const paged = (rows, key) => {
+    const q = new URL(u).searchParams, after = (q.get(key) || "").replace(/^gt\./, "");
+    if (DB.ignorePaging) return rows.slice(0, 1000);
+    return rows.filter((r) => !after || String(r[key]) > after).slice(0, Math.min(+q.get("limit") || 1000, 1000));
+  };
+  if (u.includes("/rest/v1/guild_members") && m === "GET") return J(paged(DB.guild_members.filter((r) => r.present), "discord_id"));
+  if (u.includes("/rest/v1/season_registrations")) return DB.registrationsStatus ? J({ message: "boom" }, DB.registrationsStatus) : J(paged(DB.season_registrations, "id"));
   if (u.includes("/rest/v1/guild_members") && m === "POST") {
     if (failMemberWrite) return J({ message: "boom" }, 500);
     JSON.parse(opts.body).forEach((r) => {
@@ -181,20 +189,44 @@ console.log("\n— a failed write does not half-report");
 
 /* v6.03 (cost-9, automations-5): the API answers at most 1,000 rows and says nothing when it cuts a list short. Each
    job's sbGet now throws on an answer of exactly 1,000 rows, and the departures log no longer swallows that. Before, a
-   leaver past row 1,000 was written up as not signed up with the run still green. */
-console.log("\n# a list the API may have cut short is an error, never acted on quietly");
+   leaver past row 1,000 was written up as not signed up with the run still green.
+   v6.11: that made 1,000 sign-ups the day the log stopped naming who had signed up. The read walks the table by id in
+   pages now, so 1,000 rows and more are read whole, and the v6.03 check stays as the backstop for a read nobody paged
+   (pinned in every job's sbGet below). This block pinned the old stop at 1,000. It pins the walk instead. */
+console.log("\n# a list past the API's 1,000 rows is read whole, in pages, and one that cannot be is an error");
 {
+  const regs = (n) => Array.from({ length: n }, (_, i) => ({ id: "r" + String(i).padStart(5, "0"), profile_id: "p" + i }));
+  const links = [{ discord_id: "3", profile_id: "p1400", gamertag: "Late", team_id: null }];
   seed(["1", "2", "3"]);
-  DB.season_registrations = Array.from({ length: 1000 }, (_, i) => ({ profile_id: "p" + i }));
+  DB.season_registrations = regs(1000);
   let r = await run(["1", "2"]);
-  const capErr = r.sum.errors.find((e) => e.departRegistrations);
-  A("exactly 1,000 registrations is reported as a list that may be cut short", !!capErr && /exactly 1,000 rows/.test(capErr.departRegistrations) && /season_registrations/.test(capErr.departRegistrations), JSON.stringify(r.sum.errors));
+  A("exactly 1,000 registrations is a whole list now: no error", r.sum.errors.length === 0, JSON.stringify(r.sum.errors));
   A("...and the departure is still logged and announced", r.departures.length === 1 && r.posts.length === 1);
 
   seed(["1", "2", "3"]);
-  DB.season_registrations = Array.from({ length: 999 }, (_, i) => ({ profile_id: "p" + i }));
+  DB.season_registrations = regs(1500);
+  r = await run(["1", "2"], true, links);
+  A("1,500 registrations: the leaver at row 1,401 is logged as signed up", r.sum.errors.length === 0 && r.departures.length === 1 && r.departures[0].was_registered === true, JSON.stringify([r.sum.errors, r.departures[0]]));
+
+  seed(["1", "2", "3"]);
+  DB.season_registrations = regs(999);
   r = await run(["1", "2"]);
   A("999 rows is a whole list: no error", r.sum.errors.length === 0 && r.departures.length === 1, JSON.stringify(r.sum.errors));
+
+  /* a database that answers full pages without honoring the walk must never read as a whole list */
+  seed(["1", "2", "3"]);
+  DB.season_registrations = Array.from({ length: 1000 }, (_, i) => ({ profile_id: "p" + i }));
+  DB.ignorePaging = true;
+  r = await run(["1", "2"]);
+  A("a full page with no key to continue from is an error, never a short list taken as whole", r.sum.errors.some((e) => /season_registrations carries no id/.test(e.departRegistrations || "")) && r.departures.length === 1, JSON.stringify(r.sum.errors));
+  DB.ignorePaging = false;
+
+  /* the server's own member list: 1,200 present members, two of them gone from the census */
+  const many = Array.from({ length: 1200 }, (_, i) => String(100000 + i));
+  seed(many);
+  DB.season_registrations = [];
+  r = await run(many.slice(0, 1198));
+  A("1,200 known members are read in two pages, and the two who left are logged", r.sum.errors.length === 0 && r.departures.length === 2 && r.departures.every((d) => +d.discord_id >= 101198), JSON.stringify([r.sum.errors, r.departures.map((d) => d.discord_id)]));
 
   seed(["1", "2", "3"]);
   DB.season_registrations = []; DB.registrationsStatus = 500;

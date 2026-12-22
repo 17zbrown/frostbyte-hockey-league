@@ -18,7 +18,7 @@
 //   DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { Client, GatewayIntentBits, Partials, Events } from "discord.js";
-import { createHandlers } from "./handlers.mjs";
+import { createHandlers, createLiveLanes } from "./handlers.mjs";
 import { createStaffAlerter } from "./staff-alerts.mjs";
 import { createRoleSyncer } from "./role-sync.mjs";
 import { createClubNotices } from "./club-notices.mjs";
@@ -139,12 +139,12 @@ client.on(Events.ShardDisconnect, (event) => {
 const DESK = createStaffAlerter(env);
 const RS = createRoleSyncer(env);
 const CLUB = createClubNotices(env);
-let clubNoticesLive = false;
 /* direct messages the league asks the bot to send one member (v2.75: the Rule 5.1 availability nudge) */
 const DMS = createDms(env);
-let dmsLive = false;
-let deskAlertsLive = false;
-let roleSyncLive = false;
+/* v6.11: whether each instant lane is on Realtime, and since when it has not been (bot/handlers.mjs createLiveLanes).
+   These were four booleans the heartbeat carried and nothing read. A lane off Realtime for more than ten minutes now
+   fails the heartbeat, counted from startup for a lane that never subscribes. The keys are the LANES keys below. */
+const LIVE = createLiveLanes(["staff-alerts", "role-sync", "club-notices", "dms"]);
 /* Tables whose arrival is work for a department. Adding a table here is the whole job:
    staff-alerts.mjs decides the room, or stays silent. */
 const DESK_TABLES = ["action_requests", "owner_applications", "staff_applications",
@@ -172,7 +172,7 @@ if (env.SB_URL && env.SB_KEY) {
       .then((r) => { if (r !== "skip") console.log(`desk alert ea_ingest_log/${after.id}: ${r}`); });
   });
   deskCh.subscribe((status) => {
-    deskAlertsLive = status === "SUBSCRIBED";
+    LIVE.set("staff-alerts", status === "SUBSCRIBED");
     console.log(`staff-desk alerts: ${status}`);
   });
 
@@ -193,7 +193,7 @@ if (env.SB_URL && env.SB_KEY) {
       CLUB.announce(payload.new).then((r) => { if (r !== "skip") console.log(`club notice ${payload.new && payload.new.id}: ${r}`); });
     })
     .subscribe((status) => {
-      clubNoticesLive = status === "SUBSCRIBED";
+      LIVE.set("club-notices", status === "SUBSCRIBED");
       console.log(`club notices: ${status}`);
     });
 
@@ -202,7 +202,7 @@ if (env.SB_URL && env.SB_KEY) {
       DMS.send(payload.new).then((r) => { if (r !== "skip") console.log(`dm ${payload.new && payload.new.id}: ${r}`); });
     })
     .subscribe((status) => {
-      dmsLive = status === "SUBSCRIBED";
+      LIVE.set("dms", status === "SUBSCRIBED");
       console.log(`direct messages: ${status}`);
     });
 
@@ -212,7 +212,7 @@ if (env.SB_URL && env.SB_KEY) {
       RS.enqueue(row.profile_id, row.reason || "queue");
     })
     .subscribe((status) => {
-      roleSyncLive = status === "SUBSCRIBED";
+      LIVE.set("role-sync", status === "SUBSCRIBED");
       console.log(`instant role sync: ${status}`);
     });
 }
@@ -226,14 +226,15 @@ const LANES = [
   { key: "staff-alerts", sum: DESK.sum },
 ];
 setInterval(() => H.beat({ extra: {
-    deskAlertsLive, deskAlerts: DESK.sum.announced, deskSuppressed: DESK.sum.suppressed, deskErrors: DESK.sum.errors,
-    roleSyncLive, roleSynced: RS.sum.synced, rolePatched: RS.sum.patched, roleErrors: RS.sum.errors,
+    deskAlertsLive: LIVE.isLive("staff-alerts"), deskAlerts: DESK.sum.announced, deskSuppressed: DESK.sum.suppressed, deskErrors: DESK.sum.errors,
+    roleSyncLive: LIVE.isLive("role-sync"), roleSynced: RS.sum.synced, rolePatched: RS.sum.patched, roleErrors: RS.sum.errors,
     roleRetried: RS.sum.retried, roleDropped: RS.sum.dropped, roleTimedOut: RS.sum.timedOut,
-    clubNoticesLive, clubNotices: CLUB.sum.announced, clubNoticesFailed: CLUB.sum.failed,
+    clubNoticesLive: LIVE.isLive("club-notices"), clubNotices: CLUB.sum.announced, clubNoticesFailed: CLUB.sum.failed,
     clubNoticesUnconfirmed: CLUB.sum.unconfirmed, clubNoticesUnstamped: CLUB.sum.stampFailed, clubNoticeErrors: CLUB.sum.errors,
-    dmsLive, dmsSent: DMS.sum.sent, dmsRefused: DMS.sum.refused, dmsUnconfirmed: DMS.sum.unconfirmed, dmErrors: DMS.sum.errors,
-    dmsStale: DMS.sum.stale },   // v5.93: DMs past their stale_at, recorded and not sent
-  lanes: LANES })
+    dmsLive: LIVE.isLive("dms"), dmsSent: DMS.sum.sent, dmsRefused: DMS.sum.refused, dmsUnconfirmed: DMS.sum.unconfirmed, dmErrors: DMS.sum.errors,
+    dmsStale: DMS.sum.stale,     // v5.93: DMs past their stale_at, recorded and not sent
+    dmsCut: DMS.sum.cut },       // v6.11: DMs longer than Discord's 2,000 characters, sent cut with an ellipsis
+  lanes: LANES, realtime: LIVE.report() })
   .catch((e) => console.error("heartbeat failed:", e.message)), 60_000);
 
 for (const sig of ["SIGTERM", "SIGINT"]) {

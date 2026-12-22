@@ -26,7 +26,8 @@ console.log("# the notice stops at the draft cutoff");
   A("...after the open season is found (registration stays open for late sign-ups)",
     code.indexOf('if (!s) return "registration closed";') > 0 && code.indexOf('if (!s) return "registration closed";') < gate);
   A("...before the member count, the copy and the window claim, so no 3-day window is used up",
-    gate < code.indexOf("const [members, regs]") && gate < code.indexOf("const content =") && gate < code.indexOf('claim("signup_reminder", windowRef)'));
+    /* v6.11: claim() takes the run's error list now. The anchor moved with it, and it must be found (-1 would fail this). */
+    gate < code.indexOf("const [members, regs]") && gate < code.indexOf("const content =") && gate < code.indexOf('claim("signup_reminder", windowRef, errors)'));
   A("...and below the off switch, which still answers first", code.indexOf('return `paused (app_config.signup_reminder_enabled=${sw})`') < gate);
   A("a season with no cutoff yet still gets the notice (the gate needs a deadline)", /if \(deadline && Date\.parse\(deadline\) <= Date\.now\(\)\)/.test(code));
   A("the ruling is quoted where the gate is", /v5\.42 \(commissioner, 2026-12-12\): "you can end the not signed up notifications now that the sign up deadline for the\s+draft has ended"/.test(fn));

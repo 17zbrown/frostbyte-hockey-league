@@ -92,6 +92,35 @@ export async function withRetries(fn, tries = 3, baseDelayMs = 500) {
   throw err;
 }
 
+/* v6.11: text that must fit a Discord limit (a message's 2,000 characters, an embed title's 256, its description's
+   4,096). Too long, it is cut and ends in an ellipsis, so a reader can see that something is missing. Before, a DM was
+   sliced with no mark, and a club notice over a limit was refused by Discord and tried again on every sweep. One
+   definition for the bot's lanes (dms, club-notices) and the sweep's club notice backstop, which builds the same
+   embed. The cut never splits an emoji or other two-unit character. */
+export function cutText(text, max) {
+  const t = String(text == null ? "" : text);
+  if (t.length <= max) return t;
+  let keep = t.slice(0, max - 1);
+  if (/[\uD800-\uDBFF]$/.test(keep)) keep = keep.slice(0, -1);   // a lone leading half would arrive as a broken character
+  return keep + "…";
+}
+
+/* v6.11 (audit 2026-12-22, automations-11): which instant lanes are on Realtime, and for how long one has been off.
+   chel-bot.mjs used to keep four booleans that reached the heartbeat as extra fields nothing read, so a subscription
+   that dropped and never came back left DMs and club notices on their 5 minute catch-up, and role changes on 10, with
+   the heartbeat green and nobody told. set() is called from each subscription's status callback, and beat() fails the
+   heartbeat for a lane that has been off longer than LIVE_GRACE_MS. Every lane starts as off since the process
+   started, so a lane that never subscribes gets the same ten minutes and then reads as down. */
+export const LIVE_GRACE_MS = 10 * 60 * 1000;
+export function createLiveLanes(keys, now = Date.now) {
+  const offSince = new Map(keys.map((k) => [k, now()]));   // null while the lane is live
+  return {
+    set(key, live) { if (live) offSince.set(key, null); else if (offSince.get(key) == null) offSince.set(key, now()); },
+    isLive: (key) => offSince.get(key) === null,
+    report: () => keys.map((k) => ({ key: k, offMs: offSince.get(k) == null ? 0 : now() - offSince.get(k) })),
+  };
+}
+
 export function createHandlers(env, opts = {}) {
   const { SB_URL, SB_KEY, BOT, GUILD } = env;
   const CHAN_TTL_MS = opts.chanTtlMs ?? 10 * 60 * 1000;
@@ -180,11 +209,13 @@ export function createHandlers(env, opts = {}) {
     }
     return res;
   }
+  /* v6.11: a failed read used to come back as null, the same answer as "not set", so a blip could send a greeting to
+     the default room while an override was set, or post the long greeting while the Server Guide was live, and record
+     the member as welcomed. It throws now, like every other read here: onMemberAdd records the error and greets
+     nobody, and the 5 minute sweep greets the member. TWIN: cfgGet in jobs/discord-welcome.js. */
   async function cfgGet(key) {
-    try {
-      const rows = await sbGet(`app_config?key=eq.${key}&select=value`);
-      return rows && rows[0] ? rows[0].value : null;
-    } catch { return null; }
+    const rows = await sbGet(`app_config?key=eq.${key}&select=value`);
+    return rows && rows[0] ? rows[0].value : null;
   }
   async function cfgSet(key, value) {
     await sbPost("app_config", { key, value, updated_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
@@ -365,7 +396,12 @@ export function createHandlers(env, opts = {}) {
      flips ok:false exactly as one of this file's own does: a role PATCH or a club-room post that
      failed used to be visible only in the journal, while the row the watchdog reads stayed green
      (audit 2026-09-17). The sweep grades itself the same way — any failed member PATCH is a
-     failing run — so the two lanes' rows now mean the same thing. */
+     failing run, so the two lanes' rows now mean the same thing.
+
+     v6.11: opts.realtime is createLiveLanes().report(), [{ key, offMs }]. A lane off Realtime for more than
+     LIVE_GRACE_MS still delivers, but only through its catch-up, minutes late. That is a failing heartbeat now: ok
+     false, the lanes listed in catchUpOnly, and lastError naming them, which the watchdog's failing-run branch pages
+     on with no change in the database. A lost gateway or a fatal close still wins the lastError slot. */
   async function beat(opts = {}) {
     const nowIso = new Date().toISOString();
     const HOUR = 60 * 60 * 1000;
@@ -376,7 +412,9 @@ export function createHandlers(env, opts = {}) {
     const laneRecent = lanes.filter((L) => L.sum.lastErrorAt && Date.now() - L.sum.lastErrorAt < HOUR)
       .sort((a, b) => b.sum.lastErrorAt - a.sum.lastErrorAt);
     const fatal = opts.fatal || null;
-    const healthy = recent.length === 0 && laneRecent.length === 0 && gw.connected !== false && !fatal;
+    const catchUpOnly = (opts.realtime || []).filter((L) => L && L.offMs > LIVE_GRACE_MS);
+    const offMin = catchUpOnly.length ? Math.round(Math.max(...catchUpOnly.map((L) => L.offMs)) / 60000) : 0;
+    const healthy = recent.length === 0 && laneRecent.length === 0 && gw.connected !== false && !fatal && catchUpOnly.length === 0;
     /* the most recent failure wins the lastError slot, whichever lane it came from */
     const ownLast = errors.length ? errors[errors.length - 1] : null;
     const laneLast = laneRecent[0] ? { at: laneRecent[0].sum.lastErrorAt, error: `${laneRecent[0].key}: ${laneRecent[0].sum.lastError}` } : null;
@@ -392,7 +430,9 @@ export function createHandlers(env, opts = {}) {
       errCount: errors.length,
       laneErrors,                     // every failed instant-lane operation since this process started
       laneErrorsRecent: laneRecent.length,   // lanes with a failure inside the last hour (what flips ok)
+      catchUpOnly: catchUpOnly.map((L) => L.key),   // v6.11: lanes off Realtime past the grace (what flips ok)
       lastError: fatal || (gw.connected === false ? `not connected to Discord (${gw.detail})` : null)
+        || (catchUpOnly.length ? `${catchUpOnly.map((L) => L.key).join(", ")} ${catchUpOnly.length === 1 ? "is" : "are"} on catch-up only (no live connection for ${offMin} min)` : null)
         || (latest ? latest.error : null)
     }));
   }

@@ -326,7 +326,8 @@ console.log("\n— P2-0: the member passes stop at the budget and say so");
     /await syncLinkedMembers\(ctx, sum, outOfTime\)/.test(src) && /await syncUnlinkedMembers\(ctx, sum, outOfTime\)/.test(src));
   A("the result records partial and membersLeft", /partial: !!sum\.partial, membersLeft: sum\.membersLeft \|\| 0/.test(src));
   A("a run stamps its start beside the heartbeat", /sbUpsertCfg\("rl_discord-sync_started"/.test(src));
-  A("...before any work", src.indexOf('rl_discord-sync_started') < src.indexOf('const links = await sbGet("discord_links'));
+  /* v6.11: the links read is paged now (sbAllBy), so the anchor moved with it. It must be found, or -1 would fail this. */
+  A("...before any work", src.indexOf('const links = await sbAllBy(sbGet, "discord_links') > 0 && src.indexOf('rl_discord-sync_started') < src.indexOf('const links = await sbAllBy(sbGet, "discord_links'));
   A("resolve_due_servers is no longer called by the sweep (pg_cron owns it)", !/rpc\/resolve_due_servers/.test(src));
   /* order: the cheap, time-critical steps precede the member passes and the furniture */
   const at = (re) => { const i = src.search(re); return i; };

@@ -18,7 +18,7 @@
 // used to double-post exactly here (audit 2026-09-17, P2-12). And once Discord HAS accepted the
 // message, the posted_at stamp is retried and, failing that, the claim is still kept: releasing
 // it after a delivery is the other way to post twice.
-import { timedFetch, withRetries, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
+import { timedFetch, withRetries, cutText, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
 import { noLinkPreviews } from "../shared/discord-links.cjs";
 
 const UA = "DiscordBot (https://chelgamingleague.com,1.0)";
@@ -38,12 +38,16 @@ export const KIND_STYLE = {
   /* v3.79: the league office re-settled a game's server after the night locked (office_late_server_pick) */
   schedule: { colour: 0x1C7ED6, icon: "🖥️" },
 };
+/* v6.11: Discord refuses an embed whose title passes 256 characters or whose description passes 4,096. A notice over
+   either was refused, its claim released, and the same notice tried and refused again on every catch-up, for good. The
+   title and the body are cut to fit and end in an ellipsis (cutText). The "By" line is kept whole. */
+const EMBED_TITLE_MAX = 256, EMBED_DESCRIPTION_MAX = 4096;
 export function buildNoticeEmbed(row, actorName) {
   const st = KIND_STYLE[row.kind] || { colour: 0x8899A6, icon: "🧾" };
   const tail = actorName ? "\nBy " + actorName : "";
   return {
-    title: st.icon + " " + String(row.title || "Roster move"),
-    description: String(row.body || "") + tail,
+    title: cutText(st.icon + " " + String(row.title || "Roster move"), EMBED_TITLE_MAX),
+    description: cutText(String(row.body || ""), EMBED_DESCRIPTION_MAX - tail.length) + tail,
     color: st.colour,
     url: SITE + "/#/hub/" + (row.kind === "trade" ? "tradehub" : row.kind === "offer" ? "freeagents" : row.kind === "availability" ? "lineups" : row.kind === "schedule" ? "schedule" : "roster"),
     timestamp: row.created_at || new Date().toISOString(),
