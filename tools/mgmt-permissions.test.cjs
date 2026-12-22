@@ -174,7 +174,7 @@ function finish(){
     A("...the three modes, with full as the default", /full, in which case the manager acts without the Owner’s approval;/.test(r26) && /subject to the Owner’s approval/.test(r26) && /withheld, in which case the page is hidden/.test(r26) && /The default for every seat and page is full access, with one exception/.test(r26));
     A("...except the Management page, which is the Owner's unless opened", /is the Owner’s alone and is withheld from the General Manager and the Assistant General Manager unless the Owner opens it to them/.test(r26));
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-    A("...a stale approved move fails loudly, and both are told", /fails and is not applied in part, and both the Owner and the manager are notified of the reason\./.test(r26));
+    A("...a stale approved move fails loudly, and both are told", /fails and is not applied in part\. The Owner is shown the reason at once, and the manager is notified of it\./.test(r26)); /* v6.08 (the full audit, 2026-12-22): mgmt_decide_move notifies the manager who asked, and the Owner reads the reason on the page when approving */
     A("...every manager has the same Team HQ", /Every member of the management group, whether Owner, General Manager or Assistant General Manager, has the same Team HQ/.test(r26));
     /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
     A("...and the league office is untouched", /nothing in this paragraph limits the league office\./.test(r26));

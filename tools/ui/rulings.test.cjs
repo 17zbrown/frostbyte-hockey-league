@@ -91,7 +91,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("the releases held back show version and date only: the three that name members and the two that described the waitlist", JSON.stringify(ab.bare) === '["v4.22","v3.84","v3.45","v2.20","v2.8"]', ab.bare);
   A("the book is the published one: no paragraph marked proposed, every section of S2.RB drawn", r.marks === 0 && r.rendered === r.all && r.all > 0, r);
   A("paragraph 4 now withdraws a pending application only", /may withdraw a pending owner application at any time/.test(r.p3) && /may withdraw a pending staff application at any time/.test(r.p3), r.p3);
-  A("the hero names the published version and the basic format, the full format in Appendix A", r.kicker === "Rulebook, version " + r.version && /This season runs the basic format, the league standard; the full format is preserved in Appendix A\./.test(r.lede), [r.kicker, r.lede]);
+  A("the hero names the published version and the basic format, the full format in Appendix A", r.kicker === "Rulebook, version " + r.version && /This season runs the basic format, the league standard\. The full format is preserved in Appendix A\./.test(r.lede) /* v6.08: v6.06 split this sentence at its semicolon, and this pin had stayed */, [r.kicker, r.lede]);
   A("About says word for word, with the book's own counts, and lists every release", r.about.indexOf("This is the published rulebook, version " + r.version + ", word for word: ") === 0 && r.about.indexOf(" chapters and " + r.sections + " sections in force, and Appendix A") > 0 &&
     r.about.indexOf("It has had " + r.releases + " releases since ") > 0 && r.hist === r.releases && r.chapters === 12, r.about.slice(0, 300));
   await p.fill("#rbQ", "waitlist"); await wait(250);
@@ -128,7 +128,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     page: document.getElementById("page").textContent }));
   A("one definition: M.RULES.s2.min and the market's club state say 6, 4 and 1", JSON.stringify(r.min) === '{"F":6,"D":4,"G":1}' && JSON.stringify(r.cs) === '{"F":6,"D":4,"G":1}', r);
   A("the Season 2 gauge says at least 6 forwards, 4 defense and 1 goaltender", /At least 6 forwards, 4 defense and 1 goaltender from the draft on/.test(r.gauge), r.gauge);
-  A("the gauge says the AGM is named from the roster after the draft", /the Owner and GM are seated before it and 10 rounds follow \(Rule S2\.3\); the AGM is then named from the club's own roster \(Rule 2\.6\)/.test(r.gauge), r.gauge);
+  A("the gauge says the AGM is named from the roster after the draft", /the Owner and GM are seated before it and 10 rounds follow \(Rule S2\.3\)\. The AGM is then named from the club's own roster \(Rule 2\.6\)/.test(r.gauge) /* v6.08: two sentences since v6.06 */, r.gauge);
   A("no five-forward minimum is left on Roster & cap", !/at least 5 forwards|five forwards/i.test(r.page));
   await done(p);
   /* v5.45: the figure is the database's. s2_league's Season 2 row carries quota_min from public.season_rules, and the site
@@ -145,7 +145,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   p = await page("#/season");
   await p.click('[data-door="draft"]'); await wait(450);
   r = await p.evaluate(() => document.querySelector(".sheet").textContent);
-  A("the draft room's door: ten rounds, the GM before it, the AGM after it from the twelve, the 6/4/1 minimums (v5.43)", /The draft is ten rounds\. Every club must have its General Manager seated before it, so the Owner, the General Manager and the ten picks make a club's twelve; the Assistant General Manager is named after it, from those players/.test(r) && /six forwards, four defense and one goaltender inside its twelve/.test(r), r);
+  A("the draft room's door: ten rounds, the GM before it, the AGM after it from the twelve, the 6/4/1 minimums (v5.43)", /The draft is ten rounds\. Every club must have its General Manager seated before it, so the Owner, the General Manager and the ten picks make a club's twelve\. The Assistant General Manager is named after it, from those players/.test(r) /* v6.08: two sentences since v6.06 */ && /six forwards, four defense and one goaltender inside its twelve/.test(r), r);
   await done(p);
   p = await page("#/rulebook?rule=S2.4");
   r = await p.evaluate(() => ({ s24: document.querySelector('#rb-S2\\.4 .lg-rb-p').textContent, s23: document.querySelector('#rb-S2\\.3 .lg-rb-p').textContent }));
@@ -217,7 +217,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /A club that has not set a full lineup of six \(6\) for a game by the night's lineup lock forfeits the game \(Rule 3\.2\)\.$/.test(r.s25.p[2]) && r.s25.p.length === 3, r.s25.p[2]);
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   A("S2.3: a skipped selection that cannot be filled when the draft ends lapses, filled later only by a claim or bidding",
-    /A selection the assignment cannot fill, because the club's roster is full or no player who was not selected keeps the club able to meet the minimums, lapses: the selection is not filled later, the commissioners are notified, and the club fills the spot by a waiver claim or in a bidding event \(Rules S2\.5 and S2\.6\)\./.test(r.s23.p[1]), r.s23.p[1].slice(-300));
+    /* v6.08 (the full audit, 2026-12-22): the third ground, the salary cap, is named as Rule 2.8 names it */ /A selection the assignment cannot fill, because the club's roster is full, the club cannot pay the league minimum, or no player who was not selected keeps the club able to meet the minimums, lapses: the selection is not filled later, the commissioners are notified, and the club fills the spot by a waiver claim or in a bidding event \(Rules S2\.5 and S2\.6\)\./.test(r.s23.p[1]), r.s23.p[1].slice(-300));
   /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
   /* v5.30 (commissioner, 2026-12-11: "Can you make the deadline for all 3 games each night to be 30 minutes before the first game?"): the deadline is the night's lineup lock for every game */
   /* v5.77 (commissioner, 2026-12-17, "Delete them": the rulebook states the Season 2 rules as the standing rules): the forfeit at

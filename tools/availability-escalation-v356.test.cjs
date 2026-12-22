@@ -18,7 +18,8 @@ rb.chapters.forEach((ch) => ch.sections.forEach((s) => { secs[s.id] = s; }));
 const e = rb.changelog.find((c) => c.version === "3.56");
 A("changelog records 3.56", !!e);
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("5.1.4: front office told; second week referred", /notifies the front office of the player's club\. A player who has now missed two consecutive weeks/.test(secs["5.1"].paragraphs[3]) && /referred at the same time to the league office's staff/.test(secs["5.1"].paragraphs[3]));
+/* v6.08 (the full audit, 2026-12-22): the referral reads the earlier week's deadline notice, so the sentence says "reached the deadline with no answer", which a late answer does not clear */
+A("5.1.4: front office told; second week referred", /notifies the front office of the player's club\. A player who has reached the deadline with no answer in two consecutive weeks/.test(secs["5.1"].paragraphs[3]) && /referred at the same time to the league office's staff/.test(secs["5.1"].paragraphs[3]));
 A("5.1.4: the comma splice is fixed", !/not yet in, Lineups/.test(secs["5.1"].paragraphs[3]));
 A("no em dashes or spaced hyphens in the 3.56 entry", !/—| - /.test(JSON.stringify(e)));
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

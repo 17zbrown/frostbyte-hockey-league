@@ -97,7 +97,8 @@ console.log("\n— the rulebook");
   A("...any staffer warns; a committee manager or a commissioner suspends within the limits of Rule 7.2 (v3.51, the flip); beyond them the vote (v4.69)",
     /Any member of league staff may give a formal warning; a committee manager or a commissioner suspends within the limits of Rule 7\.2; any other member of league staff who finds a suspension warranted files a suspension request under that rule; and a suspension beyond those limits, or an expulsion, is decided by the vote of that rule\./.test(s7["7.1"][1]));
   A("...and a complaint reaches every member of staff, with no department routing",
-    /A complaint is filed under the conduct it concerns, conduct on the ice or conduct in the Discord, and every member of league staff is notified the moment one is filed\./.test(s7["7.1"][1]) &&
+    /* v6.08 (the full audit, 2026-12-22): the form saves a subject chosen by the member who files. Ice or league space is recorded later, on the ruling */
+    /A complaint is filed under the subject it concerns, chosen on the filing form, and every member of league staff is notified the moment one is filed\./.test(s7["7.1"][1]) &&
     !/department/.test(s7["7.1"][1]));
   A("7.2 sets the manager ceiling at 3 to 18 games in steps of three, or 14 days from the start (v3.51, the flip)",
     /Only a committee manager \(Rule S2\.8\) or a commissioner may issue a suspension\./.test(s7["7.2"][0]) &&

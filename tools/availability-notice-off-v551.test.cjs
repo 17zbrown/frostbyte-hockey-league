@@ -128,7 +128,8 @@ console.log("\n# 5. The rulebook as it renders, and the changelog (5.51)");
   A("Rule 5.1 still names the reminder in each club's room, at 9:00 PM Eastern the evening before (v5.56)",
     p51.includes("At 9:00 PM Eastern Time on the day before the game-week’s first game day (Tuesday in a normal week), the league office posts a reminder in each club’s room naming, by mention, each player who has not answered every one of the club’s games that week."));
   A("Rule 5.1 still names the nudge when the deadline passes, to the player and the club's front office",
-    p51.includes("When the availability deadline passes, the league office notifies every rostered player whose availability has not been submitted, on the site and by Discord message, and notifies the front office of the player's club."));
+    /* v6.08 (the full audit, 2026-12-22): the notice goes to a player with no answer at all for the week (availability_missing), and the sentence now says so */
+    p51.includes("When the availability deadline passes, the league office notifies every rostered player who has answered none of the club's games that week, on the site and by Discord message, and notifies the front office of the player's club."));
   const promise = paras.filter((p) => /availab/i.test(p) && /(submits|sets|changes|enters|answers)[^.]*availability[^.]*(room|channel|told|notif)|(room|channel)[^.]*(is told|is notified)[^.]*availab/i.test(p));
   A("no rendered rule promises the club a notice when a player answers", promise.length === 0, promise);
   const e = (ctx.CG.CONTENT.rulebook.changelog || []).find((x) => x.version === "5.51"), ej = JSON.stringify(e || {});

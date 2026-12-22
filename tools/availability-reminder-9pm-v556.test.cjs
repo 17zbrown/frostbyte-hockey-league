@@ -120,7 +120,8 @@ A("the rendered Rule 5.1 names the 9:00 PM reminder, the evening before, every g
 A("...and the 24-hour sentence is gone from every chapter", !all.includes(OLD_51) && !/Twenty-four \(24\) hours before the availability deadline/.test(JSON.stringify(ctx.CG.CONTENT.rulebook.chapters)));
 A("...the deadline itself is unchanged (7:30 PM Eastern on the week's first game day)", /no later than 7:30 PM Eastern Time on the day the game-week’s first games are played/.test(p51));
 A("...and so is the nudge when the deadline passes",
-  p51.includes("When the availability deadline passes, the league office notifies every rostered player whose availability has not been submitted"));
+  /* v6.08 (the full audit, 2026-12-22): the nudge is unchanged, and the sentence now names who it reaches (no answer at all for the week, the limit v5.56 recorded) */
+  p51.includes("When the availability deadline passes, the league office notifies every rostered player who has answered none of the club's games that week"));
 const e = (ctx.CG.CONTENT.rulebook.changelog || []).find((x) => x.version === "5.56"), ej = JSON.stringify(e || {});
 A("the 5.56 entry, dated 2026-12-14, names Tuesday at 9:00 PM", !!e && e.dateIso === "2026-12-14" && /9:00 PM/.test(e.summary || "") && /Tuesday/.test(e.summary || ""), e);
 A("...says partly answered players are tagged too, and what stays (Rule 5.1)",

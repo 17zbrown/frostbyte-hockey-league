@@ -987,7 +987,7 @@
       '<dl class="spec lg-spec">' +
         fact("Order", "Drawn at random before the night" + (DR.snake ? ", reversed every other round" : ", the same every round")) + fact("Clock", "Set by a commissioner or the Draft and Bidding manager, 120 seconds a pick by default") +
         fact("Roster", cap(word(lim)) + " all season, Owner, GM and AGM included") + fact("Minimums", cap(word(mn.F)) + " forwards, " + word(mn.D) + " defense, " + word(mn.G) + (mn.G === 1 ? " goaltender" : " goaltenders")) +
-        fact("A missed pick", "Goes empty. A random player who fits is placed right after the draft at $750K, and if none fits, the pick lapses") + fact("Not drafted", "Joins the league-wide training camp pool") +
+        fact("A missed pick", "Goes empty. A random player who fits is placed ten minutes after the draft at $750K, and if none fits, the pick lapses") + fact("Not drafted", "Joins the league-wide training camp pool") +
       '</dl><h3 class="kicker lg-dr-sch">Salary by round</h3><ol class="lg-dr-scale">' + scale.join("") + "</ol></section>";
     if (!DR.picks.length) return drEmptyHtml() + how;
     return inkBand("lg-dr-band", '<div id="drNow">' + drNowHtml() + "</div>", "Draft clock") +

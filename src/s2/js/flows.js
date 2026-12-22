@@ -206,7 +206,7 @@
     { key: "community", name: "Community", charter: ["Discord welcomes", "member questions", "Discord conduct reports", "departures", "news and announcements", "the survey", "drop-in lobbies"] },
     { key: "transactions", name: "Transactions", charter: ["waivers and claims", "roster moves", "trades", "position changes", "contracts and the cap", "GM and AGM nominations", "the movement deadline"] },
     /* commissioner, 2026-11-23: a skipped pick is filled at $750K ("750k works") */
-    { key: "draft", name: "Draft and Bidding", charter: ["draft night", "skipped picks, filled right after the draft by a random undrafted player who keeps the club able to meet the minimums, at $750K, or lapsing when none fits", "Saturday bidding", "the training camp pool"], powers: true }
+    { key: "draft", name: "Draft and Bidding", charter: ["draft night", "skipped picks, filled ten minutes after the draft by a random undrafted player who keeps the club able to meet the minimums, at $750K, or lapsing when none fits", "Saturday bidding", "the training camp pool"], powers: true }
   ];
   function upFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   /* "Complaints and appeals, forfeits, ... and reschedules and the schedule." for a card's line; upFirst for a list item */

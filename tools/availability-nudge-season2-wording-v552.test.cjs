@@ -66,7 +66,7 @@ console.log("\n# 4. The rulebook as it renders, and the changelog (5.52)");
   const sec = (id) => (book.chapters.flatMap((ch) => ch.sections).find((s) => s.id === id) || { paragraphs: [] }).paragraphs.join(" ");
   A("Rule 5.1 leaves a late answer to club management and records it late, as the message now says",
     /Availability submitted after the deadline is accepted at club management.s discretion for lineup purposes but is recorded as late by the league office\./.test(sec("5.1")));
-  A("Rule 5.1 still promises the notice on the site and by Discord message", sec("5.1").includes("notifies every rostered player whose availability has not been submitted, on the site and by Discord message"));
+  A("Rule 5.1 still promises the notice on the site and by Discord message", sec("5.1").includes("notifies every rostered player who has answered none of the club's games that week, on the site and by Discord message")); /* v6.08 (the full audit, 2026-12-22): who is notified is named as the notice reads it, a player with no answer at all for the week */
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the lineup deadline is a standing mechanism, so its "For Season 2" rider is dropped: "The lineup deadline for every game of a night is the night's lineup lock" */
   A("Rule 5.3 sets lineups night by night, due at the night's lock, as a standing rule", sec("5.3").includes("The lineup deadline for every game of a night is the night's lineup lock, thirty (30) minutes before the night's first scheduled puck drop") && !sec("5.3").includes("For Season 2 the lineup deadline"));
   const e = (ctx.CG.CONTENT.rulebook.changelog || []).find((x) => x.version === "5.52"), ej = JSON.stringify(e || {});

@@ -33,7 +33,8 @@ console.log("\n— six places the book was FALSE, not merely out of format");
 
   A("0.5 no longer says the office drafts off a club's board when its clock expires",
     !/the league office selects the highest-ranked available player on that club's own board/.test(sec("0.5"))
-    && /No one drafts on behalf of a club\./.test(sec("0.5")) && /the selection is skipped/.test(sec("0.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
+    /* v6.08 (the full audit, 2026-12-22): the sentence names the one exception Rules 2.8 and S2.8 already give, the pick on the clock by a commissioner or the Draft and Bidding manager */
+    && /No one drafts on behalf of a club, except that a commissioner or the manager of Draft and Bidding may make the selection on the clock for a club \(Rules 2\.8 and S2\.8\)\./.test(sec("0.5")) && /the selection is skipped/.test(sec("0.5")) /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */);
   A("...and 2.8 agrees", /the selection is skipped and goes empty: no player is selected on the club's behalf/.test(sec("2.8")));
 
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the first pass is now the one assignment for unused selections (Rule S2.3); "rather than in its training camp" went with the camps */
