@@ -54,7 +54,7 @@ const NOW = Date.now(), at = (min) => new Date(NOW + min * 60e3).toISOString();
 const NIGHT = new Date(NOW - 5 * 3600e3).toISOString().slice(0, 10);   /* the night's Eastern date, near enough for a key */
 const MARKET = {
   market_bid_nights: [{ id: "night-1", season_id: CUR, night: NIGHT, opens_at: at(-10), new_until: at(50), state: "live", paused_at: null, closed_at: null }],
-  market_lots: [{ id: "lot-1", season_id: CUR, night_id: "night-1", profile_id: FWD[0], position: "C", ord: 1, gp_at_open: 3, state: "open", price: null, bids: 0,
+  market_lots: [{ id: "lot-1", season_id: CUR, night_id: "night-1", profile_id: FWD[0], position: "C", ord: 1, gp_at_open: 3, state: "open", price: null, open_price: 750000, bids: 0,
     last_bid_at: null, ends_at: null, paused_remaining: null, sold_team_id: null, sold_at: null, ended_at: null, why: null }],
   market_bids: []
 };

@@ -39,6 +39,11 @@ module.exports = function marketWorld(mock) {
      its live defaults answer too (i3f) */
   const MK = Object.assign({}, mock.MARKET_RULES);
 
+  /* v6.01: a lot's opening price is fixed when its night opens (market_lots.open_price, from market_pool.open_price): a row
+     built without one takes the world's rules as they stand (a suite that swaps W.rules for its season gets that season's
+     opening bid), and a drafted player's row says its own */
+  const openOf = (x) => (x.open_price != null ? x.open_price : (X.w.rules || MK).bid_open);
+  const opened = (x) => (x.open_price != null ? x : Object.assign({}, x, { open_price: openOf(x) }));
   const lot = (id, pid, ord, gp, state, more) => Object.assign({ id, season_id: S, night_id: NIGHT, profile_id: pid, position: posOf(pid), ord, gp_at_open: gp, state, price: null, bids: 0, last_bid_at: null,
     ends_at: null, paused_remaining: null, sold_team_id: null, sold_at: null, ended_at: null, why: null }, more || {});
   const bid = (n, lotId, code, seq, amount, at) => ({ id: uuid(n), lot_id: lotId, night_id: NIGHT, team_id: ID(code), seq, amount, placed_at: iso(at) });
@@ -133,7 +138,7 @@ module.exports = function marketWorld(mock) {
       market_calendar: r("market_calendar", () => calendar()),
       /* v5.34: X.w.s2 overrides the Season 2 row for one check (ports: production's roster 15, where eight forwards fit) */
       season_rules: r("season_rules", () => Object.assign({ format: "basic", roster_max: 12, salary_cap: 30000000 }, X.w.s2 || {}, X.w.rules ? { mk: X.w.rules } : {})),
-      market_pool: r("market_pool", () => X.w.pool),
+      market_pool: r("market_pool", () => X.w.pool.map(opened)),
       waiver_priority: r("waiver_priority", () => X.w.order),
       market_club_state: r("market_club_state", (a) => (persona === "gm" || office ? Object.assign(cs(CODE(a.p_team)), mine && a.p_team !== mine && !office ? { leading: undefined } : {}) : null))
     };
@@ -145,7 +150,7 @@ module.exports = function marketWorld(mock) {
     return {
       market_waivers: t(() => X.w.wire),
       market_bid_nights: t(() => X.w.nights),
-      market_lots: t(() => X.w.lots),
+      market_lots: t(() => X.w.lots.map(opened)),
       market_bids: t(() => X.w.bids.filter((x) => { const l = X.w.lots.find((y) => y.id === x.lot_id); return office || x.team_id === mine || /sold|unsold|void/.test(l.state); })),
       /* the requesting club's, the player's and the staff's until the night's lock, everyone's after it */
       market_pool_requests: t(() => X.w.reqs.filter((q) => X.w.locked || office || persona === "staff" || q.team_id === mine || q.profile_id === me)),
@@ -169,7 +174,7 @@ module.exports = function marketWorld(mock) {
         if (w.turn_idx > w.turn_order.length) { w.status = "cleared"; w.cleared_at = iso(Date.now()); w.turn_ends_at = null; return later(mock.ok({ ok: true, waiver_id: w.id, next: null })); }
         w.turn_ends_at = iso(Date.now() + w.turn_minutes * 60e3); return later(mock.ok({ ok: true, waiver_id: w.id, next: CODE(w.turn_order[w.turn_idx - 1]) })); },
       market_bid: (a) => {
-        const l = W().lots.find((x) => x.id === a.p_lot), next = l.price == null ? MK.bid_open : l.price + MK.bid_step;
+        const l = W().lots.find((x) => x.id === a.p_lot), next = l.price == null ? openOf(l) : l.price + MK.bid_step;   /* v6.01: the lot's own opening price */
         if (a.p_expect !== next) return mock.fail("23514", "The price moved to $" + (next / 1e6).toFixed(2) + "M. Check it and bid again.", "price_moved");
         /* the rules market_bid holds (sql v4.59): no two bids in a row, and a spot and cap room counting the bids led */
         const top = topOf(l), c = cs(CODE(a.p_team));

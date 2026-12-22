@@ -38,7 +38,8 @@
      S2.market.on(fn) -> off()        fn({ type, detail }); also a "s2:market" CustomEvent on document, same detail.
        types: load ({ ok }: a read finished; pages repaint in place), tick (once a second; { now }: countdown text only)
    The season's rules (season_rules(season).mk, read with the market; null until the first read lands)
-     MIN (mk.bid_open, the opening bid), STEP (mk.bid_step, every raise), SIX (mk.bid_gp, games to be bid on; bidGames() says it in words), LOT_MS
+     MIN (mk.bid_open, the opening bid and the league minimum; since v6.01 a drafted player's lot opens at their own
+     salary, so a lot's price comes from Lot.open, never MIN), STEP (mk.bid_step, every raise), SIX (mk.bid_gp, games to be bid on; bidGames() says it in words), LOT_MS
      (mk.lot_seconds), WAIVER_MS (mk.waiver_hours, hours of running waiver clock), WAIVER_QUIET (the
      hours that clock stops, "10 PM to 8 AM ET"), deadline (the movement deadline, market_calendar)
    Calendar (market_calendar: the schedule and movement_deadline_at, never a date written here)
@@ -52,7 +53,8 @@
    Pool and requests (Rule S2.5)
      pool() -> [Pool] by rating;  poolPlayer(pid) -> Pool | null;  inPool(pid) -> bool;  poolMe() -> the member signed
        in when they are in the pool or have a request, else null
-       Pool = { pid, player, tag, pos, unit, ovr, gp, needs, eligible, suspended, source, lastClub, tonight: { available,
+       Pool = { pid, player, tag, pos, unit, ovr, gp, needs, eligible, suspended, source, lastClub, open (the opening price
+                at Saturday bidding, v6.01: market_pool.open_price), tonight: { available,
                 requestedBy (the club whose game they accepted), games, asked (clubs waiting for an answer) }, nightsPlayed }
      asks(club?) / asksFor(pid) -> [{ id, pid, club, game (1, 2, 3: its place in the club's night), gameId, time, night,
        at, state: pending | accepted | declined | withdrawn | closed | lapsed, why }]
@@ -88,7 +90,7 @@
        page uses to waive
    Bid boards (a club's private plan: its front office and the league office only; never a proxy bidder)
      board(club) -> [{ pid, player, tag, rank, ceiling, note, at, state: pool | waivers | signed | gone, signedBy,
-       eligible, needs, gp }];  onBoard(club, pid);  boardAdd(club, pid, { ceiling, note }), boardSet, boardRemove,
+       eligible, needs, gp, open (a pool player's opening price, else null) }];  onBoard(club, pid);  boardAdd(club, pid, { ceiling, note }), boardSet, boardRemove,
        boardMove(club, pid, toRank): saved whole through save_market_board, one save at a time
    Club state
      clubState(code) -> { code, team, active: { F, D, G, total }, limit, spots, payroll, cap, room, leading: [{ pid, amt }],
@@ -97,8 +99,9 @@
    The room (Rule S2.6)
      room(nightKey?, { as }) -> { key, id, night, state: before | live | closing | closed, now, opens, newUntil, paused,
        left, lots: [Lot], running, sold, unsold, open, voided, recap } | null
-       Lot = { id, pid, player, tag, pos, ovr, gp, state: open | running | sold | unsold | void, price, next (the exact
-               next bid, from the season's opening price and step; null when it can take no bid), bids, history: [{ amt,
+       Lot = { id, pid, player, tag, pos, ovr, gp, state: open | running | sold | unsold | void, price, open (the lot's own
+               opening price, market_lots.open_price, v6.01), next (the exact next bid: open, then the season's step; null
+               when it can take no bid), bids, history: [{ amt,
                at, mine, club (null until the lot is over) }], endsAt, left, mine, soldTo, why, board }
      onLot(pid) -> { key, state } | null;  recap(nightKey) -> { night, sold, unsold, voided, total, text } | null
      bid(pid, { club, expect }) (market_bid refuses a moved price, never pays more), pauseBidding({ reason }),
@@ -225,7 +228,7 @@
     var q = "season_id=eq." + S;
     return Promise.all([
       rest("market_bid_nights?select=id,night,opens_at,new_until,state,paused_at,closed_at&" + q),
-      rest("market_lots?select=id,night_id,profile_id,position,ord,gp_at_open,state,price,bids,last_bid_at,ends_at,paused_remaining,sold_team_id,sold_at,ended_at,why&" + q + "&order=ord"),
+      rest("market_lots?select=id,night_id,profile_id,position,ord,gp_at_open,state,price,open_price,bids,last_bid_at,ends_at,paused_remaining,sold_team_id,sold_at,ended_at,why&" + q + "&order=ord"),
       team && S2.session.user ? rest("rpc/market_club_state", { p_team: team }) : Promise.resolve(null)
     ]).then(function (x) {
       var ids = (x[0] || []).map(function (n) { return n.id; });
@@ -373,6 +376,8 @@
     mine.forEach(function (a) { if (a.state === "pending" && asked.indexOf(a.club) < 0) asked.push(a.club); });
     return { pid: r.profile_id, player: p, tag: p ? p.tag : "A player", pos: r.position || (p ? p.pos : null), unit: r.pos_group, ovr: p && p.ovr ? p.ovr.ovr : null,
       gp: r.gp, needs: r.needs, eligible: !!r.eligible, suspended: !!r.suspended, source: r.source, lastClub: codeOf(r.last_team_id),
+      /* v6.01: the player's opening price at Saturday bidding (market_pool.open_price, the database's one definition) */
+      open: r.open_price > 0 ? +r.open_price : null,
       /* every pool player can be asked: the per-game answer replaced the availability mark (sql v4.59) */
       tonight: { available: !!tn, requestedBy: acc.length ? acc[0].club : null, games: acc.map(function (a) { return a.game; }).filter(Boolean).sort(), asked: asked },
       nightsPlayed: [] };
@@ -438,7 +443,9 @@
     var p = P(x.profile_id), r = rowOf(x.profile_id);
     var st = r ? "pool" : boardable(x.profile_id) ? "waivers" : p && p.rostered ? "signed" : "gone";
     return { pid: x.profile_id, player: p, tag: p ? p.tag : "A player", rank: x.rank || i + 1, ceiling: x.ceiling == null ? null : +x.ceiling, note: x.note || "", at: ms(x.updated_at),
-      state: st, signedBy: st === "signed" ? p.club : null, eligible: !!(r && r.eligible), needs: r ? r.needs : mkOf("bid_gp"), gp: r ? r.gp : 0 };
+      state: st, signedBy: st === "signed" ? p.club : null, eligible: !!(r && r.eligible), needs: r ? r.needs : mkOf("bid_gp"), gp: r ? r.gp : 0,
+      /* v6.01: a pool player's own opening price; a player still on waivers has none until they reach the pool */
+      open: r && r.open_price > 0 ? +r.open_price : null };
   }
   function lBoard(club) { return boardRows(club).map(lBoardView); }
   function lOnBoard(club, pid) { var b = lBoard(club); return b.filter(function (x) { return x.pid === pid; })[0] || null; }
@@ -460,8 +467,11 @@
     var price = l.price == null || l.state === "void" ? null : +l.price;
     return { id: l.id, pid: l.profile_id, player: p, tag: p ? p.tag : "A player", pos: l.position, ovr: p && p.ovr ? p.ovr.ovr : null, gp: l.gp_at_open, state: l.state,
       /* "bids always start at 750k and can only be raised by 250k at a time": the season's own figures (mk), and no
-         price at all without them (a read with no ladder is an error the pages say) */
-      price: price, next: open && LV.mk ? (price == null ? mkOf("bid_open") : price + mkOf("bid_step")) : null, bids: l.bids,
+         price at all without them (a read with no ladder is an error the pages say). v6.01 (commissioner, 2026-12-20): the
+         first bid is the lot's own opening price (market_lots.open_price, fixed when the night opened: a drafted player
+         opens at the salary they carried), never a figure computed here; a lot without one takes no bid */
+      price: price, open: l.open_price > 0 ? +l.open_price : null,
+      next: open && LV.mk ? (price == null ? (l.open_price > 0 ? +l.open_price : null) : price + mkOf("bid_step")) : null, bids: l.bids,
       /* Rule S2.6: "the clubs bidding are not shown until the bidding on that player is over" (RLS hides the rest) */
       history: bids.map(function (b) { return { amt: +b.amount, at: ms(b.placed_at), mine: !!mineId && b.team_id === mineId, club: over ? codeOf(b.team_id) : null }; }),
       endsAt: ends, left: ends != null ? Math.max(0, ends - t) : null,

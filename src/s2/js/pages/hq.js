@@ -1677,6 +1677,8 @@
       '<div class="hqx-actions"><a class="btn plain sm" href="#/camp">See the training camp pool</a></div></div>';
     return '<div class="list hqx-list hqx-board" role="list" aria-label="Bid board, in rank order">' + b.map(function (x) {
       var p = x.player || {}, w = x.state === "waivers" && K.waiver(x.pid), s = BSTATE[x.state] || BSTATE.gone, c = x.ceiling, top = c != null && c >= (M.RULES.s2.cap || 5e7);
+      /* v6.01: the ceiling's floor is the player's own opening price (a drafted player opens at the salary they carried) */
+      var lo = x.open || S2.market.MIN;
       var lot = lots[x.pid], st = lot && lot.state === "running" ? tag("accent", lot.mine ? "You lead at " + money(lot.price) : "Live at " + money(lot.price) + ", bidder hidden") :
         lot && lot.state === "open" && lot.next ? tag("accent", "Open in the room at " + money(lot.next)) : x.state === "signed" ? tag(x.signedBy === code ? "win" : "", x.signedBy === code ? "Signed by you" : "Signed by " + team(x.signedBy).city) : x.state === "pool" && x.eligible ? tag("win", "Eligible Saturday") : tag(s[0], s[1]);
       return '<div class="row hqx-bd' + (x.state === "signed" || x.state === "gone" ? " is-out" : "") + '" role="listitem" data-bpid="' + x.pid + '">' +
@@ -1685,9 +1687,9 @@
           '<span class="sub">' + esc([p.pos, p.ovr ? p.ovr.ovr + " OVR" : "no rating yet", gamesWords(x)].filter(Boolean).join(" · ")) + "</span>" +
           '<span class="hqx-bd-st">' + st + (w ? '<span class="t-foot num">' + esc(left(w.left)) + " left</span>" + '<button class="btn sm hqx-bd-claim" data-act="claim" data-pid="' + x.pid + '">Claim</button>' : "") + "</span></span>" +
         '<span class="hqx-step" role="group" aria-label="' + esc("Ceiling for " + x.tag) + '">' +
-          '<button class="hqx-step-b" data-act="ceil" data-v="down" data-pid="' + x.pid + '"' + (c == null || c <= S2.market.MIN ? " disabled" : "") + ' aria-label="' + esc("Lower the ceiling to " + money(Math.max(S2.market.MIN, (c || S2.market.MIN) - S2.market.STEP))) + '"><span aria-hidden="true">−</span></button>' +
+          '<button class="hqx-step-b" data-act="ceil" data-v="down" data-pid="' + x.pid + '"' + (c == null || c <= lo ? " disabled" : "") + ' aria-label="' + esc("Lower the ceiling to " + money(Math.max(lo, (c || lo) - S2.market.STEP))) + '"><span aria-hidden="true">−</span></button>' +
           '<span class="hqx-step-v" aria-live="polite"><b class="num">' + (c == null ? "None" : esc(money(c))) + "</b><small>ceiling</small></span>" +
-          '<button class="hqx-step-b" data-act="ceil" data-v="up" data-pid="' + x.pid + '"' + (top ? " disabled" : "") + ' aria-label="' + esc("Raise the ceiling to " + money(c == null ? S2.market.MIN : c + S2.market.STEP)) + '"><span aria-hidden="true">+</span></button></span>' +
+          '<button class="hqx-step-b" data-act="ceil" data-v="up" data-pid="' + x.pid + '"' + (top ? " disabled" : "") + ' aria-label="' + esc("Raise the ceiling to " + money(c == null ? lo : c + S2.market.STEP)) + '"><span aria-hidden="true">+</span></button></span>' +
         '<span class="hqx-bd-foot"><label class="hqx-bd-note">' + ic("note") + '<span class="sr">Note on ' + esc(x.tag) + '</span><input data-bnote="' + x.pid + '" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Add a note" value="' + esc(x.note || "") + '"></label>' +
           '<span class="hqx-bd-acts"><button class="hqx-ib" data-act="bmove" data-v="up" data-pid="' + x.pid + '"' + (x.rank === 1 ? " disabled" : "") + ' aria-label="' + esc("Move " + x.tag + " up") + '">' + mvIc("up") + "</button>" +
             '<button class="hqx-ib" data-act="bmove" data-v="down" data-pid="' + x.pid + '"' + (x.rank === n ? " disabled" : "") + ' aria-label="' + esc("Move " + x.tag + " down") + '">' + mvIc("down") + "</button>" +
@@ -1695,15 +1697,16 @@
     }).join("") + "</div>" + '<div data-w="bplan">' + plannerInner(code) + "</div>";
   }
   /* the planner line: down the board in rank order, the targets the club could actually win this Saturday (eligible, in
-     the pool) against its open spots and cap room, each at its ceiling (none set counts at the $750K opening bid) */
+     the pool) against its open spots and cap room, each at its ceiling (none set counts at the player's own opening bid,
+     $750K or, since v6.01, a drafted player's carried salary) */
   function plannerOf(code) {
     var K = S2.market, cs = K.clubState(code), spots = cs.freeSpots, room = cs.freeRoom, take = [], wait = [];
     K.board(code).forEach(function (x) {
       if (x.state !== "pool" || !x.eligible) return;
-      var c = x.ceiling == null ? K.MIN : x.ceiling;
+      var c = x.ceiling == null ? x.open || K.MIN : x.ceiling;
       if (take.length < spots && c <= room) { take.push(x); room -= c; } else wait.push(x);
     });
-    return { cs: cs, take: take, wait: wait, total: take.reduce(function (s, x) { return s + (x.ceiling == null ? K.MIN : x.ceiling); }, 0) };
+    return { cs: cs, take: take, wait: wait, total: take.reduce(function (s, x) { return s + (x.ceiling == null ? x.open || K.MIN : x.ceiling); }, 0) };
   }
   function plannerInner(code) {
     var pl = plannerOf(code), cs = pl.cs, t = team(code), nm = function (l) { var a = l.map(function (x) { return x.tag; }); return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
@@ -1760,7 +1763,7 @@
     var K = S2.market, code = club(), pid = a.dataset.pid, x = K.onBoard(code, pid), r, prev = null;
     if (!x) return;
     if (name === "ceil") {
-      var c = x.ceiling == null ? null : x.ceiling, to = a.dataset.v === "up" ? (c == null ? K.MIN : c + K.STEP) : Math.max(K.MIN, (c == null ? K.MIN : c) - K.STEP);
+      var c = x.ceiling == null ? null : x.ceiling, lo = x.open || K.MIN, to = a.dataset.v === "up" ? (c == null ? lo : c + K.STEP) : Math.max(lo, (c == null ? lo : c) - K.STEP);
       r = K.boardSet(code, pid, { ceiling: to });
     } else if (name === "bmove") {
       prev = rowRects();
@@ -1804,7 +1807,7 @@
       var b = e.target.closest("[data-x]"); if (!b) return;
       var K = S2.market, pid = b.dataset.x, er = S2.$('[data-w="bpool"] .hqx-err', sh.el);
       if (er) er.textContent = "";
-      mkAnswer(K.onBoard(code, pid) ? K.boardRemove(code, pid) : K.boardAdd(code, pid, { ceiling: K.MIN }), function (r) {
+      mkAnswer(K.onBoard(code, pid) ? K.boardRemove(code, pid) : K.boardAdd(code, pid, { ceiling: (K.poolPlayer(pid) || {}).open || K.MIN }), function (r) {
         var er2 = S2.$('[data-w="bpool"] .hqx-err', sh.el); if (!r.ok && er2) er2.textContent = texts(r.problems).join(" ");
       });
       /* the "board" event repaints this list and the tab behind it (the market listener below) */

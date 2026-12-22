@@ -1157,7 +1157,7 @@
           /* the bid games this season at any club (mk.bid_gp: six by the 2026-11-02 ruling, three since v5.34d), a waived
              player's earlier roster games included (Rule S2.5 tracks each pool player's games across every club; review
              2026-11-03), never only the games played from the pool */
-          .concat([["To be bid on", S2.market.bidGames().replace(/^./, function (c) { return c.toUpperCase(); }) + " played this season, at any club"],["First bid", "$750K"], ["Each raise", "Exactly $250K"], ["Two bids in a row", "Never, by one club on one player"], ["Each bid", "Starts a five-minute countdown"],
+          .concat([["To be bid on", S2.market.bidGames().replace(/^./, function (c) { return c.toUpperCase(); }) + " played this season, at any club"],["First bid", "$750K, or a drafted player's carried salary"], ["Each raise", "Exactly $250K"], ["Two bids in a row", "Never, by one club on one player"], ["Each bid", "Starts a five-minute countdown"],
             ["Every bid", "Within the cap and the roster limit, counting bids the club leads"], ["Waivers", "One club at a time in waiver order, up to 24 hours of waiver clock, then the pool"]])) +
         /* a short read of S2.market.room (js/pages/bidding.js draws it and repaints it in place on "s2:market"), bidders
            hidden while bidding runs */

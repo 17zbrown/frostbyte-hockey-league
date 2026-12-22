@@ -297,7 +297,8 @@
   }
   /* what the lot's big numeral says: a void lot never sold, so its last bid does not stand as a price */
   function priceKey(l) { return l.state === "sold" ? "Sold for" : l.state === "running" ? "Top bid" : l.state === "unsold" ? "No bids" : l.state === "void" ? "No sale" : "Opens at"; }
-  function priceText(l) { return l.state === "unsold" ? "None" : l.state === "void" ? "Void" : l.price != null ? money(l.price) : K.MIN != null ? money(K.MIN) : "–"; }
+  /* v6.01: a lot not yet bid on shows its own opening price (Lot.open: a drafted player opens at the salary they carried) */
+  function priceText(l) { return l.state === "unsold" ? "None" : l.state === "void" ? "Void" : l.price != null ? money(l.price) : l.open != null ? money(l.open) : "–"; }
   function lotHtml(l, R) {
     var room = R.room, pid = esc(l.pid), b = l.board, past = pastCeiling(b, l);
     SEEN[l.pid] = lotSig(l);
@@ -699,13 +700,16 @@
      market is read, never figures written here */
   function ladderLine() {
     return "Each lot has one button with the exact price: " + (K.MIN != null ? "bids open at " + money(K.MIN) + " and every raise is exactly " + money(K.STEP) + " more" : "bids open at the season's opening price and every raise is exactly one step more") +
-      ", so there is no amount to type. A club that holds the top bid waits for another club to raise (Rule S2.6).";
+      ", so there is no amount to type. A player drafted this season opens instead at the salary they carried when they left their club. A club that holds the top bid waits for another club to raise (Rule S2.6).";
   }
   function factsInner() {
     var known = K.MIN != null;
     return [
       ["Who may be bid on", "A training camp pool player with " + S2.market.bidGames() + " or more, every one of them from 9:00 PM. The list is fixed then."],
       ["First bid", known ? money(K.MIN) + ", from any club" : "The season's opening price, from any club"], ["Each raise", known ? "Exactly " + money(K.STEP) + " more than the last bid" : "Exactly one step more than the last bid"],
+      /* v6.01 (commissioner, 2026-12-20): a drafted player "must start at his current salary from the draft" (Rule S2.6); its
+         own row, so the two rows of the season's ladder stay as they were */
+      ["Drafted players", "A player drafted this season opens at the salary they carried when they left their club, not at the first bid above"],
       ["Two in a row", "Never. A club holding the top bid waits until another club raises it."],
       ["The countdown", "Five minutes from each bid; a raise starts it again. When it runs out, the top bid signs the player to the end of the season."],
       ["At 10:00 PM", "No bidding opens on a new player. Countdowns already running finish."],

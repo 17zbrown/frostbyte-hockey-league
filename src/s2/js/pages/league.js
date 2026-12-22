@@ -1831,7 +1831,7 @@
         var opens = on || (held.length && !next) ? "" : !held.length ? (soonDraft ? "Saturday bidding opens after the draft" : "Saturday bidding's nights are still to be set") :
           "Saturday bidding " + (next === held[0] ? "opens on " : "is next on ") + next.label;
         return { k: "bidding", state: state, open: !!on, opens: opens, t: "Saturday bidding", line: "Live every Saturday, 9 to 10 PM ET, for training camp players with " + S2.market.bidGames() + " played.",
-          spec: [["First bid", "$750K"], ["Each raise", "Exactly $250K"], ["Back-to-back bids", "Never by one club"], ["Bid nights", held.length ? list(held.map(function (b) { return dayOnly(b.short); })) : "Before the movement deadline"]] };
+          spec: [["First bid", "$750K, or a drafted player's salary"], ["Each raise", "Exactly $250K"], ["Back-to-back bids", "Never by one club"], ["Bid nights", held.length ? list(held.map(function (b) { return dayOnly(b.short); })) : "Before the movement deadline"]] };
       })()
     ].filter(Boolean);
   }
@@ -1892,7 +1892,7 @@
       /* v5.34 (commissioner, 2026-12-11): one club at a time in waiver order, 24 hours of waiver clock stopped 10 PM to 8 AM ET */
       "A rostered player joins the pool only through waivers. They are offered to the other clubs one at a time in waiver order, lowest points percentage first, for up to 24 hours of waiver clock (stopped from " + (S2.market ? S2.market.WAIVER_QUIET : "10 PM to 8 AM ET") + "). The club on turn may claim them at their salary with an open roster spot and room under the cap, and a claim wins at once; a club that claims goes to the back of the line. A player must play one game for a club before it may waive or trade them. A club never waives a player for being inactive; it reports them to the league office instead (Rule S2.5).",
       String(M.RULES.s2.bidding).replace(/\.?$/, "."),
-      "Only a pool player with " + S2.market.bidGames() + " played may be bid on. Bids open at $750K and rise by exactly $250K. A club holding the top bid on a player waits for another club to raise it before bidding on that player again, and no bid may take a club over its roster limit or the salary cap, counting every bid it leads (Rule S2.6).",
+      "Only a pool player with " + S2.market.bidGames() + " played may be bid on. Bids open at $750K, or at the salary a player drafted this season carried when they left their club, and rise by exactly $250K. A club holding the top bid on a player waits for another club to raise it before bidding on that player again, and no bid may take a club over its roster limit or the salary cap, counting every bid it leads (Rule S2.6).",
       held.length ? "Bid nights: " + list(held.map(function (b) { return b.label; })) + ", 9 to 10 PM ET." + (off.length ? " None on " + list(off.map(function (b) { return dayOnly(b.short); })) + ", which fall in holiday weeks (Rule S2.6)." : "")
         : "After the movement deadline, clubs add players only through single-game requests from the training camp pool (Rule S2.5)."];
   }
