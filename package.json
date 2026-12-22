@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Chel Gaming Hockey League hub + free AI screenshot box-score import (Gemini → Groq fallback)",
+  "description": "Chel Gaming Hockey League (CGHL): the league website, its Discord jobs and bot, and the database change records",
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node server.js",
