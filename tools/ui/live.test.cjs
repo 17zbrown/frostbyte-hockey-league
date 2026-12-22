@@ -398,9 +398,9 @@ function init(cfg) {
   r = await sb(x, () => S2.write("roster_spots.update", { set: { on_block: true }, match: { id: "s1" } }, { approval: "owner", action: "roster_block", queueArgs: { p_profile: "p1", on_block: true } }).then((y) => y.queued));
   q = lastBody(x, "POST", "/rest/v1/rpc/mgmt_request_move");
   A("a table door under approval queues its named move with the queue's arguments", r === true && q.p_action === "roster_block" && q.p_args.on_block === true, [r, q]);
-  mock.respond(x.ctx, "rpc:mgmt_request_move", mock.fail("P0001", "This move does not need the Owner's approval — make it directly."));
+  mock.respond(x.ctx, "rpc:mgmt_request_move", mock.fail("P0001", "This move does not need the Owner's approval. Make it directly."));
   r = await sb(x, () => S2.write("waive_player", { p_profile: "p1" }, { approval: "owner" }).then(() => null, (e) => e.message));
-  A("a queue refusal is said in the database's words", r === "This move does not need the Owner's approval — make it directly.", r);
+  A("a queue refusal is said in the database's words", r === "This move does not need the Owner's approval. Make it directly.", r);
   n0 = count(x, "POST", "/rest/v1/rpc/mgmt_request_move");
   r = await sb(x, () => S2.write("market_claim", { p_profile: "p1" }, { approval: "owner" }).then(() => null, (e) => ({ m: e.message })));
   A("any other refusal is never sent to the Owner", r && /roster spot/.test(r.m) && count(x, "POST", "/rest/v1/rpc/mgmt_request_move") === n0, r);
