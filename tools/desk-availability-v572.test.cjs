@@ -25,6 +25,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const DASHES = new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]");
 
 const desk = R("src/s2/js/pages/desk.js"), av = R("src/s2/js/pages/deskav.js"), hq = R("src/s2/js/pages/hq.js"), lu = R("src/s2/js/pages/lineups.js");
+const avCode = av.replace(/\/\*[\s\S]*?\*\//g, "");   /* v5.85: the page without its comments, for the checks on its reads and writes (a comment may quote a call) */
 const trade = R("src/s2/js/trade.js"), demo = R("src/s2/demo.html"), dcss = R("src/s2/css/desk.css"), hcss = R("src/s2/css/hq.css");
 
 console.log("1. The wiring");
@@ -69,15 +70,18 @@ A("the words for the deadline and the nights are Team HQ's (dueOf, stamp, byNigh
   av.includes("HQ.stamp(HQ.dueOf(x.w.games))") && av.includes("HQ.byNight(w.games)") && av.includes("HQ.gridFor({") && !/"No answer yet"|"Not available"/.test(av));
 A("v5.80: no position group is named on the page, and the trade layer's v5.72 export for it is gone",
   !/unitWord|M\.UNIT|\.unit\b/.test(av) && !trade.includes("S2.trade.unitWord"));
-A("the page writes nothing: no door, no insert, update, upsert, delete or RPC", !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(av));
-A("its reads go through the one read door (S2.rd), with offline words", av.includes("return S2.rd(q, { list: true, offline: ") && count(av, "rd(function (c) {") === 3);
+/* v5.85: the one RPC the page calls is a read, the counts taken at each request (a STABLE function gated on league staff,
+   sql/2026-12-17-tc-request-asked-count-v585.sql), through the same door */
+A("the page writes nothing: no door, no insert, update, upsert or delete, and its one RPC the read of the counts taken at the requests (v5.85)",
+  !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(avCode) && count(avCode, ".rpc(") === 1 && avCode.includes("c.rpc(\"market_pool_request_counts\", { p_requests: qids })"));
+A("its reads go through the one read door (S2.rd), with offline words", avCode.includes("return S2.rd(q, { list: true, offline: ") && count(avCode, "rd(function (c) {") === 4);
 const grant = (R("sql/2026-11-24-s2-pool-requests-v459.sql").match(/grant select \(([^)]+)\)\s+on public\.market_pool_requests/) || [, ""])[1].split(",").map((x) => x.trim());
-const asked = (av.match(/from\("market_pool_requests"\)\.select\("([^"]+)"\)/) || [, ""])[1].split(",");
+const asked = (avCode.match(/from\("market_pool_requests"\)\.select\("([^"]+)"\)/) || [, ""])[1].split(",");   /* v5.85 (fourth review): the page's code, not a comment quoting it */
 A("a camp request is read by the columns a signed-in reader may see (v4.59's column grant), never who pressed or the lobby-code stamp",
   asked.length === 8 && asked.every((c) => grant.indexOf(c) >= 0) && !/requested_by|ended_by|code_dm_at/.test(av), asked.join() + " / " + grant.join());
 A("the sheets and answers are read by the club, the week's games and the season's week key",
-  av.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids)')
-  && av.includes('c.from("availability").select("profile_id,nights").eq("season_id", sid).eq("week_key", wk).in("profile_id", pids)'));
+  avCode.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids)')
+  && avCode.includes('c.from("availability").select("profile_id,nights").eq("season_id", sid).eq("week_key", wk).in("profile_id", pids)'));
 A("reads are kept per member and a late answer for another member is dropped (v5.59)", av.includes("if (AV.who !== w) { AV.who = w; AV.reads = {}; }") && count(av, "if (R.p !== p || AV.who !== w0) return;") === 2);
 A("fails loud: a failed read is said (Try again), a failed re-read keeps the week and says so, never drawn as empty",
   av.includes('data-act="av-retry">Try again</button>') && av.includes("Nothing here can be read as empty until it loads.") && av.includes("What is shown may be out of date.") && av.includes("console.error(\"Staff Desk availability: the week could not be read\", e);"));

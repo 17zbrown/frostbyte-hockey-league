@@ -23,13 +23,21 @@
    player". An accepted camp player on the filed six lists every rostered player not dressed for the game, at any position,
    with their answer (notDressed), and a request whose camp player went in ahead of one who said Available opens with them,
    by name and position, in Team HQ's callout (benchHtml).
+   v5.85 (Rule S2.5; commissioner, 2026-12-17, "Approve all (a)": a pool player "may be requested only for a game in which,
+   when the request is made, fewer than six (6) of the club's eligible rostered players have said they are available"):
+   each request's count and its mark are the database's, taken as the request was written (askLine). Until v5.85 the desk
+   counted the answers as they stood when it read them, so an answer given after a request could mark it, and a request
+   that ended unplayed was never marked.
 
    One definition of availability: Team HQ draws the grid (S2._hq.gridFor: the same cells, words and Can ice a lineup
-   count, from the club's own players), names the nights and the deadline (byNight, nightSeg, dueOf), and the
-   lineup layer reads every answer and every filed six (S2.lineups.avGame, slotsOf). Nothing here writes.
+   count, from the club's own players, one suspended now drawn apart and left out on a night with a game still to come,
+   as Team HQ leaves them out: rosterAt and soonOn, v5.85), names the nights and the deadline (byNight, nightSeg,
+   dueOf), and the lineup layer reads every answer and every filed six (S2.lineups.avGame, slotsOf); a request's count
+   is the database's reading of the same answers (public.available_for_game, v5.85). Nothing here writes.
    Who sees it: the desk's gate (desk.js lvGate: the database's is_staff() or is_commissioner(), both of which read the
    ban), and the three tables' own row security, which answers these reads in full only to league staff, commissioners
-   and the club itself (a camp request until the night's lineup lock, Rule S2.5).
+   and the club itself (a camp request until the night's lineup lock, Rule S2.5); the counts taken at each request, league
+   staff and the commissioners alone (public.market_pool_request_counts, v5.85).
    The rows are the players on the club at each game, from their tenures (Rule S2.4), so a past week shows the club as
    it was: a game outside a player's time on the club reads "Not on the club for this game", never an answer owed.
    ===================================================================================================================== */
@@ -106,11 +114,19 @@
      lineup dresses before any camp player (Rule S2.5). The grid's count and its total (dress) and the training camp section
      read this one list; of it, the ones not on the six filed for it (sheetOf; v5.81: notDressed, each with their answer), and
      of those, the ones who said Available for the game (v5.81: spotOf's bench, which the callout draws and the section's head
-     counts through overRoster).
-     shortcut: a rostered player under suspension who said Available is counted, in the count, the mark, the callout (v5.81)
-     and the players not dressed (the league read's M.suspensions says only whether a suspension runs now, not which games
-     it covers, which the database's suspension_running_at decides), revisit when the read carries a suspension per game */
-  function rosterAt(x, g) { return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc"; }); }
+     counts through overRoster). A request's own count and mark do not read it (v5.85: askLine, askMark).
+     v5.85 (ninth review): a player suspended now (a running suspension from play, which v5.84 marks p.suspended and Team
+     HQ's grid, count and lineup builder leave out) is not one of them for a game still to come, so the desk's count, its
+     callout and the players not dressed agree with Team HQ's; the grid draws them apart (gridHtml).
+     v5.85 (tenth review): and for every game of a night with a game still to come (soonOn), one begun that night
+     included: the grid draws a night's rows once, so a begun game's count kept a player its rows showed under Team HQ's
+     heading for them. Team HQ shows only games still to come, so it never meets such a night.
+     shortcut: a night whose games have all begun counts every rostered player, one a suspension covered then included
+     (the league read's M.suspensions says only whether a suspension runs now, not which games it covers, which the
+     database's suspension_running_at decides; a request's count, the database's since v5.85, leaves out a player
+     suspended or banned when it was made), revisit when the read carries a suspension per game */
+  function soonOn(x, night) { return x.w.games.some(function (h) { return h.night === night && h.state === "upcoming"; }); }
+  function rosterAt(x, g) { var soon = soonOn(x, g.night); return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== "tc" && !(soon && p.suspended); }); }
   /* v5.81: each of them not on the six filed for the game, with their answer, in the order staff read them: those who said
      Available (each one a camp player on the six went in ahead of, Rule S2.5), then those who gave no answer, then those who
      said they were not available, in rink order within each (ownOf) */
@@ -123,9 +139,10 @@
 
   /* ---------- the read ---------- */
   /* one read for the club's week: its training camp requests in every state, its filed sheets and its players' answers,
-     then the answers of a camp player who accepted, when the club has one. Fails loud: a week that could not be read is
+     then the answers of a camp player who accepted, when the club has one, and the counts taken at its requests
+     (v5.85). Fails loud: a week that could not be read is
      never drawn as empty, and a failed re-read keeps what was drawn and says so */
-  function recOf(x) { var S = reads(), k = x.code + "|" + x.w.key; return S[k] || (S[k] = { key: k, state: "idle", at: 0, p: null, err: null, rq: [], lu: {}, av: {} }); }
+  function recOf(x) { var S = reads(), k = x.code + "|" + x.w.key; return S[k] || (S[k] = { key: k, state: "idle", at: 0, p: null, err: null, rq: [], lu: {}, av: {}, ask: {} }); }
   /* read when the pane draws, unless this week was read in the last minute (a camp request's change re-reads it at once) */
   function ensure(x) {
     if (!x || !x.w) return;
@@ -151,19 +168,24 @@
       rd(function (c) { return c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids); }),
       avOf(own)
     ]).then(function (y) {
-      var camp = [];
+      var camp = [], qids = y[0].map(function (q) { return q.id; });
       y[0].forEach(function (q) { if (q.status === "accepted" && own.indexOf(q.profile_id) < 0 && camp.indexOf(q.profile_id) < 0) camp.push(q.profile_id); });
-      return avOf(camp).then(function (more) { return [y[0], y[1], y[2].concat(more)]; });
+      /* v5.85: and the counts the database took as each request was written (askLine), through its staff door */
+      var asked = qids.length ? rd(function (c) { return c.rpc("market_pool_request_counts", { p_requests: qids }); }) : Promise.resolve([]);
+      return Promise.all([avOf(camp), asked]).then(function (z) { return [y[0], y[1], y[2].concat(z[0]), z[1]]; });
     }).then(function (y) {
       if (R.p !== p || AV.who !== w0) return;   /* a newer read replaced it, or another member signed in */
       R.rq = y[0]; R.lu = {}; y[1].forEach(function (row) { R.lu[row.game_id] = row; });
       R.av = {}; y[2].forEach(function (a) { R.av[a.profile_id] = Object.assign(R.av[a.profile_id] || {}, a.nights || {}); });
+      R.ask = {}; y[3].forEach(function (a) { R.ask[a.id] = a; });
       R.state = "ready"; R.err = null; R.at = Date.now(); R.p = null;
       repaint(R.key);
+      again(x, R);
     }, function (e) {
       if (R.p !== p || AV.who !== w0) return;
       R.p = null;
       failed(e);
+      again(x, R);
     });
   }
 
@@ -190,7 +212,12 @@
     own.forEach(function (p) { seen[p.id] = 1; });
     R.rq.forEach(function (q) { if (q.status === "accepted" && !seen[q.profile_id] && x.n.games.some(function (g) { return g.id === q.game_id; })) { seen[q.profile_id] = 1; camp.push(person(q.profile_id)); } });
     if (!own.length && !camp.length) return stateBox("muted", "No players to show", "The league read lists no player on the " + esc(x.team.full) + " for the games of " + esc(x.n.label) + ".");
-    return HQ.gridFor({ code: x.code, n: x.n, av: avFn(x, R), groups: [["Active roster", own], ["Training camp", camp.sort(M.byRink)]],
+    /* v5.85 (ninth review): a night with a game still to come draws a player suspended now apart, under Team HQ's heading
+       for them (hq.js gridInner, v5.84), and its counts leave them out of every game of that night (rosterAt; one test
+       of such a night for both, soonOn, tenth review) */
+    var soon = soonOn(x, x.n.night), out = function (p) { return soon && !!p.suspended; };
+    return HQ.gridFor({ code: x.code, n: x.n, av: avFn(x, R), groups: [["Active roster", own.filter(function (p) { return !out(p); })],
+      ["Suspended, cannot dress (Rule 7.2)", own.filter(out)], ["Training camp", camp.sort(M.byRink)]],
       dress: function (g) { return rosterAt(x, g); } });
   }
   /* ---------- the week's lineups (v5.78) ---------- */
@@ -268,12 +295,14 @@
      no position lock, so any player can play any position"); v5.80 named the ones who said Available alone, and v5.81 lists
      every one, as the commissioner asked ("I want every players who marked availability to be shown"). Its bench is the one
      list of the players benched for the camp player: the callout draws it and overRoster counts it for the section's head,
-     so the two never disagree (v5.81, review) */
+     so the two never disagree (v5.81, review). v5.85 (tenth review): its closing sentence says eligible, as Rule S2.5
+     does, for on a night with a game still to come a player suspended now is in neither list (rosterAt), so "every
+     rostered player" could be false of one who said Available */
   function spotOf(x, R, g, q) {
     var L = sheetOf(R, g), at = HQ.slotOf(L, q.profile_id);
     if (!at) return { line: L.row ? "Not on the club's filed lineup for this game." : g.state === "upcoming" ? "No lineup is on file for this game yet." : "No lineup was on file for this game.", bench: [], rest: [] };
     var all = notDressed(x, R, g, L), bench = all.filter(function (m) { return m.a === "yes"; });
-    return { line: "Dressed at " + esc(M.posName(at)) + " on the club's filed lineup." + (bench.length ? "" : " Every rostered player who said Available is dressed."),
+    return { line: "Dressed at " + esc(M.posName(at)) + " on the club's filed lineup." + (bench.length ? "" : " Every eligible rostered player who said Available is dressed."),
       bench: bench, rest: all.filter(function (m) { return m.a !== "yes"; }) };
   }
   /* v5.81 (the commissioner's "shown more prominently"): a request whose camp player is on the filed six while a rostered
@@ -291,31 +320,50 @@
   function restHtml(sp) {
     return (sp.bench.length ? "Also not dressed: " : "Not dressed: ") + sp.rest.map(function (m) { return esc(m.p.tag) + " (" + esc(HQ.availWord(m.a)) + ")"; }).join(", ") + ".";
   }
-  /* v5.80: every request carries the count Rule S2.5 turns on, the club's rostered players who said Available for its game
-     out of those it held then, marked when there were six or more (the club could ice a lineup without a camp player); an
-     accepted camp player on the filed six was marked when a rostered player who said Available is not on it, which v5.81
-     made the callout the request opens with (benchHtml), and overRoster counts them for the section's head from the same
-     bench (spotOf: empty unless the camp player is on the six). The count and the mark are Team HQ's canIce over the same
-     list the grid's foot reads, so a game's foot and its requests agree */
+  /* v5.80: an accepted camp player on the filed six was marked when a rostered player who said Available is not on it,
+     which v5.81 made the callout the request opens with (benchHtml), and overRoster counts them for the section's head from
+     the same bench (spotOf: empty unless the camp player is on the six). Both read every answer as it stands, a late one
+     included (Rule 5.1; v5.82) */
   function overRoster(x, R, g, q) { return q.status === "accepted" && spotOf(x, R, g, q).bench.length > 0; }
-  /* the requests the mark is for (Roster can ice a lineup; v5.81 made the other one the callout, benchHtml): one waiting or
-     accepted for a game still to come, and one whose camp player is on the filed six of a game played. Answers may change
-     until a game's deadline and the desk reads them as they stand, so a request that ended with its camp player unplayed
-     (declined, withdrawn, closed, lapsed, or accepted and not dressed) is never marked by answers that may have come after
-     it was made.
-     shortcut: such a request asked when six had already said Available carries the count but no mark (the read has no time
-     for each answer, so the desk cannot tell it from one the later answers overtook), revisit if the read carries one */
-  function inPlay(R, g, q) { return g.state === "upcoming" ? q.status === "pending" || q.status === "accepted" : q.status === "accepted" && !!HQ.slotOf(sheetOf(R, g), q.profile_id); }
+  /* v5.85 (Rule S2.5, quoted above): the count each request carries is the one the database took as it was written (trigger
+     market_pool_requests_asked; load reads it through public.market_pool_request_counts): the club's eligible rostered
+     players then (an active roster spot, not a camp squad, not suspended, not banned) and how many of them had said Available
+     for the game, each answer read as S2.lineups.avGame reads it (public.available_for_game). A request made when six or
+     more had is marked (campRow), whatever became of it: as this count reads it, making it broke the rule, and the league
+     office judges that under Chapter 7 (Rule S2.5). The database refuses none. The site's request doors send none their own
+     count puts at six or more (v5.84), so a marked request either got past them (such as a page whose league read was older
+     than an ended suspension or a roster move, or an answer saved as the request was sent) or never met them: made after
+     the count began (the apply, 22:19 UTC 2026-12-17) but before v5.84 reached the club's page, from a tab still on an
+     older build, or by a direct call to public.market_pool_request (third review). From v5.80 to v5.85 the count and the
+     mark were Team HQ's canIce over the answers as they stood when the desk read them, so an answer given after a request
+     could mark it, and a request that ended unplayed was never marked (the read keeps no time for each answer). A request
+     made before the count began has no count and says so; one missing from the counts' answer can only be one gone since
+     its row was read. v5.85 (ninth review): a count the answer gives in any shape but two numbers or two nulls is logged
+     and said as missing, never read as a count or as a request made before the count began. v5.85 (tenth review): one
+     test of what counts as a count, two numbers, for the line and the mark (askCount), so the desk never marks a
+     request whose count it says is missing */
+  function askCount(a) { return !!a && typeof a.asked_available === "number" && typeof a.asked_eligible === "number"; }
+  function askLine(a) {
+    var MISSING = "The count taken when this was asked is not in the league's answer. Reload the page to read it again.";
+    if (!a) return MISSING;
+    if (a.asked_eligible === null && a.asked_available === null) return "Asked before the league began recording, at each request, how many of the club's eligible rostered players had said Available.";
+    if (!askCount(a)) { console.error("Staff Desk availability: a request's count is not a number", a); return MISSING; }
+    return a.asked_eligible ? "When this was asked, " + a.asked_available + " of the club's " + a.asked_eligible + " eligible rostered players had said Available for this game." :
+      "When this was asked, the club had no eligible rostered player.";
+  }
+  /* v5.85 (ninth review): the mark, from the count alone: six or more of the club's eligible rostered players had said
+     Available when the request was made, whatever became of the request and whatever they say now */
+  function askMark(a) { return askCount(a) && a.asked_available >= HQ.SLOTS.length; }
   function campRow(x, R, g, q) {
     var s = STATE[q.status] || [String(q.status), ""], p = person(q.profile_id), times = ["Asked " + M.etDateTime(q.created_at)];
     if (q.answered_at) times.push((q.status === "declined" ? "Declined " : "Accepted ") + M.etDateTime(q.answered_at));
     if (q.ended_at && ENDED[q.status]) times.push(ENDED[q.status] + " " + M.etDateTime(q.ended_at));
-    var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [], sp = q.status === "accepted" ? spotOf(x, R, g, q) : null;
-    if (ice.ok && inPlay(R, g, q)) flags.push(["warn", "Roster can ice a lineup"]);
+    var a = R.ask[q.id], flags = [], sp = q.status === "accepted" ? spotOf(x, R, g, q) : null;
+    if (askMark(a)) flags.push(["warn", "Roster could ice a lineup when asked"]);
     return '<div class="row dk-avail-rq">' + (sp && sp.bench.length ? benchHtml(sp.bench, p) : "") +
       '<span class="grow"><span class="title">' + esc(p.tag) + (p.pos ? ' <span class="t-foot">' + esc(p.pos) + "</span>" : "") + "</span>" +
       '<span class="sub">' + (g.home === x.code ? "vs " : "at ") + esc(HQ.opp(g, x.code)) + ", " + esc(g.time) + ". " + esc(times.join(". ")) + ".</span>" +
-      '<span class="sub dk-avail-n">' + (ros.length ? ice.n + " of the club's " + ros.length + " rostered players have said Available for this game." : "The league read lists none of the club's players for this game.") + "</span>" +
+      '<span class="sub dk-avail-n">' + askLine(a) + "</span>" +
       (q.note ? '<span class="sub">' + esc(q.note) + "</span>" : "") +
       (sp ? '<span class="sub dk-avail-spot">' + sp.line + "</span>" + (sp.rest.length ? '<span class="sub dk-avail-rest">' + restHtml(sp) + "</span>" : "") : "") +
       (flags.length ? '<span class="hqx-flags dk-avail-flags">' + flags.map(function (f) { return '<span class="hqx-flag ' + f[0] + '">' + esc(f[1]) + "</span>"; }).join("") + "</span>" : "") +
@@ -335,8 +383,10 @@
     var h = (used ? plural(used, "One camp player", "camp players") + " used" : rq.length ? "No camp player used" : "No training camp requests") +
       (over ? ", " + (over === 1 ? "one" : over) + " ahead of an available rostered player" : "") +
       (open ? ", " + (open === 1 ? "one request waiting" : open + " requests waiting") : "");
+    /* v5.85 (ninth review): the sentence says a suspended player is left out on a night with a game still to come, as
+       rosterAt leaves them (tenth review: every game of that night, soonOn) */
     return secHead({ id: "dkAvailCampH", k: "Training camp", h: h, sm: true, p: !rq.length ? "The " + esc(x.team.full) + " asked no training camp player to play this week's games (Rule S2.5)." :
-        "Every request the club's management made for this week's games, by night, with how many of the club's rostered players have said Available for that game, answers given after the request included. No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six (Rule S2.5). An accepted camp player shows where they dressed on the filed lineup, with every rostered player not dressed and their answer: any who said Available come first, called out as benched for a training camp player." }) +
+        "Every request the club's management made for this week's games, by night, with how many of the club's eligible rostered players had said Available for that game when it was made. A club may ask for a camp player only for a game in which fewer than six had, so a request made with six or more is marked, and no camp player may play while an eligible rostered player who said Available sits, whatever their position (Rule S2.5). An accepted camp player shows where they dressed on the filed lineup, with every rostered player not dressed and their answer (a suspended player is left out on a night with a game still to come, as on Team HQ): any who said Available come first, called out as benched for a training camp player." }) +
       (!rq.length ? "" : x.nights.map(function (n) {
         var list = rq.filter(function (q) { return n.games.some(function (g) { return g.id === q.game_id; }); });
         return '<div class="dk-avail-day"><h4 class="t-cap">' + esc(n.label) + "</h4>" +
@@ -397,12 +447,23 @@
     repaint(R.key);
   }
   /* the pulse: a camp request made, answered, withdrawn or swept (market) re-reads the week on screen. A roster or score
-     change reaches this pane through the league read, which repaints the desk */
+     change reaches this pane through the league read, which repaints the desk. v5.85 (ninth review): a change that lands
+     while the week is being read may postdate what that read saw, so it is kept, and the week is read once more when the
+     read settles (again); until v5.85 it was dropped, and the pane showed the older answer until the next change */
   S2.live.on("market", function () {
+    /* v5.85 (tenth review): every week this page has read is now out of date, the ones off screen too (another club,
+       week or desk tab), so the next draw of one reads it again (ensure) and a read under way reads once more; until
+       then a change made while staff looked elsewhere was lost to a week read in the last minute */
+    var S = reads(); Object.keys(S).forEach(function (k) { if (S[k].p) S[k].again = true; else S[k].at = 0; });
     if (DESK.st.view !== "availability" || !$("#dkAvailBody")) return;
     var x = here(); if (!x || !x.w) return;
-    var R = recOf(x); if (!R.p && R.state === "ready") load(x, R);
+    var R = recOf(x);
+    if (R.p) R.again = true;
+    else if (R.state === "ready") load(x, R);
   });
+  /* v5.85 (tenth review): a read again over a failure shows the wait, as Try again does, so the failure's box (whose
+     Try again waits while a read runs) is not left up over a read under way */
+  function again(x, R) { if (!R.again) return; R.again = false; var shown = R.state === "error"; load(x, R); if (shown) repaint(R.key); }
 
   S2._deskav = { pane: pane, mount: mount, change: change, retry: retry };
 })();

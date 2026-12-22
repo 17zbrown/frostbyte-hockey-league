@@ -26,6 +26,7 @@ const DASHES = new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]");
 const Q = "I want every players who marked availability to be shown, not just defensemen but I also want the skipped over roster players to be shown more prominently so it is easier for staff to identify which roster players were benched over a tc player";
 
 const av = R("src/s2/js/pages/deskav.js"), hq = R("src/s2/js/pages/hq.js"), dcss = R("src/s2/css/desk.css"), hcss = R("src/s2/css/hq.css");
+const avCode = av.replace(/\/\*[\s\S]*?\*\//g, "");   /* v5.85: the page without its comments, for the checks on its reads and writes (a comment may quote a call) */
 const ui = R("tools/ui/deskavail.test.cjs");
 
 console.log("1. One ranked list of a game's rostered players not dressed");
@@ -48,6 +49,23 @@ if (notDressed) {
     same(got, ["ld1:yes", "c2:yes", "lw1:null", "rd1:null", "lw2:null", "rw1:no", "g1:no", "rd2:no"]), JSON.stringify(got));
   const none = notDressed({ code: "BOS" }, {}, { id: "g" }, { slots: {} }).map((m) => m.p.id);
   A("...with no six on file, every rostered player is in it", none.length === ids.length && none[0] === "c1" && none[1] === "ld1", JSON.stringify(none));
+}
+/* v5.85 (ninth review): the callout reads every answer as it stands, whatever the count taken when the camp player was
+   asked (Rule 5.1; v5.82): spotOf run on its own source, over the notDressed above, for a request asked when four had said
+   Available while seven who say so now are not dressed */
+const ssrc = (av.match(/\n  function spotOf\(x, R, g, q\) \{[\s\S]*?\n  \}\n/) || [""])[0];
+A("spotOf is one function, its source found once", !!ssrc && count(av, "function spotOf(x, R, g, q) {") === 1);
+if (notDressed && ssrc) {
+  const six = { LW: "tc1", C: "c1", RW: "rw1", LD: "ld1", RD: "rd1", G: "g1" }, more = ["a1", "a2", "a3", "a4", "a5", "a6", "a7"];
+  box.rosterAt = () => ["c1", "rw1", "ld1", "rd1", "g1"].concat(more).map((id) => ({ id: id }));
+  box.avFn = () => () => "yes";
+  box.sheetOf = () => ({ row: {}, slots: six });
+  box.HQ.slotOf = (L, pid) => Object.keys(L.slots).filter((s) => L.slots[s] === pid)[0] || null;
+  box.M = { posName: (s) => s }; box.esc = (s) => s;
+  let sp = null;
+  try { vm.runInContext(ssrc + "\nthis.spotOf = spotOf;", box); sp = box.spotOf({ code: "BOS" }, { ask: { q1: { asked_available: 4, asked_eligible: 12 } } }, { id: "g", state: "upcoming" }, { id: "q1", profile_id: "tc1", status: "accepted" }); } catch (e) { sp = String(e); }
+  A("a camp player on the six, asked when four had said Available, seven who say so now not dressed: the callout names all seven (spotOf, run on its own source)",
+    !!sp && !!sp.bench && same(sp.bench.map((m) => m.p.id), more) && sp.rest.length === 0 && sp.line === "Dressed at LW on the club's filed lineup.", JSON.stringify(sp));
 }
 A("the benched are one list, spotOf's bench of those who said Available, which the callout draws and the head counts (overRoster); no second copy (review)",
   av.includes("var all = notDressed(x, R, g, L), bench = all.filter(function (m) { return m.a === \"yes\"; });")
@@ -74,12 +92,20 @@ A("the rest, quieter, under the spot line: Also not dressed, or Not dressed when
 A("...Team HQ's words are its own (availWord, exported once), never a second list here",
   hq.includes("function availWord(a) { return a === \"yes\" ? \"Available\" : a === \"no\" ? \"Not available\" : \"No answer yet\"; }") && hq.includes("availWord: availWord,")
   && !/"(Available|Not available|No answer yet)"/.test(av));
-A("the mark the callout replaced is gone; the club could still be marked able to ice a lineup",
-  !av.includes("\"Available rostered player not dressed\"") && av.includes("if (ice.ok && inPlay(R, g, q)) flags.push([\"warn\", \"Roster can ice a lineup\"]);"));
-A("the section's sentence says what an accepted camp player's request shows",
-  av.includes("An accepted camp player shows where they dressed on the filed lineup, with every rostered player not dressed and their answer: any who said Available come first, called out as benched for a training camp player.\" }) +"));
+/* v5.85: the club is marked able to ice a lineup by the count the database took when the request was made */
+A("the mark the callout replaced is gone; the club could still be marked able to ice a lineup, when the request was made (v5.85)",
+  !av.includes("\"Available rostered player not dressed\"")   /* v5.85 (ninth review): the mark is askMark */
+  && av.includes("if (askMark(a)) flags.push([\"warn\", \"Roster could ice a lineup when asked\"]);")
+  && av.includes("function askMark(a) { return askCount(a) && a.asked_available >= HQ.SLOTS.length; }"));   /* v5.85 (tenth review): one test of a count, askCount */
+/* v5.85 (ninth review): and that a suspended player is left out of a game still to come, as rosterAt leaves them; tenth
+   review: on every game of a night with a game still to come (soonOn) */
+A("the section's sentence says what an accepted camp player's request shows, a suspended player left out on a night with a game still to come",
+  av.includes("An accepted camp player shows where they dressed on the filed lineup, with every rostered player not dressed and their answer (a suspended player is left out on a night with a game still to come, as on Team HQ): any who said Available come first, called out as benched for a training camp player.\" }) +"));
 A("the header quotes the commissioner once, by version", count(flat(av), Q) === 1 && /v5\.81, commissioner, 2026-12-17, of a camp player's line as it read before v5\.80/.test(av));
-A("still read-only, with no new read", count(av, "rd(function (c) {") === 3 && !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(av));
+/* v5.85: one more read, the counts the database took at each request (a STABLE function gated on league staff): the one RPC
+   the page calls, so it still writes nothing */
+A("still read-only, its one new read the counts taken at the requests (v5.85)", count(avCode, "rd(function (c) {") === 4 && count(avCode, ".rpc(") === 1
+  && avCode.includes("rd(function (c) { return c.rpc(\"market_pool_request_counts\", { p_requests: qids }); })") && !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(avCode));
 A("the browser suite drives it (its v5.81 checks are there, the spare player who says no for the first game), and its header quotes the commissioner",
   count(ui, "v5.81") >= 8 && count(flat(ui), Q) === 1 && ui.includes("W.av.push(av(W.nope, \"w2\", { n1: { st: \"no\", games: { [g.A.id]: \"no\" } } }));"));
 A("the changed code keeps the house rules: no dashes", !DASHES.test(av) && !DASHES.test(dcss));

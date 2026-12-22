@@ -21,6 +21,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const DASHES = new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]");
 
 const av = R("src/s2/js/pages/deskav.js"), hq = R("src/s2/js/pages/hq.js"), lu = R("src/s2/js/pages/lineups.js"), dcss = R("src/s2/css/desk.css");
+const avCode = av.replace(/\/\*[\s\S]*?\*\//g, "");   /* v5.85: the page without its comments, for the checks on its reads and writes (a comment may quote a call) */
 const ui = R("tools/ui/deskavail.test.cjs");
 
 console.log("1. One definition");
@@ -47,9 +48,12 @@ A("its night groups take their own class, so the camp list's nights are read alo
   av.includes("'<div class=\"dk-lu-day\"><h4 class=\"t-cap\">' + esc(n.label)") && count(av, "class=\"dk-avail-day\"") === 1);
 
 console.log("\n2. Read-only, no new read");
-A("the week's one read already brings the sheets: three reads, the lineup columns as v5.72 asked for them",
-  count(av, "rd(function (c) {") === 3 && av.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids)'));
-A("the page writes nothing", !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(av));
+/* v5.85: a fourth read, the counts taken at each request (tools/desk-asked-count-v612.test.cjs); the sheets still come in the
+   week's one read */
+A("the week's one read already brings the sheets: the lineup columns as v5.72 asked for them, and no read of their own (v5.85: four reads in all)",
+  count(avCode, "rd(function (c) {") === 4 && count(avCode, 'c.from("game_lineups")') === 1 && avCode.includes('c.from("game_lineups").select("game_id,center,lw,rw,ld,rd,goalie").eq("team_id", tid).in("game_id", ids)'));
+A("the page writes nothing (its one RPC, v5.85, is the staff read of the counts taken at its requests)", !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(avCode) && count(avCode, ".rpc(") === 1
+  && avCode.includes('c.rpc("market_pool_request_counts", { p_requests: qids })'));
 A("names and nights are escaped before they reach HTML", av.includes("'<td><span class=\"dk-lu-p\" title=\"' + esc(p.tag) + '\">' + esc(p.tag)") && av.includes("caption class=\"sr\">Lineups for ' + esc(n.label)"));
 A("the limit of a sheet filed while the page sits open is marked, with the trigger to revisit it", av.includes("shortcut: the rows are the week's one read, so a sheet filed while the page sits open shows when the pane next draws"));
 const hqNew = hq.slice(hq.indexOf("/* v5.78: a game's sheet in Team HQ's words"), hq.indexOf("function planRow(code, g, t) {"));

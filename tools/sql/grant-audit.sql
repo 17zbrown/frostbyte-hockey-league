@@ -154,6 +154,7 @@ union all
 --     (games, the market tables, profiles, roster_spots): a new column on one of them is unreadable until it is granted by
 --     name, and the site's read of it fails. Every column on this list is private on purpose; any other is a missed grant.
 --     Never fix a finding with a table-wide grant: that reopens the private columns (checks 10 and 11).
+--     v5.85: the two counts taken at a training camp request joined the list (check 15).
 --     v5.88: award_picks.picked_by and picked_at, who picked an award and when, stay on the Awards desk.
 select 'column-not-granted', c.relname || '.' || a.attname, '', false
 from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -162,7 +163,8 @@ where n.nspname = 'public' and c.relkind in ('r', 'v', 'm') and not has_table_pr
   and not has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT')
   and c.relname || '.' || a.attname not in ('award_picks.picked_at', 'award_picks.picked_by', 'games.game_code', 'games.server', 'market_bid_nights.paused_by', 'market_bid_nights.pause_reason',
     'market_bids.placed_by', 'market_lots.void_detail', 'market_lots.voided_by', 'market_pool_requests.requested_by', 'market_pool_requests.ended_by',
-    'market_pool_requests.code_dm_at', 'market_waivers.waived_by', 'market_waivers.not_inactive_at', 'market_waivers.claimed_by', 'market_waivers.void_why',
+    'market_pool_requests.code_dm_at', 'market_pool_requests.asked_available', 'market_pool_requests.asked_eligible',
+    'market_waivers.waived_by', 'market_waivers.not_inactive_at', 'market_waivers.claimed_by', 'market_waivers.void_why',
     'profiles.ban_reason', 'profiles.banned_by', 'profiles.platform_gamertag', 'roster_spots.on_block')
 union all
 -- 13) (v5.32) the second-tagging network check's marks (Rule 1.1) reachable by an API role. It sits here, after 12, because
@@ -210,6 +212,70 @@ where kc.contype = 'f' and kc.confrelid = 'public.profiles'::regclass and kc.con
                              || substring(p.prosrc from 'v_history constant text\[\] := array\[(.*?)\]')
                          from pg_proc p where p.oid = to_regprocedure('public.office_delete_member(uuid,text,text)')), '')) = 0
 union all
+-- 15) (v5.85) the counts taken at a training camp request readable by an API role. They come from the club's availability,
+--     which only the club and the league read, and a request's row is readable by everyone once the night's lineups lock
+--     (Rule S2.5), so neither column has a grant and league staff read them through public.market_pool_request_counts
+--     alone. A grant on either column, or a table-wide grant on market_pool_requests, reopens them. It sits here, before 4,
+--     for the reason 13 gives. sql/2026-12-17-tc-request-asked-count-v585.sql.
+select 'request-counts-readable', r.role || ' market_pool_requests.' || c.col, '', r.role = 'anon'
+from unnest(array['anon','authenticated']) r(role), unnest(array['asked_available','asked_eligible']) c(col)
+where has_column_privilege(r.role, 'public.market_pool_requests', c.col, 'SELECT')
+union all
+-- 16) (v5.85) the trigger that takes the counts at a training camp request missing, not in its ordinary state, not in
+--     its shape, or firing another function. market_pool_requests_asked runs public.market_pool_request_asked() for
+--     each row, before an insert and before an update of either count. A data fix that switches it off (the house
+--     switches one trigger off by name and back on in the same block, as sql/2026-10-30-faketaxi-staff-removed.sql
+--     does; a bulk fix may write disable trigger user or all) and never switches it back would stop the count with
+--     nothing else to show it: the Staff Desk would read every later request as made before the league began recording.
+--     Only tgenabled O passes: D never fires, R fires only under session_replication_role replica, and A fires there
+--     too, so a reload of rows run that way would take their counts again. The shape is the one the record's self-check
+--     read (seventh review): an AFTER trigger's writes to NEW are lost, an insert-only one lets an update rewrite the
+--     counts, and a WHEN clause skips rows. pg_get_triggerdef always names the table with its schema, and the function
+--     with its schema only when the search path does not reach it, so either spelling of the function passes (ninth
+--     review). The third column is the state and the definition, so a row says what is wrong. anon_x is false: the
+--     finding opens nothing to anon. It sits here, after 15 and before 4, for the reason 13 gives.
+--     sql/2026-12-17-tc-request-asked-count-v585.sql (sixth and seventh reviews).
+select 'request-count-trigger-off', 'market_pool_requests.market_pool_requests_asked', coalesce(t.tgenabled::text || ' ' || pg_get_triggerdef(t.oid), 'missing'), false
+from (select 1) one
+left join pg_catalog.pg_trigger t
+  on t.tgrelid = to_regclass('public.market_pool_requests')::oid and t.tgname = 'market_pool_requests_asked' and not t.tgisinternal
+where t.oid is null or t.tgenabled <> 'O' or t.tgfoid is distinct from to_regprocedure('public.market_pool_request_asked()')::oid
+   or pg_get_triggerdef(t.oid) !~ 'BEFORE INSERT OR UPDATE OF asked_available, asked_eligible ON (public\.)?market_pool_requests FOR EACH ROW EXECUTE FUNCTION (public\.)?market_pool_request_asked\(\)$'
+union all
+-- 17) (v5.85) a body the counts at a training camp request rest on changed in place, missing, or renamed away (seventh
+--     review). CREATE OR REPLACE FUNCTION keeps a function's oid, so check 16 does not see a new body, and no other
+--     check reads these three: public.available_for_game reads an answer as the site does,
+--     public.market_pool_request_asked takes the count, and public.market_pool_request_counts is the staff door, whose
+--     gate alone keeps the counts from every signed-in member (check 15 reads only the columns' grants, and 4b only
+--     that the door can be run). A record that replaces one of these bodies moves its md5 here in the same reviewed
+--     change that moves the body pins of the desk-asked-count test in tools/, and guards on the md5 it replaces, as the
+--     camp alert's record does: that is the review this check asks for, not an edit to make it pass. The third column
+--     is the md5 found, or missing. It sits here, after 16 and before 4, for the reason 13 gives.
+--     sql/2026-12-17-tc-request-asked-count-v585.sql.
+select 'request-count-body-changed', f.sig, coalesce(md5(p.prosrc), 'missing'), false
+from (values ('public.available_for_game(uuid,uuid)', '3843e936054ae14081b158c3dc36ed2c'),
+             ('public.market_pool_request_asked()', '3a7b3cb0887e9578a17946ff5e4102c8'),
+             ('public.market_pool_request_counts(uuid[])', '33755f2258bc8b1648a515c35421bc33')) f(sig, want)
+left join pg_catalog.pg_proc p on p.oid = to_regprocedure(f.sig)
+where md5(p.prosrc) is distinct from f.want
+union all
+-- 18) (v5.85) the reader of an availability answer runnable by an API role (ninth review). public.available_for_game
+--     reads any member's answer for any game, which the availability table's row security keeps to the member, their
+--     club and the league (check 3 holds availability to no open read), so only the database's own functions call it:
+--     the trigger that takes the counts at a training camp request, and the camp alert's roster-first check (v5.90).
+--     Its EXECUTE was revoked from public, anon and authenticated when v3.65 made it
+--     (sql/2026-09-28-roster-first-v365.sql); CREATE OR REPLACE keeps grants, and v5.85's self-check proved both false
+--     at the apply. A grant made by hand, while chasing a desk error say, would open every answer, and check 17 reads
+--     only the body. Every function of the name is read, as check 4 reads its list (tenth review): a copy made with
+--     another argument list is a second function, born runnable by every API role, that check 17 does not read. The
+--     second column names the one found. A function gone gives no row here: check 17 reports it missing. anon_x is
+--     true for anon. It sits here, after 17 and before 4, for the reason 13 gives.
+--     sql/2026-12-17-tc-request-asked-count-v585.sql.
+select 'availability-reader-callable', p.oid::regprocedure::text, r.role, r.role = 'anon'
+from pg_catalog.pg_proc p, unnest(array['anon','authenticated']) r(role)
+where p.pronamespace = 'public'::regnamespace and p.proname = 'available_for_game'
+  and has_function_privilege(r.role, p.oid, 'EXECUTE')
+union all
 -- 4) client RPCs that lost their grant (the hand list; 4b below holds every other RPC either site calls)
 select 'client-rpc-not-executable', c.name, '', false
 from unnest(array['edit_message','delete_message','ea_lookup_state','ea_lookup_health','draw_playoff_round','clear_playoff_round','set_game_club_substitution','clear_game_club_substitution','respond_offer','withdraw_trade_request','decide_ea_id_change','sign_free_agent','offer_free_agent','set_game_lineup','draft_make_pick','waive_player','accept_trade','set_roster_squad','swap_roster_squad','resolve_game_server','registration_pool','career_games_played','playoff_floors','can_see_match','set_my_jersey_number','submit_season_survey','season_survey_done','season_survey_results','withdraw_staff_application','withdraw_owner_application','statistical_title_board']) c(name)
@@ -218,7 +284,7 @@ union all
 -- 4b) (v5.00 swap) the same check for every other RPC src/live or src/s2 calls. Generated: node tools/sql/client-rpcs.cjs --write
 -- adds what the two sites call and 4 does not list (it never drops a name); tools/s2-site-modes.test.cjs pins it
 select 'client-rpc-not-executable', c.name, '', false
-from unnest(array['admin_remove_from_roster','apply_committee_seat','apply_mgmt_salaries','appoint_committee_manager','assign_case','auto_assign_latecomers','award_pick','award_publish','award_unpick','awards_desk','awards_desk_may','ban_from_management','ban_grounds','ban_player','can_vote_committee_app','clear_game_lineup','conduct_reasons','console_name','correct_suspension_venue','create_league','current_season_id','decide_forfeit_appeal','decide_position_change','decide_suspension_request','declare_forfeit','discipline_from_case','distribute_unproven_rookies','draft_auto_advance','draft_conclude','draft_management_gaps','draft_pause','draft_pool_console_names','draft_reset_clock','draft_resume','draft_reverse_pick','draft_skip_pick','ea_dismiss_import','ea_import_issues','edit_suspension','extend_suspension','filing_warnings','finalize_season_award','forfeit_game','forum_board_list','forum_moderate','forum_post_create','forum_post_edit','forum_thread_create','forum_thread_edit','forum_thread_get','forum_thread_list','generate_draft_board','grant_cap_exception','has_department','inbox_hide','inbox_read','inbox_read_all','is_any_committee_manager','is_app_reviewer','is_commissioner','is_staff','is_stats_staff','lift_management_ban','lift_suspension','management_ban_record','mark_dm_read','market_bid','market_calendar','market_claim','market_club_state','market_pause','market_pool','market_pool_answer','market_pool_request','market_pool_withdraw','market_resume','market_void_lot','market_waiver_pass','member_pop_stats','mgmt_decide_move','mgmt_request_move','mgmt_withdraw_move','my_discord_accounts','network_check_switch','offer_extension','office_assign_player','office_delete_member','office_found_owner_club','office_member_search','office_remove_player','office_restore_member','office_set_member_details','office_undo_removal','office_undo_waiver','office_withdraw_registration','ops_job_health','ops_reschedule_game','override_application_decision','owner_remove_manager','player_rap_sheet','player_rating','preseason_random_assign','preseason_release_now','rankings_clear','rankings_set_order','reopen_game_final','report_ruling_mistake','request_extension','request_suspension','resend_trade','reverse_trade','revoke_cap_exception','s2_control','s2_desk','s2_league','save_draft_board','save_market_board','season_club_ids','season_rules','set_jersey_number','set_league_emblem','set_member_role','set_owner_app_club','set_player_position','set_staff_channels','set_staff_profile','set_team_game_line','set_team_line','set_team_line_night','set_team_manager','set_team_mgmt_policy','staff_activity','staff_channel_status','staff_channel_test','staff_directory','staff_needs_attention','staff_vote_board','staff_vote_cast','staff_vote_close','staff_vote_create','staff_vote_delete','staff_voter_count','start_draft','start_next_season','stats_game_row','stats_game_set_result','stats_pickup_delete','stats_pickup_row','stats_pickup_row_delete','stats_pickup_update_game','suspend_player','switch_discord_account','team_cap_outlook','unban_player','undo_forfeit','unforfeit_game','waiver_priority','withdraw_committee_application','withdraw_registration','withdraw_suspension_request']) c(name)
+from unnest(array['admin_remove_from_roster','apply_committee_seat','apply_mgmt_salaries','appoint_committee_manager','assign_case','auto_assign_latecomers','award_pick','award_publish','award_unpick','awards_desk','awards_desk_may','ban_from_management','ban_grounds','ban_player','can_vote_committee_app','clear_game_lineup','conduct_reasons','console_name','correct_suspension_venue','create_league','current_season_id','decide_forfeit_appeal','decide_position_change','decide_suspension_request','declare_forfeit','discipline_from_case','distribute_unproven_rookies','draft_auto_advance','draft_conclude','draft_management_gaps','draft_pause','draft_pool_console_names','draft_reset_clock','draft_resume','draft_reverse_pick','draft_skip_pick','ea_dismiss_import','ea_import_issues','edit_suspension','extend_suspension','filing_warnings','finalize_season_award','forfeit_game','forum_board_list','forum_moderate','forum_post_create','forum_post_edit','forum_thread_create','forum_thread_edit','forum_thread_get','forum_thread_list','generate_draft_board','grant_cap_exception','has_department','inbox_hide','inbox_read','inbox_read_all','is_any_committee_manager','is_app_reviewer','is_commissioner','is_staff','is_stats_staff','lift_management_ban','lift_suspension','management_ban_record','mark_dm_read','market_bid','market_calendar','market_claim','market_club_state','market_pause','market_pool','market_pool_answer','market_pool_request','market_pool_request_counts','market_pool_withdraw','market_resume','market_void_lot','market_waiver_pass','member_pop_stats','mgmt_decide_move','mgmt_request_move','mgmt_withdraw_move','my_discord_accounts','network_check_switch','offer_extension','office_assign_player','office_delete_member','office_found_owner_club','office_member_search','office_remove_player','office_restore_member','office_set_member_details','office_undo_removal','office_undo_waiver','office_withdraw_registration','ops_job_health','ops_reschedule_game','override_application_decision','owner_remove_manager','player_rap_sheet','player_rating','preseason_random_assign','preseason_release_now','rankings_clear','rankings_set_order','reopen_game_final','report_ruling_mistake','request_extension','request_suspension','resend_trade','reverse_trade','revoke_cap_exception','s2_control','s2_desk','s2_league','save_draft_board','save_market_board','season_club_ids','season_rules','set_jersey_number','set_league_emblem','set_member_role','set_owner_app_club','set_player_position','set_staff_channels','set_staff_profile','set_team_game_line','set_team_line','set_team_line_night','set_team_manager','set_team_mgmt_policy','staff_activity','staff_channel_status','staff_channel_test','staff_directory','staff_needs_attention','staff_vote_board','staff_vote_cast','staff_vote_close','staff_vote_create','staff_vote_delete','staff_voter_count','start_draft','start_next_season','stats_game_row','stats_game_set_result','stats_pickup_delete','stats_pickup_row','stats_pickup_row_delete','stats_pickup_update_game','suspend_player','switch_discord_account','team_cap_outlook','unban_player','undo_forfeit','unforfeit_game','waiver_priority','withdraw_committee_application','withdraw_registration','withdraw_suspension_request']) c(name)
 where not coalesce((select bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = c.name), false)
 union all
 -- 5) internal notice writers (v3.50). These post into club rooms, ring bells and page staff, and check

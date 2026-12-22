@@ -1953,7 +1953,9 @@
      the Staff Desk's Availability page (js/pages/deskav.js) draws any club's week, read-only, in the same markup.
      v5.80: the foot's total is o.dress(g) too, the list canIce counts, so its count and its total are one list and the Staff
      Desk's requests give the same total for a game; o.of(g) (every player on the club then) is gone, which counted a camp
-     squad in the total but never in the count */
+     squad in the total but never in the count. v5.85: the requests no longer do. Each one shows the count the database
+     took when it was made, out of the club's eligible rostered players then (deskav.js askLine), so its total may differ
+     from the foot's */
   function gridFor(o) {
     var code = o.code, n = o.n, av = o.av || availOf, OFF = "Not on the club for this game";
     var cell = function (p, g) { var a = av(p, g); if (a === "off") return '<td><span class="hqx-a off" title="' + OFF + '"><span class="sr">' + OFF + "</span></span></td>";

@@ -26,6 +26,7 @@ const Q1 = "remember, there is no position lock, so any player can play any posi
 const Q2 = "A team MUST play a roster player over a training camp player regardless of position as long as they are available";
 
 const av = R("src/s2/js/pages/deskav.js"), hq = R("src/s2/js/pages/hq.js"), trade = R("src/s2/js/trade.js"), dcss = R("src/s2/css/desk.css");
+const avCode = av.replace(/\/\*[\s\S]*?\*\//g, "");   /* v5.85: the page without its comments, for the checks on its reads and writes (a comment may quote a call) */
 const ui = R("tools/ui/deskavail.test.cjs");
 
 console.log("1. Team HQ counts any six who said Available");
@@ -69,8 +70,10 @@ A("the grid's foot shows canIce's own count out of the list it counts, one defin
   && !hq.includes("o.of(g).length") && !/\bof: (on|function)/.test(hq + av));
 
 console.log("\n2. The Staff Desk names no position group and counts the club's rostered players");
-A("one list of a game's rostered players (on the club at puck drop, never a camp player), the grid's count reading it too",
-  av.includes("function rosterAt(x, g) { return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== \"tc\"; }); }")
+/* v5.85 (ninth review): and, for a game still to come, never a player suspended now (v5.84's p.suspended), as Team HQ counts;
+   tenth review: for every game of a night with a game still to come (soonOn), the night the grid draws them apart for */
+A("one list of a game's rostered players (on the club at puck drop, never a camp player, on a night with a game still to come never one suspended now), the grid's count reading it too",
+  av.includes("function rosterAt(x, g) { var soon = soonOn(x, g.night); return ownOf(x.code, [g]).filter(function (p) { return tenAt(p, x.code, g.at).squad !== \"tc\" && !(soon && p.suspended); }); }")
   && av.includes("dress: function (g) { return rosterAt(x, g); } });"));
 /* v5.81: the ones not on the filed six, ranked (notDressed, pinned in tools/desk-benched-v581.test.cjs), and of those the ones
    who said Available, spotOf's bench, the one list the callout draws and the head counts (review: leftOut, a second copy, is
@@ -78,31 +81,47 @@ A("one list of a game's rostered players (on the club at puck drop, never a camp
 A("...of them the ones not on the filed six, and of those the ones who said Available",
   av.includes("return rosterAt(x, g).filter(function (p) { return !on[p.id]; }).map(function (p, i) { return { p: p, a: av(p, g), i: i }; })")
   && av.includes("var all = notDressed(x, R, g, L), bench = all.filter(function (m) { return m.a === \"yes\"; });") && !av.includes("function availOwn(") && !av.includes("function leftOut("));
-A("...with the limit it accepts marked (a suspension at a game's time is not in the read)", /shortcut: a rostered player under suspension who said Available is counted/.test(av));
+/* v5.85 (ninth review): the limit narrowed: a game still to come leaves out a player suspended now (rosterAt), so the marker
+   names a game begun or played */
+/* v5.85 (tenth review): the limit is a night whose games have all begun (rosterAt reads soonOn), no longer a game */
+A("...with the limit it accepts marked (a suspension at a game's time is not in the read: a night whose games have all begun counts every rostered player)",
+  /shortcut: a night whose games have all begun counts every rostered player, one a suspension covered then included/.test(av));
 A("no position group is named anywhere on the page, and the trade layer's v5.72 export for it is gone", !/unitWord|M\.UNIT|\.unit\b|in that group|Club forwards/.test(av) && !trade.includes("S2.trade.unitWord"));
 /* v5.81: the spot line says where the camp player dressed; those who said Available and were not dressed open the request in
    Team HQ's callout (benchHtml), by name and position */
+/* v5.85 (tenth review): its closing sentence says eligible, as Rule S2.5 does (a player suspended now is in neither list on a
+   night with a game still to come) */
 A("the spot line: where the camp player dressed, and the rostered players who said Available and were not dressed, each name escaped",
-  av.includes("line: \"Dressed at \" + esc(M.posName(at)) + \" on the club's filed lineup.\" + (bench.length ? \"\" : \" Every rostered player who said Available is dressed.\"),")
+  av.includes("line: \"Dressed at \" + esc(M.posName(at)) + \" on the club's filed lineup.\" + (bench.length ? \"\" : \" Every eligible rostered player who said Available is dressed.\"),")
   && av.includes("<b>Benched for <span class=\"sr\">' + esc(p.tag) + ', </span>a training camp player.</b> Said Available and not dressed: ' +") && av.includes("return esc(m.p.tag) + (n ? \" (\" + esc(n) + \")\" : \"\");"));
-A("every request carries its game's count (canIce's), out of the rostered players then, and says so when the read lists none",
-  av.includes("ice.n + \" of the club's \" + ros.length + \" rostered players have said Available for this game.\"") && av.includes("\"The league read lists none of the club's players for this game.\""));
+/* v5.85 (Rule S2.5 as approved on 2026-12-17, "Approve all (a)"): the count is the one the database took when the request was
+   made (askLine, pinned with its cases in tools/desk-asked-count-v612.test.cjs), no longer canIce over the answers as they stand */
+A("every request carries its game's count: the database's, taken when the request was made (v5.85)",
+  av.includes("'<span class=\"sub dk-avail-n\">' + askLine(a) + \"</span>\" +") && !av.includes("ice.n + \" of the club's \"") && !av.includes("\"The league read lists none of the club's players for this game.\""));
 /* v5.81: the second mark, Available rostered player not dressed, became the callout a request opens with */
-A("the marks: the club could ice a lineup (Team HQ's canIce over the grid's list, one definition); a camp player dressed ahead of one of them opens the request instead (v5.81)",
-  av.includes("var ros = rosterAt(x, g), ice = HQ.canIce(x.code, g, avFn(x, R), ros), flags = [], sp = q.status === \"accepted\" ? spotOf(x, R, g, q) : null;") && av.includes("if (ice.ok && inPlay(R, g, q)) flags.push([\"warn\", \"Roster can ice a lineup\"]);")
+A("the marks: the club could ice a lineup when the request was made (v5.85: the database's count); a camp player dressed ahead of one of them opens the request instead (v5.81)",
+  av.includes("var a = R.ask[q.id], flags = [], sp = q.status === \"accepted\" ? spotOf(x, R, g, q) : null;")   /* v5.85 (ninth review): the mark is askMark */
+  && av.includes("if (askMark(a)) flags.push([\"warn\", \"Roster could ice a lineup when asked\"]);")
+  && av.includes("function askMark(a) { return askCount(a) && a.asked_available >= HQ.SLOTS.length; }")   /* v5.85 (tenth review): one test of a count, askCount */
   && !/yes >= HQ\.SLOTS\.length/.test(av) && !av.includes("\"Available rostered player not dressed\"")
   && av.includes("function overRoster(x, R, g, q) { return q.status === \"accepted\" && spotOf(x, R, g, q).bench.length > 0; }"));   /* v5.81 (review): the callout's own bench */
-A("...the mark only where a camp player can still play or did play: a request ended unplayed is never judged by later answers (review)",
-  av.includes("function inPlay(R, g, q) { return g.state === \"upcoming\" ? q.status === \"pending\" || q.status === \"accepted\" : q.status === \"accepted\" && !!HQ.slotOf(sheetOf(R, g), q.profile_id); }"));
+/* v5.85: no request is judged by answers given after it was made, so the v5.80 review's inPlay, which kept the mark to a request
+   still in play or played, and its shortcut (an ended request asked with six available went unmarked) are gone */
+A("...the mark judges every request by the answers as they stood when it was made, whatever became of it: no inPlay, no canIce here (v5.85)",
+  !av.includes("function inPlay(") && !av.includes("inPlay(R, g, q)") && !av.includes("HQ.canIce("));
 A("the section's head counts camp players, not requests: those used and those dressed ahead of an available rostered player (review)",
   av.includes("var who = function (l) { var o = {}; l.forEach(function (q) { o[q.profile_id] = 1; }); return Object.keys(o).length; };")
   && av.includes("var used = who(rq.filter(function (q) { return q.status === \"accepted\"; })),") && av.includes("var over = who(rq.filter(function (q) { return overRoster(x, R, gs[q.game_id], q); }));")
   && av.includes("\" ahead of an available rostered player\""));
 A("the section and the page's head state the rule (Rule S2.5)",
-  av.includes("No camp player may play while a rostered player who said Available sits, whatever their position, so a club asks for one only for a game with fewer than six (Rule S2.5).")
+  /* v5.85 (tenth review): an eligible rostered player, the rule's own word */
+  av.includes("A club may ask for a camp player only for a game in which fewer than six had, so a request made with six or more is marked, and no camp player may play while an eligible rostered player who said Available sits, whatever their position (Rule S2.5).")
   && av.includes("No camp player may play while one of the club's rostered players who said Available sits, whatever their position (Rule S2.5).") && !av.includes("it does not bind it"));
 A("the header quotes both rulings once, the spot line's comment the first again", count(flat(av), Q2) === 1 && count(flat(av), "there is no position lock, so any player can play any position") === 2);
-A("still read-only, with no new read", count(av, "rd(function (c) {") === 3 && !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(/.test(av));
+/* v5.85: one more read, the counts the database took at each request, through its staff door (a STABLE function gated on league
+   staff, sql/2026-12-17-tc-request-asked-count-v585.sql): the one RPC the page calls, so it still writes nothing */
+A("still read-only, its one new read the counts taken at the requests (v5.85)", count(avCode, "rd(function (c) {") === 4 && count(avCode, ".rpc(") === 1
+  && avCode.includes("rd(function (c) { return c.rpc(\"market_pool_request_counts\", { p_requests: qids }); })") && !/S2\.write\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(avCode));
 A("the browser suite drives it (its v5.80 checks are there, the goaltender out on night three), and its header says so",
   count(ui, "v5.80") >= 7 && /v5\.80 \(commissioner, 2026-12-17: "remember, there is no position lock/.test(ui) && ui.includes("n3[g.E.id] = i === 5 ? \"no\" : \"yes\";") && ui.includes("W.av.push(av(W.join, \"w2\", { n3: { st: \"yes\", games: { [g.E.id]: \"yes\" } } }));"));
 A("the changed code keeps the house rules: no dashes", !DASHES.test(av) && !DASHES.test(src));
