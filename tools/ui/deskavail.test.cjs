@@ -513,7 +513,7 @@ function world(o) {
   await wait(150);
   v = await paneOf(L);
   A("the first read fails as the change lands: the week is read again at once, and the pane says it is reading, not the failure with a Try again that would wait",
-    held1 && fr() === 2 && /^Reading the week/.test(v.state) && !v.retry && !v.caption, [held1, fr(), v.state]);
+    held1 && fr() === 2 && /^Loading the week/.test(v.state) && !v.retry && !v.caption, [held1, fr(), v.state]);   /* v6.15 (components-1): every wait drawn through the kit says Loading. The check is the same: the pane waits, it does not show the failure */
   W.gate = null; open2();
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 8000 }).catch(() => {});
   await wait(200);
@@ -562,7 +562,8 @@ function world(o) {
   L = await live.open(b, S2_BASE, { persona: "staff", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables, allow: /Staff Desk availability: the week could not be read/ });
   await L.p.waitForSelector('#dkAvailBody [data-act="av-retry"]', { timeout: 10000 }).catch(() => {});
   v = await paneOf(L);
-  A("the database's words and a Try again, and no request drawn", /Couldn't read this week/.test(v.state) && /Only league staff can read the counts taken at training camp requests\./.test(v.state) && v.retry && !v.days.length, v.state);
+  /* v6.15 (components-3): a failed read on a staff page says what did not load ("This week did not load") */
+  A("the database's words and a Try again, and no request drawn", /This week did not load/.test(v.state) && /Only league staff can read the counts taken at training camp requests\./.test(v.state) && v.retry && !v.days.length, v.state);
   W.fail = null;
   await L.p.click('#dkAvailBody [data-act="av-retry"]');
   await L.p.waitForSelector("#dkAvailGrid table", { timeout: 8000 }).catch(() => {});

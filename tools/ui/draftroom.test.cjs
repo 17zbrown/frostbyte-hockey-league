@@ -555,7 +555,8 @@ function setup(o) {
      the sign-up cutoff, so the pool and the club's own board are in the room before the order is drawn, with no Draft
      button, no clock and no grid. save_draft_board never asked for a drawn order */
   p = await room({ persona: "gm", empty: true, knobs: { boardSave: 100 } });
-  r = await p.evaluate(() => ({ empty: (document.querySelector("#drRoom .lg-empty .d-3") || {}).textContent, pool: document.querySelectorAll("#drPoolList .lg-dr-pr").length, stars: document.querySelectorAll("#drPoolList [data-star]").length,
+  /* v6.15 (components-2): the room's empty box is the kit's (S2.empty), so its title is read as line 540 reads it */
+  r = await p.evaluate(() => ({ empty: (document.querySelector("#drRoom .empty-state .t-head") || {}).textContent, pool: document.querySelectorAll("#drPoolList .lg-dr-pr").length, stars: document.querySelectorAll("#drPoolList [data-star]").length,
     draft: document.querySelectorAll("#drRoom [data-draft]").length, board: !!document.getElementById("drBoardHost"), now: !!document.getElementById("drNow"), grid: !!document.getElementById("drGrid"),
     status: (document.querySelector("#drMineHost .lg-dr-ms") || {}).textContent, short: /short of the minimums/.test(document.getElementById("drPoolList").textContent) }));
   A("v6.13: before the order is drawn a club sees the pool, a star on every row and its own board", r.empty === "No draft board yet" && r.pool > 0 && r.stars === r.pool && r.board, r);
