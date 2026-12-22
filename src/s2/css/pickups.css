@@ -27,7 +27,7 @@
 .pu-players li { display: flex; align-items: baseline; gap: 8px; }
 .pu-players li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--win); transform: translateY(-1px); }
 .pu-players li.is-miss::before { background: var(--loss); }
-.pu-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.pu-acts { margin-top: 12px; }   /* v6.15: the row itself is the kit's (ui.css) */
 
 /* results said in place */
 .pu-good, .pu-err { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; font: 500 .875rem/1.45 var(--font); outline: none; }
@@ -41,11 +41,17 @@
 .pu-say.pu-err { color: var(--loss-ink); }
 
 /* the list and the box score */
-.pu-tbl td:first-child a, .pu-side td:first-child a { color: var(--ink); font-weight: 600; text-decoration: none; }
+/* v6.15 (components-13): a row's header (the game in the list, the player in a box score) is pinned at the left while
+   the numbers scroll under it, on the page's own white, in the cell's voice (the kit styles every th as an 11px label) */
+.pu-tbl tbody th[scope="row"], .pu-side tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--canvas); text-align: left; font: 400 .875rem/1.3 var(--font);
+  color: var(--ink); letter-spacing: 0; text-transform: none; padding: 11px 10px 11px 16px; border-bottom: 1px solid var(--separator); white-space: nowrap; }
+.pu-tbl tbody tr:last-child th, .pu-side tbody tr:last-child th { border-bottom: 0; }
+.pu-tbl tbody th a, .pu-side tbody th a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .pu-tbl .chip { margin-left: 4px; }
 .pu-side .tbl-wrap + .tbl-wrap { margin-top: 12px; }
 @media (hover: hover) and (pointer: fine) {
-  .pu-tbl td:first-child a:hover, .pu-side td:first-child a:hover { text-decoration: underline; text-underline-offset: .18em; }
+  .pu-tbl tbody th a:hover, .pu-side tbody th a:hover { text-decoration: underline; text-underline-offset: .18em; }
+  .pu-tbl tbody tr:hover th[scope="row"], .pu-side tbody tr:hover th[scope="row"] { background: linear-gradient(var(--fill-2), var(--fill-2)) var(--canvas); }   /* the row's tint over an opaque cell */
 }
 
 /* a member's pickup lines on their profile (S2.pickups.profileHtml): the figures, then the game log, per role */

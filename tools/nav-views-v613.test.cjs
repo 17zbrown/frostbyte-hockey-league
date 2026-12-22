@@ -32,10 +32,18 @@ function list(file, name) {
 const hq = R("src/s2/js/pages/hq.js"), tabs = list("src/s2/js/pages/hq.js", "HQ_TABS");
 A("Team HQ's tab list keeps an icon in its third place (the page's own tab strip draws it)", !!tabs && tabs.every((x) => x[2] && !HATS.includes(x[2])), tabs);
 A("so Team HQ hands the menu the key and the name only", hq.includes("get views() { return hqTabs().map(function (x) { return [x[0], x[1]]; }); },") && !hq.includes("get views() { return hqTabs(); }"));
-/* every page that declares views is one of the three checked above: a fourth needs a row here */
+/* v6.15: two more pages list views. The Workspaces menu (navTabs, a hat in the third place) still reads only the three
+   workspaces checked above. Standings and Stats are read by the League menu (pageViews), where a view's third place is
+   the name the menu gives it, never a hat, and the You page hands the search its key and name only. A page added here
+   says which reader takes its list */
+const ws = Function("return " + core.slice(core.indexOf("S2.WORKSPACES = ") + "S2.WORKSPACES = ".length, core.indexOf("]];", core.indexOf("S2.WORKSPACES = ")) + 2))().map((w) => w[0]).sort();
+A("the Workspaces menu reads the three workspaces, and only them", JSON.stringify(ws) === JSON.stringify(["control", "desk", "hq"]) && (core.match(/tabs: "[a-z]+"/g) || []).every((m) => ws.includes(m.split('"')[1])), ws);
+A("the League menu reads Standings and Stats through pageViews, where the third place is the menu's name", core.includes('return v.map(function (x) { return { t: x[2] || x[1], href: "#/" + page + "?" + key + "=" + x[0] }; });')
+  && core.includes('links: pageViews("standings", "view")') && core.includes('links: pageViews("stats", "tab")'));
+A("the You page hands its key and name only", R("src/s2/js/pages/you.js").includes("get views() { return youTabs().map(function (x) { return [x[0], x[1]]; }); },"));
 const pagesDir = path.join(__dirname, "..", "src/s2/js/pages");
 const withViews = fs.readdirSync(pagesDir).filter((f) => /\bviews: [A-Za-z]|get views\(\)/.test(fs.readFileSync(path.join(pagesDir, f), "utf8"))).sort();
-A("the three workspace pages are the only ones that declare views", JSON.stringify(withViews) === JSON.stringify(["control.js", "desk.js", "hq.js"]), withViews);
+A("these five pages are the only ones that declare views", JSON.stringify(withViews) === JSON.stringify(["control.js", "desk.js", "hq.js", "league.js", "you.js"]), withViews);
 
 console.log(fails ? "\n" + fails + " FAILED" : "\nPASS");
 process.exit(fails ? 1 : 0);

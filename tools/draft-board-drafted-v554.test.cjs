@@ -182,7 +182,7 @@ A("a version reload or repaint waits while an edit waits or a save is out", dr.i
 A("a move button drawn disabled hands focus to its row's other move button, never to a Draft button",
   paint.includes('if (n && n.disabled) n = n.getAttribute("data-mv") ? n.parentNode.querySelector("button:not([disabled])") : null;'));
 A("a read that fails over a board the room holds keeps that board on screen, under the note",
-  html.includes('(ids ? "Your board could not be read again: " : "Your board could not be read: ")') && html.includes('if (!ids) return err || \'<p class="lg-dr-note">Reading your board.</p>\';')
+  html.includes('(ids ? "Your board could not be read again: " : "Your board could not be read: ")') && html.includes('if (!ids) return err || S2.loading("Loading your board");')
   && html.includes("if (!ids.length) return err + ") && html.includes("return err + (open ?"));
 A("the board no longer shows a drafted row (no \"drafted by\"); a player rostered another way stays struck through, without a Draft button",
   !/drafted by/.test(html) && html.includes("gone = !!p.rostered;") && html.includes('(gone ? ", on a roster" : "")'));

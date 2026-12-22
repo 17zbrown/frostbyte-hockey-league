@@ -5,7 +5,7 @@
   "use strict";
   var S2 = window.S2, C = S2.charts = {}, uid = 0, binders = {}, redraws = {};
   /* a chart with nothing to draw says so quietly instead of throwing (review 2026-10-19: empty lines, sparks and funnels threw) */
-  function empty(o) { return '<figure class="chart c-empty" style="margin:0"><p class="t-foot" style="margin:0;padding:18px 0">' + S2.esc(o && o.empty || "Nothing to chart yet.") + "</p></figure>"; }
+  function empty(o) { return '<figure class="chart c-empty"><p class="no-rows">' + S2.esc(o && o.empty || "Nothing to chart yet.") + "</p></figure>"; }
   function num(v) { return v != null && isFinite(v); }
   function id() { return "c" + (++uid); }
   function nice(max) { if (max <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log10(max))), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }

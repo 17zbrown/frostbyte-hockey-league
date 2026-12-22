@@ -63,12 +63,10 @@
   }
   /* the section head: kicker, an uppercase headline that states the finding with its number, one sentence, then an arrow
      link or a switch on the right. copyId marks the part that repaints when a switch changes what the headline is about */
-  function headCopy(o) {
-    return '<div class="copy"' + (o.copyId ? ' id="' + o.copyId + '"' : "") + ">" + (o.kicker ? '<span class="kicker">' + esc(o.kicker) + "</span>" : "") +
-      '<h2 class="d-2"' + (o.id ? ' id="' + o.id + '"' : "") + ">" + esc(o.h) + "</h2>" + (o.p ? "<p>" + o.p + "</p>" : "") + "</div>";
-  }
+  /* v6.15 (components-18): the copy is the kit's (S2.secHead.copy, with copyId); this page wrote the markup again */
+  var headCopy = S2.secHead.copy;
   function head(o) { return '<header class="sec-head pfx-head">' + headCopy(o) + (o.side || "") + "</header>"; }
-  function arrow(href, label) { return '<a class="arrow" href="' + href + '"><span>' + esc(label) + "</span>" + S2.ic("chev") + "</a>"; }
+  function arrow(href, label) { return S2.arrow(href, esc(label)); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */   /* it escapes the address, so a caller passes it plain */
   function arrowBtn(act, label) { return '<button type="button" class="arrow pf-press" data-act="' + act + '"><span>' + esc(label) + "</span>" + S2.ic("chev") + "</button>"; }
   /* a section on the page, or a full-bleed band (tint, or the ink match-center band, which scopes the dark theme and keeps
      following the chosen finish through data-look-scope) */
@@ -80,10 +78,8 @@
   /* one disclosure per page holds the method and the sources, so no visual carries a footnote (league website v2) */
   function about(items) { return S2.about(items); }   /* core's one disclosure (audit 2026-11-09: profile wore its own, a big heading with a plus) */
   function plate(code, cls) { return '<span class="pfx-plate' + (cls ? " " + cls : "") + '">' + M.crest(code, "xl") + "</span>"; }
-  function crumb(links, here) {
-    return '<nav class="pfx-crumb" aria-label="Breadcrumb">' + links.map(function (l) { return '<a href="' + l[0] + '">' + esc(l[1]) + '</a><span aria-hidden="true">/</span>'; }).join("") +
-      '<span aria-current="page">' + esc(here) + "</span></nav>";
-  }
+  /* v6.15 (nav-11): the site's one trail (S2.crumbs, js/core.js). This page drew its own nav, with its own link look */
+  function crumb(links, here) { return S2.crumbs(links.concat([["", here]]), "pfx-crumb"); }
   /* a name too long for the hero line scales down to fit it instead of breaking mid-word. Measured, not estimated (v3 review:
      0.6em a letter broke a long all-caps gamertag after its last letter at 375, because M, G, H and W run wide in condensed Archivo): set on one line at the CSS
      size, then shrunk by the overflow ratio, never under 2rem (1.5rem on a phone under 560 px: QA phone 14, 2026-11-25, the
@@ -124,7 +120,7 @@
     var hd = cols.map(function (c) {
       var on = s.k === c.k;
       return '<th scope="col"' + (on ? ' aria-sort="' + (s.dir === "asc" ? "ascending" : "descending") + '"' : "") + (c.title ? ' title="' + esc(c.title) + '"' : "") + ">" +
-        '<button type="button" data-act="sort" data-tbl="' + id + '" data-k="' + c.k + '">' + esc(c.label) + (on ? '<span aria-hidden="true">' + (s.dir === "asc" ? "↑" : "↓") + "</span>" : "") + "</button></th>";
+        '<button type="button" data-act="sort" data-tbl="' + id + '" data-k="' + c.k + '">' + esc(c.label) + (on ? S2.sortIcon(s.dir) : "") + "</button></th>";
     }).join("");
     var body = sortRows(rows, cols, s).map(function (r) {
       return "<tr>" + cols.map(function (c, i) { var v = c.cell ? c.cell(r) : esc(r[c.k] == null ? "–" : r[c.k]); return i === 0 ? '<th scope="row">' + v + "</th>" : "<td>" + v + "</td>"; }).join("") + "</tr>";
@@ -178,7 +174,7 @@
   }
   function arg(a) { try { return decodeURIComponent(a || ""); } catch (e) { return String(a || ""); } }   /* a malformed % in a pasted link must not throw */
   function empty(title, body, extra) {
-    return '<div class="pf-empty"><p class="d-3">' + esc(title) + '</p><p class="t-sub">' + esc(body) + "</p>" + (extra || "") + "</div>";
+    return S2.empty("none", title, esc(body), extra);   /* v6.15 (components-2): the kit's empty box, where the profile drew its own (.pf-empty) */
   }
 
   /* one market subscription for the page on screen (js/market.js S2.market.on: a read landed, a claim or a board edit):
@@ -708,7 +704,7 @@
         "The games in " + esc(aw.where) + " are on " + (aw.links.length === 1 ? "that season's" : "each season's") + " page."
       : rows.length ? "Every league game, every season, on any club, whether or not they are on a roster now. Playoffs and pre-season get rows of their own." : "Every season they play will be listed here.";
     return sec("pfCarH", head({ kicker: "Career", id: "pfCarH", h: h, p: p0,
-      side: aw ? aw.links.map(function (l) { return arrow(esc(l[0]), l[1]); }).join("") : "" }) + body);
+      side: aw ? aw.links.map(function (l) { return arrow(l[0], l[1]); }).join("") : "" }) + body);
   }
 
   /* ---- the clubs a training camp player filled in for (per-game requests they accepted, PROPOSED 2026-11-24). Every
@@ -1246,7 +1242,7 @@
     var cols = M.POS.map(function (pos) {
       var list = activeP.filter(function (p) { return p.pos === pos; });
       return '<section class="pfc-col" aria-labelledby="pfcP' + pos + '"><h3 class="pfc-col-h" id="pfcP' + pos + '"><span>' + esc(M.posName(pos)) + '</span><span class="num">' + list.length + "</span></h3>" +
-        (list.length ? '<ul class="pfc-pls">' + list.map(plLi).join("") + "</ul>" : '<p class="pfc-none">Nobody at ' + esc(M.posName(pos).toLowerCase()) + ".</p>") + "</section>";
+        (list.length ? '<ul class="pfc-pls">' + list.map(plLi).join("") + "</ul>" : '<p class="no-rows">Nobody at ' + esc(M.posName(pos).toLowerCase()) + ".</p>") + "</section>";
     }).join("");
     var campSec = campP.length ? '<section class="pfc-col pfc-camp" aria-labelledby="pfcPcamp"><h3 class="pfc-col-h" id="pfcPcamp"><span>Training camp</span><span class="num">' + campP.length + "</span></h3>" +
       '<ul class="pfc-pls">' + campP.map(plLi).join("") + "</ul></section>" : "";

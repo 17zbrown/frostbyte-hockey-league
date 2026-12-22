@@ -195,7 +195,7 @@ A("every focus the helpers gave, in every case above, passed preventScroll (the 
 A("a row or a box (a div) has no kind: no other div is ever a landing", ctx.focusSel(h("div", { "data-sbox": "k", tabindex: "0" }), false) === null && ctx.focusSel(h("div", { "data-act": "open" }), false) === 'div[data-act="open"]', null);
 
 console.log("2. The router's wiring and the quiet repaint");
-const route = slice(core, "  S2.route = function (soft, restore) {", "  /* large title collapses into the bar as it scrolls under (iOS) */");
+const route = slice(core, "  S2.route = function (soft, restore, moved) {", "  /* large title collapses into the bar as it scrolls under (iOS) */");
 const iNote = route.indexOf("if (soft) { try { fk = focusKey(page); } catch (e) { console.error("), iDraw = route.indexOf("    page.innerHTML = html;\n"),
   iScroll = route.indexOf("    window.scrollTo(0, y);\n"), iHard = route.indexOf("    if (!soft) page.focus({ preventScroll: true });\n"),
   iLand = route.indexOf("    else if (fk) { try { focusLand(page, fk); } catch (e) { console.error(");
@@ -212,7 +212,7 @@ const keep = slice(core, "  S2.keepFocus = function (draw, root) {", "  /* soft:
 A("S2.keepFocus notes with focusKey before the draw and lands with focusLand after it, each throw logged, the draw never skipped",
   /k = focusKey\(page\); \} catch \(e\) \{ console\.error\(/.test(keep) && keep.indexOf("    draw();\n") > keep.indexOf("focusKey(page)") && keep.indexOf("focusLand(page, k)") > keep.indexOf("    draw();\n") &&
   /focusLand\(page, k\); \} catch \(e\) \{ console\.error\(/.test(keep), keep.slice(0, 200));
-const swap = slice(desk, "  function swapTo(hash, push) {", "  function onClick(e) {");
+const swap = slice(desk, "  function swapTo(hash, push, to) {", "  function onClick(e) {");
 A("the Staff Desk's swapTo keeps focus on a repaint in place (its reads landing, a layout width, a filter); a new section is a visit that focuses its name",
   /if \(push\) draw\(\); else S2\.keepFocus\(draw\);/.test(swap) && swap.indexOf("dk.outerHTML = paint(r);") > swap.indexOf("var draw = function () {") && swap.indexOf("dk.outerHTML = paint(r);") < swap.indexOf("if (push) draw(); else S2.keepFocus(draw);") &&
   /if \(push\) \{ window\.scrollTo\(0, 0\); var ph = \$\("#dkPaneH"\); if \(ph\) ph\.focus\(\{ preventScroll: true \}\);/.test(swap), null);

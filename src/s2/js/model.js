@@ -1452,44 +1452,25 @@ window.S2.fillModel = function (D) {
   };
 
   /* ---------- search (command palette): only the pages the viewer's hats allow ---------- */
-  const has = (hat) => (S2.has ? S2.has(hat) : hat !== "staff" && hat !== "office" && hat !== "commish" && hat !== "awards");
+  /* v6.15: the pages, tabs and doors are no longer typed here. They are the menus' own, read from the one map and each
+     workspace's views for the role viewing (js/core.js S2.navIndex, with the search's icons and extra words in
+     js/search.js S2.searchPages), so a new page, tab or door is found the day the menu offers it, under the same name.
+     What the typed list recorded still holds, and where:
+     - the Season 2 player market (commissioner, 2026-11-02): the Bid room and Training camp are in the Season menu;
+     - News (brought back 2026-11-23, the cutover list's live features) is in the League menu;
+     - v4.72: no "Import a pickup game": the page is linked only from the LFG bot's lobby rooms (commissioner,
+       2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom
+       Pickup Game lobby channels"), so it is in no menu and not in the search's list of pages off the menus (OFF_MAP);
+     - the drop-in games on file and one game's box score (js/pages/pickups.js, g5) are public, as on the current site:
+       OFF_MAP holds the page;
+     - header v2: the Action Center, the header's door to the league office, is found by what people file there (each
+       case type is a row, and the menu's page carries those words);
+     - v5.88: the Awards pane is for a commissioner and the Statistics and imports manager (S2.has("awards")), through
+       the hat on the Staff Desk's own view, as the Workspaces menu reads it;
+     - the six committees (2026-11-23) are found by their names and their charters' words.
+     The model alone (a harness with no page shell) has no menus, so it lists the league's clubs, players and games only */
   S2.searchIndex = () => {
-    const out = [];
-    [["Today", "#/today", "today", "home tonight"], ["Games", "#/games", "scores", "schedule scores results nights"], ["Standings", "#/standings", "stats", "table division"],
-      ["League table", "#/standings?view=league", "stats", "standings overall"], ["Playoff race", "#/standings?view=race", "stats", "clinched magic number"],
-      ["Projected playoffs", "#/standings?view=playoffs", "trophy", "bracket"], ["Power rankings", "#/standings?view=power", "chart", "power"],
-      ["Stat leaders", "#/stats?tab=leaders", "stats", "leaders titles"], ["Skater stats", "#/stats?tab=skaters", "stats", "skaters points goals"],
-      ["Goaltender stats", "#/stats?tab=goalies", "stats", "goalies save percentage gaa"], ["Club stats", "#/stats?tab=teams", "stats", "teams"],
-      ["Players", "#/stats?tab=players", "people", "directory"], ["Awards", "#/stats?tab=awards", "trophy", "player of the week titles trophies trophy stanley cup champions presidents wales campbell bowl art ross rocket richard jennings"],
-      ["Clubs", "#/clubs", "clubs", "teams"], ["Season", "#/season", "calendar", "dates draft playoffs season 2"], ["Rulebook", "#/rulebook", "doc", "rules"],
-      ["Draft room", "#/draft", "trophy", "mock draft picks board"],
-      /* the Season 2 player market (commissioner, 2026-11-02): the Saturday bid room and the league-wide training camp pool */
-      ["Bid room", "#/bidding", "bolt", "saturday bidding auction bids lots live room season 2"], ["Training camp", "#/camp", "people", "camp pool requests waivers games eligible bidding"],
-      /* brought back 2026-11-23 (the cutover list's live features) */
-      ["News", "#/news", "doc", "stories recaps night recap power rankings articles"], ["Terms of play", "#/terms", "doc", "terms legal rules of play"],
-      /* v4.72: no "Import a pickup game" here: the page is linked only from the LFG bot's lobby rooms
-         (commissioner, 2026-11-30: "The only place a link to that page should be displayed is in the automated discord messages to custom Pickup Game lobby channels") */
-      ["Privacy", "#/privacy", "doc", "privacy data stored delete account"],
-      /* the pickup games on file and one game's box score (js/pages/pickups.js, g5): public, as on the current site */
-      ["Drop-in games", "#/pickups", "scores", "drop-in drop-ins pickups pickup games lobby results box scores"],
-      ["You", "#/you", "you", "profile account"]].forEach((p) => out.push({ label: p[0], hint: "Page", href: p[1], icon: p[2], kw: p[3] }));
-    if (has("member")) [["Your week", "#/you?tab=week", "calendar"], ["Your inbox", "#/you?tab=inbox", "inbox"], ["Your applications", "#/you?tab=applications", "doc"], ["Settings", "#/you?tab=settings", "gear"]]
-      .forEach((p) => out.push({ label: p[0], hint: "You", href: p[1], icon: p[2], kw: "me my" }));
-    /* header v2: the Action Center, the header's door to the league office, is found by what people file there */
-    if (has("member")) out.push({ label: "Action Center", hint: "You", href: "#/you?tab=inbox&show=cases", icon: "flag", kw: "cases file a case complaint appeal trade request position change forfeit" });
-    if (has("office")) [["Team HQ", "#/hq", "shield", "front office club"], ["Roster and cap", "#/hq?tab=roster", "people", "salary cap contracts"], ["Trades", "#/hq?tab=trades", "people", "trade offers block requests counter"], ["Lineups", "#/hq?tab=lineups", "clock", "lineup t-30 lock"], ["Game nights", "#/hq?tab=nights", "calendar", "availability"],
-      ["Bidding", "#/hq?tab=bidding", "bolt", "bid board saturday bidding ceilings targets waivers claims"]]
-      .forEach((p) => out.push({ label: p[0], hint: "Team HQ", href: p[1], icon: p[2], kw: p[3] }));
-    if (has("staff")) [["Staff Desk", "#/desk", "wrench", "staff today attention"], ["Cases", "#/desk?tab=cases", "inbox", "complaints trade requests appeals tickets"], ["Games desk", "#/desk?tab=games", "scores", "forfeits sittings box score"],
-      ["Applications", "#/desk?tab=applications", "doc", "owner staff management vote"], ["People", "#/desk?tab=people", "people", "discipline suspensions roles"],
-      /* the six committees (2026-11-23), found by their names and their charters' words */
-      ["Committees", "#/desk?tab=committees", "people", "committee managers " + (S2.COMMITTEE_DEFS ? S2.COMMITTEE_DEFS.map((c) => c.name + " " + c.charter.join(" ")).join(" ").toLowerCase() : "")]]
-      .forEach((p) => out.push({ label: p[0], hint: "Staff Desk", href: p[1], icon: p[2], kw: p[3] }));
-    /* v5.88: the Awards pane, for a commissioner and the Statistics and imports manager (S2.has("awards")) */
-    if (has("awards")) out.push({ label: "Awards desk", hint: "Staff Desk", href: "#/desk?tab=awards", icon: "trophy", kw: "awards players of the week player of the month finalists all-cghl teams playoff mvp gm owner of the year most improved publish" });
-    if (has("commish")) [["Control Center", "#/control", "gear", "commissioner overview"], ["Tonight", "#/control?tab=tonight", "pulse", "live ops"], ["Season setup", "#/control?tab=setup", "calendar", "stepper holidays schedule draft"],
-      ["Growth and retention", "#/control?tab=growth", "chart", "members funnel cohorts"], ["Clubs (Control Center)", "#/control?tab=clubs", "clubs", "owners divisions"], ["System", "#/control?tab=system", "bolt", "automations cron jobs health"]]
-      .forEach((p) => out.push({ label: p[0], hint: "Control Center", href: p[1], icon: p[2], kw: p[3] }));
+    const out = S2.searchPages ? S2.searchPages() : [];
     /* v5.11: the season on screen's clubs, then every other club the league has had, found by name with the seasons it played */
     M.teams.forEach((t) => out.push({ label: t.full, hint: (t.division ? t.division + " Division · " : "") + t.code, href: t.href, icon: "clubs", kw: t.code + " " + t.city + " " + t.name }));
     M.allTeams.filter((t) => M.teams.indexOf(t) < 0).forEach((t) => out.push({ label: t.full, hint: (t.seasons.length ? "Season " + t.seasons.join(", ") + " club · " : "") + t.code,

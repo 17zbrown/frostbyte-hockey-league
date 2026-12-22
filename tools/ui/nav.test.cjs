@@ -539,6 +539,73 @@ const PERSONA = { guest: "anon", player: "member", office: "gm", staff: "staff",
   A("v5.23: the Season 1 archive itself still opens (only the current season's pages move)", arch.search === "?season=1" && arch.view === 1, arch);
   await p.context().close();
 
+  console.log("## v6.15: the second navigation package");
+  /* nav-5: one rule for a workspace's sections. Each is one history entry, drawn in place (the router's update hook) */
+  p = await page({ role: "commish" });
+  await p.go("#/control");
+  const walk = await p.evaluate(async () => {
+    const nap = (ms) => new Promise((f) => setTimeout(f, ms));
+    let full = 0; const draw = S2.pages.control.render; S2.pages.control.render = function (r) { full++; return draw.call(this, r); };
+    const at = () => ({ hash: location.hash, tab: (S2.$("#ccPane") || { dataset: {} }).dataset.tab, cur: (S2.$('[data-cc-tab][aria-current="page"]') || { dataset: {} }).dataset.ccTab, full: full, title: document.title });
+    const n0 = history.length;
+    S2.$('[data-cc-tab="setup"]').click(); const tab = at(), pushed = history.length - n0;
+    history.back(); await nap(300); const back = at();
+    history.forward(); await nap(300); const fwd = at();
+    location.hash = "#/control?tab=system"; await nap(300); const link = at();
+    S2.route(); const forced = at();
+    S2.pages.control.render = draw;
+    return { tab, pushed, back, fwd, link, forced };
+  });
+  A("Control Center: a tab is a new history entry, drawn before the click returns", walk.pushed === 1 && walk.tab.hash === "#/control?tab=setup" && walk.tab.tab === "setup" && walk.tab.full === 0 && walk.tab.title === "Season setup · Control Center · CGHL", walk);
+  A("...Back returns to the tab before it, in place (it left the Control Center), and Forward comes back", walk.back.hash === "#/control" && walk.back.tab === "overview" && walk.back.cur === "overview" && walk.back.full === 0 && walk.back.title === "Control Center · CGHL" &&
+    walk.fwd.tab === "setup" && walk.fwd.full === 0, walk);
+  A("...a link to another tab (a menu, the search) is drawn in place too, and S2.route() with no move still draws the whole page", walk.link.tab === "system" && walk.link.full === 0 && walk.forced.full === 1 && walk.forced.tab === "system", walk);
+  await p.go("#/desk");
+  const dwalk = await p.evaluate(async () => {
+    const nap = (ms) => new Promise((f) => setTimeout(f, ms));
+    let full = 0; const draw = S2.pages.desk.render; S2.pages.desk.render = function (r) { full++; return draw.call(this, r); };
+    const at = () => ({ hash: location.hash, view: (S2.$("#dk") || { dataset: {} }).dataset.view, full: full, title: document.title, focus: (document.activeElement || {}).id || "" });
+    const n0 = history.length;
+    S2.$('#dk [data-pane="cases"]').click(); const cases = at(), pushed = history.length - n0;
+    S2.$('#dk [data-pane="cases"]').click(); const again = history.length - n0;
+    S2.$('#dk [data-pane="transactions"]').click(); const next = at();
+    history.back(); await nap(300); const back = at();
+    location.hash = "#/desk?tab=committees"; await nap(300); const link = at();
+    S2.pages.desk.render = draw;
+    return { cases, pushed, again, next, back, link };
+  });
+  A("Staff Desk: a section is a new history entry, drawn in place, and its name takes focus", dwalk.pushed === 1 && dwalk.cases.view === "cases" && dwalk.cases.full === 0 && dwalk.cases.focus === "dkPaneH" && /Cases · Staff Desk/.test(dwalk.cases.title), dwalk);
+  A("...the section already open makes no second entry", dwalk.again === 1, dwalk);
+  A("...Back and a menu link draw a section in place as the rail does (Back ran the page's entrance again)", dwalk.next.view === "transactions" && dwalk.back.hash === "#/desk?tab=cases" && dwalk.back.view === "cases" && dwalk.back.full === 0 &&
+    dwalk.link.view === "committees" && dwalk.link.full === 0 && /Committees · Staff Desk/.test(dwalk.link.title), dwalk);
+  /* nav-3: the search's pages are the menus' own, for the role viewing */
+  const idx = await p.evaluate(() => {
+    const rows = S2.searchPages(), menu = S2.navGroups(), names = [];
+    menu.forEach((g) => { if (g.href) names.push(g.label + "|" + g.href); });
+    return { rows: rows.map((x) => x.label + "|" + x.href), top: names, hints: [...new Set(rows.map((x) => x.hint))],
+      desk: S2.pages.desk.views.map((v) => v[1] + "|#/desk" + (v[0] === "today" ? "" : "?tab=" + v[0])), cc: S2.pages.control.views.slice(1).map((v) => v[1] + "|#/control?tab=" + v[0]),
+      you: S2.pages.you.views.map((v) => v[1] + "|#/you?tab=" + v[0]), noIcon: rows.filter((x) => !x.icon).length, flows: rows.filter((x) => x.flow).map((x) => x.label) };
+  });
+  A("the search lists every bar page, every Staff Desk and Control Center tab and every section of You, under the menu's and the tab's own names",
+    idx.top.every((x) => idx.rows.includes(x)) && idx.desk.slice(1).every((x) => idx.rows.includes(x)) && idx.cc.every((x) => idx.rows.includes(x)) && idx.you.every((x) => idx.rows.includes(x)) && idx.noIcon === 0, idx);
+  A("...and the doors the menus offer (a case type, a message) are rows that open their form", idx.flows.includes("Complaint") && idx.flows.includes("New message"), idx.flows);
+  await p.evaluate(() => S2.palette());
+  await p.fill(".palette input", "complaint"); await wait(150);
+  await p.keyboard.press("Enter"); await wait(450);
+  const door = await p.evaluate(() => ({ sheet: !!S2.$(".sheet"), palette: !!S2.$(".palette"), hash: location.hash }));
+  A("...picking a door in the search opens its form over the page, as its menu link does", door.sheet && !door.palette && door.hash === "#/desk?tab=committees", door);
+  await p.context().close();
+  /* nav-7 and nav-16 */
+  p = await page({ role: "office" });
+  await p.go("#/you");
+  const youWs = await p.evaluate(() => ({ there: !!S2.$(".hqx-ws-more"), shown: !!S2.$(".hqx-ws-more") && getComputedStyle(S2.$(".hqx-ws-more")).display !== "none", bell: (S2.$("#navbar [aria-label^='Inbox']") || {}).tagName || "" }));
+  A("You: the second Workspaces list is not drawn at the desktop width, where the bar's Workspaces menu is on screen", youWs.there && !youWs.shown, youWs);
+  A("the header's bell is named Inbox, as the page it opens", youWs.bell !== "", youWs);
+  await p.setViewportSize({ width: 390, height: 844 }); await wait(200);
+  const youPhone = await p.evaluate(() => !!S2.$(".hqx-ws-more") && getComputedStyle(S2.$(".hqx-ws-more")).display !== "none");
+  A("...and it stays on a phone, where the bar has no Workspaces menu", youPhone, youPhone);
+  await p.context().close();
+
   A("no console or page errors", errors.length === 0, errors);
   await browser.close();
   console.log(fails ? "\n" + fails + " of " + n + " FAILED" : "\n" + n + "/" + n + " passed");

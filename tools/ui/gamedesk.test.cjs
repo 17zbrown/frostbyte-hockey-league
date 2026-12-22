@@ -406,7 +406,7 @@ const DESK = {
   console.log("## a read the league refuses: the desk says so; it never shows an empty desk as a fact");
   p = await page("#/desk/game/" + F.id, { ans: { read: baseRead({ "from:teams": () => ({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }) }), ingest: () => ({ sessions: [], ea: { ok: true } }) } });
   r = await txt(p, "#dkSit");
-  A("the sittings say they could not be read, and why (the league's words)", /Couldn’t read the clubs’ EA records: canceling statement due to statement timeout/.test(r), r);
+  A("the sittings say they could not be read, and why (the league's words)", /The clubs’ EA records did not load: canceling statement due to statement timeout/.test(r), r);
   A("no write is offered as done, and the page drew everything else", !!(await p.$("#dkSB")) && !!(await p.$("#dkRes")) && !!(await p.$("#dkRul")));
   await done(p);
 

@@ -89,10 +89,12 @@
     if (id === "desk") { var oc = (M.desk && M.desk.cases && M.desk.cases.open) || 0; return { sub: "Cases, games, applications and people", n: oc, label: plural(oc, "open case") }; }   /* M.desk is {} in a manager's copy */
     return { sub: "Season setup, growth, tonight and the system", n: 0, label: "" };
   }
-  /* IA: on a phone the workspaces a person holds are reached from You (the header's Workspaces menu lists them too) */
+  /* IA: on a phone the workspaces a person holds are reached from You (the header's Workspaces menu lists them too).
+     v6.15: only there. From 1180px the header's own Workspaces menu is on screen one row above (css/ui.css), and this
+     list repeated it in the look of You's sections, so it read as more tabs of You (css/hq.css .hqx-ws-more) */
   function workspaces() {
     var rows = S2.WORKSPACES.filter(function (w) { return S2.has(w[2]); }); if (!rows.length) return "";
-    return '<div><h3 class="hqx-group-h hqx-more-h">Workspaces</h3><div class="hqx-nav hqx-wsl">' + rows.map(function (w) {
+    return '<div class="hqx-ws-more"><h3 class="hqx-group-h hqx-more-h">Workspaces</h3><div class="hqx-nav hqx-wsl">' + rows.map(function (w) {
       var i = wsInfo(w[0]); return navRow("#/" + w[0], w[1], i.sub, i.n, i.label, false);
     }).join("") + "</div></div>";
   }
@@ -171,7 +173,7 @@
     if (!wk.length) return empty("No games this week", "Your club has no games on the schedule. The next week appears here once it is built.");
     var top = !S2.lineups ? '<div class="hqx-callout" role="alert"><p class="t-sub hqx-ink"><b>Your answers cannot be read.</b> Team HQ\'s lineups (js/pages/lineups.js) did not load. Reload the page.</p></div>' :
       st === "error" ? '<div class="hqx-callout" role="alert"><p class="t-sub hqx-ink"><b>' + (mine ? "Your answers could not be read." : "Your club's lineups could not be read.") + "</b> " + esc(mine ? myErr(p) : luErr()) + '</p><div class="hqx-actions"><button class="btn secondary sm" data-ya="lu-reload">Try again</button></div></div>' :
-      st !== "ready" ? '<p class="t-sub yx-wait" aria-live="polite">Reading your answers and your club\'s lineups…</p>' : '<div data-w="due">' + dueInner(p) + "</div>";
+      st !== "ready" ? S2.loading("Loading your answers and your club's lineups", "yx-wait") : '<div data-w="due">' + dueInner(p) + "</div>";
     return top + byNight(wk).map(function (n) { return nightHtml(p, n); }).join("");
   }
   /* read the member's answers and the club's week when Your week is on screen: once, and again after a minute (the pulse
@@ -430,7 +432,7 @@
   function paintApps() { if (S2.$('[data-w="apps"]')) repaint("apps", appsInner); refreshNav(); }
   function appsInner() {
     if (AP.state === "error") return '<div class="hqx-callout" role="alert"><p class="t-sub hqx-ink"><b>Your applications could not be read.</b> ' + esc(AP.err.message) + "</p></div>";
-    if (AP.state !== "ready") return '<p class="t-sub yx-wait" aria-live="polite">Reading your applications…</p>';
+    if (AP.state !== "ready") return S2.loading("Loading your applications", "yx-wait");
     return appBlock("owner", AP.owner) + appBlock("staff", AP.staff);
   }
   function appBlock(kind, x) {
@@ -831,6 +833,10 @@
     title: function (r) { var t = S2.has("member") && valid(youTabs(), r.q.tab); return t ? tabName(youTabs(), t) + " · You" : S2.has("member") ? "You" : "Join the league"; },
     /* a member's You is a workspace on the gray app canvas; a guest's is a public join page on the white site canvas */
     get mode() { return S2.has("member") ? "app" : "site"; },
+    /* v6.15: You's sections as [id, name], as a workspace lists its own (hq.js, desk.js, control.js), read when the search
+       asks (js/core.js S2.navIndex): the search typed its own list, which missed Your season and offered staff an
+       Applications tab they do not have */
+    get views() { return youTabs().map(function (x) { return [x[0], x[1]]; }); },
     render: function (r) {
       /* the address owns the Inbox filter (&show=, written in place by the segmented control), as the other in-page views
          do: the Action Center's "All your cases" opens it on Cases, and the bell's plain address opens it on All */

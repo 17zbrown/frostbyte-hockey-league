@@ -523,7 +523,7 @@
        screen under the note; the note used to replace it */
     var err = DR.boardErr ? '<p class="lg-dr-note" role="alert">' + esc((ids ? "Your board could not be read again: " : "Your board could not be read: ") + DR.boardErr +
       (ids ? ". It shows your board as last read, and reads again when you reopen the room." : ". It reads again when you reopen the room.")) + "</p>" : "";
-    if (!ids) return err || '<p class="lg-dr-note">Reading your board.</p>';
+    if (!ids) return err || S2.loading("Loading your board");
     /* v5.54: the draft over, the board keeps what it held and nothing on it can be changed, so it offers no control (the
        remove button was dead after the draft: drStarLive refuses every edit then) */
     if (!ids.length) return err + '<p class="lg-dr-note">' + (open ? "Star players in the pool to rank them here, in the order you add them, then move them up or down. Your club&rsquo;s management shares one board. On the clock, draft from it in one tap. A drafted player leaves every club&rsquo;s board, yours included." : "The draft is complete, and your board is empty.") + "</p>";
@@ -563,7 +563,7 @@
        the minimums (drFitsLive counts the club's picks, and there are none to count yet) */
     var drawn = !!DR.picks.length;
     var forClub = drForClub(me), fitFor = drawn ? forClub || me.mine : null, canDraft = drawn && !done && (me.runs || (!!me.mine && !!drClubLive(me.mine).next));
-    if (!rows.length) return '<div class="lg-empty"><p class="d-3">No one matches</p><p>' + (DR.q ? "Nobody available has a gamertag containing “" + esc(DR.q) + "”." : "Nobody at this position is still available.") + " Clear the filter to see everyone.</p></div>";
+    if (!rows.length) return S2.empty("none", "No one matches", (DR.q ? "Nobody available has a gamertag containing “" + esc(DR.q) + "”." : "Nobody at this position is still available.") + " Clear the filter to see everyone.");   /* v6.15 (components-2): the kit's empty box, where the room drew its own (.lg-empty) */
     /* v5.35: the whole pool shows at once, no Show more paging. Commissioner, 2026-12-12: "remove the 'Show more' buttons so
        the whole list is shown at once" */
     return '<ul class="lg-dr-pool">' + rows.map(function (p) {
@@ -671,8 +671,8 @@
   }
   function drEmptyHtml() {
     var me = drMeLive();
-    return '<div class="lg-empty"><p class="d-3">No draft board yet</p><p>' + esc("A commissioner draws the order before the draft, " + drWhen() + ". The board appears here the moment they do, and every pick lands on it live.") + "</p>" +
-      (me.commish ? drBtn("redraw", "Draw the order") : "") + "</div>";   /* the pool and each club's own board follow it (drRoomInner, v6.13) */
+    return S2.empty("none", "No draft board yet", esc("A commissioner draws the order before the draft, " + drWhen() + ". The board appears here the moment they do, and every pick lands on it live."),
+      me.commish ? drBtn("redraw", "Draw the order") : "");   /* the pool and each club's own board follow it (drRoomInner, v6.13) */
   }
 
   /* ---------- the live room's doors: each one waits for the database, says what it did, or says why not ---------- */

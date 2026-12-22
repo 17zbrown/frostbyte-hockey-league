@@ -158,7 +158,7 @@ function doors(W) {
     const L = await live.open(b, S2_BASE, Object.assign({ persona: persona, hash: hash || "#/desk?tab=awards",
       rpcs: { awards_desk: () => { W.took.push({ d: "awards_desk" }); return W.readFail ? mock.fail("57014", "canceling statement due to statement timeout") : mock.ok(JSON.parse(JSON.stringify(desk(W)))); } },
       writes: doors(W) }, o || {}));
-    await L.p.waitForFunction(() => !document.getElementById("dkAw") || !/Reading the awards/.test(document.getElementById("dkAw").textContent), null, { timeout: 10000 }).catch(() => {});
+    await L.p.waitForFunction(() => !document.getElementById("dkAw") || !/Loading the awards/.test(document.getElementById("dkAw").textContent), null, { timeout: 10000 }).catch(() => {});
     return L;
   };
   const settle = async (L, W, n) => { await L.p.waitForFunction(() => !document.querySelector('#dkAw [aria-busy="true"]'), null, { timeout: 5000 }).catch(() => {}); await wait(n || 350); };
@@ -305,7 +305,7 @@ function doors(W) {
   console.log("## a read that fails says so, and Try again reads again");
   W = world(false); W.readFail = true; L = await open("statsmgr", W);
   v = await paneOf(L);
-  A("the pane says it could not read the awards, with Try again, never an empty list", /Couldn't read the awards/.test(v.state) && v.retry && !v.secs.length, v.state);
+  A("the pane says it could not read the awards, with Try again, never an empty list", /The awards did not load/.test(v.state) && v.retry && !v.secs.length, v.state);
   W.readFail = false; await L.p.click('#dkAw [data-act="aw-retry"]'); await settle(L, W, 500);
   v = await paneOf(L);
   A("...Try again reads it", v.secs.length === 3 && !v.retry, v.secs.length);

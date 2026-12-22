@@ -164,7 +164,10 @@ A("Stats: the Waived label is not a free agent, and points at the pool (Rule S2.
 A("Join the staff: recusal cites Rule 7.1, which holds it", LG.includes("an official never rules on a game they play in or manage (Rule 7.1).") && !LG.includes("play in or manage (Rule 3.2)"));
 A("trade reversal confirm: rejoins the roster under Rule 2.3, not the deleted 2.1 placement", FLOWS.includes("Every player returns to the club that held them and rejoins its roster (Rule 2.3)") && !FLOWS.includes("placed by the same rule (Rule 2.1)"));
 A("Season 1 club pages cite the ruling that set 7/5/3, not Rule 2.1", R("src/s2/js/model.js").includes('source: "the commissioner\'s ruling of September 28, 2026"') && !R("src/s2/js/model.js").includes("Rule 2.1 (set September 28, 2026)"));
-A("the League menu offers the Division view only on a season that had divisions", R("src/s2/js/core.js").includes('{ t: "Division", href: "#/standings?view=division", when: function () { return !!(S2.M && S2.M.divided); } }'));
+/* v6.15: the menu reads the Standings page's own views (js/core.js pageViews), and the page leaves the Division view out of a season with no divisions.
+   The menu carried its own copy of that rule beside names typed a second time */
+A("the League menu offers the Division view only on a season that had divisions", R("src/s2/js/core.js").includes('{ h: "Standings", links: pageViews("standings", "view") }')
+  && LG.includes('function stViews() { return M.divided ? ST_VIEWS : ST_VIEWS.filter(function (x) { return x[0] !== "division"; }); }') && LG.includes("get views() { return M ? stViews() : ST_VIEWS; }"));
 A("the forfeit appeal cites no deleted Rule 5.2 (Staff Desk, duplicate refusal)", !R("src/s2/js/pages/desk.js").includes("forfeit appeal (Rule 5.2)") && R("src/s2/js/pages/desk.js").includes("Only a commissioner decides a forfeit appeal.") && !R("src/s2/js/live.js").includes("(Rules 5.2 and 7.6)"));
 
 console.log("\n# the splice fails loud when an edit marked gone still has text in the book (review F3)");

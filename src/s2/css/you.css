@@ -2,7 +2,7 @@
    it shares with Team HQ stays in hq.css (e1's). Loaded after hq.css. */
 
 /* a pane while its rows are read from the league */
-.yx-wait { margin: 0; color: var(--ink-2); }
+.yx-wait { margin: 0; }
 
 /* an availability answer on its way, and one the league refused (kept on screen with its reason and Try again) */
 .yx-av-say { margin: 4px 0 0; min-height: 0; }

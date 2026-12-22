@@ -42,6 +42,19 @@
     if (!label) throw new Error("S2.spinner needs a label that says what is loading");
     return '<div class="spin" role="status">' + WHEEL + '<p class="t-sub spin-t">' + esc(label) + "</p></div>";
   };
+  /* v6.15 (components-1): the same wheel for a wait INSIDE a page. The wheel was drawn once, at boot, and every later
+     load was a line of text built eight ways (a footnote, a caption, an empty box with the eye icon, a headline) in two
+     verbs and three endings. S2.loading is the one line: the small wheel (20px, css/ui.css .spin-w.sm) and one sentence
+     with no stop, "Loading the box score". A block that waits is S2.empty("wait", title) in core.js, which puts this
+     wheel where the box's icon goes. cls is the host's own class (its padding in its box). label is plain text 
+     shortcut: about 35 waits still say "Reading ..." or "One moment" in their own words (the lobby code, the bid and camp
+     boards, the Control Center's panels, Team HQ, the You page), move each to S2.loading or S2.empty("wait") when its page
+     is next opened. The review of 2026-12-22 listed them, and the test of this release reads only the kit's own calls */
+  S2.wheel = function (small) { return small ? WHEEL.replace('class="spin-w"', 'class="spin-w sm"') : WHEEL; };
+  S2.loading = function (label, cls) {
+    if (!label) throw new Error("S2.loading needs a label that says what is loading");
+    return '<p class="loading' + (cls ? " " + cls : "") + '" role="status">' + S2.wheel(true) + "<span>" + esc(label) + "</span></p>";
+  };
   /* the error screen the loader draws: core.js's state box markup (S2.empty), because core.js is not loaded yet. It sits in
      the boot screen's own centered frame, where the wheel was (review 2026-11-25: in .page it jumped to the top left, under
      an iPhone's status bar, since .page has no top inset) */

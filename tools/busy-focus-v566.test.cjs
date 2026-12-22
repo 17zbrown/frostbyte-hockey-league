@@ -310,7 +310,9 @@ A("the comment carries the version, the case, the commissioner's standing rule w
 /* the busy controls this answers, as each page writes them: the native disabled, untouched (each would have needed its own
    guard under aria-disabled) */
 const SITES = {
-  "pages/desk.js": ['if (on) { b.dataset.idle = b.innerHTML; b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = label || "Saving…"; }',
+  /* v6.15: the desk's busyBtn is the kit's S2.busyBtn now (core.js), the same line */
+  "core.js": ['if (on) { b.dataset.idle = b.innerHTML; b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = label || "Saving…"; }'],
+  "pages/desk.js": ["var busyBtn = S2.busyBtn;",
     "var b = $('#dkCaseDetail [data-act=\"' + (act === \"claim\" ? \"claim\" : \"assign\") + '\"]'); busyBtn(b, true, act === \"claim\" ? \"Saving…\" : \"Assigning…\");",
     "var rb = $('#dkCaseDetail [data-act=\"lv-review\"]'); busyBtn(rb, true);"],
   "pages/control.js": ["sv.disabled = true; err.hidden = true;", 'if (b.hasAttribute("data-cc-svretry")) { b.disabled = true; b.setAttribute("aria-busy", "true"); loadSurvey(root, true); return; }'],

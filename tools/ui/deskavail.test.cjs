@@ -546,7 +546,7 @@ function world(o) {
   L = await live.open(b, S2_BASE, { persona: "staff", hash: "#/desk?tab=availability&club=" + W.club, rpcs: W.rpcs, tables: W.tables, allow: /Staff Desk availability: the week could not be read/ });
   await L.p.waitForSelector('#dkAvailBody [data-act="av-retry"]', { timeout: 10000 }).catch(() => {});
   v = await paneOf(L);
-  A("the failure is said with the database's words and a Try again, and no grid or list is drawn", /Couldn't read this week/.test(v.state) && /canceling statement due to statement timeout/.test(v.state) && v.retry && !v.caption && !v.days.length, v.state);
+  A("the failure is said with the database's words and a Try again, and no grid or list is drawn", /This week did not load/.test(v.state) && /canceling statement due to statement timeout/.test(v.state) && v.retry && !v.caption && !v.days.length, v.state);
   A("...and no lineup table either (v5.78)", !v.lu.length && !v.luH, v.lu);
   W.fail = null;
   await L.p.click('#dkAvailBody [data-act="av-retry"]');

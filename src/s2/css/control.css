@@ -23,10 +23,10 @@
   mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent); }
 .cc-tabs-in.is-l { --fl: 28px; }
 .cc-tabs-in.is-r { --fr: 28px; }
-.cc-tabs a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 50px; padding: 0 12px; color: var(--ink-2);
-  font: 700 .8125rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .08em; text-transform: uppercase;
+.cc-tabs a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: var(--utab-h); padding: 0 12px; color: var(--ink-2);
+  font: var(--utab-weight) var(--utab-size)/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: var(--utab-track); text-transform: uppercase;   /* v6.15 (nav-6): the kit's strip metrics (ui.css) */
   scroll-snap-align: center; transition: color 160ms ease, opacity var(--t-press) ease; }
-.cc-tabs a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--ink); transform: scaleX(0); transform-origin: left;
+.cc-tabs a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: var(--utab-line); background: var(--ink); transform: scaleX(0); transform-origin: left;
   transition: transform 220ms var(--ease-out); }
 .cc-tabs a[aria-current="page"] { color: var(--ink); }
 .cc-tabs a[aria-current="page"]::after { transform: scaleX(1); }
@@ -59,9 +59,9 @@ html:has(.cc-tabs) .navbar.scrolled { border-bottom-color: transparent; }
 .cc-cols { display: grid; gap: clamp(44px, 6vw, 56px) clamp(32px, 4.5vw, 64px); }
 .cc-cols > * { min-width: 0; }
 @container ccpane (min-width: 860px) { .cc-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cc-col-h { display: block; margin: 0 0 12px; font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.003em; color: var(--muted); }   /* audit 2026-11-09: one label voice, no tracked capitals */
+.cc-col-h { display: block; margin: 0 0 12px; }   /* audit 2026-11-09: one label voice, no tracked capitals. v6.15: the voice itself is ui.css .label-h */
 /* a list is a white panel on the canvas band, and hairline rows on a white band */
-.cc-list { box-shadow: none; border-radius: var(--r-sm); }
+/* v6.15: the panel is the kit's (ui.css, .flat) */
 .cc-w .cc-list { background: transparent; border-radius: 0; border-top: 1px solid var(--separator); border-bottom: 1px solid var(--separator); }
 
 .cc-tail { padding-top: clamp(16px, 2.4vw, 28px); padding-bottom: 0; }
@@ -282,7 +282,7 @@ html:has(.cc-tabs) .navbar.scrolled { border-bottom-color: transparent; }
 
 /* sheet contents (the sheet itself is the kit's) */
 .cc-sh-state { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 14px; }
-.cc-sh-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.cc-sh-acts { margin-top: 16px; }   /* v6.15: the row itself is the kit's (ui.css) */
 .cc-sh-acts.cc-center { justify-content: center; margin-top: 0; }
 .cc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .cc-chips .chip { min-height: 30px; padding: 0 11px; font-weight: 500; }
@@ -290,12 +290,9 @@ html:has(.cc-tabs) .navbar.scrolled { border-bottom-color: transparent; }
 .cc-conf { display: grid; gap: 8px; justify-items: start; padding: 14px; margin: 14px 0; border-radius: var(--r-md); background: var(--fill-2); }
 .cc-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .cc-pair > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--fill-2); }
-.cc-callout-s { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; padding: 12px 14px; border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--ink); font: 400 .875rem/1.45 var(--font); }
-.cc-callout-s .cc-ic { color: var(--warn-ink); margin-top: 1px; }
+.cc-callout-s { margin: 14px 0; }   /* v6.15: the box is the kit's .callout.warn (ui.css); this keeps its room */
 .cc-hol { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }   /* the whole row toggles */
 .cc-hol:active { background: var(--fill-2); }
-.cc-flabel { font: 500 .8125rem/1 var(--font); color: var(--muted); }   /* .field label, for a group label that is not a <label> */
 .cc-divs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .cc-crests { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 8px; }
 .cc-cr { display: grid; justify-items: center; gap: 4px; color: var(--ink); }

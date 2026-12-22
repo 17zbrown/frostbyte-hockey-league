@@ -19,7 +19,6 @@
 /* v5.00 (e5): the real site's refusal of the answers sits right above Finish, every answer kept */
 .sv-err { flex: none; margin: 0; padding: 10px 16px; background: color-mix(in srgb, var(--loss) 10%, transparent); font: 500 .875rem/1.4 var(--font); color: var(--loss-ink); }
 .sv-err[hidden] { display: none; }
-.sv-foot .btn[aria-busy="true"] { opacity: .7; cursor: progress; }
 .sv-gap { flex: 1 1 0; }
 /* the way out is always there, and quiet */
 .sv-foot .sv-skip { padding: 0 8px 0 0; color: var(--muted); font-weight: 500; }

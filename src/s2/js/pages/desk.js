@@ -120,6 +120,11 @@
     ["people", "People"], ["transactions", "Transactions"], ["newsroom", "Newsroom"], ["awards", "Awards", "awards"], ["committees", "Committees"]];
   function paneOpen(p) { return !p[2] || S2.has(p[2]); }
   function paneLabel(k) { return (PANES.filter(function (p) { return p[0] === k; })[0] || PANES[0])[1]; }
+  /* v6.15 (nav-11): the trail of a page under a section (an application, the Game desk), drawn by the site's one
+     helper. Each link names its section, so the click swaps it in place (onClick, data-pane) */
+  function deskCrumbs(pane, here) {
+    return S2.crumbs([["#/desk", "Staff Desk", ' data-pane="today"'], ["#/desk?tab=" + pane, paneLabel(pane), ' data-pane="' + pane + '"'], ["", here]], "dk-crumbs");
+  }
 
   /* session state: survives route renders, never written anywhere */
   var st = { psheet: null, scope: "open", caseId: null, gview: "ruling", appType: "all", pfilter: "all", pq: "", listY: 0,
@@ -320,7 +325,7 @@
   function secHead(o) {   /* core's one section head (S2.secHead, audit 2026-11-09) */
     return S2.secHead({ kicker: o.k, h: o.h, id: o.id, lvl: o.lvl || 3, sm: o.sm, focus: o.focus, swap: o.swap, p: o.p, aside: o.arrow, cls: "dk-sh" });
   }
-  function arrowLink(href, text, pane) { return '<a class="arrow" href="' + href + '"' + (pane ? ' data-pane="' + pane + '"' : "") + "><span>" + esc(text) + "</span>" + S2.ic("chev") + "</a>"; }
+  function arrowLink(href, text, pane) { return S2.arrow(href, esc(text), pane ? ' data-pane="' + pane + '"' : ""); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   function attRow(a) {
     var trail;
     if (a.shapes) trail = shapes(a.shapes, a.label + ": " + a.display);
@@ -510,7 +515,7 @@
     closePop();
     var pop = document.createElement("div");
     pop.className = "dk-pop"; pop.setAttribute("role", "menu"); pop.setAttribute("aria-label", "Assign to");
-    pop.innerHTML = '<p class="t-cap">Assign to</p>' + L.map(function (s) {
+    pop.innerHTML = '<p class="label-h">Assign to</p>' + L.map(function (s) {
       return '<button role="menuitem" data-act="assign-to" data-name="' + esc(s.key) + '"><span class="avatar dk-av xs">' + esc(initials(s.name)) + '</span><span class="grow">' + esc(s.name) + '</span><span class="t-foot">' + esc(s.sub) + "</span></button>";
     }).join("");
     wrap.appendChild(pop); btn.setAttribute("aria-expanded", "true");
@@ -544,7 +549,7 @@
   var TICKS = '<span class="dk-tick" style="left:33.333%"></span><span class="dk-tick" style="left:66.667%"></span>';
   /* a table or a view strip wider than its column fades at the right edge until it is scrolled to the end, so what is
      hidden reads as "scroll for more", never as a number or a label cut short */
-  function fadeBox() { $$(".dk .tbl-wrap, .dk .dk-views").forEach(function (w) { w.classList.toggle("is-clipped", w.scrollLeft + w.clientWidth < w.scrollWidth - 1); }); }
+  function fadeBox() { $$(".dk .tbl-wrap, .dk .dk-views").forEach(function (w) { S2.edges(w); }); }   /* v6.15: the kit's one edge reading (x-more); the desk kept its own (is-clipped) */
   document.addEventListener("scroll", function (e) { var w = e.target; if (w && w.classList && (w.classList.contains("tbl-wrap") || w.classList.contains("dk-views")) && w.closest(".dk")) fadeBox(); }, true);
   /* a confirmed act repaints the card that held its trigger, so the sheet's own focus return would land on a removed
      button (BODY); o.focus names what to land on instead, the result of the act, once the sheet has gone */
@@ -651,8 +656,7 @@
 
   function appHead(a) {
     var t = a ? applicant(a) : "Application";
-    return '<header class="page-head dk-head dk-ghead ' + R + '"><nav class="dk-crumbs" aria-label="Breadcrumb"><a href="#/desk" data-pane="today">Staff Desk</a><span aria-hidden="true">/</span>' +
-      '<a href="#/desk?tab=applications" data-pane="applications">Applications</a><span aria-hidden="true">/</span><span aria-current="page">' + esc(t) + "</span></nav>" +
+    return '<header class="page-head dk-head dk-ghead ' + R + '">' + deskCrumbs("applications", t) +
       '<span class="kicker">' + esc(a ? AKIND[a.kind] : "Applications") + '</span><h1 class="d-1" id="dkTitle" tabindex="-1">' + esc(t) + '</h1><p class="lede-l" id="dkSub">' +
       (a ? appLede(a) : "No application matches this link.") + "</p></header>";
   }
@@ -712,13 +716,13 @@
     if (!flow) throw new Error("the " + fk + " application form is missing (js/flows.js)");
     return '<section class="dk-gsec dk-a-ans ' + R + '" id="dkAAns" aria-labelledby="dkAAnsH">' + secHead({ lvl: 2, id: "dkAAnsH", k: "Filed " + dayOf(x.filedH), h: "Their answers",
         p: "As " + esc(applicant(a)) + " filed them, step by step. " + (a.kind === "owner2" ? "Only the league office sees them until owners are decided." : "No other member can see them.") }) +
-      flow.steps.map(function (s) { return '<div class="dk-ans-g"><h3 class="t-cap">' + esc(s.t) + '</h3><dl class="dk-ans">' + s.fields.map(function (f) { return ansRow(f, x.ans[f.k], s.fields.length === 1); }).join("") + "</dl></div>"; }).join("") + "</section>";
+      flow.steps.map(function (s) { return '<div class="dk-ans-g"><h3 class="label-h">' + esc(s.t) + '</h3><dl class="dk-ans">' + s.fields.map(function (f) { return ansRow(f, x.ans[f.k], s.fields.length === 1); }).join("") + "</dl></div>"; }).join("") + "</section>";
   }
 
   /* ---- the conversation: the thread the applicant reads (application_messages) ---- */
   function threadCard(a) {
     var who = applicant(a), L0 = LV.amsgs[a.id], body0 = a.type === "committee" ? stateBox("muted", "No message thread", "A committee seat application is between staff: talk it over in the staff channel.")
-      : L0 && L0.err ? stateBox("err", "The conversation did not load", esc(L0.err)) : L0 === undefined ? '<p class="t-foot">Loading the conversation…</p>' : convHtml(a);
+      : L0 && L0.err ? stateBox("err", "The conversation did not load", esc(L0.err)) : L0 === undefined ? S2.loading("Loading the conversation") : convHtml(a);
     return '<section class="dk-gsec dk-a-thread ' + R + '" id="dkAThread" aria-labelledby="dkAThreadH">' + secHead({ lvl: 2, sm: true, id: "dkAThreadH", k: "Conversation", h: "Messages",
         p: a.type === "committee" ? "" : "Ask " + esc(who) + " anything about their application. They read and reply here. They never see a ballot." }) +
       /* the conversation sits straight in the pane, as the rail's flex column needs it (css/desk.css .dk-a-rail): a wrapper
@@ -784,7 +788,7 @@
       }).join("") + "</ol></section>";
   }
   function paneApp(id) {
-    if (!LV.G || LV.state !== "ready" || !may("desk")) return '<header class="page-head dk-head dk-ghead"><nav class="dk-crumbs" aria-label="Breadcrumb"><a href="#/desk" data-pane="today">Staff Desk</a><span aria-hidden="true">/</span><a href="#/desk?tab=applications" data-pane="applications">Applications</a></nav><h1 class="d-1" id="dkTitle" tabindex="-1">Application</h1></header>' + lvGate(function () { return ""; });
+    if (!LV.G || LV.state !== "ready" || !may("desk")) return '<header class="page-head dk-head dk-ghead">' + deskCrumbs("applications", "Application") + '<h1 class="d-1" id="dkTitle" tabindex="-1">Application</h1></header>' + lvGate(function () { return ""; });
     var a = appById(id);
     if (!a) return appHead(null) + stateBox("err", "No application with that link", "The link may be old or mistyped. Every application opens from Applications.", '<a class="btn sm secondary" href="#/desk?tab=applications" data-pane="applications">Back to applications</a>');
     return appHead(a) + appBand(a) + '<div class="dk-gd dk-agd"><div class="dk-gd-main">' + ansCard(a) + mineCard(a) + rollCard(a) + appHistCard(a) + '</div><div class="dk-gd-aside dk-a-rail">' + threadCard(a) + "</div></div>";
@@ -995,8 +999,8 @@
     if (campLive()) S2.market.ensure();   /* v5.60: the Camp list and its count; the market's "load" repaints them (campRepaint) */
     if (cm && f === "all") fileSearch(st.pq, true);   /* back on Everyone with a search typed: look through everyone on file again */
     return '<div class="dk-views ' + R + '" role="group" aria-label="Filter people">' + PF.filter(function (x) { return x[0] !== "deleted" || cm; }).map(function (x) { return pfChip(x, f); }).join("") + "</div>" +
-      '<div class="dk-psearch ' + R + '"' + (f === "staff" || f === "suspended" || f === "deleted" ? " hidden" : "") + '><label class="sr" for="dkPSearch">Search people</label><input class="input" id="dkPSearch" type="search" autocomplete="off" maxlength="64" placeholder="' +
-      (cm && f === "all" ? "Search by gamertag, club, Discord or EA ID" : f === "camp" && campLive() ? "Search by gamertag or position" : "Search by gamertag or club") + '" value="' + esc(st.pq) + '"></div>' +
+      '<div class="dk-psearch ' + R + '"' + (f === "staff" || f === "suspended" || f === "deleted" ? " hidden" : "") + '><label class="search"><span class="sr">Search people</span>' + S2.ic("search") + '<input class="input" id="dkPSearch" type="search" autocomplete="off" maxlength="64" placeholder="' +
+      (cm && f === "all" ? "Search by gamertag, club, Discord or EA ID" : f === "camp" && campLive() ? "Search by gamertag or position" : "Search by gamertag or club") + '" value="' + esc(st.pq) + '"></label></div>' +
       '<div class="' + R + '" id="dkPWrap">' + peopleBody(f, st.pq) + fileBody(f) + "</div>" +
       /* v5.36 review: born empty and never repainted, so a screen reader hears each answer the commissioner waits for */
       '<p class="sr" role="status" id="dkPSay"></p>';
@@ -1055,16 +1059,16 @@
   function wvGroup(q, cm) {
     var l = S2.market.waivers();
     if (q) { q = q.toLowerCase(); l = l.filter(function (w) { return (w.tag + " " + (M.posName(w.pos) || "") + " " + (w.pos || "") + " " + (w.from || "") + " " + teamName(w.from)).toLowerCase().indexOf(q) >= 0; }); }
-    return l.length ? '<div class="dk-wv" role="group" aria-labelledby="dkWvH"><p class="t-cap dk-pad dk-wv-h" id="dkWvH">On waivers</p><div class="dk-prows" data-kbd-list>' +
+    return l.length ? '<div class="dk-wv" role="group" aria-labelledby="dkWvH"><p class="label-h dk-pad dk-wv-h" id="dkWvH">On waivers</p><div class="dk-prows" data-kbd-list>' +
       l.map(function (w) { return wvRow(w, cm); }).join("") + "</div></div>" : "";
   }
   function campBody(q) {
     var cm = me().commish, k = campState(), wrap = function (h) { return '<section class="card pad-0" id="dkPList">' + h + "</section>"; };
-    if (k === "loading") return wrap('<p class="caption dk-pad">Reading the training camp pool.</p>');
+    if (k === "loading") return wrap(S2.loading("Loading the training camp pool", "dk-pad"));
     if (k === "err") return wrap(stateBox("err", "The training camp pool did not load", esc(S2.market.status().error) + " Reload the page to try again. An empty list here would not mean an empty pool."));
     if (k === "predraft") return wrap(stateBox("muted", "No pool before the draft", "The training camp pool forms when the draft is complete: every signed-up player the draft did not select, and every later sign-up (Rule S2.5)."));
     var all = S2.market.pool(), l = campRows(q), c = M.cal(M.currentSeason), late = all.filter(function (e) { return campLate(e) === true; }).length, wv = wvGroup(q, cm);
-    return '<section class="card pad-0 dk-camp' + (cm ? " dk-camp-cm" : "") + '" id="dkPList">' + wv + (wv ? '<p class="t-cap dk-pad dk-wv-h">Training camp pool</p>' : "") + '<div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span class="dk-cpos">Position</span><span class="dk-csign">Sign-up</span>' +
+    return '<section class="card pad-0 dk-camp' + (cm ? " dk-camp-cm" : "") + '" id="dkPList">' + wv + (wv ? '<p class="label-h dk-pad dk-wv-h">Training camp pool</p>' : "") + '<div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span class="dk-cpos">Position</span><span class="dk-csign">Sign-up</span>' +
       '<span class="dk-pc">OVR</span><span class="dk-pc">GP</span>' + (cm ? "<span></span>" : "") + "</div>" +
       (l.length ? S2.sbox({ key: "dkPeople-camp-" + (q || ""), cls: "dk-pbox", label: "Training camp pool", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(function (e) { return campRow(e, cm); }).join("") + "</div>" })
         : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody in the pool", q ? "Search covers gamertags and positions." : "Every signed-up player is on a roster or on waivers.")) +
@@ -1275,7 +1279,7 @@
       inner = rows.length ? '<div class="dk-prows" data-kbd-list>' + rows.map(fileRow).join("") + "</div>" + (F.rows.length >= 25 ? '<p class="caption dk-pad">The first 25 matches. Type more of the name to narrow them.</p>' : "")
         : '<p class="caption dk-pad">No one else on file matches “' + esc(q) + "”.</p>";
     }
-    return '<section class="card pad-0 dk-file" id="dkPFile" aria-labelledby="dkPFileH"><p class="t-cap dk-pad dk-file-h" id="dkPFileH">Everyone else on file</p>' + inner + "</section>";
+    return '<section class="card pad-0 dk-file" id="dkPFile" aria-labelledby="dkPFileH"><p class="label-h dk-pad dk-file-h" id="dkPFileH">Everyone else on file</p>' + inner + "</section>";
   }
   /* v5.36 review: a repaint that takes the focused row puts focus back on the same member, else the first row, else the
      card's heading, as repaintCases does; never BODY */
@@ -1302,7 +1306,7 @@
   /* the delete door on the record: the commissioner's alone, never their own record */
   function mdelHtml(p) {
     if (!me().commish || !p || p.id === myId() || p.deleted) return "";
-    return '<section class="dk-mdel dk-mt" aria-labelledby="dkMdelH"><p class="t-cap" id="dkMdelH">Account</p><div class="list dk-mdel-list">' +
+    return '<section class="dk-mdel dk-mt" aria-labelledby="dkMdelH"><p class="label-h" id="dkMdelH">Account</p><div class="list dk-mdel-list">' +
       '<button type="button" class="row dk-mdel-go" data-mdel="' + esc(p.id) + '"><span class="grow"><span class="title">Delete account</span><span class="sub">Erases their name, Discord, EA ID, console and private data. Their games, seasons and awards stay, under Former member.</span></span>' + S2.chev() + "</button></div>" +
       '<p class="t-foot dk-det-foot">Commissioners only. A deleted account can be restored for 30 days from People, Deleted (Rule 1.1).</p></section>';
   }
@@ -1369,7 +1373,7 @@
   }
   function delBody() {
     var foot = '<p class="caption dk-pad">A deleted account can be restored for 30 days. After that only the audit record remains: who deleted it, when and why (Rule 1.1).</p>';
-    if (LV.mdel == null) { delLoad(); return '<section class="card pad-0" id="dkPList"><p class="caption dk-pad">Reading the deleted accounts.</p></section>'; }
+    if (LV.mdel == null) { delLoad(); return '<section class="card pad-0" id="dkPList">' + S2.loading("Loading the deleted accounts", "dk-pad") + "</section>"; }
     if (LV.mdel === "err") return '<section class="card pad-0" id="dkPList">' + stateBox("err", "The deleted accounts did not load", "Reload the page to try again. An empty list here would not mean none.") + "</section>";
     return '<section class="card pad-0" id="dkPList">' + (LV.mdel.length ? '<div class="dk-rows">' + LV.mdel.map(delRow).join("") + "</div>" : stateBox("muted", "No account to restore", "A deleted account is listed here for 30 days.")) + foot + "</section>";
   }
@@ -1398,8 +1402,8 @@
   function personHtml(p, tab) {
     var mine = me(), body;
     if (tab === "discipline") body = lvDiscBody(p);
-    else if (tab === "roles") body = mine.commish ? '<div class="dk-ps"><p class="t-cap">Club seat</p><div class="list"><div class="row"><span class="grow"><span class="title">' + esc(p.seat ? p.seat + " of " + teamName(p.club) : "No seat") + '</span><span class="sub">Seats are set in the club editor (Rule 2.6, one seat, one holder) and show here read-only.</span></span></div></div>' +
-      '<p class="t-cap dk-mt">Committee</p>' + stateBox("muted", "Staff and committee roles", "Staff is one group in Season 2. A member joins the staff through an approved staff application, and a committee manager seat is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to an open seat (Rule S2.8).", '<a class="btn sm secondary" href="#/control?tab=staff">See the seats in the Control Center</a>') + "</div>"
+    else if (tab === "roles") body = mine.commish ? '<div class="dk-ps"><p class="label-h">Club seat</p><div class="list flat"><div class="row"><span class="grow"><span class="title">' + esc(p.seat ? p.seat + " of " + teamName(p.club) : "No seat") + '</span><span class="sub">Seats are set in the club editor (Rule 2.6, one seat, one holder) and show here read-only.</span></span></div></div>' +
+      '<p class="label-h dk-mt">Committee</p>' + stateBox("muted", "Staff and committee roles", "Staff is one group in Season 2. A member joins the staff through an approved staff application, and a committee manager seat is filled by staff applying and the other staff voting, or by a commissioner appointing a staff member to an open seat (Rule S2.8).", '<a class="btn sm secondary" href="#/control?tab=staff">See the seats in the Control Center</a>') + "</div>"
       : '<div class="dk-ps">' + stateBox("lock", "Commissioner only", "Staff membership changes only from a commissioner's record. Committee managers are chosen by a staff vote or appointed by a commissioner (Rule S2.8).", '<button class="btn sm secondary" data-lock="roles">' + ic("lock") + "Manage roles</button>") + "</div>";
     else if (p.file) body = fileOverview(p);   /* v5.36: a member found on file, on none of the season's lists */
     else {
@@ -1409,9 +1413,9 @@
       body = '<div class="dk-ps"><h3 class="t-title2 dk-ps-name">' + esc(p.tag) + '</h3><div class="dk-ps-top">' + M.crest(p.club, "lg") + '<div><p class="t-head">' + esc(p.team ? p.team.full : "No club") + '</p><p class="t-foot">' + esc([p.posName, p.num != null ? "#" + p.num : null, squadLabel(p), p.seat].filter(Boolean).join(" · ")) + "</p></div></div>" +
         '<div class="dk-ps-kpis"><div><span class="t-foot">Rating</span><span class="t-stat-sm num">' + (p.ovr ? p.ovr.ovr : "–") + '</span><span class="t-foot">' + esc(p.ovr ? M.GROUP_NAME[p.ovr.pos] + (p.ovr.provisional ? ", provisional" : "") : "No games yet") + "</span></div>" +
         '<div><span class="t-foot">Games</span><span class="t-stat-sm num">' + p.gp + '</span><span class="t-foot">Every role counted</span></div><div><span class="t-foot">Salary</span><span class="t-stat-sm num">' + esc(p.salary ? M.money(p.salary) : "–") + '</span><span class="t-foot">' + esc(p.origin === "assigned" ? "Placed" : p.origin === "free_agency" ? "Free agency" : p.origin === "depth_random" ? "Depth placement" : "–") + "</span></div></div>" +
-        detHtml(p) + '<p class="t-cap dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + plural(S.gp, "1 game", "games") + "</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
+        detHtml(p) + '<p class="label-h dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list flat">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + plural(S.gp, "1 game", "games") + "</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
         (G ? '<div class="row"><span class="grow"><span class="title">In goal</span><span class="sub">' + plural(G.gp, "1 game", "games") + (G.record ? " · " + esc(G.record) : "") + '</span></span><span class="num">' + esc(M.display("sv_pct", G.svpct)) + " SV%</span></div>" : "") + (!S && !G ? '<div class="row"><span class="sub">No games this season</span></div>' : "") + "</div>" +
-        '<p class="t-cap dk-mt">Clubs this season</p><ol class="dk-tl">' + (p.tenures.length ? p.tenures.slice().reverse().map(function (t) { return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(t.club + " · " + t.pos) + '</span><span class="t-foot">' + esc(t.fromLabel + " to " + t.toLabel + (t.how_in ? " · " + t.how_in : "")) + "</span></li>"; }).join("") : '<li><span class="t-foot">No club tenures</span></li>') + "</ol>" +
+        '<p class="label-h dk-mt">Clubs this season</p><ol class="dk-tl">' + (p.tenures.length ? p.tenures.slice().reverse().map(function (t) { return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(t.club + " · " + t.pos) + '</span><span class="t-foot">' + esc(t.fromLabel + " to " + t.toLabel + (t.how_in ? " · " + t.how_in : "")) + "</span></li>"; }).join("") : '<li><span class="t-foot">No club tenures</span></li>') + "</ol>" +
         '<a class="btn sm secondary dk-mt" href="' + esc(p.href) + '">Open public profile</a>' + mdelHtml(p) + "</div>";
     }
     return '<div class="dk-views dk-pstabs" id="dkPsTabs" role="group" aria-label="Member record">' + [["overview", "Overview"], ["discipline", "Discipline"], ["roles", "Roles"]].map(function (t) { return '<button class="dk-chip" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div id="dkPsBody">' + body + "</div>";
@@ -1451,7 +1455,7 @@
   function detHtml(p, flash) {
     var r = LV.det[p.id], ed = LV.detEdit && LV.detEdit.pid === p.id ? LV.detEdit : null, cm = me().commish;
     if (r === undefined) detLoad(p.id).then(function () { detRepaint(p.id); }, function () { detRepaint(p.id); });
-    var head = '<div class="dk-det-h"><p class="t-cap" id="dkDetH">Console details</p>' + (cm && r && r !== "err"
+    var head = '<div class="dk-det-h"><p class="label-h" id="dkDetH">Console details</p>' + (cm && r && r !== "err"
       ? '<span class="dk-det-acts"><button type="button" class="dk-det-btn" data-det="edit" aria-label="Edit console details">Edit</button>' +
         '<button type="button" class="dk-det-btn" data-det="cancel">Cancel</button><button type="button" class="dk-det-btn strong" data-det="save" disabled>Save</button></span>' : "") + "</div>";
     if (r === "err") return '<section class="dk-det dk-mt" aria-labelledby="dkDetH">' + head + stateBox("err", "The details did not load", "Reload the page to try again.") + "</section>";
@@ -1621,11 +1625,11 @@
     var say = h.n ? (h.openSay === "One" ? "One item is open" : h.openSay + " items are open") + (h.unclaimed ? ", " + S2.words(h.unclaimed) + " unclaimed" : "") + "." : "Nothing is open." + (nx ? " " + esc(nx) : "");
     var list = h.items.length ? '<div class="dk-panel"><div class="dk-rows" id="dkFocusRows" data-kbd-list>' + h.items.map(focusRow).join("") + "</div></div>"
       : '<div class="dk-panel">' + stateBox("ok", "Nothing open for " + c.name, "When something on this topic needs staff it appears here, and anyone may pick it up.") + "</div>";
-    return '<section class="dk-focus" id="dkFocus" aria-labelledby="dkFocusH"><div class="sec-head"><div class="copy"><span class="kicker">In focus</span><h3 class="d-2" id="dkFocusH" tabindex="-1">' + esc(c.name) + "</h3>" +
-      "<p>" + (mg ? esc(mg) + (mine ? " (you)" : "") + " manages this committee and is the first stop when one of its items needs a second look. " : "") + say + (h.n ? " Anyone on staff may pick up any of them." : "") + "</p></div>" +
-      (home ? arrowLink(home[0], home[1], home[2]) : "") +
+    return '<section class="dk-focus" id="dkFocus" aria-labelledby="dkFocusH">' + S2.secHead({ kicker: "In focus", id: "dkFocusH", lvl: 3, focus: true, h: c.name,
+      p: (mg ? esc(mg) + (mine ? " (you)" : "") + " manages this committee and is the first stop when one of its items needs a second look. " : "") + say + (h.n ? " Anyone on staff may pick up any of them." : ""),
+      aside: (home ? arrowLink(home[0], home[1], home[2]) : "") +
       /* i3d (g5's hand-over): the pickup tools (js/pages/pickups.js) are Statistics' too */
-      (key === "statistics" ? arrowLink(S2.pickups.href(), "Drop-in games") : "")   /* v6.06: the page's own name (commissioner, 2026-12-01, on the Drop-in rename: "yes rename everything") */ + "</div>" + list + "</section>";
+      (key === "statistics" ? arrowLink(S2.pickups.href(), "Drop-in games") : "")   /* v6.06: the page's own name (commissioner, 2026-12-01, on the Drop-in rename: "yes rename everything") */ }) + list + "</section>";
   }
   /* the commissioner's rulings of 2026-11-23 (Rule S2.8 and Rule 7.2) */
   var CALLS = [
@@ -1693,7 +1697,7 @@
           : "Season 2 limits in force: " + cs0.limit + " active, with at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + (cs0.mins.G === 1 ? " goaltender" : " goaltenders") + ", under a " + esc(M.money(cs0.cap)) + " cap (Rule S2.4). ") +
         "Season 2 cap room: " + esc(M.money(cs0.cap)) + " less the active roster. Season 2 has no club camps. Bids a club leads in a live room stay hidden until the lot ends (Rule S2.6), so they are not counted here." +
         (over.length ? " " + (over.length === 1 ? "One club is" : over.length + " clubs are") + " outside a limit, marked in red." : "") }) +
-      (!cs0 ? stateBox("err", "Couldn't read the Season 2 figures", esc(TX_NONE) + " Reload the page. If it stays, check that js/market.js loads.") :
+      (!cs0 ? stateBox("err", "The Season 2 figures did not load", esc(TX_NONE) + " Reload the page. If it stays, tell the commissioner.") :
       '<div class="card pad-0"><div class="tbl-wrap"><table class="tbl dk-tx"><thead><tr><th scope="col">Club</th><th scope="col" title="Forwards">F</th><th scope="col" title="Defense">D</th><th scope="col" title="Goaltenders">G</th><th scope="col">Active</th><th scope="col">Payroll</th><th scope="col">Cap room</th><th scope="col">Seats</th></tr></thead><tbody>' +
       t.rows.map(function (x) {
         /* the AGM is named after the draft from the club's own roster (RULING 2026-11-23), so before it the seat is not open */
@@ -1744,13 +1748,13 @@
     var G = LV.G || {}, T0 = LV.trades, head = function (p) { return secHead({ id: "dkTradesH", k: comName("transactions"), h: "Trades this season", p: p }); }, body;
     if (!G.commish && !G.tx) body = head(LV.flip ? "Offers are private to the two front offices. Completed trades are listed on the league's transaction log (Rule 2.3)."
       : "The league shows offers to the transactions staff and the commissioners only, so none are listed for this account (Rule 2.3).");
-    else if (!T0 || !T0.at) body = head("Reading the season's trades.") + stateBox("muted", "Reading the trades", "One moment.");
-    else if (T0.err) body = head("The trades could not be read.") + stateBox("err", "Couldn't read the trades", esc(T0.err) + " This is not the same as no trades.", '<button type="button" class="btn sm secondary" data-act="tx-retry">Try again</button>');
+    else if (!T0 || !T0.at) body = head("") + stateBox("wait", "Loading the season's trades");
+    else if (T0.err) body = head("The trades could not be read.") + stateBox("err", "The trades did not load", esc(T0.err) + " This is not the same as no trades.", '<button type="button" class="btn sm secondary" data-act="tx-retry">Try again</button>');
     else {
       var open = T0.rows.filter(function (t) { return trStatus(t) === "pending"; }), done = T0.rows.filter(function (t) { return trStatus(t) !== "pending"; }).slice(0, 15);
       body = head((open.length ? (open.length === 1 ? "One offer is" : open.length + " offers are") + " on the table." : "Nothing is on the table.") + " A completed trade may be reversed with a reason both clubs read, and a declined or withdrawn offer resent as it was (Rule 2.3).") +
-        '<p class="t-cap dk-mt">On the table</p><div class="dk-rows dk-hair">' + (open.length ? open.map(tradeRow).join("") : '<p class="t-foot">No open offers.</p>') + "</div>" +
-        '<p class="t-cap dk-mt">History</p><div class="dk-rows dk-hair">' + (done.length ? done.map(tradeRow).join("") : '<p class="t-foot">No answered offers this season.</p>') + "</div>";
+        '<p class="label-h dk-mt">On the table</p><div class="dk-rows dk-hair">' + (open.length ? open.map(tradeRow).join("") : '<p class="t-foot">No open offers.</p>') + "</div>" +
+        '<p class="label-h dk-mt">History</p><div class="dk-rows dk-hair">' + (done.length ? done.map(tradeRow).join("") : '<p class="t-foot">No answered offers this season.</p>') + "</div>";
     }
     return '<section class="' + R + '" id="dkTrades" aria-labelledby="dkTradesH">' + body + "</section>";
   }
@@ -2084,18 +2088,14 @@
   }
   function lvGate(inner) {
     if (LV.state === "error") return stateBox("err", "The desk did not load", esc(LV.err || "The league did not answer.") + " Nothing here can be read as clear until it loads.", '<button type="button" class="btn sm secondary" data-act="lv-retry">Try again</button>');
-    if (!LV.G || LV.state === "loading" || LV.state === "idle") return stateBox("muted", "Loading the desk", "Reading the league office's cases, applications and discipline.");
+    if (!LV.G || LV.state === "loading" || LV.state === "idle") return stateBox("wait", "Loading the desk", "The league office's cases, applications and discipline.");
     if (!may("desk")) return stateBox("lock", "The Staff Desk is for league staff", "The league says this account is not on the league staff, so it has nothing to show here.");
     return inner();
   }
   function ago(iso) { var t = Date.parse(iso); return isNaN(t) ? "" : M.ago(Math.max(0, (Date.now() - t) / 60000)); }
 
   /* -------- the writes: one door, a confirmed answer, then the re-read and an in-place repaint -------- */
-  function busyBtn(b, on, label) {
-    if (!b) return;
-    if (on) { b.dataset.idle = b.innerHTML; b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = label || "Saving…"; }
-    else { b.disabled = false; b.removeAttribute("aria-busy"); if (b.dataset.idle != null) { b.innerHTML = b.dataset.idle; delete b.dataset.idle; } }
-  }
+  var busyBtn = S2.busyBtn;   /* v6.15 (components-9): the kit's one busy button (core.js); it was written here */
   /* one sheet for every decision, discipline form and confirmation that writes: the form is read, the door is called, and the
      sheet closes only on a confirmed write; a refusal is shown in the sheet with the database's own words, input kept */
   /* v5.60 (review of v5.60): o.onClose(landed) runs once the sheet has gone, landed true only after a confirmed write
@@ -2150,7 +2150,7 @@
   }
   function lvThread(c) {
     var L = LV.msgs[c.id];
-    if (L === undefined) return '<p class="t-foot" data-lv-thread="' + esc(c.id) + '">Loading the conversation…</p>';
+    if (L === undefined) return '<div data-lv-thread="' + esc(c.id) + '">' + S2.loading("Loading the conversation") + "</div>";
     if (L && L.err) return stateBox("err", "The conversation did not load", esc(L.err), '<button type="button" class="btn sm secondary" data-act="lv-msgs">Try again</button>');
     return L.length ? '<ol class="dk-lv-thread" id="dkLvThread">' + L.map(function (m) { return msgHtml(m, c); }).join("") + "</ol>" : '<p class="t-foot">No messages on this case yet.</p>';
   }
@@ -2197,8 +2197,8 @@
       appealMeta(a) +
       "<dt>Committee</dt><dd>" + esc(comName(c.c)) + '</dd><dt>Claimed by</dt><dd data-swap="claimant">' + (c.claimant ? esc(c.claimant) : '<span class="muted">Nobody yet</span>') + "</dd></dl>" +
       '<p class="dk-private">' + ic("lock") + "Private filing</p>" + (a.details ? '<p class="dk-lv-details">' + esc(a.details) + "</p>" : "") +
-      (a.response ? '<div class="dk-lv-stmt"><p class="t-cap">' + (o ? "Earlier decision statement" : "Final decision statement") + '</p><p class="dk-lv-details">' + esc(a.response) + "</p></div>" : "") +
-      '<h4 class="t-cap dk-mt">Conversation</h4><div id="dkLvConv">' + lvThread(c) + "</div>" + lvComposer(c) + "</div>";
+      (a.response ? '<div class="dk-lv-stmt"><p class="label-h">' + (o ? "Earlier decision statement" : "Final decision statement") + '</p><p class="dk-lv-details">' + esc(a.response) + "</p></div>" : "") +
+      '<h4 class="label-h dk-mt">Conversation</h4><div id="dkLvConv">' + lvThread(c) + "</div>" + lvComposer(c) + "</div>";
   }
   /* after a confirmed case write: the case list and this case's conversation again, then the list and detail in place */
   function lvAfterCase(id, msg) {
@@ -2340,8 +2340,8 @@
   function lvRunning(pid) { var R0 = LV.rec[pid]; return R0 && R0.rows ? R0.rows.filter(function (r) { return r.mode !== "warning" && r.running && r.status === "active" && r.grounds !== "departure"; })[0] || null : null; }
   function lvDiscBody(p) {
     var R0 = LV.rec[p.id];
-    if (!LV.G) return stateBox("muted", "Loading", "Reading what this account may do.");
-    if (R0 === undefined) return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + stateBox("muted", "Loading the record", "Reading every warning and suspension on file.") + "</div>";
+    if (!LV.G) return stateBox("wait", "Loading what this account may do");
+    if (R0 === undefined) return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + stateBox("wait", "Loading the record", "Every warning and suspension on file.") + "</div>";
     if (R0.err) return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + stateBox("err", "The record did not load", esc(R0.err) + " An empty record here would not mean a clean one.", '<button type="button" class="btn sm secondary" data-lv-tool="reload" data-pid="' + esc(p.id) + '">Try again</button>') + "</div>";
     var run = lvRunning(p.id), rows = R0.rows, canSusp = may("suspend"), cm = (LV.G || {}).commish;
     /* v4.92 (review of v4.89, L2): lift_suspension and extend_suspension refuse a non-commissioner on a suspension of a
@@ -2398,8 +2398,8 @@
     if (may("ban")) tools.push(R0.banned ? ["Lift the ban", "unban", (votedBan ? "Only as the result of a new vote of league staff and the commissioners on appeal (Rule 7.6)." : "This ban predates the vote (November 30, 2026), so a commissioner decides its appeal (Rule 7.6).") + " They regain access to the league."] : ["Ban", "ban", "Only once the vote of league staff and the commissioners has passed (Rule 7.2). Removes them from every roster, seat and sign-up."]);
     return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + (R0.banned ? '<p class="dk-private">' + ic("lock") + "Banned" + (R0.why ? ": " + esc(R0.why) : "") + "</p>" : "") +
       (R0.mgmtBan ? '<p class="dk-private">' + ic("lock") + "Banned from club management since " + esc(M.etDate(R0.mgmtBan.since)) + (R0.mgmtBan.reason ? ": " + esc(R0.mgmtBan.reason) : "") + "</p>" : "") +
-      '<p class="t-cap">On record</p>' + rec + (run ? '<p class="t-foot dk-mt">' + (run.mode === "seasons" ? "They are suspended for the rest of the season, so there is nothing to extend: further misconduct is a formal warning or goes to the vote (Rule 7.2)." : "They are serving a suspension now, so another one extends it (one suspension at a time, Rule 7.2).") + '</p>' : "") +
-      (tools.length ? '<p class="t-cap dk-mt">Tools</p><div class="list dk-tools">' + tools.map(function (t) {
+      '<p class="label-h">On record</p>' + rec + (run ? '<p class="t-foot dk-mt">' + (run.mode === "seasons" ? "They are suspended for the rest of the season, so there is nothing to extend: further misconduct is a formal warning or goes to the vote (Rule 7.2)." : "They are serving a suspension now, so another one extends it (one suspension at a time, Rule 7.2).") + '</p>' : "") +
+      (tools.length ? '<p class="label-h dk-mt">Tools</p><div class="list dk-tools">' + tools.map(function (t) {
         /* v5.20: t[3] names the button where the first word would repeat another row's (two Ban rows, two Lift rows) */
         return '<div class="row"><span class="grow"><span class="title">' + esc(t[0]) + '</span><span class="sub">' + esc(t[2]) + '</span></span><button type="button" class="btn sm ' + (t[1] === "ban" || t[1] === "mgmt-ban" ? "danger" : "secondary") + '" data-lv-tool="' + t[1] + '" data-pid="' + esc(p.id) + '" aria-label="' + esc(t[0]) + '">' + esc(t[3] || t[0].split(" ")[0]) + "</button></div>";
       }).join("") + "</div>" : '<p class="t-foot dk-mt">The league gives this account no discipline tools.</p>') + "</div>";
@@ -2694,7 +2694,7 @@
   }
   function lvWaiting() {
     var L = LV.reqs || []; if (!L.length) return "";
-    return '<div class="dk-rows dk-hair dk-wait" id="dkDiscWait"><p class="t-cap">Waiting</p>' + L.map(function (q) {
+    return '<div class="dk-rows dk-hair dk-wait" id="dkDiscWait"><p class="label-h">Waiting</p>' + L.map(function (q) {
       var dec = may("decide-request", q), mine = q.filed_by === myId();
       return '<div class="row dk-wait-r" data-wait="' + esc(q.id) + '"><span class="grow"><span class="title">' + esc(reqWhat(q)) + '</span><span class="sub">' + esc(["Filed by " + nameOf(q.filer, "a staff member"), ago(q.created_at), q.reason].filter(Boolean).join(" · ")) + "</span></span>" +
         '<span class="dk-wait-b">' + (dec ? '<button class="btn sm" data-lv-req="approve" data-id="' + esc(q.id) + '">Approve</button><button class="btn sm secondary" data-lv-req="deny" data-id="' + esc(q.id) + '">Deny</button>' : "") +
@@ -2868,9 +2868,9 @@
      the desk): it said the figures were "not in s2_league", engineering text a staffer cannot use. Staff cases leave the
      club's trade requests out (Rule 2.3), as the queue does; the counts are the ones RLS lets this reader see */
   function lvReports() {
-    var head = function (p) { return '<section class="band tint dk-reports" id="dkReports" aria-labelledby="dkRepH"><div class="sec-head"><div class="copy"><span class="kicker">Reports</span><h2 class="d-2" id="dkRepH">How the desk is running</h2>' + (p ? "<p>" + p + "</p>" : "") + "</div></div>"; };
+    var head = function (p) { return '<section class="band tint dk-reports" id="dkReports" aria-labelledby="dkRepH">' + S2.secHead({ kicker: "Reports", id: "dkRepH", h: "How the desk is running", p: p }); };
     if (LV.state === "error") return head("") + stateBox("err", "The figures did not load", esc(LV.err || "The league did not answer.") + " Nothing here can be read as quiet until they load.") + "</section>";
-    if (LV.state !== "ready" || !LV.desk) return head("") + stateBox("muted", "Reading the figures", "From the league office's records.") + "</section>";
+    if (LV.state !== "ready" || !LV.desk) return head("") + stateBox("wait", "Loading the figures", "From the league office's records.") + "</section>";
     var D = LV.desk, sum = function (l, k) { return l.reduce(function (a, x) { return a + (+x[k] || 0); }, 0); };
     var cs = (D.cases || []).filter(staffCase), open = cs.filter(function (x) { return x.status !== "resolved" && x.status !== "denied"; });
     var nOpen = sum(open, "n"), unc = nOpen - sum(open, "assigned"), answered = sum(cs, "n") - nOpen;
@@ -2919,7 +2919,7 @@
           '<div class="dk-actions"><button class="btn" data-act="a-cast">' + (mb ? "Update ballot" : "Cast ballot") + "</button>" + (mb ? '<button class="btn secondary" data-act="a-retract">Withdraw my ballot</button>' : "") + "</div>" +
           '<p class="dk-a-err" id="dkAErr" role="alert">' + esc(x.err) + '</p><p class="t-foot dk-a-fine">You may change or withdraw it until the application is decided.</p>';
       } else { h = "No ballot from this account"; p = "The league does not count a ballot from this account on this application."; }
-      if (may("override")) body += '<p class="t-cap dk-mt">Decide now</p><p class="t-foot">' + (commDecides(a) ? "Only a commissioner decides an owner application. The ballots are advice." : "A commissioner may decide without waiting for a majority.") + ' Every ballot stays on the record.</p>' +
+      if (may("override")) body += '<p class="label-h dk-mt">Decide now</p><p class="t-foot">' + (commDecides(a) ? "Only a commissioner decides an owner application. The ballots are advice." : "A commissioner may decide without waiting for a majority.") + ' Every ballot stays on the record.</p>' +
         '<div class="dk-actions"><button class="btn secondary" data-act="a-decide" data-v="approve">' + S2.ic("check") + 'Approve now</button><button class="btn danger" data-act="a-decide" data-v="deny">' + S2.ic("x") + "Deny now</button></div>";
     }
     return '<section class="dk-gsec dk-a-mine ' + R + '" id="dkAMine" aria-labelledby="dkAMineH">' + secHead({ lvl: 2, id: "dkAMineH", k: k, h: h, p: p, focus: true, swap: "mine" }) + body + "</section>";
@@ -3021,11 +3021,16 @@
     fadeBox();   /* the box score, the cap table and a view strip fade at a clipped edge */
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fadeBox);   /* the condensed face lands after mount and widens the labels */
   }
-  /* switching desk sections repaints in place (no page entrance, no scroll to a stale place) and keeps Back working */
-  function swapTo(hash, push) {
-    history[push ? "pushState" : "replaceState"](null, "", hash);
+  /* switching desk sections repaints in place (no page entrance, no scroll to a stale place) and keeps Back working.
+     v6.15 (nav-5): a new section is entered through the router (S2.enter), which hands the draw back here through the
+     page's update with the address it parsed (to). So the rail, a breadcrumb, a menu link, the search and Back all draw
+     a section the one way: Back ran the full route and the page's entrance. A repaint in place keeps the entry's own
+     state (the router's scroll key rides in it: it was wiped here, so Back to a section landed at its top) */
+  function swapTo(hash, push, to) {
+    if (push && !to) { if (location.hash !== hash) { S2.enter(hash); return; } push = false; }   /* the section already open: a repaint, no second entry */
+    if (!to) history.replaceState(history.state, "", hash);
     var dk = $("#dk"); if (!dk) { S2.route(); return; }
-    var r = S2.parse(), keep = R; R = "";
+    var r = to || S2.parse(), keep = R; R = "";
     closePop();
     var draw = function () {
       dk.outerHTML = paint(r); R = keep;
@@ -3195,7 +3200,7 @@
   function saveResult() { return S2._gamedesk.saveResult.apply(this, arguments); }
   function undoEdit() { return S2._gamedesk.undoEdit.apply(this, arguments); }
   S2._desk = { $: $, $$: $$, EASE_IO: EASE_IO, EASE_OUT: EASE_OUT, M: M, MAC: MAC, TICKS: TICKS, clock: clock,
-    comName: comName, confirmSheet: confirmSheet, cur: cur, esc: esc, fadeBox: fadeBox, gameTopic: gameTopic,
+    comName: comName, confirmSheet: confirmSheet, cur: cur, deskCrumbs: deskCrumbs, esc: esc, fadeBox: fadeBox, gameTopic: gameTopic,
     ghostOut: ghostOut, gs: gs, hist: hist, ic: ic, landOn: landOn, manager: manager, me: me, mgrBadge: mgrBadge,
     moving: moving, nextNight: nextNight, plural: plural, secHead: secHead, st: st,
     stateBox: stateBox, sum: sum, swapIn: swapIn, syncCounts: syncCounts, tag: tag, teamName: teamName,
@@ -3205,12 +3210,15 @@
     get LV() { return lvNow(); }, may: may, loadAll: loadAll };
 
   if (!M) {
-    S2.page("desk", { title: "Staff Desk", render: function () { return '<div class="page-head"><h1 class="t-large">Staff Desk</h1></div>' + stateBox("err", "Couldn't load the league", "The league read did not load, so nothing here can be trusted as empty. Reload the page."); } });
+    S2.page("desk", { title: "Staff Desk", render: function () { return S2.pageState("Staff Desk", "The league did not load, so nothing here can be trusted as empty. Reload the page.", { role: "alert" }); } });
     return;
   }
   S2.page("desk", {
     title: titleFor, views: PANES,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
     render: function (r) { R = "reveal"; return paint(r); },
+    /* v6.15 (nav-5): another section of the desk on screen is drawn in place (swapTo's note). A game, an application
+       and a member record are pages under a section, so the router draws those in full, as it always has */
+    update: function (r) { if (!$("#dk") || r.arg) return false; swapTo(null, true, r); return true; },
     after: function (root, r) { mount(r); }
   });
 })();

@@ -48,7 +48,9 @@ console.log("# search, the footer, League moves");
 const groupOf = new Function("WS_HINT", block(search, "  function groupOf(x) {") + "\nreturn groupOf;")({});
 A("a club is grouped by its address, with or without a division in its hint", groupOf({ href: "#/club/BOS", icon: "clubs", hint: "" }) === "club" && groupOf({ href: "#/club/BOS", hint: "East Division" }) === "club" && groupOf({ href: "#/clubs", icon: "clubs" }) === "page" && groupOf({ href: "#/player/x" }) === "player");
 const foot = block(core, "  S2.footer = function () {");
-A("the footer reads a menu column whose links are a function", foot.includes('typeof c.links === "function" ? call(c.links, id + " footer links") : c.links'));
+/* the second audit package: the footer reads a column through the menu's own reading (colLinks), which reads a function */
+A("the footer reads a menu column whose links are a function", foot.includes("return c ? colLinks(G[id], c).map(function (l) { return [l.t, l.href, l.flow]; }) : [];")
+  && core.includes('return (typeof c.links === "function" ? call(c.links, g.id + " links") || [] : c.links || []).filter(may).concat(c.tabs ? navTabs(c.tabs) : []);'));
 A("Players and Awards sit under League, read from the menu's Stats column", foot.includes('links("league", 2).filter(function (l) { return /tab=(players|awards)$/.test(l[1]); })') && !foot.includes('[["Players", "#/stats?tab=players"]'));
 A("the Season column carries the season and its own pages, never the archives", foot.includes('col("Season", links("season", 0).filter(function (l, i) { return !i || i >= nSeasons; }).concat(links("season", 1)))') && foot.includes("var nSeasons = seasonLinks().length;"));
 A("League moves names itself in the tab title and its heading takes focus only when the visit has just landed",

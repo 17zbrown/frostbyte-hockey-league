@@ -741,7 +741,7 @@ const DESK = {
   p = await page("#/control?tab=setup", { persona: "commissioner" });
   const clubsStep = await p.$$eval("[data-cc-step]", (xs) => (xs.filter((x) => /Clubs/.test(x.textContent))[0] || {}).dataset.ccStep);
   await step(p, clubsStep);
-  r = { sheet: await txt(p, ".sheet"), caps: await p.$$eval(".sheet .cc-divs .t-cap", (xs) => xs.map((x) => x.textContent)) };
+  r = { sheet: await txt(p, ".sheet"), caps: await p.$$eval(".sheet .cc-divs .label-h", (xs) => xs.map((x) => x.textContent)) };
   A("qa2: the clubs step says the league's shape from the read (" + shape + "), its divisions from the read, never typed in", r.sheet.indexOf(shape + ", one league, no tiers.") >= 0 && JSON.stringify(r.caps.slice().sort()) === JSON.stringify(divN.slice().sort()) &&
     !/>Eight clubs in two divisions/.test(ccSrc) && !/\["East", "West"\]\.map/.test(ccSrc), r);
   await done(p);

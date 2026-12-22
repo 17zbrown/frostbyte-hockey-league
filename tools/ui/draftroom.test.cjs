@@ -537,7 +537,7 @@ function setup(o) {
 
   console.log("## no board yet");
   p = await room({ persona: "commish", empty: true });
-  r = await p.evaluate(() => ({ empty: (document.querySelector("#drRoom .lg-empty .d-3") || {}).textContent, draw: !!document.querySelector('#drRoom [data-dr="redraw"]'), now: !!document.getElementById("drNow") }));
+  r = await p.evaluate(() => ({ empty: (document.querySelector("#drRoom .empty-state .t-head") || {}).textContent, draw: !!document.querySelector('#drRoom [data-dr="redraw"]'), now: !!document.getElementById("drNow") }));
   A("the room says there is no board yet and offers the commissioner Draw the order", r.empty === "No draft board yet" && r.draw && !r.now, r);
   /* v5.22 (commissioner, 2026-12-10: "make sure the draft is Snake format"): with no picks to read, the order is the season's
      format rule (a basic season snakes), never "the same every round" */

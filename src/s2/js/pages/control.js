@@ -95,9 +95,7 @@
   function lead(head, sentence, aside, id) {
     return '<div class="cc-lead"><div class="grow"><h4 class="d-3"' + (id ? ' id="' + id + '"' : "") + ">" + head + "</h4>" + (sentence ? "<p" + (id ? ' id="' + id + 'S"' : "") + ">" + sentence + "</p>" : "") + "</div>" + (aside || "") + "</div>";
   }
-  function arrowLink(href, label, go) {
-    return '<a class="arrow" href="' + href + '"' + (go ? ' data-cc-go="' + go + '"' : "") + "><span>" + label + "</span>" + S2.ic("chev") + "</a>";
-  }
+  function arrowLink(href, label, go) { return S2.arrow(href, label, go ? ' data-cc-go="' + go + '"' : ""); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   /* sources and method, once per tab (rows: [what, how]), instead of a caption under every chart */
   /* core's one disclosure (S2.about, audit 2026-11-09: this tab had its own uppercase one); the rows read as a what/how list */
   function about(rows) {
@@ -449,7 +447,7 @@
     var deskSay = ds === "ready" ? (nd ? "The Staff Desk is carrying " + nd + " more, and any staffer can pick those up." : "The Staff Desk is clear.")
       : ds === "error" ? "The Staff Desk could not be read, so its queue is not shown." : "Reading the Staff Desk.";
     var deskCol = ds === "ready" ? (nd ? att.desk.map(attnRow).join("") : empty("The Staff Desk is clear."))
-      : ds === "error" ? S2.empty("err", "The Staff Desk did not load", esc((S2._desk && S2._desk.LV.err) || "The league did not answer.") + " Nothing here can be read as clear.") : empty("Reading the Staff Desk.");
+      : ds === "error" ? S2.empty("err", "The Staff Desk did not load", esc((S2._desk && S2._desk.LV.err) || "The league did not answer.") + " Nothing here can be read as clear.") : S2.empty("wait", "Loading the Staff Desk");
     return '<div id="ccAttn">' + secHead("Needs your attention", nm ? nm + (nm === 1 ? " thing waits" : " things wait") + " on you" : "Nothing waits on you",
         "Decisions only a commissioner makes come first. " + deskSay, arrowLink("#/desk", "Open the Staff Desk")) +
       '<div class="cc-cols cc-attn"><div><h4 class="cc-col-h">Only you</h4><div class="list cc-list">' + (nm ? att.mine.map(attnRow).join("") : empty("Nothing waits on you.")) + "</div></div>" +
@@ -1097,7 +1095,7 @@
     var list = clubsOf(n), divs = M().divisionsIn(n), cr = function (t) { return big ? '<a class="cc-cr" href="' + esc(t.href) + '">' + M().crest(t.code, "lg") + '<span class="t-foot">' + esc(t.code) + "</span></a>"
       : '<span class="cc-cr">' + M().crest(t.code) + '<span class="t-foot">' + esc(t.code) + "</span></span>"; };
     var cols = divs.length ? divs.map(function (d) { return [d, list.filter(function (t) { return t.divs[n] === d; })]; }) : [["One table", list]];
-    return '<div class="cc-divs' + (cls ? " " + cls : "") + '">' + cols.map(function (c) { return '<div><span class="' + (big ? "cc-col-h" : "t-cap") + '">' + esc(c[0]) + '</span><div class="cc-crests">' + c[1].map(cr).join("") + "</div></div>"; }).join("") + "</div>";
+    return '<div class="cc-divs' + (cls ? " " + cls : "") + '">' + cols.map(function (c) { return '<div><span class="' + (big ? "cc-col-h" : "label-h") + '">' + esc(c[0]) + '</span><div class="cc-crests">' + c[1].map(cr).join("") + "</div></div>"; }).join("") + "</div>";
   }
   /* step details come from the model; a changelog number such as "(v4.19)" is engineering, never copy the commissioner reads */
   function detailOf(s) { return String(s.detail || "").replace(/(\d+)-man\b/g, "$1-player").replace(/\s*\((?:ruling )?v\d+\.\d+\)/g, ""); }
@@ -1114,7 +1112,7 @@
         ["Roster limit", sr0.roster_max], ["Draft rounds", sr0.draft_rounds], ["Salary cap", M().money(sr0.salary_cap)], ["AGM salary", M().money(sr0.agm_salary)],
         ["Trade deadline", sr0.trade_deadline_week ? "Week " + sr0.trade_deadline_week : "None"], ["Holidays skipped", sr0.skip_holidays == null ? "Not set" : String(sr0.skip_holidays.length)], ["Sign-ups", sr0.registration_open ? "Open" : "Closed"],
         ["Minimums from the draft", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"], ["Format", "Basic"]].map(function (x) { return [x[0], x[1] == null ? "None" : String(x[1])]; })) +
-      '<h4 class="t-cap cc-sub-h">Calendar</h4>' + kv(SEASON_DATES.filter(function (d) { return seasonDate(sr0, d[0]); }).map(function (d) { var at = seasonDate(sr0, d[0]); return [d[1], M().etFull(at).replace(/, \d{4}$/, "") + ", " + M().etTime(at) + " ET"]; })) +
+      '<h4 class="label-h cc-sub-h">Calendar</h4>' + kv(SEASON_DATES.filter(function (d) { return seasonDate(sr0, d[0]); }).map(function (d) { var at = seasonDate(sr0, d[0]); return [d[1], M().etFull(at).replace(/, \d{4}$/, "") + ", " + M().etTime(at) + " ET"]; })) +
       '<div class="cc-sh-acts"><button class="btn" data-cc-season="edit">Edit settings</button><button class="btn secondary" data-cc-season="new">New season</button></div>'; }
     else if (s.key === "holidays") h += holListHtml(setupN()) + holidayClaim(holKeys(seasonRow(setupN())), cal.starts_at, cal.playoffs_start_at);
     else if (s.key === "owners") {
@@ -1134,7 +1132,7 @@
       var sr = C.seasonReturn, s1s = C.signups.filter(function (x) { return x.season === 1; })[0];
       h += '<div class="cc-pair"><div><span class="t-stat-sm num">' + fmt(sr.signedUp) + '</span><span class="t-foot">signed up</span></div><div><span class="t-stat-sm num">' + fmt(sr.playedS1) + '</span><span class="t-foot">played in Season 1</span></div></div>' +
         kv([["Sign-ups close", when(cal.registration_deadline)], ["The rule gives", dl.wantLabel + ", 11:59\u00a0PM ET"]]) +
-        (dl.off ? '<p class="cc-callout-s">' + WARN + "<span>The sign-up deadline is not 11:59 PM the day before the draft (Rule S2.1). Worth a look before sign-ups close.</span></p>"
+        (dl.off ? '<p class="callout warn cc-callout-s">' + WARN + "<span>The sign-up deadline is not 11:59 PM the day before the draft (Rule S2.1). Worth a look before sign-ups close.</span></p>"
           : '<p class="t-sub">' + S2.ic("check", "cc-ic") + " The deadline matches the rule: 11:59 PM the day before the draft (Rule S2.1).</p>") +
         '<div class="cc-sh-acts"><button class="btn' + (dl.off ? "" : " secondary") + '" data-cc-season="edit">Edit the date</button></div>' +
         /* v5.62: this said "Late sign-ups are placed in rotation: every club receives one before any club receives a second",
@@ -1176,7 +1174,7 @@
     else if (s.key === "playoffs") { var pf = s2.playoff;   /* v5.11: the season set up here, read from its row (it read Season 1's) */
       h += kv([["Qualify", pf && pf.field ? "Top " + pf.field + " in points" : (pf ? pf.per_div : 3) + " per division"], ["Rounds", pf ? pf.rounds : 3], ["Series", "Best of " + (pf ? pf.best_of : 7)], ["Games-played floor", s2.settings.playoff_min_gp + " games"], ["Playoffs begin", when(cal.playoffs_start_at)]]) +
         '<p class="t-sub">' + esc(S2.playoffWords(pf)) + "</p>" +
-        '<h4 class="t-cap cc-sub-h">The bracket draws itself</h4>' + poCard();
+        '<h4 class="label-h cc-sub-h">The bracket draws itself</h4>' + poCard();
     }
     else if (s.key === "rollover") { var flip = C.jobs.cron.filter(function (c) { return c.job === "season-status-flip"; })[0];
       h += '<div class="list cc-flat"><div class="row">' + dot(cronOk(flip) ? "ok" : "warn") + '<span class="grow"><span class="title">season-status-flip</span><span class="sub">' + (flip ? "Every 10 minutes, last ran " + esc(flip.ago) + ", " + (flip.fails_7d ? flip.fails_7d + " failures" : "no failures") + " in 7 days" : "Not found") + "</span></span></div></div>" +
@@ -1195,7 +1193,7 @@
     var keys = holKeys(row), set = row.skip_holidays != null, start = row.starts_at ? dayKey(row.starts_at) : null, end = row.playoffs_start_at ? dayKey(row.playoffs_start_at) : null;
     var y0 = start ? +start.slice(0, 4) : new Date().getFullYear(), y1 = end ? +end.slice(0, 4) : y0 + 1, years = [];
     for (var y = y0; y <= y1; y++) years.push(y);
-    return '<div data-cc-hols>' + (set ? "" : '<p class="cc-callout-s">' + WARN + "<span>" + esc(row.name || "This season") + "&rsquo;s holidays have never been set. The usual ones are switched on below. Set them, or change any switch, before the schedule can be generated.</span></p>" +
+    return '<div data-cc-hols>' + (set ? "" : '<p class="callout warn cc-callout-s">' + WARN + "<span>" + esc(row.name || "This season") + "&rsquo;s holidays have never been set. The usual ones are switched on below. Set them, or change any switch, before the schedule can be generated.</span></p>" +
         '<div class="cc-sh-acts"><button class="btn" data-cc-holset>Set these holidays</button></div>') +
       '<div class="list cc-flat cc-hols">' + S2.CG.HOLIDAYS.map(function (h) {
         var on = keys.indexOf(h.key) >= 0, dates = years.map(function (yy) { return holidayDay(h.key, yy); }).filter(function (d) { return d && start && d >= start && (!end || d < end); });
@@ -1309,7 +1307,7 @@
   }
   function poRoundHtml(r) {
     var t = function (c) { return (M().team(c) || { name: c }).name; };
-    return '<li class="cc-po-r"><p class="cc-po-rh"><span class="t-cap">Round ' + r + ", " + "the " + esc(poName(r)) + "</span></p>" +
+    return '<li class="cc-po-r"><p class="cc-po-rh"><span class="label-h">Round ' + r + ", " + "the " + esc(poName(r)) + "</span></p>" +
       '<div class="list cc-flat">' + poSeries(r).map(function (x) {
         return '<div class="row cc-po-m"><span class="cc-po-cr" aria-hidden="true">' + M().crest(x.hi) + M().crest(x.lo) + '</span><span class="grow"><span class="title">' + esc(t(x.hi) + " v " + t(x.lo)) + '</span><span class="sub">' +
           x.n + (x.n === 1 ? " game" : " games") + ", from " + esc(M().etFull(x.first).replace(/, \d{4}$/, "")) + "</span></span></div>";
@@ -1613,7 +1611,7 @@
         if (!o || o.error) { out.innerHTML = '<p class="fl-err" role="alert">' + esc((o && o.error) || "The server did not answer.") + "</p>"; return; }
         res = o.clubs || [];
         out.innerHTML = !res.length ? '<p class="t-sub">No EA club is called &ldquo;' + esc(name) + '&rdquo;. Check the exact spelling.</p>' :
-          '<p class="t-cap cc-sub-h">Pick ' + esc(c.t.city || c.t.name) + '&rsquo;s club</p><div class="list cc-flat">' + res.map(function (x, i) {
+          '<p class="label-h cc-sub-h">Pick ' + esc(c.t.city || c.t.name) + '&rsquo;s club</p><div class="list cc-flat">' + res.map(function (x, i) {
             return '<div class="row"><span class="grow"><span class="title">' + esc(x.name) + '</span><span class="sub">' + (x.memberCount ? S2.plural(x.memberCount, "member") : "EA club") + '</span></span><button type="button" class="btn secondary sm" data-cc-ea-link="' + i + '">This is us</button></div>';
           }).join("") + "</div>";
         var first = S2.$("[data-cc-ea-link]", out); if (first) first.focus({ preventScroll: true });
@@ -1669,24 +1667,24 @@
       '<div class="cc-form">' + field("ccEdCity", "City", t.city) + field("ccEdName", "Name", t.name) + field("ccEdArena", "Arena", t.arena, "Not set") +
         /* v5.11: a club's division belongs to a season (public.team_seasons), set by the commissioner with the season's clubs,
            so the editor says it and never writes teams.division */
-        '<div class="field"><span class="cc-flabel">Division</span><p class="t-sub" id="ccEdDiv">' + (dv ? esc(dv) + " Division in " + esc(S2.seasonName(CN)) : "No divisions this season") + "</p></div>" +
+        '<div class="field"><span class="field-l">Division</span><p class="t-sub" id="ccEdDiv">' + (dv ? esc(dv) + " Division in " + esc(S2.seasonName(CN)) : "No divisions this season") + "</p></div>" +
         color("ccEdC1", "Primary color", t.color) + color("ccEdC2", "Secondary color", t.color2) +
         '<div class="field"><label for="ccEdLogo">Logo</label><input class="input" type="file" id="ccEdLogo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"><span class="t-foot">PNG, JPEG, WebP, GIF or SVG. Shrunk to 384 pixels and uploaded when you save. The Discord role icon follows within a few minutes.</span></div></div>' +
-      '<h4 class="t-cap cc-sub-h">Links</h4><div class="list cc-flat">' +
+      '<h4 class="label-h cc-sub-h">Links</h4><div class="list cc-flat">' +
         '<div class="row" id="ccEaRow">' + eaRow(c) + "</div>" +
         '<div class="row">' + dot(c.link.role ? "ok" : "warn") + '<span class="grow"><span class="title">Discord role</span><span class="sub">' + (c.link.role ? "Set" : "Missing") + "</span></span></div>" +
         '<div class="row">' + dot(c.link.room ? "ok" : "warn") + '<span class="grow"><span class="title">Club room</span><span class="sub">' + (c.link.room ? "Set" : "Missing") + "</span></span></div></div>" +
-      '<h4 class="t-cap cc-sub-h">Find the EA club</h4><div class="cc-ea"><div class="field"><label for="ccEaQ">EA club name</label><div class="cc-ea-row">' +
+      '<h4 class="label-h cc-sub-h">Find the EA club</h4><div class="cc-ea"><div class="field"><label for="ccEaQ">EA club name</label><div class="cc-ea-row">' +
         '<input class="input" type="search" id="ccEaQ" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Chel Gaming Blades">' +
         '<button type="button" class="btn secondary" data-cc-ea>Search EA</button></div></div>' + (S2.ea && S2.ea.statusLine ? S2.ea.statusLine() : "") + '<div id="ccEaOut" aria-live="polite"></div></div>' +
       /* the classic Teams editor's seat pickers (set_team_manager per changed seat, after the club row): any seat may be
          filled, changed or vacated by a commissioner (commissioner powers, standing ruling) */
-      '<h4 class="t-cap cc-sub-h">Front office</h4>' + ["Owner", "GM", "AGM"].map(function (k) {
+      '<h4 class="label-h cc-sub-h">Front office</h4>' + ["Owner", "GM", "AGM"].map(function (k) {
           var cur = c.seats[k];
           return '<div class="field" data-cc-seat-field="' + k + '"><label for="ccEdSeat' + k + '">' + k + "</label>" + seatField(k, cur, pool) + "</div>";
         }).join("") +
         '<p class="t-foot">One seat, one holder (Rule 2.6). The league refuses a seat its rules forbid and says why. The club is saved first, then each seat in turn.</p>' +
-      '<h4 class="t-cap cc-sub-h">This season</h4>' + kv([["Record", s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + S2.plural(s.pts, "point") : "No games"], ["Last box score", c.lastBox || "None yet"],
+      '<h4 class="label-h cc-sub-h">This season</h4>' + kv([["Record", s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + S2.plural(s.pts, "point") : "No games"], ["Last box score", c.lastBox || "None yet"],
         ["Roster", c.counts ? c.counts.active.total + " active" : "None yet"]]) +
       '<p class="fl-err cc-ed-err" role="alert" hidden></p><div class="cc-sh-acts"><button class="btn" data-cc-save>Save changes</button><button class="btn secondary" data-cc-cancel>Cancel</button></div>' }, function () { return S2.$('[data-cc-club="' + code + '"]', root || document); });
     eaBind(sh, c, root);
@@ -2075,7 +2073,7 @@
   }
   function staffListHtml() {
     var L = deskLV();
-    if (!L) return '<div id="ccStaffList">' + (deskState() === "error" ? S2.empty("err", "The staff list did not load", esc((S2._desk && S2._desk.LV.err) || "The league did not answer.")) : empty("Reading the staff list.")) + "</div>";
+    if (!L) return '<div id="ccStaffList">' + (deskState() === "error" ? S2.empty("err", "The staff list did not load", esc((S2._desk && S2._desk.LV.err) || "The league did not answer.")) : S2.empty("wait", "Loading the staff list")) + "</div>";
     if (!L.staff.length) return '<div id="ccStaffList">' + empty("The league returned no staff list.") + "</div>";
     return '<ul class="cc-staff" id="ccStaffList">' + L.staff.map(function (s) {
       var nm = s.gamertag || "A staff member", mg = managing(nm);
@@ -2147,7 +2145,7 @@
     return '<div class="tbl-wrap" id="' + id + '"><table class="tbl cc-tbl cc-sort ' + cls + '"><thead><tr>' + cols.map(function (c) {
       var on = c[0] === k;
       return "<th" + (c[3] ? ' class="cc-wide"' : "") + (on ? ' aria-sort="' + (d > 0 ? "ascending" : "descending") + '"' : "") + '><button data-cc-sort="' + c[0] + '">' + c[1] +
-        (on ? '<span aria-hidden="true">' + (d > 0 ? "↑" : "↓") + "</span>" : "") + "</button></th>"; }).join("") + "</tr></thead><tbody>" + rows.map(row).join("") + "</tbody></table></div>";
+        (on ? S2.sortIcon(d > 0 ? "asc" : "desc") : "") + "</button></th>"; }).join("") + "</tr></thead><tbody>" + rows.map(row).join("") + "</tbody></table></div>";
   }
   function bindSort(pane, id, cols, s, html) {
     S2.$$("#" + id + " [data-cc-sort]", pane).forEach(function (b) { b.addEventListener("click", function () {
@@ -2563,16 +2561,22 @@
     var left = cur.getBoundingClientRect().left - side.getBoundingClientRect().left + side.scrollLeft - (side.clientWidth - cur.offsetWidth) / 2;
     side.scrollTo({ left: Math.max(0, left), behavior: smooth && !S2.reduce.matches ? "smooth" : "auto" });
   }
+  /* v6.15 (nav-5): a tab is a visit with its own history entry (S2.enter), drawn in place by this page's update through
+     the router's hook (js/core.js S2.route), so Back walks the tabs, and a menu link or the search to another tab does
+     not start the page over. Until that hook existed this was replaceState, as every ?tab= and ?view= in the concept:
+     a pushed entry brought the reset back on Back, because the kit answered every hashchange with a full route, and its
+     hashchange listener on window runs before any listener a page adds there (window keeps registration order, even for
+     capture listeners). So Back left the Control Center. The switch is drawn before this returns: callers open a setup
+     step or a club right after it */
   function switchTab(root, tab) {
     var pane = S2.$("#ccPane", root);
     if (!pane || !PANES[tab] || pane.dataset.tab === tab) return;
+    S2.enter("#/control" + (tab === "overview" ? "" : "?tab=" + tab));
+  }
+  function showTab(root, tab) {
+    var pane = S2.$("#ccPane", root);
+    if (!pane || !PANES[tab] || pane.dataset.tab === tab) return;
     var html = paneHtml(tab, false);
-    /* replaceState, as every ?tab= and ?view= in the concept does: it fires no hashchange, so no route and no reset. A
-       pushed entry would bring the reset back on Back, because the kit answers every hashchange with a full route, and
-       its hashchange listener on window runs before any listener a page adds there (window keeps registration order,
-       even for capture listeners). Back therefore leaves the Control Center. Tab history needs an in-page route hook in
-       core.js (S2.route calling def.update for a same-page change); with that hook, this becomes pushState again. */
-    try { history.replaceState(null, "", "#/control" + (tab === "overview" ? "" : "?tab=" + tab)); } catch (e) { /* file:// in some browsers: the tab still switches */ }
     S2.$$("[data-cc-tab]", root).forEach(function (a) { if (a.dataset.ccTab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     centerChip(root, true);
     pane.dataset.tab = tab;
@@ -2636,7 +2640,7 @@
         '<div class="field"><label for="ccSs_registration_open">Sign-ups</label><select class="input" id="ccSs_registration_open" data-k="registration_open"><option value="1"' + (s.registration_open ? " selected" : "") + '>Open</option><option value="0"' + (!s.registration_open ? " selected" : "") + ">Closed</option></select></div>" +
         '<div class="field"><label for="ccSs_moves_lock_override">Roster moves</label><select class="input" id="ccSs_moves_lock_override" data-k="moves_lock_override">' + ["auto", "locked", "open"].map(function (x) { return '<option value="' + x + '"' + ((s.moves_lock_override || "auto") === x ? " selected" : "") + ">" + (x === "auto" ? "By the calendar" : x === "locked" ? "Locked" : "Open") + "</option>"; }).join("") + "</select></div>" +
       "</div>" + kv([["Playoff games-played floor", (s.playoff_floor_ruled != null ? s.playoff_floor_ruled + " games, your ruling for this season" : s.playoff_min_gp != null ? s.playoff_min_gp + " games (Rule 8.3)" : "Not set yet (Rule 8.3)")], ["Format", "Basic"]]) +
-      (hasSched ? '<p class="cc-callout-s">' + WARN + "<span>This season has a schedule. Changing the puck drop, the weeks, the nights or the puck drops does not move its games: clear it and generate again to match.</span></p>" : "") +
+      (hasSched ? '<p class="callout warn cc-callout-s">' + WARN + "<span>This season has a schedule. Changing the puck drop, the weeks, the nights or the puck drops does not move its games: clear it and generate again to match.</span></p>" : "") +
       '<p class="fl-err cc-ed-err" role="alert" hidden></p><div class="cc-sh-acts"><button class="btn" data-cc-ssave>' + (isNew ? "Create season" : "Save settings") + '</button><button class="btn secondary" data-cc-cancel>Cancel</button></div>' },
       function () { return S2.$('[data-cc-step="1"]', root); });
     var err = S2.$(".cc-ed-err", sh.el), save = S2.$("[data-cc-ssave]", sh.el);
@@ -2692,7 +2696,10 @@
     return sh;
   }
   S2.page("control", {
-    title: "Control Center", views: TABS,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
+    /* v6.15 (nav-5): "<tab> · Control Center", as Team HQ, You and the Staff Desk name a section (QA round 2 A1). Each tab
+       is a history entry now, and the browser's Back list read "Control Center" for every one of them */
+    title: function (r) { var t = tabOf(r); return t === "overview" ? "Control Center" : TABS.filter(function (x) { return x[0] === t; })[0][1] + " · Control Center"; },
+    views: TABS,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
     render: function (r) {
       var Mm = M();
       if (!Mm || !ctl() || !ctl().setup) return '<header class="page-head cc-head"><span class="kicker">Commissioner</span><h1 class="d-1">Control Center</h1></header><section class="cc-error" role="alert">' + WARN +
@@ -2702,6 +2709,9 @@
           (next ? " Week " + next.week + " starts " + esc(next.label) + "." : "") + "</p></header>" + tabsHtml(tab) +
         '<div class="cc-pane" id="ccPane" data-tab="' + tab + '">' + paneHtml(tab, true) + "</div>";
     },
+    /* v6.15 (nav-5): another tab of the page on screen is drawn in place (switchTab's note). False with no pane on
+       screen (the load error), so the router draws the page */
+    update: function (r) { var root = S2.$("#page"); if (!S2.$("#ccPane", root)) return false; showTab(root, tabOf(r)); return true; },
     after: function (root) {
       var pane = S2.$("#ccPane", root);
       if (!pane) return;

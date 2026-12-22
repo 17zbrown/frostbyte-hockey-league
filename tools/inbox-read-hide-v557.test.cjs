@@ -702,7 +702,7 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
   A("second review: a failed read of the alerts is kept (N.alertsErr), cleared by a good read and by a sign-out, and the Inbox says it with Try again (S2.notifs.reload)",
     live.includes("N.alertsErr = r.error.message;") && live.includes("N.list = fresh; N.alertsErr = null;") && /if \(!user\) \{[^\n]*N\.alertsErr = null;/.test(live)
     && inbox.includes('if (alertsToo && N.alertsErr) err = sayOnce("alerts", N.alertsErr, S2.empty("err", "Your alerts could not be read", esc(N.alertsErr), { t: "Try again", data: { "inbox-retry-alerts": "" } })) + err;')
-    && inbox.includes('b.hasAttribute("data-inbox-retry-alerts") ? S2.notifs.reload()') && inbox.includes('(alertsToo && N.list == null))) return empty("Reading your Inbox", "One moment.");'));
+    && inbox.includes('b.hasAttribute("data-inbox-retry-alerts") ? S2.notifs.reload()') && inbox.includes('(alertsToo && N.list == null))) return S2.empty("wait", "Loading your Inbox");'));
   A("second review: the channel catches up on its first join (alerts and count) and on each rejoin (the cases and conversations too), spread over 2 to 30 seconds, never after a sign-out",
     live.includes('if (S2.session.profileId !== who) return;\n      if (status !== "SUBSCRIBED") { down = true; return; }\n      if (!joined && !down) { joined = true; readFirst(sb); countUnread(sb); return; }')
     && live.includes("rejoinT = setTimeout(function () { if (S2.session.profileId === who) { readFirst(sb); countUnread(sb); N.mine(true); } }, 2000 + Math.floor(Math.random() * 28000));")
@@ -742,7 +742,7 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
     inbox.includes("the league moves the\n     member's read mark through their own withdrawal (withdraw_trade_request)") && inbox.includes("v5.57): the member's own withdrawal is a decision too, at decided_at; withdraw_trade_request moves their read mark"));
   A("...an error box is announced once (sayOnce), cleared when its read succeeds; the mine box too",
     inbox.includes('err = mineToo && N.mineErr ? sayOnce("mine", N.mineErr, S2.empty("err", "Your cases and messages could not be read"') && inbox.includes("if (!N.mineErr) announced.mine = null;") && inbox.includes("if (!N.alertsErr) announced.alerts = null;")
-    && core.includes("(kind === \"err\" ? ' role=\"alert\"' : \"\")"));
+    && core.includes("(kind === \"err\" ? ' role=\"alert\"' : kind === \"wait\" ? ' role=\"status\"' : \"\")"));
   const desk = R("src/s2/js/pages/desk.js");
   A("third review: the toast's key listens on window and gives way to a key a page took (Ctrl+Z on the Desk undoes the Desk's edit), and its time stops for a pointer that moves on it, not one it rose under",
     core.includes('  window.addEventListener("keydown", function (e) {\n    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !e.key || !keyed.length) return;')

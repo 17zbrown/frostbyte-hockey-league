@@ -207,7 +207,7 @@ A("the self-check counts the stamped upserts of all 15, and reads the four write
    this audit. shortcut: a later record that patches by text swap is not read here, revisit if a swap ever rewrites a heartbeat upsert */
 const PLAIN = /\('rl_[^']*',[^;]*on conflict \(key\) do update set value ?= ?excluded\.value;/;
 const later = fs.readdirSync(path.join(root, "sql")).filter((f) => /\.sql$/.test(f) && !/\.rehearsal\.sql$/.test(f) && [REC, CRON].indexOf("sql/" + f) < 0)
-  .filter((f) => { const v = /-v(\d+)[a-z]?\.sql$/.exec(f); return (v && +v[1] > 604) || /vAUDIT/.test(f) || f.slice(0, 10) > "2026-12-22"; });
+  .filter((f) => { const v = /-v(\d+)[a-z]?\.sql$/.exec(f); return (v && +v[1] > 604) || /v6.15/.test(f) || f.slice(0, 10) > "2026-12-22"; });
 const undone = later.filter((f) => { const s = R("sql/" + f); return WRITERS.some((w) => new RegExp("create\\s+or\\s+replace\\s+function\\s+public\\." + w + "\\s*\\(", "i").test(s)) && PLAIN.test(s); });
 A("no later record redefines one of the 15 writers with a heartbeat upsert that stops at the value", undone.length === 0, undone.join(" "));
 

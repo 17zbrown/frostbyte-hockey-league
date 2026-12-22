@@ -15,10 +15,6 @@
 .lg-pos { color: var(--win-ink); }
 .lg-neg { color: var(--loss-ink); }
 .lg-rk { min-width: 1.2em; text-align: right; color: var(--muted); font-weight: 600; font-size: .8125rem; flex: none; }
-.lg-none-p { margin: 0; padding: 18px 0; color: var(--muted); }
-.lg-empty { display: grid; gap: 8px; padding: 28px 0; border-top: 1px solid var(--separator); }
-.lg-empty p { margin: 0; color: var(--muted); }
-.lg-empty .d-3 { color: var(--ink); }
 
 /* ---------- the statement hero ---------- */
 .lg-hero { gap: 24px; padding-bottom: clamp(24px, 4vw, 44px); }
@@ -31,7 +27,7 @@
 .lg-h1.wordy { font-size: clamp(2.375rem, 9.6vw, 6.75rem); line-height: .88; }
 .lg-h1-xl { font-size: clamp(4.5rem, 22.5vw, 15rem); line-height: .8; letter-spacing: -0.02em; max-width: none; }   /* "SEASON 2" is about 4em wide: one line from 375px up */
 .lg-hero .lede-l { text-wrap: pretty; }
-.lg-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.lg-cta { margin-top: 4px; }   /* v6.15: the row itself is the kit's (ui.css) */
 .lg-hero-side { align-self: end; }
 .lg-cd { display: grid; gap: 8px; justify-items: start; }
 .lg-cd-n { font-size: clamp(5rem, 22vw, 10.5rem); color: var(--ink); }   /* numerals are ink everywhere; accent is for links and actions */
@@ -61,17 +57,18 @@
 .lg-hscroll::-webkit-scrollbar { display: none; }
 .lg-tabsbar .lg-hscroll { margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); }
 .lg-utabs { position: relative; display: flex; gap: 26px; width: max-content; min-width: 100%; isolation: isolate; }
-.lg-utabs button { position: relative; flex: none; min-height: 50px; padding: 0; color: var(--muted); white-space: nowrap; touch-action: manipulation;
-  font: 750 .875rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .1em; text-transform: uppercase;
+/* v6.15 (nav-6): the size, weight, tracking, height and line are the kit's (ui.css, --utab-*) */
+.lg-utabs button { position: relative; flex: none; min-height: var(--utab-h); padding: 0; color: var(--muted); white-space: nowrap; touch-action: manipulation;
+  font: var(--utab-weight) var(--utab-size)/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: var(--utab-track); text-transform: uppercase;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: color 160ms ease, opacity 120ms ease; }
 .lg-utabs button[aria-pressed="true"] { color: var(--ink); }
 .lg-utabs button .num { font-family: var(--font-brand); color: var(--muted); margin-left: 3px; letter-spacing: .02em; }   /* --faint read 3.26:1 at this size (audit 2026-11-09) */
 .lg-utabs button[aria-pressed="true"] .num { color: var(--ink-2); }
 /* S2.segmented's .thumb, drawn as the underline: it springs between labels (S2.spring), so the change is shown by the mark itself */
-.lg-utabs .thumb { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ink); will-change: transform; pointer-events: none; }
+.lg-utabs .thumb { position: absolute; left: 0; bottom: 0; height: var(--utab-line); background: var(--ink); will-change: transform; pointer-events: none; }
 .lg-utabs.sm { gap: 20px; }
-.lg-utabs.sm button { min-height: 44px; font-size: .75rem; letter-spacing: .02em; }
-.lg-utabs.sm .thumb { height: 2px; }
+.lg-utabs.sm button { min-height: var(--utab-sm-h); font-size: var(--utab-sm-size); letter-spacing: var(--utab-sm-track); }
+.lg-utabs.sm .thumb { height: var(--utab-sm-line); }
 /* QA phone 2 (2026-11-25): a tab answers in the gap beside its label too. Each label reaches half the gap each way (the
    ends stop at the row's edge, so no row gains a scroll), and the reach sits under every label (z-index -1 inside the
    row's isolation), so a label's own box always wins and a tight row never hands a tap to its neighbor. Padding would
@@ -91,8 +88,7 @@
 .lg-sec { margin-top: clamp(48px, 7vw, 88px); }
 .lg-body > .lg-sec:first-child, .lg-body > .lg-band:first-child { margin-top: clamp(28px, 4vw, 48px); }
 .lg-sec-tight { margin-top: clamp(36px, 5vw, 56px); }
-.lg-sh .copy { min-width: 0; }
-.lg-sh h2, .lg-sh h3 { overflow-wrap: anywhere; text-wrap: balance; }
+.lg-sh h2, .lg-sh h3 { text-wrap: balance; }
 .lg-sh p a { color: var(--accent-ink); }
 .lg-band { margin-top: clamp(48px, 7vw, 88px); }
 .lg-band .sec-head p { color: inherit; opacity: .78; }
@@ -102,19 +98,11 @@
 /* ---------- tables on the page: a heavy rule on top, hairline rows, a pinned name column ---------- */
 .lg-tw { --lg-bg: var(--canvas); border-radius: 0; border-top: 2px solid var(--ink); outline-offset: -3px; }
 .band.tint .lg-tw { --lg-bg: var(--canvas-2); }
-/* more columns off the right edge: the edge fades, the cue that the table scrolls sideways (macOS hides the scrollbar).
-   league.js Table.bind sets lg-more (review 2026-10-20) */
-.lg-tw.lg-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
-/* v5.39: the table's wrapper is also its scroll box (core.js S2.sbox, ui.css .sbox), so a long table scrolls inside it under the
-   pinned header row. Scrolling both ways, it fades at the right edge and at the bottom: the two masks, intersected. With the
-   keyboard focus on the box, no fade, so the ring shows whole */
-.lg-tw.lg-more.sb-on:not(:focus-visible) {
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent), linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent), linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
-  -webkit-mask-composite: source-in; mask-composite: intersect; }
-.lg-tw.lg-more:focus-visible { -webkit-mask-image: none; mask-image: none; }
+/* more columns off the right edge: the edge fades, the cue that the table scrolls sideways (macOS hides the scrollbar;
+   review 2026-10-20). v6.15: the fade is the kit's now (ui.css .x-more, set by core.js S2.edges), with the bottom fade
+   of v5.39's scroll box intersected there too. This page keeps only its pinned column's hairline (x-slid, below) */
 .lg-tbl th, .lg-tbl td { padding: 6px 10px; height: 52px; }
-.lg-tbl thead th { height: 44px; padding: 2px 6px; background: var(--lg-bg); font: 650 .6875rem/1 var(--font); letter-spacing: .02em; }
+.lg-tbl thead th { height: 44px; padding: 2px 6px; background: var(--lg-bg); }   /* v6.15: the label is the kit's .tbl th (600), it was 650 here */
 .lg-tbl thead th:first-child { padding-left: 0; }
 .lg-tbl tbody th { font: 400 .9375rem/1.3 var(--font); color: var(--ink); letter-spacing: -0.01em; text-transform: none;
   text-align: left; white-space: nowrap; border-bottom: 1px solid var(--separator); padding-left: 0; }
@@ -123,8 +111,6 @@
 .lg-tbl tbody tr:last-child td, .lg-tbl tbody tr:last-child th { border-bottom: 1px solid var(--separator); }
 .lg-tbl th button { min-height: 40px; padding: 0 4px; border-radius: 6px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .lg-tbl th button:active { background: var(--fill-2); }
-.lg-sort { width: 10px; height: 10px; flex: none; transition: transform 200ms var(--ease-out); }
-.lg-sort.up { transform: rotate(180deg); }
 .lg-tbl td b, .lg-tbl th b { font-weight: 650; color: var(--ink); }
 .lg-pts { font: 820 1.375rem/1 var(--font-brand) !important; font-stretch: 75%; font-variation-settings: "wdth" 75; letter-spacing: 0; }
 .lg-tbl abbr { text-decoration: none; }
@@ -145,8 +131,8 @@
    about 8px past the longest nickname */
 @media (max-width: 699px) { .lg-st .lg-club { gap: 6px; } .lg-st .lg-club .crest { width: 24px; height: 24px; } }
 .lg-pt { --c1: 160px; }
-.lg-slid .lg-c1, .lg-slid .lg-c2 { box-shadow: inset -1px 0 0 var(--separator); }
-.lg-slid .lg-c1:has(+ .lg-c2) { box-shadow: none; }   /* two pinned columns: the hairline belongs to the second */
+.x-slid .lg-c1, .x-slid .lg-c2 { box-shadow: inset -1px 0 0 var(--separator); }
+.x-slid .lg-c1:has(+ .lg-c2) { box-shadow: none; }   /* two pinned columns: the hairline belongs to the second */
 @media (hover: hover) and (pointer: fine) {
   .lg-tbl tbody tr:hover .lg-c1, .lg-tbl tbody tr:hover .lg-c2 { background: color-mix(in srgb, var(--lg-bg) 94%, var(--ink)); }
 }
@@ -445,10 +431,7 @@
 
 /* tools over a table or a directory */
 .lg-tools { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 6px; }
-.lg-search { position: relative; flex: 1 1 240px; max-width: 420px; display: block; }
-.lg-search svg { position: absolute; left: 13px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--muted); pointer-events: none; }
-.lg-search .input { padding-left: 40px; font-size: 1rem; background: var(--surface); border-color: transparent; border-radius: var(--r-xs); min-height: 46px; }   /* 16px: iOS does not zoom the page on focus */
-.lg-search .input::-webkit-search-cancel-button { cursor: pointer; }
+/* v6.15 (components-20): the search box moved to the kit as .search (ui.css); Team HQ and the Staff Desk use it too */
 .lg-tools .lg-hscroll { flex: 0 1 auto; }
 .lg-count { margin: 8px 0 14px; font: 400 .875rem/1.4 var(--font); color: var(--muted); }
 .lg-lead { margin: 0 0 18px; max-width: 60ch; font: 400 1rem/1.5 var(--font); color: var(--muted); text-wrap: pretty; }   /* how to read a chart whose headline is the hero */
@@ -703,7 +686,7 @@
 .lg-sheet p { margin: 0; }
 .lg-sheet .btn { justify-self: start; }
 /* the bidding door's three ways on (2026-11-02): the bid room, the pool, a front office's bid board; a row that wraps */
-.lg-sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.lg-sheet-acts { margin-top: 4px; }
 @media (max-width: 430px) { .lg-sheet-acts .btn { flex: 1 1 100%; justify-content: center; } }
 
 /* ---------- rulebook: a reading page ---------- */
@@ -713,7 +696,7 @@
    shrinks instead of wrapping, Contents drops to its icon below 400px, and while a search is open the match counter and
    arrows take Contents' place in the same row */
 .lg-rb-tools { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
-.lg-rb-tools .lg-search { flex: 1 1 0; min-width: 0; max-width: none; }
+.lg-rb-tools .search { flex: 1 1 0; min-width: 0; max-width: none; }
 .lg-rb-tools .btn.site { min-height: 46px; flex: none; }
 .lg-rb-toc-btn svg { display: none; width: 20px; height: 20px; }
 .lg-rb-tools:has(.lg-rb-find:not([hidden])) .lg-rb-toc-btn { display: none; }
@@ -804,7 +787,7 @@
 .lg-dr-last { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--separator); font: 400 .9375rem/1.45 var(--font); color: var(--ink-2); }
 .lg-dr-last a { color: var(--ink); font-weight: 600; }
 .lg-dr-last .kicker { color: var(--muted); }
-.lg-dr-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.lg-dr-acts { margin-top: 24px; }
 .lg-dr-cc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--separator); }
 .lg-dr-cc > .kicker { width: 100%; color: var(--muted); }
 .lg-dr-secs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--fill); }
@@ -881,7 +864,6 @@
 
 /* the pool: rating, name and Season 1 line, then the star and Draft */
 .lg-dr-pbox { border-top: 2px solid var(--ink); --sb-top: 0px; }
-.lg-dr-pbox > .lg-empty { border-top: 0; }   /* the box's ink rule is already the line over it */
 /* v5.47: the pool's position tabs are codes, C and G one letter wide: on a phone or any touch screen each gets a 44 px target,
    as the Today page's week numbers do (today.css); the underline follows the button width */
 @media (max-width: 599px), (pointer: coarse) { .lg-utabs.lg-dr-pos { gap: 4px; } .lg-dr-pos button { min-width: 44px; text-align: center; } }
@@ -996,7 +978,7 @@
 
 /* reduced motion: state changes still show, without movement */
 @media (prefers-reduced-motion: reduce) {
-  .lg-pw-more, .lg-chev, .lg-sort, .lg-ct-medal { transition: none; }
+  .lg-pw-more, .lg-chev, .lg-ct-medal { transition: none; }
   .lg-ct:hover .lg-ct-medal, .lg-sc-id:hover .lg-ct-medal { transform: none; }
   .lg-dr-bar i, .lg-dr-cell, .lg-dr-star svg, .lg-dr-clock { transition: none; }
   /* every press on these pages is the scale property (QA round 2, 2026-11-25): the kit's one reduce rule removes them.

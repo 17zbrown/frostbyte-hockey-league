@@ -23,7 +23,8 @@
    write. The candidates are the database's (awards_board: every line counts, at every position played, by the box
    scores); nothing is ranked here.
    The feel is the site's own: the house grouped list, a picked row carrying the check a Settings picker carries, the
-   press shading every row button has, the segmented control's spring, Undo on every pick in the toast (Control or Command
+   press shading every row button has, the desk's own row of views for its sections (v6.15: it was the kit's segmented
+   control, the one pane with a different switch), Undo on every pick in the toast (Control or Command
    Z), and in-place repaints that keep focus (S2.keepFocus). No motion of its own: a pick is made many times a season,
    and the list answering at once is the feedback.
    ===================================================================================================================== */
@@ -396,11 +397,14 @@
 
   /* ---------- the pane and its handlers ---------- */
   function bodyHtml() {
-    if (AW.state === "error") return stateBox("err", "Couldn't read the awards", esc((AW.err && AW.err.message) || "The league did not answer.") + " Nothing here can be read as empty until it loads.", '<button type="button" class="btn sm secondary" data-act="aw-retry">Try again</button>');
-    if (AW.state !== "ready") return stateBox("muted", "Reading the awards", "Reading every award's candidates and picks for " + esc(M.view.name) + ".");
+    if (AW.state === "error") return stateBox("err", "The awards did not load", esc((AW.err && AW.err.message) || "The league did not answer.") + " Nothing here can be read as empty until it loads.", '<button type="button" class="btn sm secondary" data-act="aw-retry">Try again</button>');
+    if (AW.state !== "ready") return stateBox("wait", "Loading the awards", "Every award's candidates and picks for " + esc(M.view.name) + ".");
     var d = AW.data, tab = tabNow(d);
-    return '<div class="dk-aw-tools"><div class="seg dk-aw-seg" id="dkAwSeg" aria-label="Awards">' + TABS.map(function (t) {
-      return '<button type="button" data-v="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
+    /* v6.15 (nav-20): the sections are a row of the desk's own views (.dk-views, as Cases, Games, Applications and People
+       switch theirs). It was the kit's segmented pill, the one pane on the desk with a different control. The id and
+       each button's data-v are as they were */
+    return '<div class="dk-views" id="dkAwSeg" role="group" aria-label="Awards">' + TABS.map(function (t) {
+      return '<button type="button" class="dk-chip" data-v="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div id="dkAwBody">' + sectionHtml(d, tab) + "</div>";
   }
   function sectionHtml(d, tab) { return tab === "week" ? weekHtml(d) : tab === "month" ? monthHtml(d) : tab === "season" ? seasonHtml(d) : teamsHtml(d); }
@@ -414,17 +418,17 @@
     ensure();
     return '<div class="' + DESK.R + '" id="dkAw">' + bodyHtml() + "</div>";
   }
-  /* the pane listens on its own root, drawn again with the desk (swapTo) and kept through its own repaints; the segmented
-     control switches sections at once (no motion: a control used many times a visit), and the address follows */
+  /* the pane listens on its own root, drawn again with the desk (swapTo) and kept through its own repaints; the row of
+     views switches sections at once (no motion: a control used many times a visit), and the address follows */
   function mount() {
     var root = $("#dkAw"); if (!root) return;
     if (!root.dataset.bound) { root.dataset.bound = "1"; root.addEventListener("click", click); root.addEventListener("change", change); }
-    var seg = $("#dkAwSeg"); if (!seg || seg.dataset.bound) return;
-    seg.dataset.bound = "1";
-    S2.segmented(seg, function (v) {
-      AW.tab = v; history.replaceState(history.state, "", address());
-      var host = $("#dkAwBody"); if (host && AW.data) S2.keepFocus(function () { host.innerHTML = sectionHtml(AW.data, v); }, $("#dkAw"));
-    });
+  }
+  /* v6.15 (nav-20): a press on the row of views (bodyHtml), marked as the desk's other rows mark theirs */
+  function showSection(v) {
+    AW.tab = v; history.replaceState(history.state, "", address());
+    DESK.$$("#dkAwSeg [data-v]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
+    var host = $("#dkAwBody"); if (host && AW.data) S2.keepFocus(function () { host.innerHTML = sectionHtml(AW.data, v); }, $("#dkAw"));
   }
   function repaint() {
     var root = $("#dkAw"); if (!root) return;
@@ -442,6 +446,8 @@
     return true;
   }
   function click(e) {
+    var view = e.target.closest("#dkAwSeg [data-v]");
+    if (view) { if (view.getAttribute("aria-pressed") !== "true") showSection(view.dataset.v); return true; }
     var t = e.target.closest('[data-act^="aw-"]'), root = $("#dkAw");
     if (!t || !root || !root.contains(t)) return false;
     var a = t.getAttribute("data-act");

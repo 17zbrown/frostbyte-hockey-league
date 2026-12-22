@@ -247,7 +247,7 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
     return { game_id: G0.id, team_id: QB.teams.filter((t) => t.code === code)[0].id, lw: pl[0], center: pl[1], rw: pl[2], ld: pl[3], rd: pl[4], goalie: pl[5], post_lock: false, post_lock_count: 0 }; };
   const seen = [];
   p = await open("#/game/" + liveId, { phase: "tonight", tables: { game_lineups: (q) => { seen.push(q.select); return [Object.assign(fill(G0.home), { post_lock: true, post_lock_count: 1 })]; } } });
-  await p.waitForFunction(() => !/Reading the lineup/.test((document.querySelector(".td-lineups") || {}).textContent || "x"), null, { timeout: 8000 }).catch(() => null);
+  await p.waitForFunction(() => !/Loading the lineup/.test((document.querySelector(".td-lineups") || {}).textContent || "x"), null, { timeout: 8000 }).catch(() => null);
   r = await p.evaluate((codes) => { const cols = [...document.querySelectorAll(".td-lineups .td-lu")];
     return { h: (document.getElementById("tdLuH") || {}).textContent, away: cols[0] && cols[0].textContent, home: cols[1] && [...cols[1].querySelectorAll(".td-lu-l a")].map((a) => a.getAttribute("href")),
       late: !!(cols[1] && cols[1].querySelector(".td-late")), want: codes }; }, [G0.away, G0.home]);

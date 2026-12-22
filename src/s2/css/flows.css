@@ -14,7 +14,6 @@
 /* v6.02: no font-size here. A .875rem stood in this rule and never applied (.fl-err came later in this file and set
    the kit's 13px). With .fl-err in ui.css it would have come alive, so it is gone: the box reads as it did */
 .fl-senderr { padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--loss) 10%, transparent); }
-.fl-actions .btn[aria-busy="true"] { opacity: .7; cursor: progress; }
 
 /* the steps: a real sequence, so it is an ordered list; the current one is ink, the rest muted */
 .fl-steps { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; counter-reset: fl; }
@@ -73,7 +72,7 @@
 /* v6.02 (components-22): the .fl-money stepper (a 44px round minus and plus) is gone, no form draws it. The two live
    steppers are .hqx-step (hq.css) and .dk-step (desk.css) */
 
-.fl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.fl-actions { margin-top: 4px; }   /* v6.15: the row itself is the kit's (ui.css) */
 
 /* the trade check is the trade reading now (css/trade.css) */
 

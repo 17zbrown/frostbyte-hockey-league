@@ -118,11 +118,10 @@
       S2.empty("err", "This page could not be drawn", "Something in the data was not what the page expected. Nothing you entered was lost.", '<button class="btn secondary sm" data-retry>Try again</button>');
   }
   /* ---------- website furniture (league website v2): a section is a head over its content, never a card wall ---------- */
-  function arrow(label, href) { return '<a class="arrow" href="' + esc(href) + '"><span>' + esc(label) + "</span>" + S2.ic("chev") + "</a>"; }
+  function arrow(label, href) { return S2.arrow(href, esc(label)); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   /* o.k (kicker), o.h (headline) and o.p (one sentence) are HTML the caller has escaped; o.go is [label, href] */
-  function head(o) {
-    return '<div class="sec-head hqx-hd"><div class="copy">' + (o.k ? '<span class="kicker"><span class="hqx-kt">' + o.k + "</span></span>" : "") + "<h" + (o.lv || 3) + ' class="' + (o.size || "d-2") + '">' + o.h + "</h" + (o.lv || 3) + ">" +
-      (o.p ? "<p>" + o.p + "</p>" : "") + "</div>" + (o.side || "") + (o.go ? arrow(o.go[0], o.go[1]) : "") + "</div>";
+  function head(o) {   /* v6.15 (components-18): the kit's one section head; Team HQ wrote the markup again */
+    return S2.secHead({ kh: o.k ? '<span class="hqx-kt">' + o.k + "</span>" : "", hh: o.h, lvl: o.lv || 3, size: o.size, p: o.p, aside: o.side, href: o.go && o.go[1], link: o.go && o.go[0], cls: "hqx-hd" });
   }
   /* sources and method sit in one small disclosure at the foot of a pane, not under every chart. QA visual 32 (2026-11-25):
      it is core's one disclosure (S2.about, the 2026-11-09 audit's one design for every page); Team HQ drew its own inline
@@ -520,7 +519,7 @@
      "Nothing waiting" for a read that failed */
   function offWait(code) {
     if (OFF.code === code && OFF.err) return S2.empty("err", "The front office could not be read", esc(OFF.err) + ". Nothing was changed.", '<button type="button" class="btn secondary sm" data-act="off-retry">Try again</button>');
-    return offReady(code) ? "" : S2.empty("none", "Reading the front office", "One moment.");
+    return offReady(code) ? "" : S2.empty("wait", "Loading the front office");
   }
   /* repaint every front-office widget in place once the records change; the permissions editor waits while it holds
      unsaved changes (seamless rule: an edit is never reset under the member) */
@@ -631,7 +630,7 @@
     };
     var sh = sheet({ title: "Nominate " + (/^[AEIOU]/.test(SEAT_NAME[s]) ? "an " : "a ") + SEAT_NAME[s], back: ['[data-act="seat-nominate"][data-seat="' + s + '"]'], html: '<div class="hqx-nom"><p class="t-body">' + esc(say) + " " +
         (office_ ? "As the league office, your appointment takes effect at once." : "The league office votes on the nomination.") + "</p>" +
-      (big ? '<label class="lg-search"><span class="sr">Find a member</span>' + S2.ic("search") + '<input class="input" type="search" data-x="q" placeholder="Find a member" autocomplete="off" spellcheck="false" data-autofocus></label>' : "") +
+      (big ? '<label class="search"><span class="sr">Find a member</span>' + S2.ic("search") + '<input class="input" type="search" data-x="q" placeholder="Find a member" autocomplete="off" spellcheck="false" data-autofocus></label>' : "") +
       '<div class="list hqx-list" data-x="list">' + list() + "</div>" +
       '<div class="field"><label for="hqxPitch">Why them? (optional)</label><textarea class="input" id="hqxPitch" rows="3" maxlength="600" placeholder="A line on why they should run your club."></textarea></div>' +
       '<p class="hqx-err" role="alert"></p><div class="hqx-actions"><button type="button" class="btn" data-x="go">' + (office_ ? "Appoint" : "Submit nomination") + '</button><button type="button" class="btn secondary" data-x="keep">Cancel</button></div></div>' });
@@ -1112,7 +1111,7 @@
     }
     var h = '<h4 class="hqx-group-h">What your roster suggests';
     if (SUG.err) return '<div class="hqx-tgrp">' + h + '</h4><p class="t-sub">' + esc("The roster's answers could not be read: " + SUG.err) + "</p></div>";
-    if (!SUG.rows) return '<div class="hqx-tgrp">' + h + '</h4><p class="t-sub">Reading the roster\'s answers.</p></div>';
+    if (!SUG.rows) return '<div class="hqx-tgrp">' + h + '</h4>' + S2.loading("Loading the roster's answers") + "</div>";
     var by = {}, answered = 0;
     SUG.rows.forEach(function (x) { var p = M.player(x.id); if (L.SERVERS.indexOf(x.preferred_server) < 0) return; answered++; (by[x.preferred_server] = by[x.preferred_server] || []).push(p ? p.tag : "A player"); });
     var top = L.SERVERS.filter(function (s) { return by[s]; }).sort(function (a, b) { return by[b].length - by[a].length || L.SERVERS.indexOf(a) - L.SERVERS.indexOf(b); });

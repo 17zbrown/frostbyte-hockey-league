@@ -82,7 +82,7 @@
       a.map(function (x) { return '<i class="lg-f-' + (x === "W" ? "w" : x === "L" ? "l" : "o") + '"></i>'; }).join("") + "</span>";
   }
   /* website furniture shared by every section: the arrow link (Juventus "ALL CONTENT ->") and the section head */
-  function arrow(href, text) { return '<a class="arrow" href="' + esc(href) + '"><span>' + esc(text) + "</span>" + S2.ic("chev") + "</a>"; }
+  function arrow(href, text) { return S2.arrow(href, esc(text)); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   /* o.hh: a headline already built as HTML from escaped parts, so a score pair rides in a no-break span (scoreSpan) */
   /* an ink band scopes the dark tokens to itself and keeps following the chosen finish (S2.applyLook, data-look-scope) */
   /* a long gamertag (no spaces to wrap on) takes a smaller cut of the display type instead of breaking mid-name */
@@ -593,19 +593,18 @@
       }).join("") + "</tbody></table>" }) + "</div>";
   }
   /* v6.00: where the table is wider than its box it scrolls sideways under a pinned place and club (td-scroll), with a
-     hairline once the numbers slide under them (td-slid) and the right edge faded while columns sit past it (td-more), as
-     Standings does (league.js Table). Pinned only while it scrolls: a pinned cell holds the row's link, so a table that
-     fits keeps the whole row opening the club.
-     shortcut: league.js Table carries the same edge rule; one helper in core when a third table needs it */
+     hairline once the numbers slide under them (x-slid) and the right edge faded while columns sit past it (x-more), as
+     Standings does. Pinned only while it scrolls: a pinned cell holds the row's link, so a table that fits keeps the
+     whole row opening the club.
+     v6.15: the two edge states are core's S2.edges, the one helper the v6.00 marker here asked for once a third table
+     needed it (the Staff Desk's was the third). This keeps only the pin, which is this table's own */
   function raceEdges(root) {
     S2.$$(".td-stw", root).forEach(function (box) {
       var t = S2.$("table", box);
       function edge() {
         if (!box.isConnected) { if (ro) ro.disconnect(); return; }
-        var over = box.scrollWidth > box.clientWidth + 1;
+        var over = S2.edges(box);
         box.classList.toggle("td-scroll", over);
-        box.classList.toggle("td-slid", over && box.scrollLeft > 2);
-        box.classList.toggle("td-more", over && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
       }
       var ro = window.ResizeObserver ? new ResizeObserver(edge) : null;
       box.addEventListener("scroll", edge, { passive: true });
@@ -1106,7 +1105,7 @@
         };
         var html = '<div class="list">' + opt("", "All clubs", M.games.length + " games", '<span class="td-ofi">' + S2.ic("clubs") + "</span>") + "</div>" +
           (M.divided ? M.league.divisions : [null]).map(function (d) {   /* v5.11: one list, unheaded, in a season with no divisions */
-            return (d ? '<h3 class="t-cap td-sheet-h">' + esc(d) + "</h3>" : "") + '<div class="list">' + M.teams.filter(function (t) { return !d || t.division === d; }).sort(function (a, b) { return ((ST[a.code] || {}).rank || 9) - ((ST[b.code] || {}).rank || 9); }).map(function (t) {
+            return (d ? '<h3 class="label-h td-sheet-h">' + esc(d) + "</h3>" : "") + '<div class="list">' + M.teams.filter(function (t) { return !d || t.division === d; }).sort(function (a, b) { return ((ST[a.code] || {}).rank || 9) - ((ST[b.code] || {}).rank || 9); }).map(function (t) {
               return opt(t.code, t.full, rec(t.code) + " · " + divPlace(t.code), M.crest(t.code));
             }).join("") + "</div>";
           }).join("");
@@ -1249,7 +1248,7 @@
     var side = function (code) {
       var row = x && x.rows ? x.rows[code] : null, body;
       if (!locked) body = '<ol class="td-lu-l">' + SLOTS.map(function (sl) { return '<li><span class="pos">' + esc(sl) + '</span><span class="td-lu-bar" aria-hidden="true"></span><span class="sr">revealed at ' + esc(lock) + "</span></li>"; }).join("") + "</ol>";
-      else if (!x || x.wait) body = '<p class="t-foot">Reading the lineup.</p>';
+      else if (!x || x.wait) body = S2.loading("Loading the lineup");
       else if (x.err) body = '<p class="t-foot">The lineup could not be read.</p>';
       else if (!row) body = '<p class="t-foot">No lineup on file.</p>';
       else body = '<ol class="td-lu-l">' + SLOTS.map(function (sl) {
@@ -1394,7 +1393,7 @@
   function askCard(g) { return S2.poolAsks ? S2.poolAsks.html(g.id) : ""; }
   /* the way into a case about this game: the case form (js/flows.js) opens with the game already picked */
   function reportLine(g) {
-    return '<div class="td-sec td-report"><a class="arrow" href="#/you" data-flow="case" data-type="complaint" data-game="' + esc(g.id) + '"><span>Report a problem with this game</span>' + S2.ic("chev") + "</a></div>";
+    return '<div class="td-sec td-report">' + S2.arrow("#/you", "Report a problem with this game", ' data-flow="case" data-type="complaint" data-game="' + esc(g.id) + '"') + "</div>";
   }
   function alsoSection(g) {
     var n = M.nights().filter(function (x) { return x.date === g.night; })[0], others = n ? n.games.filter(function (x) { return x.id !== g.id; }) : [];
@@ -1440,7 +1439,8 @@
       return (i ? '<span aria-hidden="true"></span>' : "") + '<p class="td-room-goals"><span class="sr">' + esc(city(x.code) + " goals: ") + '</span><span class="cc" aria-hidden="true">' + esc(x.code) + "</span>" + (x.html || "No goals") + "</p>";
     }).join("") : "";
     return '<section class="band ink td-room reveal"' + look() + ' aria-labelledby="tdRoomH"><div class="td-room-top">' +
-        '<nav class="td-crumbs" aria-label="Breadcrumb"><a href="#/games">Games</a><span aria-hidden="true">/</span><a href="' + esc(M.stageHref(g)) + '">' + esc(M.stageText(g)) + "</a></nav>" +
+        /* v6.15 (nav-11): the site's one trail, which ends on the page itself (this one stopped at the stage link) */
+        S2.crumbs([["#/games", "Games"], [M.stageHref(g), M.stageText(g)], ["", g.away + " at " + g.home]], "td-crumbs") +
         (S2.has("staff") ? '<a class="btn site outline td-deskbtn" href="#/desk/game/' + esc(g.id) + '">Open in Game desk</a>' : "") + "</div>" +
       '<div class="page-head td-room-ph"><span class="kicker">' + esc(M.stageText(g) + " · " + M.etLong(g.at) + " · " + nb(g.time + " ET") + (g.makeup ? " · Make-up game" : "") + (arena ? " · " + arena : "")) + "</span>" +
         '<h1 class="t-large sr" id="tdRoomH">' + esc(said) + "</h1></div>" +
@@ -1520,7 +1520,7 @@
       if (gc && g) gc.addEventListener("click", function (e) {
         if (!e.target.closest('[data-lu="retry"]')) return;
         delete LU[g.id];
-        /* v5.65: Try again is replaced by Reading the lineup; focus goes to the section (id tdLu), never to BODY */
+        /* v5.65: Try again is replaced by Loading the lineup; focus goes to the section (id tdLu), never to BODY */
         var sec = S2.$(".td-lineups", root); if (sec) { S2.keepFocus(function () { sec.outerHTML = lineupsSection(g, lockOf(g), true); }); var n = S2.$(".td-lineups", root); if (n) n.classList.add("in"); }
       });
       if (S2.poolAsks) S2.poolAsks.bind(root);   /* Accept and Decline, as Team HQ binds them (hq.js) */

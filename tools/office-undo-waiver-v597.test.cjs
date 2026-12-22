@@ -109,7 +109,7 @@ function model() {
   mk.list = [wv(3), wv(4, { from: "NYI", pos: "G", salary: 750000, onTurn: "BOS" })];
   const g = F.wvGroup("", true), order = (g.match(/data-wid="([^"]+)"/g) || []).map((x) => x.slice(10, -1));
   A("the group: a labeled group headed On waivers, its rows a keyboard list",
-    g.startsWith('<div class="dk-wv" role="group" aria-labelledby="dkWvH"><p class="t-cap dk-pad dk-wv-h" id="dkWvH">On waivers</p><div class="dk-prows" data-kbd-list>') && g.endsWith("</div></div>"), g.slice(0, 200));
+    g.startsWith('<div class="dk-wv" role="group" aria-labelledby="dkWvH"><p class="label-h dk-pad dk-wv-h" id="dkWvH">On waivers</p><div class="dk-prows" data-kbd-list>') && g.endsWith("</div></div>"), g.slice(0, 200));
   A("...one row a waiver, in the market's order (soonest to run out first)", same(order.filter((x, i) => order.indexOf(x) === i), [id(603), id(604)]) && count(g, "dk-wvrow") === 2, JSON.stringify(order));
   A("...a staffer sees the same waivers, with no button", count(F.wvGroup("", false), "dk-wvrow") === 2 && !F.wvGroup("", false).includes("waiver-undo"));
   const hits = (q) => (F.wvGroup(q, true).match(/data-pid="([^"]+)"/g) || []).map((x) => x.slice(10, -1));
@@ -119,7 +119,7 @@ function model() {
   const campBody = slice(DK, "  function campBody(q) {", "  function campOwe() {");
   A("Camp draws the group inside its one card, above the pool, which gets its own heading only when waivers show",
     campBody.includes("late = all.filter(function (e) { return campLate(e) === true; }).length, wv = wvGroup(q, cm);")
-    && campBody.includes("'\" id=\"dkPList\">' + wv + (wv ? '<p class=\"t-cap dk-pad dk-wv-h\">Training camp pool</p>' : \"\") + '<div class=\"dk-phead\" aria-hidden=\"true\">"));
+    && campBody.includes("'\" id=\"dkPList\">' + wv + (wv ? '<p class=\"label-h dk-pad dk-wv-h\">Training camp pool</p>' : \"\") + '<div class=\"dk-phead\" aria-hidden=\"true\">"));
   A("...and its caption says what Undo waiver does, or that only a commissioner can",
     campBody.includes("(wv ? (cm ? \" Undo waiver puts a player on waivers back on the club that waived them, on the same contract, while no club has claimed them (Rule S2.5).\" : \" Only a commissioner can undo a waiver (Rule S2.5).\") : \"\")"));
 

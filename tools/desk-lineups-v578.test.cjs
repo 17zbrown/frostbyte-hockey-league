@@ -47,7 +47,7 @@ A("a game's head is the grid's own (crest, vs or at, the time), linked to its ga
 A("the section sits between the grid and the camp requests, with its own labeled section",
   av.includes("'<div id=\"dkAvailGrid\">' + gridHtml(x, R) + '</div><section class=\"dk-mt\" aria-labelledby=\"dkAvailLuH\">' + luHtml(x, R) + \"</section>\" +\n      '<section class=\"dk-mt\" aria-labelledby=\"dkAvailCampH\">' + campHtml(x, R) + \"</section>\";"));
 A("its night groups take their own class, so the camp list's nights are read alone (the browser suite reads .dk-avail-day for those)",
-  av.includes("'<div class=\"dk-lu-day\"><h4 class=\"t-cap\">' + esc(n.label)") && count(av, "class=\"dk-avail-day\"") === 1);
+  av.includes("'<div class=\"dk-lu-day\"><h4 class=\"label-h\">' + esc(n.label)") && count(av, "class=\"dk-avail-day\"") === 1);
 
 console.log("\n2. Read-only, no new read");
 /* v5.85: a fourth read, the counts taken at each request (tools/desk-asked-count-v612.test.cjs); the sheets still come in the

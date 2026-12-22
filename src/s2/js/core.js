@@ -560,7 +560,32 @@
   }
   /* the edge fades follow the scroll (sb-up: rows above, sb-dn: rows below), and the region is a tab stop only while it
      scrolls, either way (a wide table sideways too) */
+  /* v6.15 (components-12): the ONE sideways edge. A box wider than its column wears x-more while columns sit past its
+     right edge (the kit fades that edge, ui.css: macOS hides the scrollbar, so a number cut short read as the number)
+     and x-slid once it has been scrolled (a page draws its pinned column's hairline from that). It was built three
+     times (league.js lg-slid and lg-more, today.js td-slid and td-more, desk.js is-clipped) and every other wide table
+     had no hint at all. Every scroll box (sbEdges) and every .tbl-wrap on the site gets it now, from the scroll, the
+     resize and the repaint this file already watches. It returns whether the box overflows, for a page that pins a
+     column only while its table scrolls (today.js raceEdges) */
+  S2.edges = function (box) {
+    if (!box || !box.classList) return false;
+    var over = box.scrollWidth > box.clientWidth + 1;
+    box.classList.toggle("x-slid", over && box.scrollLeft > 2);
+    box.classList.toggle("x-more", over && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+    return over;
+  };
+  /* a .tbl-wrap that is not a scroll box: watched for a resize of the box or of its table (a font that lands late widens
+     the columns), since nothing else reads it */
+  var XE = { seen: window.WeakSet ? new WeakSet() : null,
+    ro: window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { S2.edges(e.target.nodeName === "TABLE" ? e.target.parentNode : e.target); }); }) : null };
+  function xeWatch(b) {
+    if (!b || !b.isConnected) return;
+    var t = b.firstElementChild;
+    if (XE.ro && XE.seen) [b, t && t.nodeName === "TABLE" ? t : null].forEach(function (x) { if (x && !XE.seen.has(x)) { XE.seen.add(x); XE.ro.observe(x); } });
+    S2.edges(b);
+  }
   function sbEdges(box) {
+    S2.edges(box);
     var y = box.scrollTop, h = box.scrollHeight - box.clientHeight, w = box.scrollWidth - box.clientWidth;
     box.classList.toggle("sb-on", h > 1);
     box.classList.toggle("sb-up", h > 1 && y > 1);
@@ -586,14 +611,17 @@
   S2.sbox.top = function (el) { var box = S2.sbox.drop(el); if (box) { box.scrollTop = 0; sbEdges(box); } };
   S2.sbox.forget = function () { SB.spots = {}; };   /* S2.route, on a real navigation */
   document.addEventListener("scroll", function (e) {
-    var b = e.target; if (!b || b.nodeType !== 1 || !b.hasAttribute("data-sbox")) return;
+    var b = e.target; if (!b || b.nodeType !== 1) return;
+    if (!b.hasAttribute("data-sbox")) { if (b.classList.contains("tbl-wrap")) S2.edges(b); return; }   /* v6.15: a plain table wrapper has only its sideways edge */
     sbNote(b); sbEdges(b);   /* a scroll event comes once a frame at most, while layout is clean, so the reads are cheap */
   }, { capture: true, passive: true });
   if (window.MutationObserver) new MutationObserver(function (recs) {
     var boxes = [], add = function (b) { if (b && boxes.indexOf(b) < 0) boxes.push(b); };
+    var wraps = [], addX = function (b) { if (b && wraps.indexOf(b) < 0) wraps.push(b); };   /* v6.15: every .tbl-wrap drawn or drawn into (S2.edges) */
     var each = function (n, f) { if (n.nodeType !== 1) return; if (n.hasAttribute("data-sbox")) f(n); Array.prototype.forEach.call(n.querySelectorAll("[data-sbox]"), f); };
     recs.forEach(function (r) {
-      if (r.target.closest) add(r.target.closest("[data-sbox]"));   /* rows drawn again inside a box that stays */
+      if (r.target.closest) { add(r.target.closest("[data-sbox]")); addX(r.target.closest(".tbl-wrap")); }   /* rows drawn again inside a box that stays */
+      Array.prototype.forEach.call(r.addedNodes, function (n) { if (n.nodeType !== 1) return; if (n.classList.contains("tbl-wrap")) addX(n); Array.prototype.forEach.call(n.querySelectorAll(".tbl-wrap"), addX); });
       Array.prototype.forEach.call(r.addedNodes, function (n) { each(n, add); });   /* a box drawn in place of another */
       if (SB.ro) Array.prototype.forEach.call(r.removedNodes, function (n) { each(n, function (b) { if (!b.isConnected) { SB.ro.unobserve(b); if (SB.seen) SB.seen.delete(b); } }); });
     });
@@ -602,6 +630,7 @@
       if (SB.ro && SB.seen && !SB.seen.has(b)) { SB.seen.add(b); SB.ro.observe(b); }   /* a resize or a font load can change whether it scrolls */
       sbGive(b);
     });
+    wraps.forEach(xeWatch);
   }).observe(document.documentElement, { childList: true, subtree: true });   /* the root, so a sheet on the body counts too */
 
   /* ---------- website furniture shared by every page (review 2026-10-19: five pages drew "About this data" five ways and
@@ -613,17 +642,30 @@
      a figure or an arrow link). o: kicker (text, escaped) or kh (kicker HTML already escaped); h (text, escaped) or hh (HTML already built from escaped parts); id; lvl
      (heading level, default 2); size (default "d-2"); sm (one step down for a narrow column); p (sentence, HTML);
      aside (HTML); href + link (an arrow link); cls (extra classes on the head); focus (tabindex -1, a focus target
-     after a repaint); swap (data-swap on the heading) */
-  S2.secHead = function (o) {
+     after a repaint); swap (data-swap on the heading).
+     v6.15 (components-18): copyId and pid put an id on the copy and on the sentence, for a page that repaints one of
+     them in place, and S2.secHead.copy(o) draws the copy alone for that repaint. With them the profile's and Team HQ's
+     own heads and the bid room's, which each wrote this markup again for want of an id, are this one */
+  function secCopy(o) {
     var h = "h" + (o.lvl || 2), esc = S2.esc;
-    return '<div class="sec-head' + (o.cls ? " " + o.cls : "") + '"><div class="copy">' + (o.kh || o.kicker ? '<span class="kicker">' + (o.kh || esc(o.kicker)) + "</span>" : "") +
+    return '<div class="copy"' + (o.copyId ? ' id="' + esc(o.copyId) + '"' : "") + ">" + (o.kh || o.kicker ? '<span class="kicker">' + (o.kh || esc(o.kicker)) + "</span>" : "") +
       "<" + h + ' class="' + (o.size || "d-2") + (o.sm ? " sec-h-sm" : "") + '"' + (o.id ? ' id="' + esc(o.id) + '"' : "") + (o.focus ? ' tabindex="-1"' : "") + (o.swap ? ' data-swap="' + esc(o.swap) + '"' : "") + ">" +
-        (o.hh != null ? o.hh : esc(o.h)) + "</" + h + ">" + (o.p ? "<p>" + o.p + "</p>" : "") + "</div>" + (o.aside || "") +
-      (o.href ? '<a class="arrow" href="' + esc(o.href) + '"><span>' + esc(o.link) + "</span>" + S2.ic("chev") + "</a>" : "") + "</div>";
+        (o.hh != null ? o.hh : esc(o.h)) + "</" + h + ">" + (o.p ? "<p" + (o.pid ? ' id="' + esc(o.pid) + '"' : "") + ">" + o.p + "</p>" : "") + "</div>";
+  }
+  S2.secHead = function (o) {
+    return '<div class="sec-head' + (o.cls ? " " + o.cls : "") + '">' + secCopy(o) + (o.aside || "") +
+      (o.href ? S2.arrow(o.href, S2.esc(o.link)) : "") + "</div>";
   };
+  S2.secHead.copy = secCopy;
+  /* v6.15 (components-25): the ONE arrow link, "Label >" that goes somewhere. Eight pages each had a helper for it, with
+     the arguments in two orders, and two of them did not escape the address. href is plain text (escaped here). label
+     is HTML the caller built from escaped parts (the Control Center passes markup). attrs is extra attributes for the
+     link, already escaped (the Staff Desk's data-pane, the Control Center's data-cc-go) */
+  S2.arrow = function (href, label, attrs) { return '<a class="arrow" href="' + S2.esc(href) + '"' + (attrs || "") + "><span>" + label + "</span>" + S2.ic("chev") + "</a>"; };
   /* ---------- the ONE empty or state box (audit 2026-11-09: the desk's stateBox, the Control Center's .cc-empty and
      Team HQ's .hqx-empty were three designs for "nothing here") ----------
-     kind: "none" (nothing to show), "ok" (all clear), "err" (a failure; announced), "lock" (not open to this role).
+     kind: "none" (nothing to show), "ok" (all clear), "err" (a failure; announced), "lock" (not open to this role),
+     "wait" (loading: the small wheel in place of the icon).
      title is plain text; text is HTML the caller built from escaped parts. actions is HTML the caller built (its own
      buttons, as before), or one action or a list of them, { t: label, href } for a link or { t: label, data: { key:
      value } } for a button the page binds by its data-key, which the box draws in the furniture of the page it is on:
@@ -638,9 +680,25 @@
   S2.empty = function (kind, title, text, actions) {
     var icon = kind === "err" ? "alert" : kind === "ok" ? "check" : kind === "lock" ? "lock" : "eye";
     if (actions && typeof actions === "object") actions = [].concat(actions).map(emptyAct).join("");
-    return '<div class="empty-state ' + (kind || "none") + '"' + (kind === "err" ? ' role="alert"' : "") + '><span class="empty-ic">' + S2.ic(icon) + '</span><div class="empty-t"><p class="t-head">' + S2.esc(title) + "</p>" +
+    /* v6.15 (components-1): kind "wait" is a block that is loading. The small wheel stands where the icon goes and the
+       box is a status, so a wait no longer wears the eye of "nothing to show" over the words "One moment." */
+    return '<div class="empty-state ' + (kind || "none") + '"' + (kind === "err" ? ' role="alert"' : kind === "wait" ? ' role="status"' : "") + '><span class="empty-ic">' + (kind === "wait" ? S2.wheel(true) : S2.ic(icon)) + '</span><div class="empty-t"><p class="t-head">' + S2.esc(title) + "</p>" +
       (text ? '<p class="t-foot">' + text + "</p>" : "") + (actions ? '<div class="empty-acts">' + actions + "</div>" : "") + "</div></div>";
   };
+  /* v6.15 (components-9): the ONE busy button, lifted from the Staff Desk (desk.js busyBtn). While a write is out the
+     button is disabled (the native disabled, which the focus keeping of v5.66 answers), marked aria-busy and says what
+     it is doing, and it takes its own words back when the answer lands. The look is one rule, .btn[aria-busy] in
+     ui.css. Not S2.busy: that name is live.js's "is the member in the middle of something" */
+  S2.busyBtn = function (b, on, label) {
+    if (!b) return;
+    if (on) { b.dataset.idle = b.innerHTML; b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = label || "Saving…"; }
+    else { b.disabled = false; b.removeAttribute("aria-busy"); if (b.dataset.idle != null) { b.innerHTML = b.dataset.idle; delete b.dataset.idle; } }
+  };
+  /* v6.15 (components-4): the ONE sort arrow on a table heading, a chevron that points down for descending and up for
+     ascending (dir "asc"). It was the league table's own (league.js sortIcon, .lg-sort), while the Control Center and a
+     profile typed an arrow into a span, training camp kept an always-there span and the trade builder drew one in CSS.
+     Styles: .sort-ic in ui.css. It is drawn only on the sorted column, inside the heading's button */
+  S2.sortIcon = function (dir) { return '<svg class="sort-ic' + (dir === "asc" ? " up" : "") + '" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.8L5 6.3l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
   /* a small count drawn as dots (one per item waiting), read aloud by its label; one look on the desk and the Control
      Center (audit 2026-11-09: one drew dots, the other gray bars). cls adds a class (a page's narrow-pane copy) */
   S2.shapes = function (n, label, cls) {
@@ -653,11 +711,14 @@
       '<div class="about-b">' + html + "</div></details>";
   };
   /* breadcrumbs for deep pages: [[href, label], ...]; the LAST entry is the page itself (its href is ignored), so the
-     trail always ends where the reader is */
-  S2.crumbs = function (trail) {
+     trail always ends where the reader is.
+     v6.15 (nav-11): the one way a trail is drawn. cls is the page's own class beside .crumbs (its margins in its
+     band), and a crumb's third entry is extra attributes for its link (the Staff Desk's data-pane, which swaps the
+     section in place). The desk, the Game desk, a profile and a game each built their own nav, in four more looks */
+  S2.crumbs = function (trail, cls) {
     var last = trail.length - 1;
-    return '<nav class="crumbs" aria-label="Breadcrumb">' + trail.map(function (c, i) {
-      return i === last ? '<span aria-current="page">' + S2.esc(c[1]) + "</span>" : '<a href="' + S2.esc(c[0]) + '">' + S2.esc(c[1]) + '</a><span aria-hidden="true">/</span>';
+    return '<nav class="crumbs' + (cls ? " " + cls : "") + '" aria-label="Breadcrumb">' + trail.map(function (c, i) {
+      return i === last ? '<span aria-current="page">' + S2.esc(c[1]) + "</span>" : '<a href="' + S2.esc(c[0]) + '"' + (c[2] || "") + ">" + S2.esc(c[1]) + '</a><span aria-hidden="true">/</span>';
     }).join("") + "</nav>";
   };
 
@@ -683,12 +744,23 @@
      draw (an S2.nav.draw list above its links), links (an array, or a function read at each open), tabs (a workspace id:
      its page's views) }. A link is { t, href, flow?, type?, small?, arrow?, accent?, info? }. hat and not (on an entry,
      column or link) go through S2.has, and a guest-only link is not: "member".
-     shortcut: a menu link to another tab of the page already open re-renders it from the top, until core has a
-     def.update hook (control.js names it, at its replaceState tab switch) */
+     v6.15: a menu link to another tab of the workspace already open is drawn in place by the page (S2.route's update
+     hook), on the Staff Desk and the Control Center.
+     shortcut: Team HQ and You have no update, so the router draws their sections again from the top (hq.js skips the
+     entrance itself). Give them one if a section there ever has to keep its place across a menu link */
   /* the current season's page, read each time a link is drawn: a bare "#/season" keeps whatever ?season= the address
      names, so on an archive Register, Own a club, Join the staff and Full calendar opened the archive's season page,
      which counted nobody signed up (health crawl 1, 2026-11-25). A NAV link reads it through a getter (get href) */
   function seasonNow() { return S2.seasonHref(null, "#/season"); }
+  /* v6.15: a public page's views as menu links, read from its own page definition at each open (views: [id, tab label,
+     full name]), under the full name where the page gives one. key is the page's query word (view or tab) */
+  function pageViews(page, key) {
+    return function () {
+      var v = (S2.pages[page] || {}).views;
+      if (!v) { console.error("S2.nav: the " + page + " page lists no views"); return []; }
+      return v.map(function (x) { return { t: x[2] || x[1], href: "#/" + page + "?" + key + "=" + x[0] }; });
+    };
+  }
   S2.WORKSPACES = [["hq", "Team HQ", "office", "Front office"], ["desk", "Staff Desk", "staff", "League staff"], ["control", "Control Center", "commish", "Commissioners"]];
   function heldWorkspaces() { return S2.WORKSPACES.filter(function (w) { return S2.has(w[2]); }); }
   S2.NAV = [
@@ -697,11 +769,12 @@
     /* News came back 2026-11-23 (the cutover list's live features: "go ahead on all of these") */
     { id: "league", t: "League", here: ["standings", "stats", "clubs", "club", "player", "news"], cols: [
       { h: "Explore the league", lead: 1, links: [{ t: "Standings", href: "#/standings" }, { t: "Stats", href: "#/stats" }, { t: "Clubs", href: "#/clubs" }, { t: "News", href: "#/news" }] },
-      /* v5.77 (commissioner, 2026-12-17, "Delete them"): one table and no divisions (Rule 8.1), so the Division view is offered only on a season that had them */
-      { h: "Standings", links: [{ t: "Division", href: "#/standings?view=division", when: function () { return !!(S2.M && S2.M.divided); } }, { t: "League table", href: "#/standings?view=league" },
-        { t: "Playoff race", href: "#/standings?view=race" }, { t: "Projected playoffs", href: "#/standings?view=playoffs" }, { t: "Power rankings", href: "#/standings?view=power" }] },
-      { h: "Stats", links: [{ t: "Leaders", href: "#/stats?tab=leaders" }, { t: "Skaters", href: "#/stats?tab=skaters" }, { t: "Goaltenders", href: "#/stats?tab=goalies" },
-        { t: "Club stats", href: "#/stats?tab=teams" }, { t: "Players", href: "#/stats?tab=players" }, { t: "Awards", href: "#/stats?tab=awards" }] },
+      /* v5.77 (commissioner, 2026-12-17, "Delete them"): one table and no divisions (Rule 8.1), so the Division view is offered only on a season that had them.
+         v6.15: the two pages list their own views (js/pages/league.js ST_VIEWS and SX_TABS, each with its full name), and
+         these columns read them, as a workspace's tabs are read. The names were typed here a second time and had
+         drifted from the tabs', and the no-divisions rule had a copy here: it is the page's own stViews now */
+      { h: "Standings", links: pageViews("standings", "view") },
+      { h: "Stats", links: pageViews("stats", "tab") },
       { h: "Clubs", fit: 1, draw: "crests", links: [{ t: "League moves", href: "#/clubs?view=moves" }, { t: "Trades", href: "#/clubs?view=moves&kind=trade" }] }] },
     { id: "season", t: "Season", here: ["season", "draft", "bidding", "camp"], cols: [
       /* the current season, then each finished season's archive (QA functional 2026-11-25: "Season 1" opened Season 2's
@@ -829,7 +902,7 @@
     var top = function (id) { var g = G[id]; return g && g.href ? [[g.label, g.href]] : []; };
     /* v6.06: a column whose links are a function (the Season menu's first) is read too. It was skipped, so the footer
        never offered the Draft room, the Bid room or Training camp */
-    var links = function (id, i) { var c = G[id] && G[id].cols && G[id].cols[i], ls = c && (typeof c.links === "function" ? call(c.links, id + " footer links") : c.links); return Array.isArray(ls) ? ls.filter(may).map(function (l) { return [l.t, l.href, l.flow]; }) : []; };
+    var links = function (id, i) { var c = G[id] && G[id].cols && G[id].cols[i]; return c ? colLinks(G[id], c).map(function (l) { return [l.t, l.href, l.flow]; }) : []; };   /* colLinks: the menu's own reading of a column */
     /* the clubs counted from the league read (QA round 2, 2026-11-25: "Eight clubs" was typed in, and would have outlived an
        added franchise); a read with no clubs leaves the count out rather than saying "No clubs" */
     var nc = S2.M && Array.isArray(S2.M.clubsNow) ? S2.M.clubsNow.length : 0, cw = S2.words(nc);   /* v5.11: the current season's clubs */
@@ -994,6 +1067,42 @@
     if (!v) { console.error("S2.nav: the " + ws + " page lists no views"); return []; }
     return v.slice(1).filter(function (x) { return !x[2] || S2.has(x[2]); }).map(function (x) { return { t: x[1], href: "#/" + ws + "?tab=" + x[0], small: 1 }; });
   }
+  /* v6.15: a column's links as this role sees them: its own (an array, or a function read at each call), gated by may(),
+     then its workspace's tabs. ONE reading for the menu, the footer and the search (S2.navIndex, below). Each read a
+     column its own way, and the footer skipped a column whose links are a function */
+  function colLinks(g, c) {
+    return (typeof c.links === "function" ? call(c.links, g.id + " links") || [] : c.links || []).filter(may).concat(c.tabs ? navTabs(c.tabs) : []);
+  }
+  /* v6.15 (commissioner, 2026-12-22: "Make sure nothing on the site looks bolted on", "Items like extra menus added or ways
+     different items are used can be checked first"): the search's page rows, built from this one map and each workspace's
+     own views for the role now viewing, so what the menus offer is what the search finds, under the same name. The
+     search kept a list of its own in js/model.js, typed by hand, and it had drifted: no Your season, Front office,
+     Availability, Transactions, Newsroom or Staff tab, no League moves, Register, Own a club or Join the staff, an
+     Applications tab offered to staff who have none, and second names for doors the menu already named ("Stat leaders",
+     "Roster and cap", "Games desk", "Awards desk", "Clubs (Control Center)", "Your inbox").
+     -> [{ label, hint, href, flow, type }], in the map's order. hint is where the row lives: "Page" for a page on the bar
+     or a menu's lead column, the workspace's name for a workspace and its tabs, else the column's heading. A door that
+     opens a form (flow) is a row too, and the palette opens that form. An arrow link is its menu's own page (the Action
+     Center's "All your cases"), so it takes the menu's name, and it is left out when that page already has a row (the
+     Season menu's "Full calendar"). extra: pages the map does not hold ([label, href]), added unless a row has the address */
+  S2.navIndex = function (extra) {
+    var out = [], at = function (href) { return out.some(function (x) { return x.href === href && !x.flow; }); };
+    var add = function (label, hint, l) { out.push({ label: label, hint: hint, href: l.href, flow: l.flow || null, type: l.type || null }); };
+    S2.navGroups().forEach(function (g) {
+      if (g.href) return add(g.label, "Page", g);
+      g.cols.forEach(function (c) {
+        var ws = c.tabs ? S2.WORKSPACES.filter(function (w) { return w[0] === c.tabs; })[0] : null;
+        colLinks(g, c).forEach(function (l) {
+          if (l.arrow) { if (!at(l.href)) add(g.label, c.h, l); }
+          else add(l.t, ws ? ws[1] : c.lead ? "Page" : c.h, l);
+        });
+      });
+    });
+    (extra || []).forEach(function (x) { if (!at(x[1])) add(x[0], "Page", { href: x[1] }); });
+    /* You's own sections, from its page definition as a workspace's are (js/pages/you.js) */
+    if (S2.has("member")) ((S2.pages.you || {}).views || []).forEach(function (v) { add(v[1], "You", { href: "#/you?tab=" + v[0] }); });
+    return out;
+  };
   function navLink(l, big) {
     var cls = l.arrow ? "arrow" : big && !l.small ? "big" : "nav-s" + (l.accent ? " accent" : ""), info = null;
     if (l.info) { var f = S2.nav.info[l.info]; if (!f) console.error("S2.nav: no info named " + l.info); info = f ? call(f, "the " + l.info + " info") : null; }
@@ -1005,7 +1114,7 @@
   function navCols(g, where, titled) {
     return '<div class="nav-cols' + (g.align === "end" ? " end" : "") + '">' + g.cols.map(function (c, i) {
       var hid = titled || "navH-" + where + "-" + g.id + "-" + i, body = "";
-      var links = (typeof c.links === "function" ? call(c.links, g.id + " links") || [] : c.links || []).filter(may).concat(c.tabs ? navTabs(c.tabs) : []);
+      var links = colLinks(g, c);
       if (c.draw) {
         var f = S2.nav.draw[c.draw];
         if (!f) console.error("S2.nav: no list named " + c.draw);
@@ -1154,7 +1263,8 @@
       '<nav class="nav-links" aria-label="Primary"><ul class="nav-ul">' + bar + '</ul></nav><span class="nav-spacer"></span>' +
       '<div class="nav-act">' + act + '<button class="icon-btn" id="openSearch" aria-label="Search (Command K)">' + S2.ic("search") + "</button>" +
       (role === "guest" ? '<a class="btn discord sm nav-join" href="#/you"><span class="long">Join with Discord</span><span class="short">Join</span></a>' :
-        '<button class="icon-btn" id="openBell" aria-label="Notifications">' + S2.ic("bell") + '</button><a class="avatar nav-avatar" href="#/you" data-here="you" aria-label="You">' + (who ? S2.esc(S2.initials(who)) : S2.ic("you")) + "</a>") +
+        /* v6.15: the bell is named for the page it opens, You's Inbox tab (it said Notifications, a fourth name for one page) */
+        '<button class="icon-btn" id="openBell" aria-label="Inbox">' + S2.ic("bell") + '</button><a class="avatar nav-avatar" href="#/you" data-here="you" aria-label="You">' + (who ? S2.esc(S2.initials(who)) : S2.ic("you")) + "</a>") +
       '<button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="siteMenu"><span></span><span></span></button></div></div></header>' +
       '<div class="nav-dim" id="navDim" aria-hidden="true" hidden></div>' +
       '<nav class="site-menu" id="siteMenu" aria-label="Menu" hidden><div class="site-menu-in"><div class="sm-level on" id="smRoot">' + phone + "</div>" + levels + "</div></nav>" +
@@ -1235,17 +1345,30 @@
      Each history entry carries a key; the scroll position is noted when the entry is left (hashchange, before the new
      page renders) and given back when Back or Forward returns to it. A new entry has no key yet, so it starts at the top. */
   var spots = {}, here = "";
+  /* v6.15 (nav-5): the page definition S2.route last drew into #page, so a move inside that page can be told from a
+     visit to it (S2.route's update hook) */
+  var drawn = null;
   function entryKey() {
     var s = history.state; if (s && s.k) return s.k;
     var k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     history.replaceState(Object.assign({}, s, { k: k }), "");
     return k;
   }
+  /* v6.15 (components-19): the ONE page that is only a state (it failed, it is waiting, it is moving on). The site's
+     page header: the display headline and one sentence, as a page that loaded has. Six of these wore the old app's
+     large title (.page-head and .t-large) while training camp drew the same failure as a hero. title is plain text;
+     text is HTML the caller built from escaped parts. o: id and role for the sentence (a status that changes, an
+     alert), acts (buttons, HTML), reveal (the page entrance) */
+  S2.pageState = function (title, text, o) {
+    o = o || {};
+    return '<header class="hero page-state' + (o.reveal ? " reveal" : "") + '"><h1 class="d-1">' + S2.esc(title) + '</h1><p class="lede-l"' + (o.id ? ' id="' + S2.esc(o.id) + '"' : "") +
+      (o.role ? ' role="' + S2.esc(o.role) + '"' : "") + ">" + text + "</p>" + (o.acts ? '<div class="acts">' + o.acts + "</div>" : "") + "</header>";
+  };
   /* a page that throws must not leave the previous page on screen under the new title: say so on the page and in the console */
   function failed(where, e) {
     console.error("S2 page " + where + " failed:", e);
-    return '<section class="page-head reveal"><h1 class="t-large">This page could not be drawn.</h1><p class="t-sub">' + S2.esc(where) + " stopped with: <span class=\"mono\">" +
-      S2.esc(e && e.message || e) + '</span>. Reload the page and try again.</p><p><a class="btn secondary" href="#/today">Back to Today</a></p></section>';
+    return S2.pageState("This page could not be drawn", S2.esc(where) + " stopped with: <span class=\"mono\">" + S2.esc(e && e.message || e) + "</span>. Reload the page and try again.",
+      { reveal: true, acts: '<a class="btn secondary" href="#/today">Back to Today</a>' });
   }
   /* ---------- the page a person meets at a workspace that is not theirs (S2.route draws it for a workspace the role does
      not hold, js/pages/tradebuild.js for Team HQ's trade builder): a site page in the website type, saying who it is for and
@@ -1285,7 +1408,7 @@
      Desk for the office; a case the reader cannot read says so, and nothing else */
   S2.page("case", {
     title: "Case", mode: "site",
-    render: function () { return '<section class="page-head"><h1 class="t-large">Opening the case</h1><p class="t-sub" id="caseWhere" role="status">Finding where this case is kept.</p></section>'; },
+    render: function () { return S2.pageState("Opening the case", "Finding where this case is kept.", { id: "caseWhere", role: "status" }); },
     after: function (page, r) {
       var id = r && r.q && r.q.id, me = S2.session && S2.session.profileId;
       var root = page && page.querySelector ? page : document;
@@ -1303,10 +1426,9 @@
          in here, so the sign-in comes back to this case (S2.signIn keeps the address it started on) */
       if (S2.roleGuessed) return;
       if (!me) {
-        var head = root.querySelector(".page-head");
-        if (head) head.innerHTML = '<h1 class="t-large">Sign in to open this case</h1>' +
-          '<p class="t-sub" id="caseWhere" role="status">A case is private to the member who filed it and to whoever handles it. Sign in with Discord and this page opens it.</p>' +
-          '<div class="fl-actions"><button type="button" class="btn discord" data-case-signin>Sign in with Discord</button></div>';
+        var head = root.querySelector(".page-state");
+        if (head) head.outerHTML = S2.pageState("Sign in to open this case", "A case is private to the member who filed it and to whoever handles it. Sign in with Discord and this page opens it.",
+          { id: "caseWhere", role: "status", acts: '<button type="button" class="btn discord" data-case-signin>Sign in with Discord</button>' });
         var go = root.querySelector("[data-case-signin]");
         if (go) go.addEventListener("click", function () {
           if (S2.signIn) S2.signIn(); else S2.toast("Sign-in is not connected on this page. Reload it and try again.", "err");
@@ -1502,8 +1624,7 @@
      the next page's own boot screen) shows its own */
   function opening(head, line) {
     var page = S2.$("#page"); if (!page) return;
-    page.innerHTML = '<section class="page-head"><h1 class="t-large">' + S2.esc(head || "Opening the link") + '</h1><p class="t-sub">' +
-      S2.esc(line || "Checking who is signed in. This page moves on by itself.") + "</p></section>";
+    page.innerHTML = S2.pageState(head || "Opening the link", S2.esc(line || "Checking who is signed in. This page moves on by itself."));
     S2.setTitle("Opening");
   }
   /* the Season page is the current season's: its title, its doors and its sign-up count are that season's (the Season
@@ -1525,7 +1646,7 @@
   }
   function completing() {
     var page = S2.$("#page"); if (!page) return;
-    page.innerHTML = '<section class="page-head"><h1 class="t-large">Completing sign-in</h1><p class="t-sub">Finishing up with Discord. This page moves on by itself.</p></section>';
+    page.innerHTML = S2.pageState("Completing sign-in", "Finishing up with Discord. This page moves on by itself.");
     S2.setTitle("Signing in");
   }
   /* v5.63: a soft route keeps the reader's place for the keyboard, as it keeps window.scrollY for the eye. page.innerHTML
@@ -1677,8 +1798,16 @@
     if (o) { try { openLand(page, o); } catch (e) { console.error("S2.keepFocus: the open sections could not be opened again after the repaint", e); } }
     if (k) { try { focusLand(page, k); } catch (e) { console.error("S2.keepFocus: focus could not be put back after the repaint", e); } }
   };
-  /* soft: repaint in place and keep the scroll; restore: a history move, so give back the entry's scroll position */
-  S2.route = function (soft, restore) {
+  /* a page whose last element (at any depth) is a full-width band runs straight into the footer, no white seam */
+  function endsBand(page) {
+    var tail = page, ends = false;
+    while (tail && tail.lastElementChild) { tail = tail.lastElementChild; if (tail.classList.contains("band")) { ends = true; break; } }
+    page.classList.toggle("ends-band", ends);
+  }
+  /* soft: repaint in place and keep the scroll; restore: a history move, so give back the entry's scroll position;
+     moved (v6.15): the address changed (a link, Back, S2.enter), so a page that can draw the move itself may (update) */
+  S2.route = function (soft, restore, moved) {
+    var was = drawn; drawn = null;
     /* v5.00 (f, 2026-11-24): the sign-in intercept, the twin of the current site's CG.router (memory
        discord-account-switching, 2026-08-11: the router once treated Supabase's #error= fragment as a route, the error
        evaporated, and the cached OLD session survived looking like a wrong-account sign-in; "NEVER remove this
@@ -1723,6 +1852,25 @@
     syncBar();
     if (document.documentElement.classList.contains("menu-open")) S2.menu(false);
     S2.nav.close(true); S2.nav.sync();
+    /* v6.15 (nav-5): one rule for a workspace's sections. Each is one history entry, drawn in place, and Back walks
+       them. A move inside the page already on screen (its own tab strip, a menu link, the search, Back or Forward) is
+       the page's to draw: a page that can repaint one section says so with update(r), which returns true once the
+       section the address names is on screen. Anything else (false, a throw) is drawn in full below. Before this hook
+       every hashchange was a full route, so the Control Center kept its tabs out of history (Back left the workspace)
+       and Back on the Staff Desk ran the page's entrance again. Never for S2.route() with no move: that is a caller
+       asking for the whole page again (js/live.js after sign-in, a Try again button) */
+    if (moved && !soft && def.update && was === def) {
+      var took = false, ut = "";
+      try { took = def.update(r) === true; if (took) ut = typeof def.title === "function" ? def.title(r) : def.title || ""; }
+      catch (e) { took = false; console.error("S2 page update() failed, so the page is drawn again in full:", e); }
+      if (took) {
+        drawn = def;
+        S2.setTitle(ut); endsBand(page); S2.paintChrome();
+        if (spots[key] != null) window.scrollTo(0, spots[key]);   /* Back or Forward to a section already visited: where the reader was */
+        S2.onScroll();
+        return;
+      }
+    }
     var title, html;
     try { title = typeof def.title === "function" ? def.title(r) : def.title || ""; html = def.render(r); }
     catch (e) { title = "Page error"; html = failed("render", e); def = { }; }
@@ -1738,10 +1886,8 @@
     S2.setTitle(title);
     if (def.after) { try { def.after(page, r); } catch (e) { console.error("S2 page after() failed:", e); S2.toast("Part of this page did not load. Reload the page and try again.", "err"); } }
     S2.charts && S2.charts.hydrate(page);
-    /* a page whose last element (at any depth) is a full-width band runs straight into the footer, no white seam */
-    var tail = page, endsBand = false;
-    while (tail && tail.lastElementChild) { tail = tail.lastElementChild; if (tail.classList.contains("band")) { endsBand = true; break; } }
-    page.classList.toggle("ends-band", endsBand);
+    endsBand(page);
+    drawn = def;
     if (soft) S2.settle(page); else { S2.reveal(page); S2.countUp(page); }
     S2.paintChrome();
     window.scrollTo(0, y);
@@ -1800,7 +1946,14 @@
       var top = cur.offsetTop, bot = top + cur.offsetHeight;
       if (top < res.scrollTop) res.scrollTop = top - 6; else if (bot > res.scrollTop + res.clientHeight) res.scrollTop = bot - res.clientHeight + 6;
     }
-    function pick(i) { var x = items[i]; if (!x) return; close(); S2.go(x.href); }
+    /* v6.15: a result is a page, or a door from the menus (S2.navIndex). A door that opens a form opens it here, as its
+       menu link does (Register, Own a club, a case type), and an address on another season (the Season menu's archive, a
+       query before the hash) is loaded, since S2.go writes only the hash */
+    function pick(i) {
+      var x = items[i]; if (!x) return; close();
+      if (x.flow) { if (S2.flow) S2.flow(x.flow, x.type ? { type: x.type } : {}); else { console.error("S2.palette: js/flows.js is not loaded, so the " + x.flow + " form cannot open"); S2.toast("That form did not load. Reload the page and try again.", "err"); } }
+      else if (x.href.charAt(0) === "#") S2.go(x.href); else location.assign(x.href);
+    }
     inp.addEventListener("input", function () { sel = 0; draw(); });
     inp.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { el.classList.add("kb"); sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
@@ -1863,8 +2016,17 @@
        sliding out (leaving), and S2.sheet's grip never opens one again over the next page */
     leaving.forEach(function (l) { if (l.at !== n) l.left = true; });
     layers.slice().forEach(function (l) { if (l.at !== n) { l.left = true; l.close(); } });
-    S2.route(false, true);
+    S2.route(false, true, true);
   });
+  /* v6.15 (nav-5): a visit a page starts from one of its own controls, where what follows the click needs the section
+     drawn first (the Control Center opens a setup step right after its tab). A new history entry, as a link makes, routed
+     at once: the scroll of the entry being left is noted as the hashchange listener notes it */
+  S2.enter = function (hash) {
+    if (here) spots[here] = window.scrollY;
+    try { history.pushState(null, "", hash); }
+    catch (e) { location.hash = hash; return; }   /* file:// in some browsers: the hashchange routes it a moment later */
+    S2.route(false, false, true);
+  };
   S2.boot = function () {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     toastRoot(); S2.applyLook(); S2.shell(); S2.route(); S2.onScroll();

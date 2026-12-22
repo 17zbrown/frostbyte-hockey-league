@@ -46,9 +46,7 @@
   /* the league pages' names for core's one section head (S2.secHead, audit 2026-11-09): title, text, h ("h3") */
   function secHead(o) { return S2.secHead({ kicker: o.kicker, id: o.id, focus: o.focus, h: o.title, p: o.text, aside: o.aside, lvl: o.h ? +String(o.h).slice(1) : 2, size: o.size, cls: "lg-sh" }); }
   /* an arrow link; data-view keeps a jump between views of the same page in place (no route, no reset) */
-  function arrow(href, label, view) {
-    return '<a class="arrow" href="' + esc(href) + '"' + (view ? ' data-view="' + view + '"' : "") + "><span>" + esc(label) + "</span>" + S2.ic("chev") + "</a>";
-  }
+  function arrow(href, label, view) { return S2.arrow(href, esc(label), view ? ' data-view="' + view + '"' : ""); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   function rule(id) { return '<a href="#/rulebook?rule=' + id + '">Rule ' + id + "</a>"; }
   /* the signed-in member (S2.mine, today.js): their club row and their own line are marked, and Find me jumps to them
      (audit 2026-11-09: the league pages knew nothing about who was reading) */
@@ -148,8 +146,10 @@
     return '<div class="lg-utabs ' + (cls || "") + '" id="' + id + '" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) {
       return '<button type="button" data-v="' + it[0] + '"' + (it[2] ? ' title="' + esc(it[2]) + '"' : "") + ' aria-pressed="' + (it[0] === cur) + '">' + it[1] + "</button>"; }).join("") + "</div>";
   }
+  /* v6.15: a page tab's third entry is its full name for the menu (ST_VIEWS), never a title on the button, so only the
+     id and the label go to utabs */
   function tabsBar(id, items, cur, label) {
-    return '<div class="lg-tabs-pin" aria-hidden="true"></div><div class="lg-tabsbar reveal"><div class="lg-hscroll">' + utabs(id, items, cur, label) + "</div></div>";
+    return '<div class="lg-tabs-pin" aria-hidden="true"></div><div class="lg-tabsbar reveal"><div class="lg-hscroll">' + utabs(id, items.map(function (it) { return [it[0], it[1]]; }), cur, label) + "</div></div>";
   }
   /* a switch made while the bar is pinned starts the new view at its top, not halfway down whatever was there before */
   function toTabs(root) {
@@ -200,7 +200,7 @@
       return mul * c || (T.tie ? T.tie(a, b) : 0);
     });
   }
-  function sortIcon(dir) { return '<svg class="lg-sort' + (dir === "asc" ? " up" : "") + '" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.8L5 6.3l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+  var sortIcon = S2.sortIcon;   /* v6.15: the kit's one sort arrow (core.js); it was drawn here */
   function tableInner(T) {
     var col = T.cols.filter(function (c) { return c.key === T.st.key; })[0] || T.cols[0];
     var rows = sortRows(T, col);
@@ -236,10 +236,10 @@
         var nb = S2.$('thead button[data-k="' + k + '"]', T.table); if (nb) nb.focus({ preventScroll: true });
       });
       /* a hairline appears on the pinned column only once the numbers slide under it; while more columns sit off the right
-         edge, the edge fades (lg-more), since macOS hides the scrollbar (review 2026-10-20: PASS% cut to "59.") */
-      var edge = function () { wrap.classList.toggle("lg-slid", wrap.scrollLeft > 2); wrap.classList.toggle("lg-more", wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2); };
-      wrap.addEventListener("scroll", edge, { passive: true }); edge();
-      if (window.ResizeObserver) { var ro = new ResizeObserver(edge); ro.observe(wrap); ro.observe(T.table); }   /* a resize, a font load or a sort can change the overflow */
+         edge, the edge fades, since macOS hides the scrollbar (review 2026-10-20: PASS% cut to "59.").
+         v6.15: core.js S2.edges keeps both states (x-slid, x-more) for every table wrapper, on the scroll, a resize, a
+         font load and a sort; this table kept its own listener and observer for them */
+      S2.edges(wrap);
     };
     return T;
   }
@@ -302,7 +302,10 @@
   /* =====================================================================================================
      STANDINGS: division, league, race, playoffs, power (one page, five views; views repaint in place)
      ===================================================================================================== */
-  var ST_VIEWS = [["division", "Division"], ["league", "League"], ["race", "Race"], ["playoffs", "Playoffs"], ["power", "Power"]];
+  /* v6.15: a view is [id, the tab's label, its full name]. The tab sits under the page's own title, so it is short. The
+     League menu and the search name the view out of that context, so they use the full name (js/core.js pageViews reads
+     this list through the page's views). The menu typed its own names, and its own copy of the no-divisions rule */
+  var ST_VIEWS = [["division", "Division"], ["league", "League", "League table"], ["race", "Race", "Playoff race"], ["playoffs", "Playoffs", "Projected playoffs"], ["power", "Power", "Power rankings"]];
   /* v5.11: a season with no divisions has one table, the league view, so the division view is not offered */
   function stViews() { return M.divided ? ST_VIEWS : ST_VIEWS.filter(function (x) { return x[0] !== "division"; }); }
   function stView(v) { return stViews().some(function (x) { return x[0] === v; }) ? v : M.divided ? "division" : "league"; }
@@ -555,7 +558,7 @@
            keeps its link out of the tab order and the tree without an inert control on the page (the open concept, v2) */
         li.classList.toggle("open", open); b.setAttribute("aria-expanded", String(open));
         if (open && !S2.reduce.matches) S2.$$(".lg-part-bar i", li).forEach(function (i, k) {
-          i.animate([{ transform: "scaleX(0.02)" }, { transform: "scaleX(1)" }], { duration: 520, delay: 60 + k * 35, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "backwards" });
+          i.animate([{ transform: "scaleX(0.02)" }, { transform: "scaleX(1)" }], { duration: 400, delay: k * 24, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "backwards" });   /* v6.15 (motion-8): the last of the five bars lands at 496ms, inside the 600ms entrance budget (js/charts.js); it was 720ms on every open */
         });
       });
     });
@@ -615,6 +618,7 @@
   }
   S2.page("standings", {
     title: "Standings",
+    get views() { return M ? stViews() : ST_VIEWS; },   /* v6.15: the League menu and the search list these (js/core.js pageViews) */
     render: function (r) {
       if (!M) return fail("Standings");
       sync();
@@ -642,7 +646,9 @@
   /* =====================================================================================================
      STATS: leaders (the title board), skaters, goaltenders, clubs, players directory, awards
      ===================================================================================================== */
-  var SX_TABS = [["leaders", "Leaders"], ["skaters", "Skaters"], ["goalies", "Goaltenders"], ["teams", "Clubs"], ["players", "Players"], ["awards", "Awards"]];
+  /* v6.15: [id, the tab's label, its full name], as ST_VIEWS: the League menu and the search say "Club stats", since
+     Clubs alone is a page of its own */
+  var SX_TABS = [["leaders", "Leaders"], ["skaters", "Skaters"], ["goalies", "Goaltenders"], ["teams", "Clubs", "Club stats"], ["players", "Players"], ["awards", "Awards"]];
   function sxTab(t) { return SX_TABS.some(function (x) { return x[0] === t; }) ? t : "leaders"; }
   var TITLE = {
     points_title: ["Scoring Title", "Points per game skated", "points", "pts_pg"],
@@ -773,7 +779,7 @@
   var QUADS = [["Grinders", "Fewer points, more hits"], ["Two-way threats", "More points and more hits"], ["Depth", "Fewer points, fewer hits"], ["Pure scorers", "More points, fewer hits"]];
   function mapChart(unit) {
     var pts = MAP.pts = mapPoints(unit), phone = window.innerWidth < 600;
-    if (!pts.length) return '<p class="lg-none-p">No skater in this group has ' + SETTLE + " games yet.</p>";
+    if (!pts.length) return '<p class="no-rows">No skater in this group has ' + SETTLE + " games yet.</p>";
     MAP.W = phone ? 360 : 760; MAP.H = phone ? 340 : 440;
     MAP.mx = median(pts.map(function (p) { return p.x; })); MAP.my = median(pts.map(function (p) { return p.y; }));
     /* each axis ends at the next whole number above its data. The kit's scatter rounds its range up to a 1, 2, 5 or 10 step
@@ -814,16 +820,22 @@
     var NS = "http://www.w3.org/2000/svg", l = 40, t = 14, iw = W - 54, ih = H - 50;
     var X = function (v) { return l + v / MAP.dx * iw; }, Y = function (v) { return t + ih - v / MAP.dy * ih; };
     var mk = function (name, at, parent) { var e = document.createElementNS(NS, name); Object.keys(at).forEach(function (k) { e.setAttribute(k, at[k]); }); (parent || svg).appendChild(e); return e; };
-    var txt = function (x, y, s, anchor, cls) { mk("text", { x: x, y: y, "text-anchor": anchor, "class": cls }).textContent = s; };
+    var txt = function (x, y, s, anchor, cls) { var e = mk("text", { x: x, y: y, "text-anchor": anchor, "class": cls }); e.textContent = s; return e; };
     /* scale marks the kit's scatter leaves out: zero, half and full on each axis, plus the two medians */
     [0, .5, 1].forEach(function (f) {
       txt(X(MAP.dx * f), t + ih + 15, String(+(MAP.dx * f).toFixed(1)), f === 0 ? "start" : f === 1 ? "end" : "middle", "lg-tick");
       txt(l - 6, Y(MAP.dy * f) + 4, String(+(MAP.dy * f).toFixed(1)), "end", "lg-tick");
     });
-    txt(X(MAP.mx) + 4, t + ih - 4, "median " + MAP.mx.toFixed(2), "start", "lg-tick lg-med");
+    var medX = txt(X(MAP.mx) + 4, t + ih - 4, "median " + MAP.mx.toFixed(2), "start", "lg-tick lg-med");
     txt(l + iw, Y(MAP.my) - 5, "median " + MAP.my.toFixed(2), "end", "lg-tick lg-med");
     /* corner names drawn last so the dots never cover them */
     S2.$$("text", svg).forEach(function (e) { if (QUADS.some(function (q) { return q[0] === e.textContent; })) { e.setAttribute("class", "lg-quad"); svg.appendChild(e); } });
+    /* v6.15 (phone sweep 2026-12-22): the points median and the bottom corner names stand on the same line, and the corner
+       names paint last, so on a phone with the median right of center "median 2.22" sat under "Pure scorers" (their boxes
+       met at 320, 375 and 390). When they meet, the median goes up one line. Read here, once the corner names wear their
+       own type, and before the leader names are placed, which keep clear of both */
+    var mb = medX.getBBox();
+    if (S2.$$(".lg-quad", svg).some(function (q) { var o = q.getBBox(); return mb.x < o.x + o.width && o.x < mb.x + mb.width && mb.y < o.y + o.height && o.y < mb.y + mb.height; })) medX.setAttribute("y", t + ih - 22);
     var dots = S2.$$("a", svg);       /* the kit's dot links, in MAP.pts order */
     /* fingertip-sized hit rings, all in one group drawn BELOW every dot. A ring inside each dot's own link sat on top of the
        dots drawn before it, so a tap in the cluster opened a neighbor (69 of 95 dots at 375px, review 2026-10-19). The
@@ -891,7 +903,7 @@
   var TOT_G = [["w", "Wins"], ["sv", "Saves"], ["so", "Shutouts"], ["qs", "Quality starts"]];
   function totList(stat) {
     var rows = M.leaders(stat, 10, { minGp: 1 }), max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.value); }).concat([1])), ranks = rows.map(function (r) { return r.rank; });
-    if (!rows.length) return '<p class="lg-none-p">No lines yet.</p>';
+    if (!rows.length) return '<p class="no-rows">No lines yet.</p>';
     return '<ol class="lg-bars">' + rows.map(function (r) {
       return "<li>" + rankCell(r.rank, ranks) + cr(r.club) + '<a href="' + esc(r.href) + '" class="lg-bars-n"><span class="lg-bars-t">' + esc(r.tag) + '</span><span class="lg-bars-gp"><span class="sr">, </span>' + r.gp + " GP</span></a>" +
         '<span class="lg-bars-bar" aria-hidden="true"><i class="c-pct" style="--p:' + (Math.max(0, r.value) / max * 100).toFixed(1) + '%"></i></span><span class="num lg-bars-v">' + esc(r.display) + "</span></li>";
@@ -986,7 +998,7 @@
       empty: function () { return "No goaltender matches “" + esc(GK.q) + "”."; } });
   }
   function searchBox(id, ph, val) {
-    return '<label class="lg-search"><span class="sr">' + esc(ph) + "</span>" + S2.ic("search") + '<input class="input" type="search" id="' + id + '" placeholder="' + esc(ph) + '" value="' + esc(val) + '" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>';
+    return '<label class="search"><span class="sr">' + esc(ph) + "</span>" + S2.ic("search") + '<input class="input" type="search" id="' + id + '" placeholder="' + esc(ph) + '" value="' + esc(val) + '" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>';
   }
   function countLine(rows, role) {
     var all = M.lines({ role: role }), former = all.filter(function (l) { return l.former; }).length, both = M.players.filter(function (p) { return p.roles.length > 1; }).length;
@@ -1297,7 +1309,7 @@
   }
   function ballotList() {
     if (VOTES.err) return '<div class="lg-ballot" id="lgBallot"><p class="lg-rec-note">Your ballot could not be read: ' + esc(VOTES.err) + ' <button type="button" class="btn site outline" data-bal-retry>Try again</button></p></div>';
-    if (!VOTES.votes) return '<div class="lg-ballot" id="lgBallot"><p class="lg-rec-note">Reading your ballot.</p></div>';
+    if (!VOTES.votes) return '<div class="lg-ballot" id="lgBallot">' + S2.loading("Loading your ballot") + "</div>";
     return '<div class="list lg-ballot" id="lgBallot">' + BALLOT.map(ballotRow).join("") + "</div>";
   }
   function ballotSec() {
@@ -1530,6 +1542,7 @@
 
   S2.page("stats", {
     title: "Stats",
+    views: SX_TABS,   /* v6.15: the League menu and the search list these (js/core.js pageViews) */
     render: function (r) {
       if (!M) return fail("Stats");
       sync();
@@ -1710,7 +1723,7 @@
   }
   /* the calendar as a big date list: the date is the headline of each row */
   function timeline(n) {
-    var s = M.control.season(n); if (!s) return '<p class="lg-none-p">No calendar for this season.</p>';
+    var s = M.control.season(n); if (!s) return '<p class="no-rows">No calendar for this season.</p>';
     var items = s.calendar.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }), now = M.now.toISOString(), nextDone = false, html = "", todayPut = false;
     var today = '<li class="lg-date-today"><span class="lg-date-tk">Today</span><span>' + esc(M.etLong(now)) + "</span></li>";
     items.forEach(function (c) {
@@ -2143,7 +2156,7 @@
             "This season runs the basic format, the league standard. The full format is preserved in Appendix A.") + " Cite any rule by its number anywhere in the league.") }) +
         '<div class="lg-rb">' +
           '<aside class="lg-rb-side reveal" aria-label="Contents and search"><div class="lg-rb-tools">' +
-            '<label class="lg-search"><span class="sr">Search the rulebook</span>' + S2.ic("search") + '<input class="input" type="search" id="rbQ" placeholder="Search the rulebook" autocomplete="off" spellcheck="false" enterkeyhint="search" value="' + esc(r.q.q || "") + '"></label>' +
+            '<label class="search"><span class="sr">Search the rulebook</span>' + S2.ic("search") + '<input class="input" type="search" id="rbQ" placeholder="Search the rulebook" autocomplete="off" spellcheck="false" enterkeyhint="search" value="' + esc(r.q.q || "") + '"></label>' +
             /* one sticky row on a phone: the button drops to its icon below 400px, and the find counter and arrows take its
                place while a search is open, so the chrome over a reading page stays one row tall */
             '<button type="button" class="btn site outline lg-rb-toc-btn" id="rbToc" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6" fill="currentColor"/><circle cx="4.5" cy="12" r=".6" fill="currentColor"/><circle cx="4.5" cy="18" r=".6" fill="currentColor"/></svg><span class="lg-rb-toc-l">Contents</span></button>' +

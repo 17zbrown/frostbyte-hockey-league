@@ -17,20 +17,13 @@
 /* plain sections breathe from the one above; a band after a plain section keeps the same gap above its color */
 .pfx-sec:not(.band) { padding-top: clamp(48px, 7vw, 88px); }
 .pfx-sec:not(.band) + .band { margin-top: clamp(48px, 7vw, 88px); }
-.pfx-head .copy { min-width: 0; }
-.pfx-head .d-2 { overflow-wrap: anywhere; }
 .pfx-head .kicker { flex-wrap: wrap; }
 .pfx-sub { margin: 0 0 4px; font: 800 1rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
-.pf-empty { display: grid; gap: 6px; padding: 6px 0; }
-.pf-empty p { margin: 0; }
 .pfx-empty-k { display: flex; margin: 0 0 4px; }   /* an empty section's label over its S2.empty box (QA visual 6) */
 /* each back link reaches 44px tall (v3 review: the padded links measured 38px). The reach is a hit area around the 11px type,
-   not a taller row, so a trail that wraps on a phone keeps its tight rhythm */
-.pfx-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 clamp(22px, 4vw, 44px); font: 600 .8125rem/1.2 var(--font); letter-spacing: -0.006em; color: var(--muted); }
-.pfx-crumb a { position: relative; color: inherit; text-decoration: underline transparent; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color 160ms ease; }
-.pfx-crumb a::after { content: ""; position: absolute; inset: -16px -5px; }
-.pfx-crumb [aria-current] { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .pfx-crumb a:hover { text-decoration-color: currentColor; } }
+   not a taller row, so a trail that wraps on a phone keeps its tight rhythm.
+   v6.15 (nav-11): the trail is the site's one now (.crumbs, ui.css, drawn by S2.crumbs), whose links keep that reach
+   the same way (16px of padding above and below, taken back by the margin). .pfx-crumb stays as this page's name for it */
 .pfx-flags { display: flex; flex-wrap: wrap; gap: 8px; }
 /* v6.02 (components-16): one flag for the player and club heroes and the title race's Clinched mark (.lg-ct-flag,
    league.js). league.css carried a copy of the same declaration */
@@ -63,13 +56,16 @@
 .pfx-tabs.lg button::before { inset: 0 -15px; }
 .pfx-tabs button:first-of-type::before { left: 0; }
 .pfx-tabs button:last-of-type::before { right: 0; }
-.pfx-tabs button { position: relative; flex: none; min-height: 44px; padding: 0 1px; white-space: nowrap; color: var(--muted);
-  font: 750 .8125rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .1em; text-transform: uppercase; transition: color 160ms ease; }
+/* v6.15 (nav-6): the kit's strip metrics (ui.css, --utab-*): the small set for a switch inside a section, the full
+   set for a club's sections (.lg). They were this page's own numbers, a size and a line off the league pages' */
+.pfx-tabs button { position: relative; flex: none; min-height: var(--utab-sm-h); padding: 0 1px; white-space: nowrap; color: var(--muted);
+  font: var(--utab-weight) var(--utab-sm-size)/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: var(--utab-sm-track); text-transform: uppercase; transition: color 160ms ease; }
 .pfx-tabs button[aria-pressed="true"] { color: var(--ink); }
 .pfx-tabs button .num { margin-left: 3px; font: 600 .8125rem/1 var(--font-num); letter-spacing: 0; color: var(--muted); }
-.pfx-tabs .thumb { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ink); pointer-events: none; will-change: transform; }
+.pfx-tabs .thumb { position: absolute; left: 0; bottom: 0; height: var(--utab-sm-line); background: var(--ink); pointer-events: none; will-change: transform; }
 .pfx-tabs.lg { gap: 0 30px; box-shadow: none; }
-.pfx-tabs.lg button { min-height: 56px; font-size: .9375rem; }
+.pfx-tabs.lg button { min-height: var(--utab-h); font-size: var(--utab-size); letter-spacing: var(--utab-track); }
+.pfx-tabs.lg .thumb { height: var(--utab-line); }
 /* phone: the five club sections fit one row, spread edge to edge instead of scrolling the last one out of view */
 @media (max-width: 559px) { .pfx-tabs.lg { gap: 0; justify-content: space-between; } .pfx-tabs.lg button { font-size: .8125rem; letter-spacing: .02em; } }
 @media (hover: hover) and (pointer: fine) { .pfx-tabs button:hover { color: var(--ink); } }
@@ -415,7 +411,6 @@ a.pf-rec.pf-press:active, a.pf-rec.pf-press.is-down, a.pfc-game.pf-press:active,
 .pfc-tags i { font: 700 .6875rem/1.3 var(--font); font-style: normal; letter-spacing: .02em; text-transform: uppercase; color: var(--accent-ink); }
 .pfc-pl-r { font-size: 1.875rem; }
 .pfc-pl-r.prov { color: var(--muted); }   /* gray while provisional; faint measured 2.99:1 on the card */
-.pfc-none { margin: 0; padding: 12px 0; font: 400 .9375rem/1.4 var(--font); color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { .pfc-pl:hover b { color: var(--accent-ink); } }
 
 /* stats: special teams meters */

@@ -950,7 +950,7 @@
     function paint(focusSel, noFocus) {
       var html;
       if (phase === "loading" || phase === "failed") {
-        html = phase === "loading" ? '<p class="fl-note" role="status">Reading what you have on file…</p>' :
+        html = phase === "loading" ? S2.loading("Loading what you have on file") :
           '<p class="fl-err" role="alert">' + esc(sendErr) + '</p><div class="fl-actions"><button type="button" class="btn" data-retry data-autofocus>Try again</button><button type="button" class="btn secondary" data-cancel>Close</button></div>';
       } else if (phase === "done") {
         var r = def.done(d, ctx);

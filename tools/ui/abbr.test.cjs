@@ -661,9 +661,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   console.log("## from the behavior review");
   {
     let q = await page("#/club/BOS?tab=stats");
-    t = await hoverText(q, "th", "P↓");
-    A("a sorted heading with a typed arrow keeps its popup", t && t.open && t.text === "Points", t);
-    const arrow = await q.evaluate(() => { const s = [].filter.call(document.querySelectorAll("th span[aria-hidden]"), (x) => /[↑↓]/.test(x.textContent))[0], r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    t = await hoverText(q, "th[aria-sort]", "P");
+    A("a sorted heading with its arrow keeps its popup", t && t.open && t.text === "Points", t);
+    const arrow = await q.evaluate(() => { const s = document.querySelector("th[aria-sort] .sort-ic"), r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await q.mouse.move(arrow.x, arrow.y); await wait(q, 200);
     t = await tip(q);
     A("...and resting on the arrow itself keeps it too", t.open && t.text === "Points", t);

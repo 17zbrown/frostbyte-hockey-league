@@ -143,9 +143,9 @@ function writes(H) {
   mock.respond(o.ctx, "table:pickup_stats", mock.fail("57014", "canceling statement due to statement timeout"));
   await o.p.reload();
   A("a refused list read says the league's words, with Try again", await until(o.p, () => /statement timeout/.test((document.getElementById("puList") || {}).textContent || "")) &&
-    /Couldn’t load the drop-in games/.test(await txt(o.p, "#puList")) && !!(await o.p.$('#puList [data-pu="list-retry"]')), await txt(o.p, "#puList"));
+    /The drop-in games did not load/.test(await txt(o.p, "#puList")) && !!(await o.p.$('#puList [data-pu="list-retry"]')), await txt(o.p, "#puList"));
   await o.p.goto(S2_BASE + "#/pickups/" + GID);
-  A("one game's page says the same, in place of the box score", await until(o.p, () => /Couldn’t load this game/.test((document.getElementById("puHead") || {}).textContent || "")), await txt(o.p, "#puHead"));
+  A("one game's page says the same, in place of the box score", await until(o.p, () => /This game did not load/.test((document.getElementById("puHead") || {}).textContent || "")), await txt(o.p, "#puHead"));
   /* v5.65: back on the list while the league still refuses (a visit with no list on file reads it again, pickups.js, and
      is refused again), and only then does the league answer, so Try again is what reads it. With the answer set before
      the visit, the visit's own read filled the list, the click found no Try again (its failure was caught), and this check
@@ -220,7 +220,7 @@ function writes(H) {
   const statsOk = tables(o.H).pickup_stats;
   mock.respond(o.ctx, "table:pickup_stats", (q) => (q.filters.some((f) => f[0] === "profile_id") ? Object.assign(mock.fail("57014", "upstream timed out"), { status: 500 }) : statsOk(q)));
   await place(PB);
-  A("a failed read is said in the section, with the league's words and Try again", await until(o.p, () => /Couldn’t load drop-in stats/.test((document.getElementById("puProf") || {}).textContent || "")) &&
+  A("a failed read is said in the section, with the league's words and Try again", await until(o.p, () => /The drop-in stats did not load/.test((document.getElementById("puProf") || {}).textContent || "")) &&
     /upstream timed out/.test(await txt(o.p, "#puProf")) && !!(await o.p.$('#puProf [data-pu="prof-retry"]')), await txt(o.p, "#puProf"));
   mock.respond(o.ctx, "table:pickup_stats", statsOk);
   await o.p.click('#puProf [data-pu="prof-retry"]');
@@ -435,7 +435,7 @@ function writes(H) {
   o = await open("member", "#/pickups/" + GID);
   mock.respond(o.ctx, "rpc:is_stats_staff", Object.assign(mock.fail("57014", "upstream timed out"), { status: 503 }));
   await o.p.reload(); await o.p.waitForFunction(() => document.querySelector("#puRoot"));
-  A("qa (nits 18): on a game's page a gate the league did not answer is said above the read-only box score, with Try again", await until(o.p, () => /Couldn’t check your statistics access/.test((document.getElementById("puGame") || {}).textContent || "")) &&
+  A("qa (nits 18): on a game's page a gate the league did not answer is said above the read-only box score, with Try again", await until(o.p, () => /Your statistics access could not be checked/.test((document.getElementById("puGame") || {}).textContent || "")) &&
     !!(await o.p.$('#puGame [data-pu="gate"]')) && !!(await o.p.$("#puGame .pu-side")) && !(await o.p.$("#puMeta")), await txt(o.p, "#puGame"));
   await o.ctx.close();
 
@@ -462,7 +462,7 @@ function writes(H) {
   o = await open("member", "#/pickups");
   mock.respond(o.ctx, "rpc:is_stats_staff", Object.assign(mock.fail("57014", "upstream timed out"), { status: 503 }));
   await o.p.reload(); await o.p.waitForFunction(() => document.querySelector("#puRoot"));
-  A("a gate the league did not answer is shown with Try again, and no control is offered", await until(o.p, () => /Couldn’t check your statistics access/.test((document.getElementById("puImp") || {}).textContent || "")) &&
+  A("a gate the league did not answer is shown with Try again, and no control is offered", await until(o.p, () => /Your statistics access could not be checked/.test((document.getElementById("puImp") || {}).textContent || "")) &&
     !!(await o.p.$('#puImp [data-pu="gate"]')) && !(await o.p.$("#puQ")), await txt(o.p, "#puImp"));
   await o.ctx.close();
 

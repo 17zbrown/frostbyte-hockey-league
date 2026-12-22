@@ -215,7 +215,7 @@
     else if (I.err) h = '<p class="pu-err" role="alert">' + S2.ic("alert") + "<span>" + esc(I.err) + ' <button type="button" class="btn sm secondary" data-pu="search">Try again</button></span></p>';
     else if (I.club) h = matchesHtml();
     else if (I.clubs && !I.clubs.length) h = '<p class="t-foot">EA found no club named “' + esc(I.asked) + '”. Check the exact spelling.</p>';
-    else if (I.clubs) h = '<p class="t-cap pu-cap">Pick the club</p><div class="list pu-list">' + I.clubs.map(function (c, i) {
+    else if (I.clubs) h = '<p class="label-h pu-cap">Pick the club</p><div class="list pu-list">' + I.clubs.map(function (c, i) {
       return '<button type="button" class="row" data-pu="club" data-i="' + i + '"><span class="grow"><span class="title">' + esc(c.name) + '</span><span class="sub">EA club ' + esc(c.clubId) +
         (c.memberCount ? " · " + esc(plural(+c.memberCount, "member")) : "") + "</span></span>" + S2.chev() + "</button>";
     }).join("") + "</div>";
@@ -224,10 +224,10 @@
   function matchesHtml() {
     var I = IMP, c = I.club;
     var head = '<div class="pu-club"><span class="t-head">' + esc(c.name) + '</span><button type="button" class="btn sm plain" data-pu="back">Another club</button></div>';
-    if (I.mLoading) return head + '<p class="t-foot pu-wait">Loading ' + esc(c.name) + "’s recent private matches. This can take up to 25 seconds.</p>";
+    if (I.mLoading) return head + S2.loading("Loading the club’s recent private matches", "pu-wait") + '<p class="t-foot">This can take up to 25 seconds.</p>';
     if (I.mErr) return head + '<p class="pu-err" role="alert">' + S2.ic("alert") + "<span>" + esc(I.mErr) + ' <button type="button" class="btn sm secondary" data-pu="matches">Try again</button></span></p>';
     if (!I.matches || !I.matches.length) return head + '<p class="t-foot">No recent private matches for ' + esc(c.name) + ". EA keeps only a club’s last few private matches, so import soon after playing.</p>";
-    return head + '<p class="t-cap pu-cap">Tick the game</p><div class="list pu-list">' + I.matches.map(function (m) {
+    return head + '<p class="label-h pu-cap">Tick the game</p><div class="list pu-list">' + I.matches.map(function (m) {
       var short = m.minutes && m.minutes < SHORT_MIN, line = [when(m.playedAt), m.minutes ? plural(+m.minutes, "minute") : ""].filter(Boolean).join(" · ");
       return '<label class="row pu-m"><input type="checkbox" name="puMatch" value="' + esc(m.matchId) + '"' + (I.picked[m.matchId] ? " checked" : "") + (I.busy ? " disabled" : "") + ">" +
         '<span class="grow"><span class="title">' + esc((m.a && m.a.name || "?") + " " + (m.a ? m.a.score : "?") + ", " + (m.b && m.b.name || "?") + " " + (m.b ? m.b.score : "?")) + "</span>" +
@@ -337,19 +337,19 @@
     var ok = gate();
     if (ok === true) return '<section class="pu-sec" id="puImp" aria-labelledby="puImpH">' + S2.secHead({ kicker: "From EA", id: "puImpH", h: "Import a drop-in game",
       p: "Search the EASHL club, then tick the game. A game that lagged out comes back as several short sittings: tick them together and they import as one game." }) + importHtml() + "</section>";
-    if (GATE.err) return '<section class="pu-sec" id="puImp">' + S2.empty("err", "Couldn’t check your statistics access", esc(GATE.err), '<button type="button" class="btn sm secondary" data-pu="gate">Try again</button>') + "</section>";
+    if (GATE.err) return '<section class="pu-sec" id="puImp">' + S2.empty("err", "Your statistics access could not be checked", esc(GATE.err), '<button type="button" class="btn sm secondary" data-pu="gate">Try again</button>') + "</section>";
     return '<section id="puImp" hidden></section>';
   };
   PARTS.puList = function () {
     var L = LIST, staff = gate() === true, body;
-    if (L.err) body = S2.empty("err", "Couldn’t load the drop-in games", esc(L.err), '<button type="button" class="btn sm secondary" data-pu="list-retry">Try again</button>');
-    else if (!L.rows) body = '<p class="t-foot pu-wait">Loading the drop-in games…</p>';
+    if (L.err) body = S2.empty("err", "The drop-in games did not load", esc(L.err), '<button type="button" class="btn sm secondary" data-pu="list-retry">Try again</button>');
+    else if (!L.rows) body = S2.loading("Loading the drop-in games", "pu-wait");
     else if (!L.rows.length) body = S2.empty("none", "No drop-in games yet", staff ? "Import one above." : "Games from the #drop-ins lobbies show here once their box score is imported.");
     /* v5.39: the games on file scroll in their own box (S2.sbox) under a pinned header row */
     else body = S2.sbox({ key: "puList", cls: "tbl-wrap", label: "Drop-in games on file", html: '<table class="tbl pu-tbl"><caption class="sr">Drop-in games on file, newest first</caption><thead><tr><th scope="col">Game</th><th scope="col">Played</th><th scope="col">Lines</th>' +
       (staff ? '<th scope="col"><span class="sr">Delete</span></th>' : "") + "</tr></thead><tbody>" + L.rows.map(function (g) {
         var n = (g.pickup_stats && g.pickup_stats[0] && g.pickup_stats[0].count) || 0, busy = L.busy === g.id;
-        return '<tr data-row="' + esc(g.id) + '"><td><a href="#/pickups/' + esc(g.id) + '">' + esc(scoreText(g)) + "</a>" + (g.went_ot ? ' <span class="chip">OT</span>' : "") + "</td><td>" + esc(day(g.played_at)) + "</td><td>" + n + "</td>" +
+        return '<tr data-row="' + esc(g.id) + '"><th scope="row"><a href="#/pickups/' + esc(g.id) + '">' + esc(scoreText(g)) + "</a>" + (g.went_ot ? ' <span class="chip">OT</span>' : "") + "</th><td>" + esc(day(g.played_at)) + "</td><td>" + n + "</td>" +
           (staff ? '<td><button type="button" class="btn sm danger" data-pu="list-del" data-id="' + esc(g.id) + '"' + (busy ? ' disabled aria-busy="true"' : "") + ">" + (busy ? "Deleting…" : "Delete") + "</button></td>" : "") + "</tr>";
       }).join("") + "</tbody></table>" }) + (L.rows.length >= LIST_MAX ? '<p class="t-foot">Showing the newest ' + LIST_MAX + ".</p>" : "");
     return '<section class="pu-sec" id="puList" aria-labelledby="puListH">' + S2.secHead({ kicker: "Profiles only", id: "puListH", focus: true, h: "Drop-in games on file",
@@ -377,7 +377,7 @@
             LIST.res = still ? { ok: false, text: "The league did not confirm the delete: " + name + " is still on file. Try again, or tell a commissioner." } : { ok: true, text: name + " was deleted." };
             if (!still && G.id === id) G = { id: null, g: undefined, rows: null, err: null, req: G.req, at: 0 };   /* qa (nits 17): Back never redraws it */
           }, function (e) { LIST.res = { ok: false, text: "The delete was sent, but the list could not be read back to confirm it (" + e.message + "). Check before trying again." }; });
-        }, function (e) { LIST.res = { ok: false, text: "Couldn’t delete it: " + e.message }; }).then(function () {
+        }, function (e) { LIST.res = { ok: false, text: "The game was not deleted: " + e.message }; }).then(function () {
           LIST.busy = null; BUSY--; paint("puList");
           var r = document.getElementById("puListRes"); if (r) r.focus({ preventScroll: true });
         });
@@ -397,8 +397,8 @@
   function enterGame(id) { if (G.id !== id) G = { id: id, g: undefined, rows: null, err: null, req: G.req, at: 0 }; }
   PARTS.puHead = function () {
     var g = G.g, h;
-    if (G.err) h = S2.empty("err", "Couldn’t load this game", esc(G.err), '<button type="button" class="btn sm secondary" data-pu="game-retry">Try again</button>');
-    else if (g === undefined) h = '<p class="t-foot pu-wait">Loading the box score…</p>';
+    if (G.err) h = S2.empty("err", "This game did not load", esc(G.err), '<button type="button" class="btn sm secondary" data-pu="game-retry">Try again</button>');
+    else if (g === undefined) h = S2.loading("Loading the box score", "pu-wait");
     else if (!g) h = S2.empty("none", "Drop-in game not found", "It may have been deleted, or the link is out of date.", '<a class="btn sm secondary" href="#/pickups">All drop-in games</a>');
     else h = '<span class="kicker">Drop-in game · not league play' + (g.played_at ? " · " + esc(day(g.played_at)) : "") + '</span><h1 class="d-1" id="puH1">' + esc(scoreText(g)).replace(/ (\d+|\?)(,|$)/g, "&nbsp;$1$2") + "</h1>" +
       '<p class="lede-l">' + (g.went_ot ? "Overtime final." : "Final.") + " Drop-in lines show on player profiles and never count toward league standings, draft or bidding eligibility, or ratings.</p>";
@@ -408,7 +408,7 @@
     if (!G.g) return '<div id="puGame"></div>';
     /* qa (nits 18): a failed is_stats_staff read is said above the read-only box score, with Try again, so a staffer never
        silently loses the editor (the list page's import part says the same) */
-    var gateErr = gate() !== true && GATE.err ? '<section class="pu-sec">' + S2.empty("err", "Couldn’t check your statistics access", esc(GATE.err) + " The box score shows read-only until it is checked.", '<button type="button" class="btn sm secondary" data-pu="gate">Try again</button>') + "</section>" : "";
+    var gateErr = gate() !== true && GATE.err ? '<section class="pu-sec">' + S2.empty("err", "Your statistics access could not be checked", esc(GATE.err) + " The box score shows read-only until it is checked.", '<button type="button" class="btn sm secondary" data-pu="gate">Try again</button>') + "</section>" : "";
     return '<div id="puGame">' + (gate() === true ? PARTS.puMeta() + PARTS.puBox() : gateErr + boxRead()) + "</div>";
   };
   /* the public box score (CG.ROUTES.pickup / CG.AFTER.pickup): one table per side, skaters by points, then the goaltenders */
@@ -432,7 +432,9 @@
       '<th scope="col"><abbr title="Hits">HIT</abbr></th><th scope="col"><abbr title="Penalty minutes">PIM</abbr></th><th scope="col"><abbr title="Plus-minus">+/-</abbr></th></tr></thead><tbody>' +
       sk.map(function (x) {
         var pm = x.plus_minus || 0;
-        return "<tr><td>" + nameCell(x, "Player") + (x.position ? ' <span class="t-foot">' + esc(x.position) + "</span>" : "") + "</td><td>" + (x.goals || 0) + "</td><td>" + (x.assists || 0) + "</td><td><b>" + pts(x) + "</b></td><td>" +
+        /* v6.15 (components-13): the player is the row's header and stays pinned while the numbers scroll, as on every
+           other stat table (league, profile, the Staff Desk's box score). It was a plain cell that scrolled away */
+        return '<tr><th scope="row">' + nameCell(x, "Player") + (x.position ? ' <span class="t-foot">' + esc(x.position) + "</span>" : "") + "</th><td>" + (x.goals || 0) + "</td><td>" + (x.assists || 0) + "</td><td><b>" + pts(x) + "</b></td><td>" +
           (x.shots || 0) + "</td><td>" + (x.hits || 0) + "</td><td>" + (x.pim || 0) + "</td><td>" + (pm > 0 ? "+" : "") + pm + "</td></tr>";
       }).join("") + "</tbody></table></div>";
     if (gl.length) body += '<div class="tbl-wrap"><table class="tbl"><caption class="sr">' + esc(title) + ' goaltenders</caption><thead><tr><th scope="col">Goaltender</th>' +
@@ -440,7 +442,7 @@
       '<th scope="col"><abbr title="Goals against">GA</abbr></th><th scope="col"><abbr title="Shutout">SO</abbr></th></tr></thead><tbody>' +
       gl.map(function (x) {
         var sa = x.shots_against || 0, sv = x.saves || 0;
-        return "<tr><td>" + nameCell(x, "Goaltender") + "</td><td>" + sv + "</td><td>" + sa + "</td><td>" + (sa ? (sv / sa).toFixed(3).replace(/^0/, "") : "–") + "</td><td>" + (x.goals_against || 0) + "</td><td>" + (x.shutout ? 1 : 0) + "</td></tr>";
+        return '<tr><th scope="row">' + nameCell(x, "Goaltender") + "</th><td>" + sv + "</td><td>" + sa + "</td><td>" + (sa ? (sv / sa).toFixed(3).replace(/^0/, "") : "–") + "</td><td>" + (x.goals_against || 0) + "</td><td>" + (x.shutout ? 1 : 0) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
     return '<section class="pu-sec pu-side" aria-labelledby="puSide' + k + '">' + S2.secHead({ kicker: "Box score", id: "puSide" + k, h: title + ", " + (score == null ? "?" : score), sm: true }) + body + "</section>";
   }
@@ -687,7 +689,7 @@
     var s = PROF[pid] || {}, open = '<section class="pu-sec pu-prof" id="puProf" data-pid="' + esc(pid) + '"';
     var head = function (o) { return S2.secHead(Object.assign({ kicker: "Not league play", id: "puProfH", focus: true, h: "Drop-in games" }, o)); };
     if (s.err) return open + ' aria-labelledby="puProfH">' + head({}) +
-      S2.empty("err", "Couldn’t load drop-in stats", esc(s.err), '<button type="button" class="btn sm secondary" data-pu="prof-retry"' + (s.pending ? ' disabled aria-busy="true">Trying again…' : ">Try again") + "</button>") + "</section>";
+      S2.empty("err", "The drop-in stats did not load", esc(s.err), '<button type="button" class="btn sm secondary" data-pu="prof-retry"' + (s.pending ? ' disabled aria-busy="true">Trying again…' : ">Try again") + "</button>") + "</section>";
     if (!s.rows || !s.rows.length) return open + (s.pending ? ' aria-busy="true"' : "") + " hidden></section>";
     var sk = s.rows.filter(function (x) { return !x.is_goalie; }), gl = s.rows.filter(function (x) { return x.is_goalie; }), both = sk.length > 0 && gl.length > 0;
     return open + ' aria-labelledby="puProfH">' + head({ aside: '<span class="chip">' + esc(plural(s.rows.length, "game")) + "</span>",

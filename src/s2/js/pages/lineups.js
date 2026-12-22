@@ -250,7 +250,7 @@
   }
   function liveWait() {
     if (LV.state === "error") return empty("The lineups could not be read", (LV.err && LV.err.message) || "The league did not answer.") + '<div class="hqx-lu-retry"><button class="btn secondary sm" data-lux="reload">Try again</button></div>';
-    return '<p class="t-sub hqx-lu-wait" aria-live="polite">Reading this club\'s lineups…</p>';
+    return S2.loading("Loading this club's lineups", "hqx-lu-wait");
   }
 
   /* availability, live: the member answers a game; the whole week's row goes back, as the current site sends it, with the
@@ -472,9 +472,9 @@
         (past ? "" : ice.ok ? '<p class="t-foot">' + ice.n + " of your eligible rostered players said they are available for this game, enough for a lineup of six, so your club may not request a camp player for it: each of them plays before any camp player, whatever their positions (Rule S2.5).</p>" : '<a class="btn secondary sm" href="#/camp">Request a camp player</a>') + "</div>") +
       '<div class="hqx-bench' + (o.sel && o.sel.slot ? " is-target" : "") + '" data-bench>' + units.map(function (u) {
         var list = bench.filter(function (p) { return p.unit === u[0]; });
-        return list.length ? '<div class="hqx-bench-g"><h4 class="t-cap">' + u[1] + '</h4><div class="hqx-chips">' + list.map(function (p) { return chipHtml(code, g, p, ro); }).join("") + "</div></div>" : "";
+        return list.length ? '<div class="hqx-bench-g"><h4 class="label-h">' + u[1] + '</h4><div class="hqx-chips">' + list.map(function (p) { return chipHtml(code, g, p, ro); }).join("") + "</div></div>" : "";
       }).join("") + (bench.length ? "" : '<p class="t-foot">Everyone who can dress is in this lineup.</p>') + "</div>" +
-      (L.hist.length ? '<div class="hqx-hist"><h4 class="t-cap">History</h4><ol>' + L.hist.map(function (h) { return '<li><span class="num t-foot">' + esc(stamp(h.at).replace(/^[A-Za-z]+, /, "")) + '</span><span class="t-sub hqx-ink">' + esc(h.text) + "</span></li>"; }).join("") + "</ol></div>" : "");
+      (L.hist.length ? '<div class="hqx-hist"><h4 class="label-h">History</h4><ol>' + L.hist.map(function (h) { return '<li><span class="num t-foot">' + esc(stamp(h.at).replace(/^[A-Za-z]+, /, "")) + '</span><span class="t-sub hqx-ink">' + esc(h.text) + "</span></li>"; }).join("") + "</ol></div>" : "");
   }
   /* v6.13 (mirror-lineups-11): the league office's late withdrawal, offered while the game has no result (the door takes a
      scheduled game alone) */

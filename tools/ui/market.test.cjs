@@ -414,7 +414,7 @@ async function realMarket(b) {
   r = await p.evaluate(() => { const ctl = S2.$(".bd-band-ctl"), seg = S2.$("#bdNights");
     return { lots: S2.$("#bdLots").textContent, rail: S2.$("#bdRail").textContent, cc: S2.bidding.ccBids(), seg: !!seg && !seg.getClientRects().length, ctl: !!ctl && getComputedStyle(ctl).display === "none" }; });
   A("the empty room says not yet, never none left: the lots, the rail and the Control Center's Bids step",
-    /^No lots yet\./.test(r.lots) && /None yet\. No bid night is set\./.test(r.rail) && /No bid night is set yet/.test(r.cc) && !/ left/.test(r.lots + r.rail + r.cc), [r.lots, r.cc]);
+    /^No lots yet/.test(r.lots) && /None yet\. No bid night is set\./.test(r.rail) && /No bid night is set yet/.test(r.cc) && !/ left/.test(r.lots + r.rail + r.cc), [r.lots, r.cc]);
   A("the empty night picker draws nothing, and its row and hairline go with it (it stays in the page for the nights to come)", r.seg && r.ctl, r);
   await ctx.close();
 

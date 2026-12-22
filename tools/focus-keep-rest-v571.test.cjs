@@ -460,7 +460,7 @@ const WRAPS = {
   "live.js": ['  function repaint() {\n    S2.keepFocus(drawViewer, document.getElementById("app"));\n  }', "S2.keepFocus(function () { el.innerHTML = html; }, el);",
     '<h2 class="t-title2">Your access has been revoked</h2><p class="t-sub" id="banGrounds">',
     "(decided ? '<div id=\"banAppeal\"><p class=\"t-sub\" id=\"banAppealDone\" role=\"status\">' + S2.esc(",
-    ": banAppealFiled || ap ? '<div id=\"banAppeal\"><p class=\"t-sub\" id=\"banAppealDone\" role=\"status\">Your appeal is filed",
+    ": banAppealFiled === pid || ap ? '<div id=\"banAppeal\"><p class=\"t-sub\" id=\"banAppealDone\" role=\"status\">Your appeal is filed",
     "banFacts(sb, A.profile.id, A.profile).then(function () { retry.disabled = false; banScreen(); });"],
   "flows.js": ["if (noFocus) S2.keepFocus(function () { root.innerHTML = html; }, sh.el); else root.innerHTML = html;"],
   "charts.js": ["if (inside) S2.keepFocus(function () { box.replaceChild(nu, svg); }, box); else box.replaceChild(nu, svg);"],

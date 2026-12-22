@@ -414,6 +414,10 @@
      is the whole site for them, so the appeal is filed here. The database takes only an appeal from a banned member
      (guard_case_insert) and routes it to the league office. Drawn once per member and grounds, so a repaint never wipes
      an appeal being typed */
+  /* v6.15 (the open item of v5.76, "banAppealFiled names no member"): false, or the id of the member whose appeal was
+     filed from this tab. It was one yes or no for the tab, so a second expelled member who signed in on the same browser
+     read "Your appeal is filed" without filing, and a filing answered after the change of member said so to the member
+     who had not sent it. The screen reads it against the member it is drawn for */
   var banAppealFiled = false;
   /* v5.76: the appeal being written, kept for the member it is for ({ who, why }: from the press of Appeal, then each word
      typed). The key below holds off a repaint that changes nothing, but the grounds edited, or a read of them that failed,
@@ -441,7 +445,11 @@
     if (banDraft && banDraft.who !== pid) banDraft = null;
     var draft = banDraft, was = S2.$("#banAppealWhy", el);
     if (draft && was) draft.at = [was.selectionStart, was.selectionEnd];
-    el.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:var(--canvas);color:var(--ink)";
+    /* v6.15: the screen scrolls, and its padding clears the notch and the home bar. With long grounds and the appeal
+       form open it was taller than a phone (724px of it on a 375 by 667 screen), nothing scrolled, and Send the appeal and
+       Sign out could not be reached. The grid's one row grows with what it holds, so the heading stays reachable at the top */
+    el.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;" +
+      "padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:var(--canvas);color:var(--ink)";
     var html = '<div style="max-width:440px;text-align:center"><h2 class="t-title2">Your access has been revoked</h2><p class="t-sub" id="banGrounds">' +
       (A.profile.ban_read_failed ? "The grounds and your appeal could not be read just now. " + '<button type="button" class="btn secondary sm" id="banRetry">Try again</button>'
         : S2.esc(A.profile.ban_reason || "Contact the league office.")) + "</p>" +
@@ -450,10 +458,12 @@
          so the member who sent it lands on the note (the busy hold and S2.keepFocus land in the id'd container still
          there); with no such place, focus went to the screen's first button, Sign out */
       (decided ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">' + S2.esc("Your appeal was " + (ap.status === "resolved" ? "granted" : "denied") + ". " + (ap.response || "")) + "</p></div>"
-        : banAppealFiled || ap ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office, and a commissioner decides it (Rule 7.6).</p></div>'
+        : banAppealFiled === pid || ap ? '<div id="banAppeal"><p class="t-sub" id="banAppealDone" role="status">Your appeal is filed with the league office, and a commissioner decides it (Rule 7.6).</p></div>'
         : A.profile.ban_read_failed ? ""
         : '<div id="banAppeal" style="text-align:left;margin:16px 0"' + (draft ? "" : " hidden") + '><label class="t-foot" for="banAppealWhy">Your grounds for the appeal</label>' +
-          '<textarea id="banAppealWhy" rows="5" style="width:100%;margin-top:6px" placeholder="Why the expulsion should be reversed: a factual error, a rule misapplied, or a sanction out of proportion."></textarea>' +
+          /* v6.15: the house field (.input: full width, 16px, the site's face). It was the one text field on the site with no
+             class, so it drew in the browser's 13px monospace and an iPhone zoomed the page when it took focus */
+          '<textarea class="input" id="banAppealWhy" rows="5" style="margin-top:6px" placeholder="Why the expulsion should be reversed: a factual error, a rule misapplied, or a sanction out of proportion."></textarea>' +
           '<p class="t-foot" id="banAppealErr" role="alert"></p><button type="button" class="btn" id="banAppealSend">Send the appeal</button></div>' +
           '<button type="button" class="btn secondary" id="banAppealOpen" style="margin-right:8px"' + (draft ? " hidden" : "") + ">Appeal the expulsion</button>") +
       '<button type="button" class="btn secondary" id="banOut">Sign out</button></div>';
@@ -482,7 +492,7 @@
       if (why.length < 10) { err.textContent = "State your grounds in a sentence or two (Rule 7.6)."; return; }
       send.disabled = true; err.textContent = "";
       S2.write("action_requests.insert", { row: { profile_id: pid, type: "appeal", route: "commissioner", subject: "Appeal of my expulsion", details: why } }, { as: pid })
-        .then(function () { banAppealFiled = true; if (banDraft && banDraft.who === pid) banDraft = null; banScreen(); }, function (e) { send.disabled = false; err.textContent = e && e.message ? e.message : "The appeal was not filed. Try again."; });
+        .then(function () { banAppealFiled = pid; if (banDraft && banDraft.who === pid) banDraft = null; banScreen(); }, function (e) { send.disabled = false; err.textContent = e && e.message ? e.message : "The appeal was not filed. Try again."; });
     });
   }
 
@@ -704,7 +714,7 @@
        alerts alone until js/inbox.js is there */
     var u = S2.inboxUnread ? S2.inboxUnread() : { n: N.unread(), plus: N.unreadTotal == null && N.more };
     b.classList.toggle("has-dot", u.n > 0);
-    b.setAttribute("aria-label", u.n ? "Notifications, " + S2.fmt(u.n) + (u.plus ? "+" : "") + " unread" : "Notifications");
+    b.setAttribute("aria-label", u.n ? "Inbox, " + S2.fmt(u.n) + (u.plus ? "+" : "") + " unread" : "Inbox");   /* v6.15: the Inbox tab's own name (js/core.js S2.shell) */
   }
   N.sync = syncBell;
   /* the oldest alert the page holds (the list is newest first, but a Realtime alert or an Undo may sit out of place) */

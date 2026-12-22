@@ -263,6 +263,20 @@ function init(cfg) {
   await x.p.click("#banAppealOpen"); await x.p.click("#banAppealSend");
   r = await sb(x, () => (document.getElementById("banAppealErr") || {}).textContent || "");
   A("v4.93: the ban screen's appeal needs grounds before anything is sent", /State your grounds/.test(r) && !lastBody(x, "POST", "/rest/v1/action_requests"), r);
+  /* v6.15 (mobile-1): on a short phone with the keyboard up, the form ran off a screen that could not scroll, and its
+     14px field made iOS zoom the page. Read at 360 by 330 with the form open */
+  {
+    const vp = x.p.viewportSize() || { width: 1280, height: 800 };
+    await x.p.setViewportSize({ width: 360, height: 330 });
+    r = await sb(x, () => {
+      const s = document.getElementById("banScreen"), f = document.getElementById("banAppealWhy"), b = document.getElementById("banAppealSend");
+      b.scrollIntoView({ block: "end" });
+      const br = b.getBoundingClientRect();
+      return { font: parseFloat(getComputedStyle(f).fontSize), over: getComputedStyle(s).overflowY, scrolls: s.scrollHeight > s.clientHeight, sendIn: br.top >= 0 && br.bottom <= innerHeight + 1 };
+    });
+    A("v6.15: on a short phone the ban screen scrolls to its Send button, and the field is 16px so iOS does not zoom", r.font >= 16 && r.over === "auto" && r.scrolls && r.sendIn, r);
+    await x.p.setViewportSize(vp);
+  }
   await x.p.fill("#banAppealWhy", "The grounds of my appeal, in a sentence."); await x.p.click("#banAppealSend");
   await until(x.p, () => !!document.getElementById("banAppealDone"), null, 8000);
   r = mock.calls(x.ctx).filter((c) => c.rpc === "action_requests.insert").map((c) => c.args.row).pop() || lastBody(x, "POST", "/rest/v1/action_requests");
@@ -424,7 +438,7 @@ function init(cfg) {
   x = await page("#/today", { persona: "gm", tables: { notifications: notifs } });
   await until(x.p, () => S2.notifs.list && S2.notifs.list.length === 3, null, 10000); await wait(500);
   r = await sb(x, () => { const b = S2.$("#openBell"); return { dot: b.classList.contains("has-dot"), label: b.getAttribute("aria-label"), routes: S2.notifs.list.map((y) => y.route) }; });
-  A("unread alerts light the bell and say how many", r.dot && r.label === "Notifications, 2 unread", r);
+  A("unread alerts light the bell and say how many", r.dot && r.label === "Inbox, 2 unread", r);
   const elsewhere = mock.push(x.ctx, "notifications", "INSERT", own({ id: "nx", profile_id: MEMBER.profileId, type: "flag", title: "Not yours", read: false, created_at: "2026-11-24T01:30:00Z" }));
   A("the member's own channel, filtered to their rows", elsewhere === 0 && (await sb(x, () => S2.notifs.list.length)) === 3, elsewhere);
   /* the recorded league config carries the server invite, so "no invite yet" is asked of the route with it taken away */
@@ -434,13 +448,13 @@ function init(cfg) {
   const reached = mock.push(x.ctx, "notifications", "INSERT", own({ id: "n4", type: "role", title: "GM approved", link_view: "manager", link_param: "management", read: false, created_at: "2026-11-24T02:00:00Z" }));
   await wait(600);
   r = await sb(x, () => ({ label: S2.$("#openBell").getAttribute("aria-label"), first: S2.notifs.list[0].route }));
-  A("a new alert lights the bell at once, and a seat change re-reads who the member is", reached === 1 && r.label === "Notifications, 3 unread" && r.first === "#/hq?tab=office" && count(x, "GET", "/rest/v1/profiles") - n0 >= 1, [reached, r]);
+  A("a new alert lights the bell at once, and a seat change re-reads who the member is", reached === 1 && r.label === "Inbox, 3 unread" && r.first === "#/hq?tab=office" && count(x, "GET", "/rest/v1/profiles") - n0 >= 1, [reached, r]);
   await x.p.click("#openBell"); await wait(500);
   r = await sb(x, () => ({ hash: location.hash, dot: S2.$("#openBell").classList.contains("has-dot"), label: S2.$("#openBell").getAttribute("aria-label"), unread: S2.inboxUnread().n }));
   /* v5.57 (commissioner, 2026-12-13): the bell marked every alert read the moment it was pressed (S2.notifs.seen, gone), so
      the Inbox it opened never showed which alerts were new; each is read when it is opened, or by Mark all read */
   A("opening the bell goes to the inbox and reads nothing on its own: the three new alerts stay new there",
-    r.hash === "#/you?tab=inbox" && r.dot && r.label === "Notifications, 3 unread" && r.unread === 3 && count(x, "PATCH", "/rest/v1/notifications") === 0, r);
+    r.hash === "#/you?tab=inbox" && r.dot && r.label === "Inbox, 3 unread" && r.unread === 3 && count(x, "PATCH", "/rest/v1/notifications") === 0, r);
   r = await sb(x, () => { const box = S2.$('#page [data-w="inbox"]'); window.__inboxEl = box; return box ? { titles: S2.$$(".hqx-msg-t", box).map((t) => t.textContent), sample: !!S2.$("#page .chip.sample") } : null; });
   A("the Inbox lists the member's own alerts, newest first, and no sample", r && r.titles.join("|") === "GM approved|Offer|Sign-up withdrawn|Seat empty" && !r.sample, r);
   mock.push(x.ctx, "notifications", "INSERT", own({ id: "n5", type: "flag", title: "Lineup due", link_view: "lineup", link_param: null, read: false, created_at: "2026-11-24T03:00:00Z" }));
@@ -599,7 +613,7 @@ function init(cfg) {
     const cq = reqs(x, "HEAD", "/rest/v1/notifications").concat(reqs(x, "GET", "/rest/v1/notifications")).map((q) => new URLSearchParams(q.q)).filter((q) => q.get("read") === "eq.false").pop();
     r = { bell: await sb(x, () => S2.$("#openBell").getAttribute("aria-label")), head: await head(x), total: await sb(x, () => S2.notifs.unreadTotal) };
     A("...and the bell and the Inbox heading say the same count, from the league's exact count of unread alerts (one past the first page), removed ones left out",
-      r.bell === "Notifications, 5 unread" && /(^|\D)5 unread items/.test(r.head) && r.total === 3 && !!cq && cq.get("hidden_at") === "is.null", r);
+      r.bell === "Inbox, 5 unread" && /(^|\D)5 unread items/.test(r.head) && r.total === 3 && !!cq && cq.get("hidden_at") === "is.null", r);
     /* the keyset page: after the oldest row held, by its time to the microsecond and then its id */
     await sb(x, () => S2.$("#page [data-inbox-older]").click());
     await until(x.p, () => S2.notifs.list.length >= 55, null, 8000); await wait(200);

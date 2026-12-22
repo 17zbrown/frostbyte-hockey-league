@@ -22,7 +22,7 @@ const REC = "sql/2026-12-22-rule-gates-games-v609.sql", REH = "sql/2026-12-22-ru
 /* review, 2026-12-22: the notice-copy record shipped as v6.04 (sql/2026-12-22-notice-copy-v604.sql on main) while this
    package was written on a branch that still holds it under its placeholder name. The record names the shipped file,
    and this test reads whichever of the two the tree holds. */
-const NCF = ["sql/2026-12-22-notice-copy-v604.sql", "sql/2026-12-22-notice-copy-vAUDIT.sql"].find((f) => fs.existsSync(path.join(root, f))) || "sql/2026-12-22-notice-copy-v604.sql";
+const NCF = ["sql/2026-12-22-notice-copy-v604.sql", "sql/2026-12-22-notice-copy-v6.15.sql"].find((f) => fs.existsSync(path.join(root, f))) || "sql/2026-12-22-notice-copy-v604.sql";
 const rec = R(REC), reh = R(REH);
 const sqlOf = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !/^\s*--/.test(l)).join("\n");
 /* the swaps, as the record lists them: (order, function, finding, $o$old$o$, $n$new$n$) */
@@ -155,7 +155,7 @@ A("the findings left out on purpose have no row", ["enforce_unsigned_contracts",
   .every((n) => of(n).length === 0));
 A("contract enforcement in a market season is closed by the notice-copy record, not twice",
   /\n  \(163, 'public\.enforce_unsigned_contracts\(\)', 'contracts', \$o\$if s\.id is null then return 0; end if;\$o\$/.test(R(NCF)) && head.includes("is row 163 of sql/2026-12-22-notice-copy-v604.sql")
-  && !/notice-copy-vAUDIT/.test(rec + reh));
+  && !/notice-copy-v6.15/.test(rec + reh));
 { const nc = R(NCF), shared = [];
   const re = /\n  \((\d+), '(public\.([a-z0-9_]+)\([a-z0-9_ ,\[\]]*\))', '([a-z]+)', \$o\$([\s\S]*?)\$o\$, \$n\$([\s\S]*?)\$n\$\)(?=[,;]\n)/g;
   let x; while ((x = re.exec(nc))) if (fns.indexOf(x[2]) >= 0) shared.push({ name: x[3], old: x[5], new: x[6] });

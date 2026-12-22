@@ -49,7 +49,7 @@
   /* a crest beside a visible name is decoration (the name is read once) */
   function crest(code) { return code ? '<span class="cp-cr" aria-hidden="true">' + M.crest(code) + "</span>" : ""; }
   function rule(id) { return '<a href="#/rulebook?rule=' + id + '">Rule ' + id + "</a>"; }
-  function arrow(href, label) { return '<a class="arrow" href="' + esc(href) + '"><span>' + esc(label) + "</span>" + S2.ic("chev") + "</a>"; }
+  function arrow(href, label) { return S2.arrow(href, esc(label)); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   function tagLink(p, fallback) { return p ? '<a class="cp-tag" href="' + esc(p.href) + '">' + esc(p.tag) + "</a>" : '<span class="cp-tag">' + esc(fallback || "A player") + "</span>"; }
   function pos(p) { var n = p && M.posName(p.pos); return p && p.pos ? (n ? '<abbr title="' + esc(n) + '">' + esc(p.pos) + "</abbr>" : esc(p.pos)) : "–"; }
   function ovrOf(p) { return p && p.ovr ? p.ovr.ovr : null; }
@@ -224,7 +224,7 @@
     var now = K.waivers(), past = wireLog().filter(function (w) { return !w.claimable; }).slice(0, 6);
     var title = now.length ? (now.length === 1 ? "One player on waivers" : cap(word(now.length)) + " players on waivers") : "Nobody is on waivers";
     var list = now.length ? '<ul class="cp-list" aria-labelledby="cpWvH">' + now.map(wvRow).join("") + "</ul>" :
-      '<p class="cp-empty">Nobody is on waivers right now. A club places a player on waivers from its roster in Team HQ, and they show here while the other clubs take their turns.</p>';
+      '<p class="no-rows cp-empty">Nobody is on waivers right now. A club places a player on waivers from its roster in Team HQ, and they show here while the other clubs take their turns.</p>';
     return head({ kicker: "On waivers", id: "cpWvH", title: title,
         text: "A waived player is offered to the other clubs one at a time in waiver order, for up to " + hours() + " hours of waiver clock, which stops from " + esc(K.WAIVER_QUIET) + ", split evenly into one turn per club. Only the club on turn may claim, at the salary the player carried, with an open roster spot and room under the cap. A claim wins at once, and the club may pass to hand the turn on. A player no club claims joins the pool (" + rule("S2.5") + ")." }) +
       '<div class="cp-split solo"><div class="cp-main">' + list + orderIn() +
@@ -426,7 +426,7 @@
       : esc(city(c)) + " has not requested anyone for " + (same ? "tonight" : esc(tn.short)) + ".") + "</p>" : "";
     return head({ kicker: when, id: "cpTnH", title: title, text: text, aside: '<div id="cpTnLeft">' + tnLeft(tn) + "</div>" }) + you + asksCard() +
       '<div class="cp-split solo"><div class="cp-main">' + (rows.length ? '<ul class="cp-list" aria-labelledby="cpTnH">' + shown.map(function (x) { return tnRow(x, tn); }).join("") + "</ul>" :
-        '<p class="cp-empty">No training camp player can be asked for ' + esc(tn.label) + " yet.</p>") +
+        '<p class="no-rows cp-empty">No training camp player can be asked for ' + esc(tn.label) + " yet.</p>") +
         more("tn", shown.length, rows.length, "available") + "</div></div>";
   }
 
@@ -473,7 +473,7 @@
   function th(key, label, cls) {
     var on = CP.sort === key;
     return '<th scope="col"' + (cls ? ' class="' + cls + '"' : "") + (on ? ' aria-sort="' + (CP.dir < 0 ? "descending" : "ascending") + '"' : "") + '><button type="button" data-cp="sort" data-key="' + key + '" data-k="sort:' + key + '">' + label +
-      '<span class="cp-dir" aria-hidden="true">' + (on ? (CP.dir < 0 ? "↓" : "↑") : "") + "</span></button></th>";
+      '<span class="cp-dir" aria-hidden="true">' + (on ? S2.sortIcon(CP.dir < 0 ? "desc" : "asc") : "") + "</span></button></th>";
   }
   function poolRow(x) {
     var by = x.tonight.requestedBy, ob = office() ? K.onBoard(club(), x.pid) : null;

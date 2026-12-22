@@ -444,8 +444,8 @@
       cap = "A forfeit with no game played keeps no box score, so those are listed apart and never counted as missing.";
     } else if (v === "imports") {
       if (!IMP.rows && !IMP.err && !IMP.busy) { IMP.busy = true; setTimeout(loadImports, 0); }
-      body = IMP.err ? stateBox("err", "Couldn't load the import exceptions", esc(IMP.err), '<button type="button" class="btn sm secondary" data-gd="imp-retry">Try again</button>')
-        : !IMP.rows ? '<p class="t-foot dk-pad">Loading the import exceptions…</p>'
+      body = IMP.err ? stateBox("err", "The import exceptions did not load", esc(IMP.err), '<button type="button" class="btn sm secondary" data-gd="imp-retry">Try again</button>')
+        : !IMP.rows ? S2.loading("Loading the import exceptions", "dk-pad")
         : !IMP.rows.length ? stateBox("ok", "Every import is checked", "Nothing the importer could not place is waiting.")
         : '<div class="dk-rows" id="dkImp" data-kbd-list>' + IMP.rows.map(impRow).join("") + "</div>";
       body += '<div class="dk-pad">' + EA.statusLine() + "</div>";
@@ -502,7 +502,7 @@
       return '<button class="dk-chip" data-gview="' + x[0] + '" aria-pressed="' + (x[0] === v) + '">' + x[1] + ' <span class="num dk-chipn"' + (gcount(x[0]) ? "" : " hidden") + ">" + gcount(x[0]) + "</span></button>";   /* a zero count says nothing (audit 2026-11-09) */
     }).join("") + '</div><div class="' + DESK.R + '" id="dkGWrap">' + gameList(v) + "</div>" +
       /* i3d (g5's hand-over): the pickup tools (js/pages/pickups.js) are statistics staff's too */
-      '<p class="t-foot dk-gpu ' + DESK.R + '"><a class="arrow" href="' + esc(S2.pickups.href()) + '"><span>Drop-in games</span>' + S2.ic("chev") + "</a> Games imported from EA outside league play: the list, the import and the line editor.</p>";
+      '<p class="t-foot dk-gpu ' + DESK.R + '">' + S2.arrow(S2.pickups.href(), "Drop-in games") + " Games imported from EA outside league play: the list, the import and the line editor.</p>";
   }
   /* "Clear" (ea_dismiss_import): marked checked only when the exceptions read again no longer hold it */
   function clearImport(i, kb) {
@@ -578,8 +578,7 @@
   }
   function gameHeadHtml(s) {
     var t = s ? s.g.away + " at " + s.g.home : "Game desk";
-    return '<header class="page-head dk-head dk-ghead ' + DESK.R + '"><nav class="dk-crumbs" aria-label="Breadcrumb"><a href="#/desk" data-pane="today">Staff Desk</a><span aria-hidden="true">/</span>' +
-      '<a href="#/desk?tab=games" data-pane="games">Games</a><span aria-hidden="true">/</span><span aria-current="page">' + esc(t) + "</span></nav>" +
+    return '<header class="page-head dk-head dk-ghead ' + DESK.R + '">' + DESK.deskCrumbs("games", t) +   /* v6.15 (nav-11): the desk's one trail (js/pages/desk.js) */
       '<span class="kicker">Game desk</span><h1 class="d-1" id="dkTitle" tabindex="-1">' + esc(t) + '</h1><p class="lede-l" id="dkSub">' +
       (s ? gameLede(s) : "No game matches this link.") + "</p></header>";
   }
@@ -666,7 +665,9 @@
     h += '<label class="field dk-ea-why"><span>Why couldn’t they use their own club?</span><input class="input" id="gdMatchWhy" maxlength="200" autocomplete="off" placeholder="e.g. Their club would not load" value="' + esc(m.why || "") + '">' +
       '<span class="t-foot">Kept with the substitution in the league’s audit log.</span></label>' +
       (m.err ? '<p class="dk-err" role="alert">' + esc(m.err) + "</p>" : "") +
-      '<div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="m-cancel">Cancel</button><button type="button" class="btn sm" data-gd="m-go"' + (m.busy ? " aria-busy=\"true\"" : "") + ">" + (m.busy ? "Recording…" : "Record it") + "</button></div></div>";
+      /* v6.15 (components-6): the action leads and Cancel follows, as S2.confirm and every other form on the site has
+         them. The three Stats manager forms (record, correct, forfeit) had Cancel first */
+      '<div class="dk-actions"><button type="button" class="btn sm" data-gd="m-go"' + (m.busy ? " aria-busy=\"true\"" : "") + ">" + (m.busy ? "Recording…" : "Record it") + '</button><button type="button" class="btn sm secondary" data-gd="m-cancel">Cancel</button></div></div>';
     return h;
   }
   function groupHtml(gr, f, sel, id) {
@@ -726,7 +727,7 @@
       var r = res.r, g = game(res.gid), G = g ? fx(g) : "The game", sc = HA(r.score), score = g && sc ? scoreText(g.away, g.home, sc.a, sc.h) : String(r.score || "");
       var n = plural(r.sittings, "1 sitting", "sittings");
       return r.held
-        ? '<div class="dk-warnbar" id="gdSitRes" role="status" tabindex="-1">' + ic("alert") + "<span><b>Merged and held.</b> " + esc(n + ", " + score + " so far. " + (r.heldWhy || "")) + (r.struck ? " " + esc(plural(r.struck, "1 sitting", "sittings") + " struck.") : "") + "</span></div>"
+        ? '<div class="callout warn dk-warnbar" id="gdSitRes" role="status" tabindex="-1">' + ic("alert") + "<span><b>Merged and held.</b> " + esc(n + ", " + score + " so far. " + (r.heldWhy || "")) + (r.struck ? " " + esc(plural(r.struck, "1 sitting", "sittings") + " struck.") : "") + "</span></div>"
         : '<p class="dk-com-done" id="gdSitRes" role="status" tabindex="-1">' + S2.ic("check") + "<span><b>Merged.</b> " +
           esc(G + " is final: " + score + (r.wentOt ? (r.inferredOt ? ", in overtime, read from the clock" : ", in overtime") : "") + ". " + n + (r.short ? " (" + r.minutes + " of 60 minutes, filed as entered here)" : "") + ", " + r.players + " player lines, " + r.linked + " matched to profiles.") +
           (r.struck ? " " + esc(plural(r.struck, "1 sitting", "sittings") + " struck.") : "") +
@@ -767,10 +768,10 @@
   }
   function sitCard(s) {
     var id = s.g.id, D = gd(id), f = D.find, body;
-    if (TEAMS.err && !f.main) body = '<p class="dk-err" role="alert">Couldn’t read the clubs’ EA records: ' + esc(TEAMS.err) + ' <button type="button" class="btn sm secondary" data-gd="retry">Try again</button></p>';
+    if (TEAMS.err && !f.main) body = '<p class="dk-err" role="alert">The clubs’ EA records did not load: ' + esc(TEAMS.err) + ' <button type="button" class="btn sm secondary" data-gd="retry">Try again</button></p>';
     else if (!f.main && f.noClub) body = '<p class="t-foot dk-note">' + esc("Neither " + s.g.away + " nor " + s.g.home + " has an EA club on file, so this game’s sittings can’t be listed. The league office links a club’s EA club in the Control Center.") + "</p>";
-    else if (f.main && f.main.loadErr && !f.sess) body = '<p class="dk-err" role="alert">Couldn’t load the sittings: ' + esc(f.main.loadErr) + ' <button type="button" class="btn sm secondary" data-gd="retry">Try again</button></p>';
-    else if (!f.sess) body = '<p class="t-foot dk-note">Loading ' + esc(f.main ? f.main.name : "the clubs") + "’s sittings from the league archive…</p>";
+    else if (f.main && f.main.loadErr && !f.sess) body = '<p class="dk-err" role="alert">The sittings did not load: ' + esc(f.main.loadErr) + ' <button type="button" class="btn sm secondary" data-gd="retry">Try again</button></p>';
+    else if (!f.sess) body = S2.loading("Loading " + (f.main ? f.main.name : "the clubs") + "’s sittings from the league archive", "dk-note");
     else {
       var grs = groups(f.sess, f), sel = selection(f, prune(f, grs, id)), mine = grs.filter(function (gr) { return gr.gameId === id && gr.kind === "league"; }),
         rest = grs.filter(function (gr) { return !(gr.gameId === id && gr.kind === "league") && relevant(gr, id); });
@@ -783,7 +784,7 @@
       }
       if (mine.length || rest.length) body += '<div class="dk-axis" aria-hidden="true"><span>0:00</span><span>20:00</span><span>40:00</span><span>60:00</span></div>';
       body += mine.map(function (gr) { return groupHtml(gr, f, sel, id); }).join("");
-      if (rest.length) body += '<p class="t-cap">Also recorded near this game</p>' + rest.map(function (gr) { return groupHtml(gr, f, sel, id); }).join("");
+      if (rest.length) body += '<p class="label-h">Also recorded near this game</p>' + rest.map(function (gr) { return groupHtml(gr, f, sel, id); }).join("");
       if (f.main && f.main.loadErr) body += '<p class="dk-err" role="alert">' + esc(f.main.loadErr) + ' <button type="button" class="btn sm secondary" data-gd="retry">Try again</button></p>';
       body += barSlot(f, grs, sel);
     }
@@ -804,7 +805,7 @@
     if (q.searching) out = '<p class="t-foot dk-ea-wait">Searching EA for “' + esc(q.q) + '”. This can take up to 25 seconds.</p>';
     else if (q.err) out = '<p class="dk-err" role="alert">' + esc(q.err) + ' <button type="button" class="btn sm secondary" data-act="ea-search">Try again</button></p>';
     else if (q.clubs && !q.clubs.length) out = '<p class="t-foot">EA found no club named “' + esc(q.q) + '”. Check the spelling.</p>';
-    else if (q.clubs) out = '<p class="t-cap dk-ea-pick">Pick the club</p><div class="list dk-ea-list">' + q.clubs.map(function (c, i) {
+    else if (q.clubs) out = '<p class="label-h dk-ea-pick">Pick the club</p><div class="list dk-ea-list">' + q.clubs.map(function (c, i) {
       var lt = TEAMS.byEa[String(c.clubId)], picked = f.extra && f.extra.eaId === String(c.clubId);
       return '<div class="row"><span class="grow"><span class="title">' + esc(c.name) + '</span><span class="sub">' + esc(lt ? teamName(lt.code) + "’s own EA club" : (c.memberCount ? plural(c.memberCount, "1 member", "members") : "Not a league club")) + "</span></span>" +
         (picked ? '<span class="chip">' + (f.extra.loaded ? "Sittings read" : "Reading…") + "</span>" : '<button type="button" class="btn sm secondary" data-gd="ea-club" data-i="' + i + '">Use this club</button>') + "</div>";
@@ -972,7 +973,7 @@
     var B = boxLines(s), lines = B.lines, bx = gd(s.g.id).box, club = s.club, sk = [], gl = [];
     (lines[club] || []).forEach(function (l, i) { (l.role === "G" ? gl : sk).push([l, i]); });
     var ck = boxCheck(s, club, lines), warn = "";
-    if (ck.off) warn = '<div class="dk-warnbar" role="status">' + ic("alert") + "<span>Goals in " + esc(club) + "'s box total <b class=\"num\">" + ck.ng + "</b>. The result says <b class=\"num\">" + ck.score + "</b>. Correct the result or fix a line.</span></div>";
+    if (ck.off) warn = '<div class="callout warn dk-warnbar" role="status">' + ic("alert") + "<span>Goals in " + esc(club) + "'s box total <b class=\"num\">" + ck.ng + "</b>. The result says <b class=\"num\">" + ck.score + "</b>. Correct the result or fix a line.</span></div>";
     var msg = bx.msg ? bx.msg : bx.err ? "The lines can't be changed here: " + bx.err : !B.live ? "Reading the lines…" : s.edits.length ? plural(s.edits.length, "One change", "changes") + " this session." : "Select a number to change it. Enter saves, Esc cancels, arrows move.";
     return '<div id="dkBoxBody">' + warn + '<div class="tbl-wrap">' + boxTable(s, club, sk, SKC, club + " skaters", B.live) + "</div>" + (gl.length ? '<div class="tbl-wrap">' + boxTable(s, club, gl, GKC, club + " goaltenders", B.live) + "</div>" : "") +
       '<div class="dk-boxbar"><span class="t-foot' + (bx.err || /^(Not|Couldn)/.test(bx.msg) ? " err" : "") + '" id="dkBoxMsg" aria-live="polite">' + esc(msg) + "</span>" +
@@ -1029,7 +1030,7 @@
       '<p class="t-foot">' + esc("On record: " + scoreText(g.away, g.home, sg.awayScore, sg.homeScore) + (sg.ot ? " in overtime." : " in regulation.") + (any ? " The box score adds up to " + scoreText(g.away, g.home, ba, bh) + "." : "")) + "</p>" +
       '<p class="t-foot">A sitting missing from the game? Merge it under Sittings instead: that rebuilds the score and the stats together.</p>' +
       (D.fix.err ? '<p class="dk-err" role="alert" id="gdFixErr">' + esc(D.fix.err) + "</p>" : "") +
-      '<div class="dk-actions"><button class="btn sm secondary" data-act="res-cancel">Cancel</button><button class="btn sm" data-act="res-save"' + (D.fix.busy ? ' aria-busy="true"' : "") + ">" + (D.fix.busy ? "Correcting…" : "Save correction") + "</button></div></div>";
+      '<div class="dk-actions"><button class="btn sm" data-act="res-save"' + (D.fix.busy ? ' aria-busy="true"' : "") + ">" + (D.fix.busy ? "Correcting…" : "Save correction") + '</button><button class="btn sm secondary" data-act="res-cancel">Cancel</button></div></div>';
   }
 
   /* ---------- ruling: the classic forfeit card (CG._smFfFormHtml) ---------- */
@@ -1069,11 +1070,11 @@
         return '<button type="button" class="dk-chip" data-gd="ff-who" data-club="' + esc(code) + '" aria-pressed="' + (F.who === code) + '">' + M.crest(code) + esc(code) + '<span class="t-foot">' + esc(side + lead) + "</span></button>";
       };
       body = '<form class="dk-rulform" data-form="ruling" onsubmit="return false">' + r71(sg) +
-        '<fieldset><legend class="t-cap">What happened?</legend>' +
+        '<fieldset><legend class="label-h">What happened?</legend>' +
         opt("noshow", "No-show or late", "Didn’t show, wasn’t ready ten minutes after puck drop, or conceded ahead of time (Rule 3.2). The other club wins 1-0 with no player stats.", kd.noshow) +
         opt("dc3", "Three disconnections, or abandoned", "The game was played. The score and every stat line stand. The club charged takes a forfeit loss (Rule 4.3).", kd.dc3) + "</fieldset>" +
         '<p class="t-foot">Neither club showed? That is a void, not a forfeit (Rule 3.2): the league office voids it.</p>' +
-        '<fieldset><legend class="t-cap">' + (kind === "dc3" ? "Which club is charged?" : "Which club didn’t show?") + "</legend>" +
+        '<fieldset><legend class="label-h">' + (kind === "dc3" ? "Which club is charged?" : "Which club didn’t show?") + "</legend>" +
         (kind === "dc3" ? '<p class="t-foot">The club with the third disconnection. For an abandoned game, the club that was behind when play stopped (Rule 4.3).</p>' : "") +
         '<div class="dk-clubpick">' + who(g.away, "Away") + who(g.home, "Home") + "</div></fieldset>" +
         '<label class="field"><span>Note for the record (optional)</span><input class="input" id="gdFfWhy" maxlength="300" autocomplete="off" placeholder="e.g. They had four players at 9:45 PM" value="' + esc(F.why) + '">' +
@@ -1086,7 +1087,7 @@
   function ffState(sg, F, kind) {
     var will = ffWill(sg, kind, F.who);
     return '<div id="gdFfState">' + (will ? '<p class="t-foot">' + esc(will) + "</p>" : "") + (F.err ? '<p class="dk-err" role="alert">' + esc(F.err) + "</p>" : "") +
-      '<div class="dk-actions"><button type="button" class="btn sm secondary" data-gd="ff-cancel">Cancel</button><button type="button" class="btn sm" data-gd="ff-go"' + (F.busy ? ' aria-busy="true"' : "") + ">" + (F.busy ? "Ruling…" : "Rule the forfeit") + "</button></div></div>";
+      '<div class="dk-actions"><button type="button" class="btn sm" data-gd="ff-go"' + (F.busy ? ' aria-busy="true"' : "") + ">" + (F.busy ? "Ruling…" : "Rule the forfeit") + '</button><button type="button" class="btn sm secondary" data-gd="ff-cancel">Cancel</button></div></div>';
   }
 
   /* ---------- history: what the league holds for this game, and what this tab did (each one confirmed) ---------- */

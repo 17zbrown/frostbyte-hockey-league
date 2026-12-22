@@ -27,7 +27,7 @@
   var S2 = window.S2, M = S2 && S2.M, K = S2 && S2.market, esc = S2 && S2.esc;
   if (!M || !K) {
     console.error("bidding.js needs S2.M and S2.market: load it after js/market.js");
-    if (S2 && S2.page) S2.page("bidding", { title: "Bid room", render: function () { return '<section class="page-head"><h1 class="t-large">Bid room</h1><p class="t-sub" role="alert">The market did not load, so the room cannot be shown. Reload the page.</p></section>'; } });
+    if (S2 && S2.page) S2.page("bidding", { title: "Bid room", render: function () { return S2.pageState("Bid room", "The market did not load, so the room cannot be shown. Reload the page.", { role: "alert" }); } });
     return;
   }
 
@@ -170,7 +170,7 @@
      prices and clocks never stand there as current without a word */
   function staleHtml(R) {
     var st = K.status(); if (!R.room || !st.error) return "";
-    return '<p class="bd-stale" role="alert">' + esc("The league did not answer the last read (" + st.error + "), so the prices and clocks here may be out of date. The room reads again with the next change. Reload the page to read it now.") + "</p>";
+    return '<p class="callout warn bd-stale" role="alert">' + esc("The league did not answer the last read (" + st.error + "), so the prices and clocks here may be out of date. The room reads again with the next change. Reload the page to read it now.") + "</p>";
   }
   function nowHtml(R) {
     var n = R.night;
@@ -228,7 +228,7 @@
         : '<p class="bd-note">' + (!r ? (noNights() ? "None yet. No bid night is set." : "No bid night is left.") : r.state === "closed" ? "None: this night is over." : r.state === "before" ? "None yet. Bidding opens at 9:00 PM." :
           "None right now. A bid you lead holds a roster spot and its amount of your cap room until it is over.") + "</p>") + "</div>" +
       '<div class="bd-rs"><h2 class="bd-rs-h">Your board<span class="num">' + board.length + "</span></h2>" + bl +
-        '<a class="arrow" href="#/hq?tab=bidding"><span>Edit your board</span>' + S2.ic("chev") + "</a></div></div>";
+        S2.arrow("#/hq?tab=bidding", "Edit your board") + "</div></div>";
   }
   /* the commissioner's Acting for. A commissioner only watches until they choose a club (review 2026-11-24: acting for
      the first club by default let one misclick bid or save a board for a club nobody chose), so the picker opens on
@@ -253,7 +253,7 @@
       '<p class="bd-note">' + esc(how) + "</p><p class=\"bd-note\">Bids are open to see, but the clubs bidding stay hidden until the bidding on a player is over.</p>" +
       /* QA 2026-11-25: the website button, as the footer's Join the Discord on the same page (js/core.js S2.footer) */
       '<div class="bd-watch-a">' + (role === "guest" ? '<a class="btn site discord" href="#/you">Join with Discord</a>' : "") +
-        '<a class="arrow" href="#/camp"><span>Training camp pool</span>' + S2.ic("chev") + "</a></div></div>";
+        S2.arrow("#/camp", "Training camp pool") + "</div></div>";
   }
   function sumHtml(R) {
     if (!R.as) return '<button type="button" class="bd-sum" data-bd-sum data-key="sum" aria-haspopup="dialog"><span class="bd-sum-t"><b>Watching</b><span>How to take part</span></span>' + S2.chev() + "</button>";
@@ -267,7 +267,7 @@
      pool, voided, or a closed room) keeps no refusal (an override button once opened a "Bid $0" sheet on a sold lot) */
   function sayHtml(l) {
     var s = SAY[l.pid]; if (!s || l.next == null) return "";
-    return '<div class="bd-say" role="alert" data-bd-say>' + s.problems.map(function (x) { return "<p>" + esc(x.text) + "</p>"; }).join("") + "</div>";
+    return '<div class="callout loss bd-say" role="alert" data-bd-say>' + s.problems.map(function (x) { return "<p>" + esc(x.text) + "</p>"; }).join("") + "</div>";
   }
   function ring(l) {
     var C = 2 * Math.PI * 19, f = Math.max(0, Math.min(1, K.LOT_MS ? l.left / K.LOT_MS : 1));
@@ -333,13 +333,15 @@
   function lotsHtml(R) {
     if (R.skipped) {
       var nx = nextAfter(R.key);
-      return '<div class="bd-empty"><p>No lots this Saturday: the league takes the holiday weeks off.</p>' +
-        (nx ? '<button type="button" class="btn secondary" data-bd-night="' + esc(nx.key) + '" data-key="go-' + esc(nx.key) + '">See ' + esc(nx.label) + "</button>" : "") + "</div>";
+      /* v6.15 (components-2): the lots' four "nothing here" lines are the kit's one empty box (S2.empty). They were a
+         page class of their own (.bd-empty), a paragraph with no headline */
+      return S2.empty("none", "No lots this Saturday", "The league takes the holiday weeks off.",
+        nx ? '<button type="button" class="btn secondary sm" data-bd-night="' + esc(nx.key) + '" data-key="go-' + esc(nx.key) + '">See ' + esc(nx.label) + "</button>" : "");
     }
-    var r = R.room; if (!r) return '<p class="bd-empty">' + (noNights() ? "No lots yet. Each bid night lists every pool player with " + S2.market.bidGames() + " or more, best rated first." : "There is no bid night left before the movement deadline.") + "</p>";
-    if (!r.lots.length) return '<p class="bd-empty">No pool player has ' + esc(S2.market.bidGames()) + ' yet, so there is nobody to bid on. Clubs request pool players on game nights, three games a night (Rule S2.5).</p>';
+    var r = R.room; if (!r) return noNights() ? S2.empty("none", "No lots yet", "Each bid night lists every pool player with " + esc(S2.market.bidGames()) + " or more, best rated first.") : S2.empty("none", "No bid night is left before the movement deadline");
+    if (!r.lots.length) return S2.empty("none", "Nobody to bid on yet", "No pool player has " + esc(S2.market.bidGames()) + " yet. Clubs request pool players on game nights, three games a night (Rule S2.5).");
     var ls = filtered(R);
-    return ls.length ? ls.map(function (l) { return lotHtml(l, R); }).join("") : '<p class="bd-empty">' + esc(VIEW.unit !== "all" && VIEW.filter === "all" ? EMPTY.all : EMPTY[VIEW.filter] || EMPTY.all) + "</p>";
+    return ls.length ? ls.map(function (l) { return lotHtml(l, R); }).join("") : S2.empty("none", (VIEW.unit !== "all" && VIEW.filter === "all" ? EMPTY.all : EMPTY[VIEW.filter] || EMPTY.all).replace(/\.$/, ""));
   }
   function countText(R) {
     var r = R.room; if (!r || !r.lots.length) return "";
@@ -364,15 +366,14 @@
     /* the headline is the night's news: the top price, or one price for everyone */
     var top = rc.sold.slice().sort(function (a, b) { return b.amt - a.amt; })[0], flat = top && rc.sold.every(function (s) { return s.amt === top.amt; });
     var h = !top ? "No club bid this night" : flat && rc.sold.length > 1 ? cap(word(rc.sold.length)) + " signed at " + money(top.amt) + " each" : top.tag + " went to " + city(top.club) + " for " + money(top.amt);
-    return '<section class="bd-recap" aria-labelledby="bdRecapH"><div class="sec-head"><div class="copy"><span class="kicker">The night</span><h2 class="d-2" id="bdRecapH">' +
-        esc(h) + "</h2><p>" + esc(rc.text) + "</p></div></div>" +
+    return '<section class="bd-recap" aria-labelledby="bdRecapH">' + S2.secHead({ kicker: "The night", id: "bdRecapH", h: h, p: esc(rc.text) }) +
       '<div class="bd-recap-g"><div>' + (rc.sold.length ? '<ol class="bd-signed">' + rc.sold.map(function (s) {
           var p = M.player(s.pid);
           return "<li>" + crest(s.club) + '<span class="bd-signed-t"><button type="button" class="bd-link" data-bd-open="' + esc(s.pid) + '" data-key="rc-' + esc(s.pid) + '">' + esc(s.tag) + '</button><span class="bd-dim">' + esc(full(s.club) + (p ? ", " + posName(p.pos) : "")) + '</span></span><span class="d-num bd-signed-p">' + esc(money(s.amt)) + "</span></li>";
         }).join("") + "</ol>" : '<p class="bd-note">No club bid on anyone this night.</p>') +
         (back.length ? '<h3 class="bd-rs-h bd-back-h">Back to the pool<span class="num">' + back.length + '</span></h3><p class="bd-note">' + backNote(R) + '</p><ul class="bd-back">' +
           back.map(function (l) { var p = l.player; return '<li><a href="' + esc(p ? p.href : "#/camp") + '">' + esc(l.tag) + '</a><span class="bd-dim">' + esc((l.pos || "") + (l.ovr != null ? " · " + l.ovr : "")) + "</span></li>"; }).join("") +
-          '</ul><a class="arrow" href="#/camp"><span>The training camp pool</span>' + S2.ic("chev") + "</a>" : "") +
+          "</ul>" + S2.arrow("#/camp", "The training camp pool") : "") +
         /* a lot whose player left the pool while its countdown ran: no sale, and the engine's sentence says why */
         (vd.length ? '<h3 class="bd-rs-h bd-back-h">Sales voided<span class="num">' + vd.length + '</span></h3><p class="bd-note">These players left the training camp pool while the bidding on them ran, so no club signed them here.</p><ul class="bd-void">' +
           vd.map(function (v) { var p = M.player(v.pid); return '<li><a href="' + esc(p ? p.href : "#/camp") + '">' + esc(v.tag) + '</a><span class="bd-dim">' + esc(v.why || "Left the pool while the countdown ran.") + "</span></li>"; }).join("") + "</ul>" : "") + "</div></div></section>";
@@ -399,7 +400,7 @@
       '<p class="bd-lot-st">' + esc(stateLine(l, room)) + "</p>" + actionHtml(l, R) + sayHtml(l) + vd +
       '<h3 class="bd-rs-h">Bids<span class="num">' + l.bids + "</span></h3>" + hist +
       (l.history.length ? '<p class="bd-note">Amounts and times are open to everyone. The clubs bidding stay hidden until the bidding on ' + esc(l.tag) + " is over (Rule S2.6).</p>" : "") +
-      (p ? '<a class="arrow" href="' + esc(p.href) + '"><span>Player page</span>' + S2.ic("chev") + "</a>" : "") + "</div>";
+      (p ? S2.arrow(p.href, "Player page") : "") + "</div>";
   }
   function openLot(pid) {
     var R = read(), l = lotOf(R, pid); if (!l) return;
@@ -663,11 +664,11 @@
      recap and a link to its results, then the next night's preview */
   function ccLink(key) {
     var b = bidNight(key);
-    return b ? '<a class="arrow" href="#/bidding?night=' + encodeURIComponent(key) + '"><span>' + esc(b.short + " results in the bid room") + "</span>" + S2.ic("chev") + "</a>" : "";
+    return b ? S2.arrow("#/bidding?night=" + encodeURIComponent(key), esc(b.short + " results in the bid room")) : "";
   }
   function ccHeld(key) {
     var rc = K.recap(key), b = bidNight(key); if (!rc || !b) return "";
-    return '<div class="bd-cc"><h4 class="t-cap bd-cc-h">' + esc("Last bid night, " + b.short + " · closed") + '</h4><p class="t-foot">' + esc(rc.text) + "</p>" + ccLink(key) + "</div>";
+    return '<div class="bd-cc"><h4 class="label-h bd-cc-h">' + esc("Last bid night, " + b.short + " · closed") + '</h4><p class="t-foot">' + esc(rc.text) + "</p>" + ccLink(key) + "</div>";
   }
   function ccInner() {
     /* the step reads the market itself, so the Control Center never needs the room open first; ensure() reads only the
@@ -675,13 +676,13 @@
     K.ensure();
     var st = K.status();
     if (st.error) return '<p class="t-foot" role="alert">' + esc("The bids could not be read (" + st.error + "). Reload the page to try again.") + "</p>";
-    if (!st.loaded) return '<p class="t-foot">Reading the bids.</p>';
+    if (!st.loaded) return S2.loading("Loading the bids");
     var r = K.room(null, { as: null }), jk = justHeld(), held = jk && (!r || r.key !== jk) ? ccHeld(jk) : "";
     if (!r) return held || '<p class="t-foot">' + (noNights() ? "No bid night is set yet. The nights come with the Season 2 schedule." : "No bid night is left before the movement deadline.") + "</p>";
     var withBids = r.lots.filter(function (l) { return l.bids; });
     var rows = withBids.filter(function (l) { return l.state === "running"; }).concat(withBids.filter(function (l) { return l.state === "sold"; })).slice(0, 6);
     var head = r.night.short + " · " + (r.state === "before" ? "opens 9:00 PM" : STATE_WORD[r.state].toLowerCase()) + " · " + plural(r.lots.length, "lot");
-    return held + '<div class="bd-cc"><h4 class="t-cap bd-cc-h">Bids, ' + esc(head) + "</h4>" +
+    return held + '<div class="bd-cc"><h4 class="label-h bd-cc-h">Bids, ' + esc(head) + "</h4>" +
       (rows.length ? '<div class="list bd-cc-l">' + rows.map(function (l) {
         return '<div class="row"><span class="grow"><span class="title">' + esc(l.tag) + '</span><span class="sub">' +
           esc(l.state === "sold" ? "Sold to " + full(l.soldTo) + " · " + plural(l.bids, "bid") : "Running · bidder hidden · " + plural(l.bids, "bid")) + '</span></span><span class="trail num">' + esc(money(l.price)) + "</span></div>";
@@ -759,15 +760,12 @@
             '<div id="bdRecap" data-k="' + esc(R.key + "|" + (R.room ? R.room.state : "none")) + '">' + recapHtml(R) + "</div>" +
             /* review 2026-11-03: the headline carries the list's news ("22 players still waiting for a first bid"); how the
                one button works moved into the sentence under it */
-            '<div class="sec-head bd-lots-h"><div class="copy"><span class="kicker">The lots</span><h2 class="d-2" id="bdLotsH">' + esc(lotsHead(R)) + "</h2>" +
-              '<p id="bdLadder">' + esc(ladderLine()) + "</p></div></div>" +
+            S2.secHead({ kicker: "The lots", id: "bdLotsH", h: lotsHead(R), p: esc(ladderLine()), pid: "bdLadder", cls: "bd-lots-h" }) +
             '<div class="bd-tools">' + segHtml("bdFilter", filters, VIEW.filter, "Show") + segHtml("bdUnit", UNITS, VIEW.unit, "Position group") + "</div>" +
             /* not a live region: rival bids would read it out all hour; the viewer's own results go through #bdLive */
             '<p class="bd-count" id="bdCount">' + esc(countText(R)) + "</p>" +
             '<div class="bd-lots" id="bdLots">' + lotsHtml(R) + "</div></div></section>" +
-        '<section class="bd-sec" aria-labelledby="bdHowH"><div class="sec-head"><div class="copy"><span class="kicker">How Saturday bidding works</span><h2 class="d-2" id="bdHowH">' + esc(howTitle()) + "</h2>" +
-          '<p id="bdHowP">' + esc(nightsLine()) + "</p></div>" +
-          '<a class="arrow" href="#/rulebook?rule=S2.6"><span>Rule S2.6</span>' + S2.ic("chev") + "</a></div>" +
+        '<section class="bd-sec" aria-labelledby="bdHowH">' + S2.secHead({ kicker: "How Saturday bidding works", id: "bdHowH", h: howTitle(), p: esc(nightsLine()), pid: "bdHowP", href: "#/rulebook?rule=S2.6", link: "Rule S2.6" }) +
           '<dl class="bd-facts" id="bdFacts" data-k="' + esc(String(K.MIN)) + '">' + factsInner() + "</dl></section>" +
         S2.about(["The room is the league's own: the nights, the lots, the prices and the countdowns come from the league's market as it runs, and a bid counts only once the league has taken it.",
           "Cap room is the " + esc(money(M.RULES.s2.cap)) + " cap less the active roster, since there are no club camps from Season 2 on. The rules are " + rule("S2.5") + " and " + rule("S2.6") + "."]) +

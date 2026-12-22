@@ -213,8 +213,8 @@
       '<button type="button" class="btn secondary sm sv-none" data-sv="none" data-tier="' + tier + '" aria-pressed="' + draft.xfNone[tier] + '">None</button>' +
       same.map(function (t) { return '<button type="button" class="btn secondary sm" data-sv="same" data-tier="' + tier + '" data-from="' + t + '">Same as ' + TIERS[t][0] + "</button>"; }).join("") +
       '<span class="sv-count num" aria-live="polite">' + countText(tier) + "</span></div>" +
-      '<p class="t-cap sv-grp">Skaters</p><div class="sv-xfs">' + XF.skaters.map(row).join("") + "</div>" +
-      '<p class="t-cap sv-grp">Goaltenders</p><div class="sv-xfs">' + XF.goalies.map(row).join("") + "</div>";
+      '<p class="label-h sv-grp">Skaters</p><div class="sv-xfs">' + XF.skaters.map(row).join("") + "</div>" +
+      '<p class="label-h sv-grp">Goaltenders</p><div class="sv-xfs">' + XF.goalies.map(row).join("") + "</div>";
   }
   function countText(tier) { return draft.xfNone[tier] ? "None banned" : draft.xf[tier].length ? draft.xf[tier].length + " of " + ALL_XF.length : ""; }
   function body(q) {

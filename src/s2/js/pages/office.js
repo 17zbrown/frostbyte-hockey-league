@@ -93,7 +93,7 @@
     return S2.crumbs([["#/news", "News"], ["", s.title]]) +
       '<article class="of-art reveal"><header class="of-art-h"><span class="kicker">' + esc(s.kicker) + '</span><h1 class="d-1">' + esc(s.title) + '</h1><p class="t-foot">' + esc(s.date) + "</p></header>" +
       '<div class="of-art-b">' + body + "</div></article>" +
-      '<p class="of-back"><a class="arrow" href="#/news"><span>All news</span>' + S2.ic("chev") + "</a></p>";
+      '<p class="of-back">' + S2.arrow("#/news", "All news") + "</p>";
   }
   function newsPage(r) {
     if (r.arg) {
@@ -119,7 +119,7 @@
   function newsBody(r) {
     if (!NEWS.rows) return (r.arg ? "" : hero("News", "League news", "")) + (NEWS.err
       ? S2.empty("err", "The news did not load", readFailed(NEWS.err), { t: "Try again", data: { news: "retry" } })
-      : S2.empty("none", "Loading the news", ""));
+      : S2.empty("wait", "Loading the news"));
     var note = NEWS.wait ? "Reading the news again." : NEWS.err ? "The news could not be refreshed. These stories are from the earlier read." : "";
     return (note ? '<p class="of-stale" role="status">' + S2.ic("alert") + "<span>" + note + "</span>" + (NEWS.wait ? "" : RETRY) + "</p>" : "") + newsPage(r);
   }
@@ -197,7 +197,7 @@
         return '<section class="of-l-sec" aria-labelledby="ofL' + i + '"><h2 class="d-3" id="ofL' + i + '">' + esc(s[0]) + "</h2>" + s[1].map(function (p) { return '<p class="of-p">' + p + "</p>"; }).join("") + "</section>";
       }).join("") +
       '<p class="t-foot of-upd">Last updated ' + esc(L.upd) + ". Applies to chelgamingleague.com and the league Discord.</p>" +
-      '<p class="of-back"><a class="arrow" href="' + other[0] + '"><span>' + other[1] + "</span>" + S2.ic("chev") + "</a></p></div>";
+      '<p class="of-back">' + S2.arrow(other[0], other[1]) + "</p></div>";
   }
   S2.page("terms", { title: "Terms of play", render: function () { return legal("terms"); } });
   S2.page("privacy", { title: "Privacy", render: function () { return legal("privacy"); } });
@@ -217,7 +217,7 @@
           p: "They show on profiles under Drop-in and never count toward eligibility, standings, ratings or awards." }) +
         (member ? '<div id="ofPu">' + S2.pickups.importHtml() + "</div>"
           : S2.empty("lock", "Join to import a game", "Importing is tied to your account, so it opens once you join with Discord.", '<a class="btn site discord" href="#/you">Join with Discord</a>')) +
-        '<p class="of-back"><a class="arrow" href="' + esc(S2.pickups.href()) + '"><span>Drop-in games on file</span>' + S2.ic("chev") + "</a></p></section>" +
+        '<p class="of-back">' + S2.arrow(S2.pickups.href(), "Drop-in games on file") + "</p></section>" +
         S2.about(["EA keeps only each club's last few private matches, so import soon after playing. A game that lagged out comes back as several short sittings: tick them together and they import as one game."]);
     },
     after: function (root) { var host = S2.$("#ofPu", root); if (host) S2.pickups.bindImport(host); }

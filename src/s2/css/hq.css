@@ -45,7 +45,7 @@
 /* review 2026-10-20: at 390 a long kicker label wraps whole */
 .hqx-hd .kicker { flex-wrap: wrap; row-gap: 6px; }
 .hqx-kt { min-width: 0; }
-.hqx-group-h { margin: 0 0 10px; font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.006em; color: var(--muted); }
+.hqx-group-h { margin: 0 0 10px; }   /* v6.15: the voice itself is ui.css .label-h (it was a copy, tracked at -0.006em) */
 .hqx-group-f { margin-top: 8px; }
 .hqx-fine { margin: 14px 0 0; font: 400 .8125rem/1.5 var(--font); color: var(--muted); max-width: 68ch; }
 
@@ -64,7 +64,7 @@
 
 .hqx-err { margin: 6px 0 0; min-height: 1.2em; font: 500 .875rem/1.4 var(--font); color: var(--loss-ink); }
 .hqx-err:empty { min-height: 0; margin: 0; }
-.hqx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.hqx-actions { margin-top: 18px; }   /* v6.15: the row itself is the kit's (ui.css) */
 .hqx-actions + [data-w="inbox"] { margin-top: 16px; }   /* the Inbox's two doors sat flush on its list (review 2026-10-20) */
 .hqx-meter { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
 /* v6.02 (motion-3): no width transition. The meter is drawn as fresh markup on every repaint, so the 420ms one that
@@ -81,9 +81,8 @@
 .hqx-lede { margin: 0; font: 400 clamp(1rem, 1.6vw, 1.1875rem)/1.5 var(--font); color: var(--ink-2); max-width: 60ch; letter-spacing: -0.01em; }
 .hqx-rec { display: block; margin-top: 8px; font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.006em; }
 .hqx-sec { display: none; }
-.hqx-back { display: none; align-items: center; gap: 2px; min-height: 44px; margin: 0 0 2px -10px; padding: 0 10px 0 4px; border-radius: var(--r-sm);
-  font: 400 1.0625rem/1 var(--font); color: var(--accent-ink); transition: opacity 120ms ease; }
-.hqx-back svg { width: 24px; height: 24px; }
+/* v6.15 (nav-11): its look is the kit's one phone back link (ui.css) */
+.hqx-back { display: none; margin: 0 0 2px -10px; border-radius: var(--r-sm); transition: opacity 120ms ease; }
 .hqx-back:active { opacity: .55; }
 .hqx-band { color: var(--club-ink); }
 .hqx-band .kicker, .hqx-band .hqx-lede, .hqx-band .hqx-rec { color: inherit; }
@@ -139,6 +138,9 @@
 .hqx-badge { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; display: inline-grid; place-items: center; flex: none;
   background: var(--accent-fill); color: var(--accent-on); font: 700 .75rem/1 var(--font-num); }
 .hqx-more-h { margin-top: 4px; }
+/* v6.15: You's Workspaces list is the phone's door to them. From 1180px the header shows its own Workspaces menu
+   (ui.css, the bar's break), so the list would be a second copy of it in the look of You's own sections */
+@media (min-width: 1180px) { .hqx-ws-more { display: none; } }
 @media (min-width: 900px) {
   /* desktop: a quiet source list; the current section carries an accent bar, not a filled pill */
   .hqx-nav { border-top: 0; gap: 2px; }
@@ -758,7 +760,6 @@
   .hqx-ghost { scale: 1; transition: none; }   /* lifted by its shadow alone */
 }
 /* the night's two lineup actions sit together and wrap as one group (File all lineups, audit 2026-11-09) */
-.hqx-plan-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 /* a game row's opponent: the full club name, or the city on a phone (hq.js vsHtml) */
 .hqx-vs-s { display: none; }
 @media (max-width: 559px) {
@@ -769,7 +770,7 @@
 /* ---- Front office (Rule 2.6) and the night's server picks (Rule 4.2), 2026-11-23 ---- */
 .hqx-seats .row, .hqx-srv .row { flex-wrap: wrap; }
 .hqx-nom { display: grid; gap: 14px; }
-.hqx-nom .lg-search { max-width: none; }
+.hqx-nom .search { max-width: none; }
 .hqx-srv-r { gap: 10px 16px; }
 .hqx-srv-g { display: flex; align-items: center; gap: 10px; min-width: 180px; flex: 1 1 180px; }
 .hqx-srv-g .t-foot { margin-left: auto; }

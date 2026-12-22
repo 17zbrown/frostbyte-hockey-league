@@ -48,7 +48,8 @@ const lg = R("src/s2/css/league.css"), pf = R("src/s2/css/profile.css");
 A("the draft room's boxes: the pool under its rule, the club's picks with a pinned rule, the board",
   /\.lg-dr-pbox \{ border-top: 2px solid var\(--ink\); --sb-top: 0px; \}/.test(lg) && /\.lg-dr-rbox \{ --sbox-max: min\(40svh, 420px\); --sb-top: 0px;/.test(lg) &&
   /\.lg-dr-rbox::before \{ content: ""; position: sticky; top: 0;/.test(lg) && /\.lg-dr-bbox \{ --sbox-max: min\(36svh, 360px\); \}/.test(lg), lg.match(/\.lg-dr-[prb]box[^\n]*/g));
-A("a league table that scrolls both ways wears both fades at once (composited)", /\.lg-tw\.lg-more\.sb-on:not\(:focus-visible\) \{[\s\S]*?mask-composite: intersect;/.test(lg));
+/* v6.15: the side fade moved to the kit (ui.css .x-more, core.js S2.edges), so every scroll box that scrolls both ways wears both */
+A("a league table that scrolls both ways wears both fades at once (composited)", /\.sbox\.x-more\.sb-on:not\(:focus-visible\) \{[\s\S]*?mask-composite: intersect;/.test(ui) && !/lg-more\.sb-on/.test(lg));
 A("the profile tables' pinned header corner rises over the header cells in a box", /\.sbox \.pf-tbl thead th:first-child \{ z-index: 3; \}/.test(pf));
 
 /* ------------------------------------------------------------------ the helper */

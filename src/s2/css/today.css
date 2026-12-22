@@ -9,7 +9,6 @@
 .td-swap { animation: td-swap 260ms var(--ease-out); }
 @keyframes td-swap { from { opacity: 0; transform: translateY(6px); } }
 @keyframes td-fade { from { opacity: 0; } }
-.td-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ---- rhythm: sections and bands alternate; space separates them, not boxes. The kit's site rhythm (ui.css
    .page > .section), so Today and the Game Center read at the same pace as every page they link to (review 2026-10-19) ---- */
@@ -211,7 +210,7 @@
    cells keep their own borders (separate, no spacing) so a pinned cell's rule moves with it */
 .td-stw { container-type: inline-size; border-top: 2px solid var(--ink); --sbox-max: none; }
 .td-st { width: 100%; border-collapse: separate; border-spacing: 0; font: 500 .9375rem/1.2 var(--font); font-variant-numeric: tabular-nums; }
-.td-st th { height: 44px; font: 650 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--separator); white-space: nowrap; }
+.td-st th { height: 44px; font: 600 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--separator); white-space: nowrap; }
 .td-st th abbr { text-decoration: none; }
 .td-st td { padding: 12px 6px; text-align: right; border-bottom: 1px solid var(--separator); white-space: nowrap; }
 .td-st .rk { text-align: left; color: var(--muted); width: 24px; min-width: 24px; max-width: 24px; box-sizing: border-box; padding-left: 0; }
@@ -239,8 +238,7 @@
 .td-scroll .td-st .rk, .td-scroll .td-st .cl { position: sticky; z-index: 1; background: var(--canvas); }
 .td-scroll .td-st .rk { left: 0; }
 .td-scroll .td-st .cl { left: 24px; }
-.td-slid .td-st .cl { box-shadow: inset -1px 0 0 var(--separator); }
-.td-stw.td-more:not(:focus-visible) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.td-stw.x-slid .td-st .cl { box-shadow: inset -1px 0 0 var(--separator); }   /* v6.15: x-slid and the right edge's fade (x-more) are the kit's, core.js S2.edges and ui.css */
 .td-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 24px 0 0; font: 400 .8125rem/1.4 var(--font); color: var(--muted); }
 .td-legend > span { display: inline-flex; align-items: center; gap: 8px; }
 .td-lg-cut { width: 22px; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
@@ -417,8 +415,9 @@
 /* audit 2026-11-09: the 6 px strip in the two club colors along the band's top edge went, with every colored top edge
    (commissioner, 2026-11-09: these "give me AI slop vibes"). The crests name the clubs; the band stays one flat ink */
 .td-room-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.td-crumbs { display: flex; align-items: center; gap: 10px; font: 600 .8125rem/1 var(--font); letter-spacing: -0.006em; color: var(--muted); }
-.td-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
+/* v6.15 (nav-11): the trail is the site's one (.crumbs, ui.css, drawn by S2.crumbs). Only its room in this row is set
+   here: no margin under it, and the row's 44px, which its links' own height used to give */
+.crumbs.td-crumbs { margin: 0; min-height: 44px; }
 .td-deskbtn.btn.site, .td-lu-btn.btn.site { min-height: 44px; padding: 0 16px; font-size: .75rem; }   /* compact, never under a finger's 44 px */
 .td-room-ph.page-head { padding: clamp(20px, 4vw, 44px) 0 0; text-align: center; }
 .td-room-ph .kicker { justify-content: center; line-height: 1.5; }
@@ -621,12 +620,11 @@
 
 /* ---- phone layer (mobile-native): controls answer on press, never flash, never select their label, never wait 300 ms
    for a double tap. Content text (names, captions, stat lines) stays selectable. */
-.td-pin, .td-tile-link, .td-rail-b, .td-clubbtn, .td-mx, .td-room-side, .td-crumbs a, .td-nx-mu, .td-lead-who, .td-lead-more a, .td-potw-l a, .td-doors a,
+.td-pin, .td-tile-link, .td-rail-b, .td-clubbtn, .td-mx, .td-room-side, .td-nx-mu, .td-lead-who, .td-lead-more a, .td-potw-l a, .td-doors a,
 .td-meet a, .td-pw-r, .td-stars3 a, .td-st .cl a, .td-lu-l a, .td-room-tw-a {
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 /* press feedback answers on touch-down, for every row that is a link (Apple: response first) */
-.td-crumbs a:active { opacity: .6; }
 /* v6.02 (motion-11): the row highlights answer at once and let go in their 140ms. Eased in, a quick tap was over
    before it showed */
 .td-meet a:active, .td-pw-r:active { background: var(--fill-2); transition-duration: 0ms; }
@@ -634,7 +632,6 @@
 /* v6.02: the bare links in these lists already answer a press (a row highlight or a scale), so the kit's link press
    (ui.css) does not dim them as well */
 .td-lead-more, .td-potw-l, .td-doors, .td-stars3, .td-lu-l, .td-meet, .td-st { --link-dip: 1; }
-.td-crumbs a { transition: opacity 120ms ease; }
 .td-meet a, .td-pw-r { transition: background-color 140ms ease; }
 /* under a finger every target reaches 44 px; a mouse keeps Apple's compact 32 px controls */
 @media (pointer: coarse) {

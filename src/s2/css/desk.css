@@ -15,7 +15,7 @@
 .dk [hidden] { display: none !important; }
 /* phone layer: no tap flash (every control has its own :active), no 300ms wait, no long-press selecting a control's label */
 .dk a, .dk button, .dk [data-kbd-item], .dk-pop button, .dk-vote, .dk-pstabs button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.dk-chip, .dk-crow, .dk-lock, .dk-clubtab, .dk-stepbtn, .dk-vote, .dk-side a, .dk-back, .dk-crumbs a, .dk-ccard, .dk-more-d > summary { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dk-chip, .dk-crow, .dk-lock, .dk-clubtab, .dk-stepbtn, .dk-vote, .dk-side a, .dk-back, .dk-ccard, .dk-more-d > summary { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .dk-ps .row .title, .dk-ps .row .sub { display: block; }
 .dk .t-cap .chip, .dk-pop .t-cap .chip { text-transform: none; letter-spacing: -0.005em; }
 .dk-head { padding: clamp(18px, 4vw, 44px) 0 clamp(22px, 3.4vw, 36px); display: grid; gap: 14px; justify-items: start; }
@@ -83,16 +83,17 @@
 .dk-side a[aria-current="page"]::before { transform: none; }
 .dk-side a:active { opacity: .6; }
 .dk-side a .count, .dk-side a[aria-current="page"] .count { font: 600 .8125rem/1 var(--font-num); letter-spacing: 0; text-transform: none; color: var(--muted); opacity: 1; font-variant-numeric: tabular-nums; }
-.dk-side .side-h { padding: 22px 0 6px; font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.003em; color: var(--muted); }   /* audit 2026-11-09: one label voice */
+.dk-side .side-h { padding: 22px 0 6px; }   /* audit 2026-11-09: one label voice. v6.15: the voice itself is ui.css .label-h */
 .dk-side a.dk-side-you { flex-wrap: wrap; gap: 6px; font-size: 1rem; }
 @media (hover: hover) and (pointer: fine) { .dk-side a:hover { color: var(--ink); } }
 @media (max-width: 999px) {
   .dk-side { gap: 0; margin: 0 calc(-1 * var(--gutter)) 22px; padding: 0 max(calc(var(--gutter) - 12px), env(safe-area-inset-left)); overscroll-behavior-x: contain;
     box-shadow: inset 0 -1px 0 var(--separator); scroll-padding-inline: 12px; }
   .dk-side .dk-side-you { display: none; }
-  .dk-side a { min-height: 48px; padding: 0 12px; background: none; border-radius: 0; font: 700 .8125rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: .08em; }
+  /* v6.15 (nav-6): the kit's strip metrics (ui.css, --utab-*), as the Control Center's strip reads them */
+  .dk-side a { min-height: var(--utab-h); padding: 0 12px; background: none; border-radius: 0; font: var(--utab-weight) var(--utab-size)/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85; letter-spacing: var(--utab-track); }
   .dk-side a::before { display: none; }
-  .dk-side a::after { content: ""; position: absolute; inset: auto 12px 0; height: 3px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 220ms var(--ease-out); }
+  .dk-side a::after { content: ""; position: absolute; inset: auto 12px 0; height: var(--utab-line); background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 220ms var(--ease-out); }
   .dk-side a[aria-current="page"]::after { transform: scaleX(1); }
   .dk-side a .count { font-size: .75rem; }
 }
@@ -112,7 +113,7 @@
 
 /* ---- shared panels, section heads, rows, states ---- */
 /* a white panel only for the thing being worked (a list, a table, a form): small radius, no shadow (league website v2) */
-.dk .card, .dk-panel { border-radius: var(--r-sm); box-shadow: none; }
+/* v6.15: the rule is the kit's (ui.css, .flat) */
 .dk-panel { background: var(--surface); overflow: hidden; }
 /* a filled panel with no padding of its own gives S2.empty back its inline padding (ui.css keeps no inline padding on
    .empty-state since QA round 1; QA round 2 hands this line to desk.css, which owns .dk-panel. ui.css still lists the same
@@ -140,7 +141,7 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
    ran past the edge of the old 20px one */
 .dk-av.xs { width: 24px; height: 24px; font-size: .6875rem; }
 .empty-t .t-foot { max-width: 60ch; }
-.dk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dk-actions { margin-top: 12px; }   /* v6.15: the row itself is the kit's (ui.css) */
 /* a key cap: ink-2 on the fill at 12px (audit 2026-11-09: muted 11px on the fill was 4.08:1, under AA) */
 .dk-kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--fill); color: var(--ink-2);
   font: 600 .75rem/1 var(--font-mono); letter-spacing: 0; }
@@ -168,7 +169,6 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 /* ---- Reports: one band, white on the app's gray (a tint relative to the canvas), every chart on it without a card ---- */
 .dk-reports.band.tint { background: var(--surface); margin-top: clamp(48px, 7vw, 88px); }
 .dk-reports .sec-head { margin-bottom: clamp(8px, 2vw, 20px); }
-.dk-crumbs a:active { opacity: .6; }
 
 /* ---- Cases: list then detail (Mail). Phone: one at a time, the detail pushes in from the right ---- */
 .dk-mail { display: grid; gap: 14px; align-items: start; overflow-x: clip; }   /* the detail slides in 24px; never a sideways page scroll */
@@ -213,8 +213,8 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 /* no case to show (an empty view, the error preview, the last open case just resolved): the list says so once, alone */
 @media (min-width: 1000px) { .dk-mail:not(:has(#dkCaseRows [data-case])) { grid-template-columns: minmax(0, 1fr); } }
 .dk-mail:not(:has(#dkCaseRows [data-case])) .dk-mdetail { display: none; }
-.dk-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -10px 0 4px -6px; padding: 0 6px; color: var(--accent-ink); font: 500 1rem/1 var(--font); }
-.dk-back svg { width: 20px; height: 20px; }
+/* v6.15 (nav-11): its look is the kit's one phone back link (ui.css) */
+.dk-back { display: inline-flex; margin: -10px 0 4px -10px; }
 /* v6.02 (motion-2): the phone's Back and the Game Desk's club tabs had no pressed state (the phone layer note at the top
    says every control has one). They dim on touch-down, the house link press (ui.css) */
 .dk-back, .dk-clubtab, .dk-lu-g { transition: opacity 160ms ease; }
@@ -250,7 +250,7 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-pop.up.flip { transform-origin: bottom right; }
 .dk-pop button .grow { flex: none; white-space: nowrap; }
 .dk-pop button .t-foot { margin-left: auto; text-align: right; }
-.dk-pop .t-cap { margin: 6px 8px 8px; display: flex; gap: 6px; align-items: center; }
+.dk-pop .label-h { margin: 6px 8px 8px; display: flex; gap: 6px; align-items: center; }
 .dk-assign .row { min-height: 52px; }
 .dk-assign .title, .dk-assign .sub { display: block; }
 .dk-assign-on { color: var(--accent); display: grid; }
@@ -284,10 +284,9 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-ghost { overflow: hidden; pointer-events: none; }
 
 /* ---- Game desk: a deep page. Breadcrumb, the fixture as the page title, then the ink match center ---- */
-.dk-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 4px; font: 500 .8125rem/1.2 var(--font); color: var(--muted); }
-.dk-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
-.dk-crumbs [aria-current] { color: var(--muted); }
-@media (hover: hover) and (pointer: fine) { .dk-crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } }
+/* v6.15 (nav-11): the trail is the site's one (.crumbs, ui.css, drawn by S2.crumbs). Only its room in this header is
+   set here: the same 48px the desk's own 44px row and 4px margin took */
+.crumbs.dk-crumbs { margin: 13px 0 18px; }
 .dk-ghead { gap: 10px; }
 /* the match center (Juventus): sharp ink band, crests as imagery, giant condensed scores */
 .dk-sb.band { padding-top: clamp(26px, 5vw, 56px); padding-bottom: clamp(24px, 4vw, 44px); }
@@ -374,7 +373,8 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-bchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .dk-bchips .chip { margin-left: 0 !important; }
 @media (min-width: 760px) { .dk-btbl th[scope="row"] { max-width: 14rem; } }
-.dk .tbl-wrap.is-clipped, .dk .dk-views.is-clipped { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 32px); mask-image: linear-gradient(to left, transparent 0, #000 32px); }
+/* v6.15: a desk table's fade is the kit's (.tbl-wrap.x-more, ui.css). The view strip is not a table, so its fade stays here */
+.dk .dk-views.x-more { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 32px); mask-image: linear-gradient(to left, transparent 0, #000 32px); }
 .dk-btbl tbody th[scope="row"] a { color: var(--ink); }
 .dk-btbl tfoot th, .dk-btbl tfoot td { font-weight: 600; color: var(--ink); border-bottom: 0; border-top: 1px solid var(--separator); }
 .dk-btbl tfoot th[scope="row"] { font-weight: 600; border-top: 1px solid var(--separator); border-bottom: 0; }
@@ -395,10 +395,7 @@ a.row, .dk-crow, .dk-prow, .dk-lock { -webkit-tap-highlight-color: transparent; 
 .dk-boxbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px 12px; border-top: 1px solid var(--separator); min-height: 52px; }
 .dk-boxbar .t-foot { margin: 0; }
 .dk-boxbar .t-foot.err { color: var(--loss-ink); }
-.dk-warnbar { display: flex; gap: 10px; align-items: flex-start; margin: 12px 16px 10px; padding: 10px 12px; border-radius: 10px; font: 400 .875rem/1.4 var(--font);
-  background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn-ink); }
-.dk-warnbar svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
-.dk-warnbar b { color: var(--ink); }
+.dk-warnbar { margin: 12px 16px 10px; }   /* v6.15: the box is the kit's .callout.warn (ui.css); this keeps its room in the panel */
 
 /* result, ruling, history */
 .dk-res { display: grid; gap: 10px; margin: 0 0 16px; }
@@ -502,7 +499,7 @@ a.dk-lock { text-decoration: none; }
 
 /* their answers: the form's steps, a label column and the answer, hairline rows on the canvas */
 .dk-ans-g + .dk-ans-g { margin-top: clamp(26px, 3.4vw, 36px); }
-.dk-ans-g > .t-cap { margin: 0 0 6px; }
+.dk-ans-g > .label-h { margin: 0 0 6px; }
 .dk-ans { margin: 0; display: grid; }
 .dk-ans-r { display: grid; gap: 4px; padding: 14px 0; border-top: 1px solid var(--separator); min-width: 0; }
 .dk-ans-r dt { font: 400 .875rem/1.4 var(--font); color: var(--muted); }
@@ -531,7 +528,6 @@ textarea.dk-a-note { min-height: 92px; resize: vertical; font: 400 .9375rem/1.45
 .dk-a-err { margin: 10px 0 0; font: 500 .875rem/1.35 var(--font); color: var(--loss-ink); }
 .dk-a-err:empty { display: none; }
 .dk-a-fine { margin: 10px 0 0; }
-.dk-a-mine .sec-head .d-2 { overflow-wrap: anywhere; }
 
 /* the ballots: each official, the vote and the reason in their words */
 .dk-roll { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -611,8 +607,7 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
 }
 
 /* ---- People ---- */
-.dk-psearch { margin: 0 0 12px; max-width: 420px; }
-.dk-psearch .input { min-height: 44px; }
+.dk-psearch { margin: 0 0 12px; max-width: 420px; }   /* v6.15: the field itself is the kit's .search */
 .dk-phead { display: none; }
 .dk-prows { display: grid; }
 .dk-prow { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; min-height: 58px; position: relative; color: var(--ink);
@@ -723,7 +718,7 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
 .dk-ps-kpis > div { display: grid; gap: 4px; align-content: start; padding: 12px; background: var(--surface-2); min-width: 0; }
 .dk-ps .list { box-shadow: none; border: 1px solid var(--hairline); }
 .dk-ps .list .num { font-size: .875rem; color: var(--ink-2); white-space: nowrap; }
-.dk-ps .t-cap { margin-bottom: 8px; }
+.dk-ps .label-h { margin-bottom: 8px; }
 /* a state under a sheet caption sits close to it; the inline zero it once wrote is ui.css's own default now (QA round 2) */
 .dk-ps .empty-state { padding-block: 4px 8px; }
 .dk-ps .btn.dk-mt { justify-self: start; }
@@ -733,7 +728,7 @@ textarea.dk-chat-in { min-height: 44px; max-height: 168px; resize: none; padding
    opens below, by grid rows. Motion is a state change seen a few times a week: 200ms ease-out, opacity and a short
    translate, and with reduced motion opacity alone */
 .dk-det-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; min-height: 32px; }
-.dk-det-h .t-cap { margin: 0; }
+.dk-det-h .label-h { margin: 0; }
 .dk-det-acts { display: grid; grid-auto-flow: column; justify-items: end; }
 .dk-det-btn { grid-row: 1; appearance: none; border: 0; background: none; padding: 6px 8px; margin: -6px -8px -6px 0; border-radius: var(--r-xs);
   font: 500 .9375rem/1 var(--font); color: var(--accent-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -883,7 +878,6 @@ select.dk-det-in { cursor: pointer; }
 .dk-ea[hidden] { display: none; }
 #dkEaH { overflow-wrap: anywhere; }   /* an EA club name has no spaces sometimes ("OkanaganValleySeniorHockeyClub"): it breaks rather than overflow */
 .dk-ea-q { display: grid; gap: 4px; max-width: 640px; }
-.dk-ea-q > .field > span:first-child { font: 500 .8125rem/1 var(--font); color: var(--muted); }
 .dk-ea-row { display: flex; gap: 8px; align-items: center; }
 .dk-ea-row .input { flex: 1 1 0; min-width: 0; }
 .dk-ea-row .btn { flex: none; min-height: 44px; }
@@ -922,7 +916,7 @@ select.dk-det-in { cursor: pointer; }
 .dk-lv-msg .dk-msg-b { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dk-lv-details { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 .dk-lv-stmt { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--fill-2); }
-.dk-lv-stmt .t-cap { margin: 0; }
+.dk-lv-stmt .label-h { margin: 0; }
 .dk-lv-note { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; }
 .dk-lv-comp { margin-top: 14px; }
 .dk-lv-check { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; font: 400 .875rem/1.3 var(--font); color: var(--ink-2); }
@@ -977,7 +971,6 @@ select.dk-det-in { cursor: pointer; }
    so a row never shifts when it is picked. The place is a quiet numeral in front, the club's code a footnote after the name.
    No motion of its own: a pick is made many times a season, and the list answering at once is the feedback. The sections
    sit three across on a wide screen (a week's forwards, defensemen and goaltenders side by side), two or one as it narrows */
-.dk-aw-tools { margin: 0 0 24px; }
 .dk-aw-head { display: grid; gap: 12px; margin: 0 0 24px; max-width: 46rem; }
 .dk-aw-head.dk-mt { margin-top: 36px; }
 .dk-aw-field { max-width: 300px; }

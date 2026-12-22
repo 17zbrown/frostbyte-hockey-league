@@ -130,9 +130,7 @@
 .tp-tbl thead th { height: 36px; border-top: 0; background: var(--surface-2); font: 600 .6875rem/1 var(--font); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .tp-tbl thead th button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; min-height: 36px; padding: 0 2px; }
 .tp-tbl thead th[aria-sort] { color: var(--ink); }
-.tp-tbl thead th[aria-sort="descending"] button::after { content: " \2193"; }
-.tp-tbl thead th[aria-sort="ascending"] button::after { content: " \2191"; }
-.tp-tbl thead th.tp-c-name[aria-sort] button::after { content: none; }
+/* v6.15 (components-4): the sorted column's arrow is the kit's S2.sortIcon, drawn by tradebuild.js. It was typed here, in ::after */
 .tp-tbl th:last-child, .tp-tbl td:last-child { padding-right: 16px; }
 .tp-c-pick { width: 46px; padding-left: 10px !important; text-align: left !important; }
 .tp-c-name { text-align: left !important; width: 100%; max-width: 0; }

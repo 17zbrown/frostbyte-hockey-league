@@ -59,7 +59,7 @@ const core = R("src/s2/js/core.js"), desk = R("src/s2/js/pages/desk.js"), live =
 const casePage = core.slice(core.indexOf('S2.page("case", {'), core.indexOf("/* ---------- old addresses"));
 A("site-book-tests 1: #/case waits while the role is the first paint's guess, and never sends a reader to #/you",
   casePage.includes("      if (S2.roleGuessed) return;\n      if (!me) {") && !/location\.replace\("#\/you"\)/.test(casePage));
-A("trade-requests 1: a settled guest signs in on #/case itself", casePage.includes('<h1 class="t-large">Sign in to open this case</h1>') && casePage.includes("if (S2.signIn) S2.signIn();")
+A("trade-requests 1: a settled guest signs in on #/case itself", casePage.includes('S2.pageState("Sign in to open this case", ') && casePage.includes("if (S2.signIn) S2.signIn();")
   && core.includes('function (r) { return caseById(r) || "#/you?tab=inbox&show=cases"; });'));
 A("site-book-tests 2: a uuid check, a reader who left is not moved, staff are pointed to the desk, an unlisted club is named",
   casePage.includes("if (!S2.isUuid(id)) { gone(); return; }") && casePage.includes("if (!here()) return;") && casePage.includes('var here = function () { return S2.parse().name === "case"; };')

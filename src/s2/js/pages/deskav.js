@@ -249,7 +249,7 @@
   /* a game with no sheet on file says so once, down its whole column */
   function luNight(x, R, n) {
     var sh = n.games.map(function (g) { return sheetOf(R, g); });
-    return '<div class="dk-lu-day"><h4 class="t-cap">' + esc(n.label) + '</h4><div class="hqx-surface"><div class="tbl-wrap hqx-gridwrap"><table class="tbl hqx-grid dk-lu"><caption class="sr">Lineups for ' + esc(n.label) + "</caption>" +
+    return '<div class="dk-lu-day"><h4 class="label-h">' + esc(n.label) + '</h4><div class="hqx-surface"><div class="tbl-wrap hqx-gridwrap"><table class="tbl hqx-grid dk-lu"><caption class="sr">Lineups for ' + esc(n.label) + "</caption>" +
       '<thead><tr><th scope="col">Spot</th>' + n.games.map(function (g, i) { return luHead(x, g, sh[i]); }).join("") + "</tr></thead><tbody>" + HQ.SLOTS.map(function (s, r) {
         return '<tr><th scope="row">' + s + "</th>" + n.games.map(function (g, i) {
           return sh[i].row ? luCell(x, R, g, sh[i], s) : r ? "" : '<td rowspan="' + HQ.SLOTS.length + '" class="dk-lu-none"><span class="t-foot">No lineup on file</span></td>'; }).join("") + "</tr>";
@@ -391,22 +391,22 @@
         "Every request the club's management made for this week's games, by night, with how many of the club's eligible rostered players had said Available for that game when it was made. A club may ask for a camp player only for a game in which fewer than six had, so a request made with six or more is marked, and no camp player may play while an eligible rostered player who said Available sits, whatever their position (Rule S2.5). An accepted camp player shows where they dressed on the filed lineup, with every rostered player not dressed and their answer (a suspended player is left out on a night with a game still to come, as on Team HQ): any who said Available come first, called out as benched for a training camp player." }) +
       (!rq.length ? "" : x.nights.map(function (n) {
         var list = rq.filter(function (q) { return n.games.some(function (g) { return g.id === q.game_id; }); });
-        return '<div class="dk-avail-day"><h4 class="t-cap">' + esc(n.label) + "</h4>" +
-          (list.length ? '<div class="list">' + list.map(function (q) { return campRow(x, R, gs[q.game_id], q); }).join("") + "</div>" : '<p class="t-foot">No request for this night.</p>') + "</div>";
+        return '<div class="dk-avail-day"><h4 class="label-h">' + esc(n.label) + "</h4>" +
+          (list.length ? '<div class="list flat">' + list.map(function (q) { return campRow(x, R, gs[q.game_id], q); }).join("") + "</div>" : '<p class="t-foot">No request for this night.</p>') + "</div>";
       }).join(""));
   }
   function bodyHtml(x) {
     if (!x.w) return stateBox("muted", "No games on the schedule", "The " + esc(x.team.full) + " have no games on the " + esc(M.view.name) + " schedule yet, so there is no availability to read.");
     var R = recOf(x);
-    if (R.state === "error") return stateBox("err", "Couldn't read this week", esc((R.err && R.err.message) || "The league did not answer.") + " Nothing here can be read as empty until it loads.", '<button type="button" class="btn sm secondary" data-act="av-retry">Try again</button>');
-    if (R.state !== "ready") return stateBox("muted", "Reading the week", "Reading the answers, filed lineups and training camp requests of the " + esc(x.team.full) + " for " + esc(weekLabel(x.w)) + ".");
+    if (R.state === "error") return stateBox("err", "This week did not load", esc((R.err && R.err.message) || "The league did not answer.") + " Nothing here can be read as empty until it loads.", '<button type="button" class="btn sm secondary" data-act="av-retry">Try again</button>');
+    if (R.state !== "ready") return stateBox("wait", "Loading the week", "The answers, filed lineups and training camp requests of the " + esc(x.team.full) + " for " + esc(weekLabel(x.w)) + ".");
     return headHtml(x, R) + (x.nights.length > 1 ? '<div class="hqx-tools">' + HQ.nightSeg(x.nights, x.n, "dkAvailNight") + "</div>" : "") +
       '<div id="dkAvailGrid">' + gridHtml(x, R) + '</div><section class="dk-mt" aria-labelledby="dkAvailLuH">' + luHtml(x, R) + "</section>" +
       '<section class="dk-mt" aria-labelledby="dkAvailCampH">' + campHtml(x, R) + "</section>";
   }
   function pane(r) {
     var x = resolve(r.q || {});
-    if (!x) return stateBox("err", "No clubs to show", "The league read lists no club for " + esc(M.view.name) + ", so there is no availability to read. Reload the page; if it stays, check the season's clubs in the Control Center.");
+    if (!x) return stateBox("err", "No clubs to show", "The league read lists no club for " + esc(M.view.name) + ", so there is no availability to read. Reload the page. If it stays, check the season's clubs in the Control Center.");
     ensure(x);
     return '<div class="' + DESK.R + '" id="dkAvail"><div class="dk-avail-pick">' + clubSelect(x) + weekSelect(x) + '</div><div id="dkAvailBody">' + bodyHtml(x) + "</div></div>";
   }

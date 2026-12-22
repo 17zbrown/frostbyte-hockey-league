@@ -35,7 +35,7 @@ const demo = R("src/s2/demo.html"), dcss = R("src/s2/css/desk.css");
 console.log("1. The wiring");
 A("the rail lists Awards after the Newsroom, the one pane with a hat of its own", desk.includes('["newsroom", "Newsroom"], ["awards", "Awards", "awards"], ["committees", "Committees"]];'));
 A("...a pane with a hat shows only to a member who wears it, in the rail and at its address", desk.includes("function paneOpen(p) { return !p[2] || S2.has(p[2]); }") && desk.includes("PANES.filter(paneOpen).map(function (p) {") && count(desk, "paneOpen(p)") >= 2);
-A("the hat: a commissioner, or the Statistics committee's manager (core.js S2.has), as the search's fallback reads it", core.includes('if (hat === "manager" || hat === "draftbid" || hat === "awards") {') && core.includes('hat === "awards" ? "statistics" : "draft"') && model.includes('hat !== "awards"'));
+A("the hat: a commissioner, or the Statistics committee's manager (core.js S2.has)", core.includes('if (hat === "manager" || hat === "draftbid" || hat === "awards") {') && core.includes('hat === "awards" ? "statistics" : "draft"'));
 A("the database's gate is read with the desk's other gates (awards_desk_may) and decides may(\"awards\")", desk.includes('maybe(rpcRd("awards_desk_may"), "awards_desk_may()")') && desk.includes('case "awards": return G.aw === true;'));
 A("desk.js forwards the pane, its lede and its mount to js/pages/deskawards.js", desk.includes("function paneAwards() { return S2._deskawards.pane.apply(this, arguments); }") && desk.includes("awards: function () { return S2._deskawards.lede(); },")
   && desk.includes('if (st.view === "awards") S2._deskawards.mount();') && /awards: paneAwards[,\s}]/.test(desk));
@@ -43,7 +43,10 @@ A("deskawards.js exports exactly those three, and its pane is closed to anyone e
 const scripts = (demo.match(/<template id="s2-scripts">[\s\S]*?<\/template>/) || [demo])[0].match(/src="[^"]+"/g) || [];
 A("the script loads once, right after the Availability pane's, both after the desk's", count(demo, 'src="js/pages/deskawards.js"') === 1 && scripts.indexOf('src="js/pages/deskawards.js"') === scripts.indexOf('src="js/pages/deskav.js"') + 1
   && scripts.indexOf('src="js/pages/deskav.js"') > scripts.indexOf('src="js/pages/desk.js"'), scripts.join(" "));
-A("the search finds the Awards desk only for those who may open it", model.includes('label: "Awards desk"') && model.includes('href: "#/desk?tab=awards"') && /has\("awards"\)/.test(model));
+/* v6.15: the search's page rows are the menus' own (js/core.js S2.navIndex), so the Awards row is the Staff Desk's view with its hat, read
+   through navTabs as the Workspaces menu reads it. It was a row typed in js/model.js behind has("awards") */
+A("the search finds the Awards desk only for those who may open it", core.includes("S2.navIndex = function (extra) {") && core.includes("return v.slice(1).filter(function (x) { return !x[2] || S2.has(x[2]); })")
+  && core.includes("colLinks(g, c).forEach(function (l) {") && model.includes("const out = S2.searchPages ? S2.searchPages() : [];") && !model.includes('label: "Awards desk"'));
 A("one read and three writes, the doors the database guards: awards_desk, award_pick, award_unpick, award_publish", aw.includes('c.rpc("awards_desk", { p_season: null })') && count(aw, 'S2.write("award_pick"') >= 2 && count(aw, 'S2.write("award_unpick"') === 2
   && aw.includes('S2.write("award_publish", args(o), { sections: ["news", "honors"] })') && !/\.from\("award_picks"\)|\.from\("awards"\)/.test(aw));
 A("a refusal is the database's own words in a toast, never a console error (the desk's house way); a failed read is loud", /no console error/.test(aw) && count(aw, "console.error(") === 2 && aw.includes('console.error("Staff Desk awards: the desk could not be read", e);'));

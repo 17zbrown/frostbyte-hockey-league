@@ -209,7 +209,7 @@ A("S2.keepFocus reads its root, else #page, and notes the open sections before t
   /var page = root \|\| S2\.\$\("#page"\)/.test(keep) && keep.indexOf("o = openNote(page)") < keep.indexOf("    draw();\n") &&
   keep.indexOf("openLand(page, o)") > keep.indexOf("    draw();\n") && keep.indexOf("openLand(page, o)") < keep.indexOf("focusLand(page, k)"), keep.slice(0, 300));
 A("...each step logged when it throws, the draw never skipped (no silent catch)", (keep.match(/\} catch \(e\) \{ console\.error\("S2\.keepFocus: /g) || []).length === 4, null);
-const route = slice(core, "  S2.route = function (soft, restore) {", "  /* large title collapses into the bar as it scrolls under (iOS) */");
+const route = slice(core, "  S2.route = function (soft, restore, moved) {", "  /* large title collapses into the bar as it scrolls under (iOS) */");
 const iOpen = route.indexOf("if (soft) { try { fo = openNote(page); } catch (e) { console.error("), iDraw = route.indexOf("    page.innerHTML = html;\n"),
   iBack = route.indexOf("    if (fo) { try { openLand(page, fo); } catch (e) { console.error("), iAfter = route.indexOf("def.after(page, r)");
 A("S2.route notes the open sections on a soft route only, before page.innerHTML, and opens them again right after it, before the page's after()",

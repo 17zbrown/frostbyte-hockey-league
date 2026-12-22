@@ -55,6 +55,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .t-sub { font: 400 .9375rem/1.45 var(--font); color: var(--muted); letter-spacing: -0.006em; }
 .t-foot { font: 400 .8125rem/1.4 var(--font); color: var(--muted); letter-spacing: 0; }
 .t-cap { font: 600 .6875rem/1.3 var(--font); color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+/* v6.15 (components-17): the sentence case label that heads a group (a menu column, a sidebar group, a Control Center
+   column, a Team HQ group), written once. It was five copies of this declaration, one tracked at -0.006em. Each place
+   keeps only its own margin or padding. .label-h is the plain name for a new group heading */
+.label-h, .nav-h, .side-h, .cc-col-h, .hqx-group-h { font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.003em; color: var(--muted); }
 .t-stat { font: 600 2.5rem/1 var(--font-num); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .t-stat-sm { font: 600 1.5rem/1.05 var(--font-num); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 
@@ -147,6 +151,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .list { background: var(--surface); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow-1); }
 /* the list clips its corners, so a ring drawn outside a row was cut to two arcs (audit 2026-11-09): rows ring inside */
 .list :focus-visible { outline-offset: -3px; }
+/* v6.15 (components-24): the flat panel, once. On a staff page a white panel is only the thing being worked (a list, a
+   table, a form): the small radius and no shadow (league website v2). The Staff Desk and the Control Center each wrote
+   it, and four bare lists on those pages kept the public 16px and a shadow. .flat is the name for a new one */
+.card.flat, .list.flat, .dk .card, .dk-panel, .cc-list { border-radius: var(--r-sm); box-shadow: none; }
 .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 48px; position: relative; color: var(--ink);
   transition: background-color 160ms ease; }
 .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--separator); }
@@ -180,6 +188,11 @@ button.row:active, a.row:active { background: var(--fill-2); transition-duration
    invisible reach, so two in a row read as cramped targets and the reach overlapped its neighbor's) */
 @media (pointer: coarse) { .btn.sm { min-height: 44px; padding: 0 15px; } }
 .btn[disabled] { opacity: .45; pointer-events: none; }
+/* v6.15 (components-9): a button that is saving looks the same in every box. It read .7 inside the sign-up forms and
+   the survey (two scoped copies) and the disabled .45 everywhere else, and the wait cursor for anything busy sat in
+   market.css. After the disabled rule on purpose: a busy button is disabled too, and this is the one that shows */
+.btn[aria-busy="true"] { opacity: .7; }
+[aria-busy="true"] { cursor: progress; }
 @media (hover: hover) and (pointer: fine) { .btn:hover { filter: brightness(1.06); } .btn.secondary:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); } }
 
 /* segmented control: the selected pill is ONE element that springs between segments (S2.segmented) */
@@ -225,7 +238,16 @@ button.row:active, a.row:active { background: var(--fill-2); transition-duration
 @keyframes live-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(3.3); opacity: 0; } }
 
 .field { display: grid; gap: 6px; }
-.field label { font: 500 .8125rem/1 var(--font); color: var(--muted); }
+/* v6.15 (components-20): .field-l is the same label for a group that is not a <label> (it was .cc-flabel and a Game
+   desk selector, each a copy of this line) */
+.field label, .field-l, label.field > span:first-child { font: 500 .8125rem/1 var(--font); color: var(--muted); }
+/* v6.15 (components-20): the ONE search box for a search that has no label on screen: the magnifier inside the field
+   says what it is. It was the public pages' .lg-search, which Team HQ borrowed while the Staff Desk drew a bare field.
+   A search under a visible label (the EA club search) is a plain .field and needs no icon */
+.search { position: relative; flex: 1 1 240px; max-width: 420px; display: block; }
+.search svg { position: absolute; left: 13px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--muted); pointer-events: none; }
+.search .input { padding-left: 40px; font-size: 1rem; background: var(--surface); border-color: transparent; border-radius: var(--r-xs); min-height: 46px; }   /* 16px: iOS does not zoom the page on focus */
+.search .input::-webkit-search-cancel-button { cursor: pointer; }
 .input, select.input, textarea.input { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--r-sm); border: 1px solid var(--hairline);
   background: var(--surface); color: var(--ink); font: 400 1rem/1.3 var(--font); transition: border-color 160ms ease, box-shadow 160ms ease; }
 .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
@@ -266,6 +288,11 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: n
 .tbl th button { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; display: inline-flex; gap: 3px; align-items: center; transition: opacity 160ms ease; }
 .tbl th button:active { opacity: .55; transition-duration: 0ms; }
 .tbl th[aria-sort] { color: var(--ink); }
+/* v6.15 (components-4): the one sort arrow (S2.sortIcon), for any table's heading button. The button is a flex row so
+   the arrow sits beside its label wherever the table is not the kit's .tbl (the trade builder's) */
+.sort-ic { width: 10px; height: 10px; flex: none; }
+.sort-ic.up { transform: rotate(180deg); }
+th button:has(> .sort-ic) { display: inline-flex; align-items: center; gap: 3px; }
 .tbl tbody tr { transition: background-color 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: var(--fill-2); } }
 /* v5.39: only the header row sticks. The kit's sticky th reached a row's own heading cell too (th scope="row"), which pinned
@@ -293,12 +320,23 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: n
 .sbox.sb-up { --sb-t: var(--sb-top, 20px); }   /* a box whose top edge is a rule or a pinned header sets --sb-top: 0px */
 .sbox.sb-dn { --sb-b: 40px; }
 .sbox:focus-visible { -webkit-mask-image: none; mask-image: none; }
+/* v6.15 (components-12): more columns off the right edge, so the edge fades (S2.edges sets x-more on every .tbl-wrap and
+   every scroll box). One rule: the league table, Today's race table and the Staff Desk's tables each had their own, at
+   48, 48 and 32px, and the profile, drop-in, Team HQ and Control Center tables had none. A box that scrolls both ways
+   wears both fades, intersected. With the keyboard focus on the box, no fade, so the ring shows whole */
+.tbl-wrap.x-more:not(:focus-visible), .sbox.x-more:not(:focus-visible) {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.sbox.x-more.sb-on:not(:focus-visible) {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent), linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent), linear-gradient(180deg, transparent, #000 var(--sb-t), #000 calc(100% - var(--sb-b)), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 /* a table in a box: the header row stays on top of the rows sliding under it (the pinned name column sits at z 1); the
    header row is the box's top edge, so no fade there, and a row reached by Tab stops below it. :where keeps this rule
    below a page's own pinned header corner (league .lg-c1 at z 3), which must stay over the header cells sliding under it */
 :where(.sbox) .tbl thead th { z-index: 2; }
 .sbox:has(> .tbl) { scroll-padding-top: 56px; --sb-top: 0px; }
 @media print { .sbox { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; } }
+@media print { .x-more { -webkit-mask-image: none !important; mask-image: none !important; } }   /* v6.15: no side fade on paper either */
 .crest { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .crest.lg { width: 56px; height: 56px; }
 .crest.xl { width: 88px; height: 88px; }
@@ -351,7 +389,29 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: n
 .empty-state.err .empty-ic { background: color-mix(in srgb, var(--loss) 14%, transparent); color: var(--loss-ink); }
 .empty-t { display: grid; gap: 4px; min-width: 0; }
 .empty-t .t-head, .empty-t .t-foot { margin: 0; }
-.empty-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* v6.15 (components-15): the row of buttons under a form or a state, declared once. Nine page rules each wrote the same
+   flex row, at 8px or 10px. The room above it belongs to the host (a sheet's foot, a form, a card), so each page rule
+   keeps only its margin. A new form uses .acts. The website's hero rows of large buttons are the second line: 10px */
+.acts, .empty-acts, .fl-actions, .hqx-actions, .hqx-plan-acts, .dk-actions, .cc-sh-acts, .lg-sheet-acts, .pu-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.td-btns, .cp-cta, .lg-cta, .lg-dr-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.empty-acts { margin-top: 10px; }
+/* v6.15 (components-10): the ONE tinted note that warns (.warn, amber) or refuses (.loss, red) in the middle of a page:
+   an icon if the page has one, and a sentence in ink. It was four page rules (.cc-callout-s, .dk-warnbar, .bd-stale,
+   .bd-say) at four radii, three tints and two text colors. A page's own class beside it keeps only its margins. The
+   three boxes with a colored edge (.fl-warn, .hqx-callout, .hqx-apnote) are not this one: that edge is a look the
+   commissioner has to rule on */
+.callout { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: var(--r-sm);
+  font: 400 .875rem/1.45 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+.callout > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.callout.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.callout.warn > svg { color: var(--warn-ink); }
+.callout.loss { background: color-mix(in srgb, var(--loss) 10%, transparent); }
+.callout.loss > svg { color: var(--loss-ink); }
+/* v6.15 (components-2): the one line that says a list, a group or a chart has nothing in it, where the full box would
+   be too much (under a section head that already says so, inside a card). It was .lg-none-p, .pfc-none, .cp-empty and
+   two inline styles in charts.js, at three sizes. A block that stands alone is S2.empty, never this */
+.no-rows { margin: 0; padding: 18px 0; max-width: 60ch; font: 400 .9375rem/1.45 var(--font); color: var(--muted); }
+.chart.c-empty { margin: 0; }
 .lk { display: grid; gap: 14px; padding-bottom: 4px; }
 /* S2.confirm: the reason, any fields, then the action and the safe button (focus starts on the safe one) */
 .cf { display: grid; gap: 14px; padding-bottom: 4px; }
@@ -425,7 +485,7 @@ button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
    tablets: the same labels in one row that scrolls sideways, the bar turned into an underline (a vertical list there
    would push every pane's content down by a screen) */
 .sidebar { display: grid; gap: 2px; align-content: start; }
-.sidebar .side-h { font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.003em; color: var(--muted); padding: 18px 0 8px 16px; }
+.sidebar .side-h { padding: 18px 0 8px 16px; }
 .sidebar a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 0 8px 16px; color: var(--ink-2);
   font: 800 1.1875rem/1.05 var(--font-brand); font-stretch: 75%; font-variation-settings: "wdth" 75; letter-spacing: .02em; text-transform: uppercase;
   transition: color 160ms ease, opacity 160ms ease; }
@@ -479,6 +539,16 @@ button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
 /* the caption is the kit's .t-sub (one caption style, review 2026-11-25) on a whole-pixel line box: .t-sub's 1.45 gave
    21.75px, so the centered block was 67.75px tall and the wheel sat on a fractional pixel, its spokes softened */
 .spin-t { margin: 0; line-height: 20px; }
+/* v6.15 (components-1): the small wheel, for a wait inside a page (S2.loading, and S2.empty("wait") in the box's icon
+   circle). Apple's small indicator: 20px, the same eight spokes at five eighths. .loading is the one line that waits:
+   the wheel and a sentence in the footnote voice. It fades in after the same 200ms, so a read that lands at once never
+   flashes it, and it keeps its line box from the first frame, so nothing under it moves when it shows */
+.spin-w.sm { width: 20px; height: 20px; }
+.spin-w.sm i { left: 8.9px; top: .4px; width: 2.2px; height: 5.6px; border-radius: 1.1px; transform-origin: 1.1px 9.6px; }
+.loading { display: flex; align-items: center; gap: 10px; margin: 0; font: 400 .8125rem/1.4 var(--font); color: var(--muted);
+  animation: spin-in var(--t-ui) var(--ease-out) 200ms both; }
+.loading .spin-w { flex: none; }
+.empty-state.wait .empty-ic { background: none; }
 @keyframes spin-in { from { opacity: 0; } }
 @keyframes spin-spoke { from { opacity: 1; } to { opacity: .25; } }
 @keyframes spin-calm { to { opacity: .8; } }
@@ -494,7 +564,7 @@ button.toast { font: inherit; text-align: left; border: 0; cursor: pointer; }
      still wheel breathes so it never reads as frozen. The trail stops on one frame of the turn: spoke 7 brightest, fading
      back around the circle. The breath only dips to .8, so the brightest spoke keeps 3:1 or better on every canvas (3.2:1
      on the app gray; review 2026-11-25: a dip to .45 left it at 1.8:1, the indicator nearly gone for half of each cycle) */
-  .spin { animation-duration: var(--t-ui) !important; }
+  .spin, .loading { animation-duration: var(--t-ui) !important; }
   .spin-w { animation: spin-calm 1.1s ease-in-out infinite alternate !important; }
   .spin-w i { animation: none !important; opacity: calc(.25 + var(--k) * .75 / 7); }
 }
@@ -579,7 +649,7 @@ body { overflow-wrap: break-word; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; margin-bottom: clamp(20px, 3vw, 36px); }
 /* one step down for a head in a narrow column (S2.secHead sm; was .hqx-h-sm and .dk-h-sm) */
 .sec-h-sm { font-size: clamp(1.625rem, 2.6vw, 2.125rem); }
-.sec-head .copy { display: grid; gap: 12px; max-width: 760px; }
+.sec-head .copy { display: grid; gap: 12px; max-width: 760px; min-width: 0; }   /* v6.15 (components-18): min-width once, here; three pages each added it. The headline already breaks a long word (.d-2 above) */
 .sec-head p { margin: 0; color: var(--muted); font: 400 1rem/1.5 var(--font); max-width: 60ch; }
 .arrow { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 700 .8125rem/1 var(--font-brand); font-stretch: 85%; font-variation-settings: "wdth" 85;
   letter-spacing: .1em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
@@ -612,6 +682,22 @@ body { overflow-wrap: break-word; }
 .about-b ul { padding-left: 1.2em; display: grid; gap: 6px; }
 .about-b a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 
+/* v6.15 (nav-6): the underline tab strip, one set of metrics. Four strips are drawn by their pages (league.css
+   .lg-utabs, profile.css .pfx-tabs, control.css .cc-tabs, desk.css .dk-side under 1000px), and each had its own size,
+   weight, tracking, height and line. They all read these now, the public strip's values, so a strip is the same strip
+   on every page. The sm set is a switch inside a section (.lg-utabs.sm, a profile's .pfx-tabs). A new strip reads
+   them too, never its own numbers.
+   shortcut: the motion is still two. A strip of buttons moves one underline between its labels (S2.segmented's
+   thumb), and a strip of links draws each label's own underline in, because its page redraws it with the section.
+   One sliding underline for links needs the old label's place carried across that redraw: do it if the two are
+   ever seen side by side */
+:root { --utab-weight: 750; --utab-size: .875rem; --utab-track: .1em; --utab-h: 50px; --utab-line: 3px;
+  --utab-sm-size: .75rem; --utab-sm-track: .02em; --utab-sm-h: 44px; --utab-sm-line: 2px; }
+/* v6.15 (nav-11): the phone's back link, from a section or a case to the list it came from: one look, iOS's own (17px
+   regular, a 24px chevron, the accent ink, 44px tall). Team HQ's and the Staff Desk's each set their own, a size and
+   a weight apart. Each page keeps only when it shows and its place (hq.css .hqx-back, desk.css .dk-back) */
+.hqx-back, .dk-back { align-items: center; gap: 2px; min-height: 44px; padding: 0 10px 0 4px; font: 400 1.0625rem/1 var(--font); color: var(--accent-ink); }
+.hqx-back svg, .dk-back svg { width: 24px; height: 24px; }
 /* breadcrumbs on deep pages (S2.crumbs): the label voice, ending on the page itself (review 2026-10-19: three styles, one
    of which left the current page out). Each link reaches 44px around its type. Audit 2026-11-09: the tracked capitals
    went with every other micro-label (the commissioner's "AI slop" call), so the site speaks in one label voice */
@@ -697,7 +783,7 @@ html.nav-open .navbar { border-bottom-color: transparent; }
 .navbar.fly-swap .nav-col { transform: none; }
 .navbar.fly-swap .nav-p.on .nav-col { transition: opacity 120ms ease; }
 .nav-col ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.nav-h { margin: 0 0 10px; font: 600 .8125rem/1.3 var(--font); letter-spacing: -0.003em; color: var(--muted); }
+.nav-h { margin: 0 0 10px; }
 .nav-col .big { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 44px; padding: 4px 0; color: var(--ink);
   font: 800 1.5rem/1.05 var(--font-brand); font-stretch: 75%; font-variation-settings: "wdth" 75; letter-spacing: .005em; text-transform: uppercase; }
 .nav-sub { font: 400 .8125rem/1.35 var(--font); font-stretch: 100%; font-variation-settings: normal; letter-spacing: 0; text-transform: none; color: var(--muted); }

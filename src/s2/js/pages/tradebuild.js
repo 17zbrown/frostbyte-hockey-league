@@ -68,7 +68,7 @@
      live builder, ticks, the block buttons and Propose, whose every door then refused. It still reads (both rosters, the
      reading, the comparison), but nothing can be picked or sent, and the send section leads to the current season's */
   function arch() { return S2._hq && S2._hq.archErr ? S2._hq.archErr() : null; }
-  function arrow(label, href) { return '<a class="arrow" href="' + esc(href) + '"><span>' + esc(label) + "</span>" + S2.ic("chev") + "</a>"; }
+  function arrow(label, href) { return S2.arrow(href, esc(label)); }   /* v6.15: the kit's one arrow link (S2.arrow, core.js) */
   /* a section head in the site's grammar: kicker, a headline that says something, one sentence (all escaped by the caller) */
   /* the kit's one section head (S2.secHead, audit 2026-11-09); h and p arrive already escaped */
   function head(k, h, p, aside) { return S2.secHead({ kicker: k, hh: h, p: p, aside: aside, cls: "tp-hd" }); }
@@ -653,7 +653,7 @@
           '<th scope="col" class="tp-c-name"' + (o ? "" : ' aria-sort="other"') + '><button type="button" data-act="sort" data-side="' + s + '" data-k="" title="Rink order">' + esc(u[1]) + ' <span class="num tp-c-n">' + ps.length + "</span></button></th>" +
           cols.map(function (c) {
             var cur = o && o.k === c[0];
-            return '<th scope="col" class="' + (c[3] ? "x" + (c[3] === 2 ? "2" : "") : "") + '"' + (cur ? ' aria-sort="' + ((o.dir === "asc") === (c[0] !== "gaa") ? "ascending" : "descending") + '"' : "") + '><button type="button" data-act="sort" data-side="' + s + '" data-k="' + c[0] + '" title="' + esc(c[2]) + '">' + esc(c[1]) + "</button></th>";
+            return '<th scope="col" class="' + (c[3] ? "x" + (c[3] === 2 ? "2" : "") : "") + '"' + (cur ? ' aria-sort="' + ((o.dir === "asc") === (c[0] !== "gaa") ? "ascending" : "descending") + '"' : "") + '><button type="button" data-act="sort" data-side="' + s + '" data-k="' + c[0] + '" title="' + esc(c[2]) + '">' + esc(c[1]) + (cur ? S2.sortIcon((o.dir === "asc") === (c[0] !== "gaa") ? "asc" : "desc") : "") + "</button></th>";
           }).join("") + "</tr></thead><tbody>" +
         ps.map(function (p) { return rowHtml(p, s, cols); }).join("") + "</tbody></table></div>";
     }).join("");

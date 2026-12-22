@@ -75,7 +75,7 @@ const d = vm.createContext({ M, esc: escH, initials: (t) => String(t || "?").sli
   me() { return { commish: d.cm }; }, stateBox: (k, t, x) => '<div class="empty ' + k + '"><b>' + escH(t) + "</b> " + x + "</div>",   /* S2.empty escapes the title */
   /* v5.97: Camp opens with the open waivers (S2.market.waivers, tools/office-undo-waiver-v597.test.cjs); none here, so the
      list is drawn exactly as v5.60 drew it */
-  S2: { market: { status: () => mk.status, pool: () => mk.pool, waivers: () => [], MIN: 750000 }, sbox: (o) => '<div class="' + o.cls + '" data-key="' + o.key + '" aria-label="' + o.label + '">' + o.html + "</div>" } });
+  S2: { market: { status: () => mk.status, pool: () => mk.pool, waivers: () => [], MIN: 750000 }, loading: (t) => '<p class="loading">' + escH(t) + "</p>", sbox: (o) => '<div class="' + o.cls + '" data-key="' + o.key + '" aria-label="' + o.label + '">' + o.html + "</div>" } });
 vm.runInContext(campSrc + "\nthis.F = { campLive: campLive, campState: campState, campRows: campRows, campLate: campLate, campRow: campRow, campBody: campBody };", d, { filename: "desk.js (Camp)" });
 const F = d.F, byK = (k) => POOL.find((e) => e.pid === id(500 + k));
 
@@ -137,7 +137,7 @@ A("...a search with no match says so, and what search covers", /No one matches â
 mk.pool = [];
 A("an empty pool says so, never a blank", F.campBody("").includes("Nobody in the pool") && F.campBody("").includes("Every signed-up player is on a roster or on waivers."));
 mk.pool = POOL; mk.status = { loaded: false, error: null, draftDone: false };
-A("before the pool is read: a caption, not an empty list", F.campState() === "loading" && F.campBody("").includes("Reading the training camp pool.") && !F.campBody("").includes("Nobody"));
+A("before the pool is read: a caption, not an empty list", F.campState() === "loading" && F.campBody("").includes("Loading the training camp pool") && !F.campBody("").includes("Nobody"));
 mk.status = { loaded: true, error: "The league could not be reached.", draftDone: false };
 A("a failed read says so, with the error, and that an empty list would not mean an empty pool", F.campState() === "err" && F.campBody("").includes("The training camp pool did not load") && F.campBody("").includes("The league could not be reached.") && F.campBody("").includes("An empty list here would not mean an empty pool."));
 mk.status = { loaded: true, error: null, draftDone: false };

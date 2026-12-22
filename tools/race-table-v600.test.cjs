@@ -78,7 +78,8 @@ A("no column is hidden on a narrow screen any more (a scroll keeps every number)
 A("while it scrolls the place and club are pinned on an opaque canvas, the club after the 24 px place",
   /\.td-scroll \.td-st \.rk, \.td-scroll \.td-st \.cl \{ position: sticky; z-index: 1; background: var\(--canvas\); \}/.test(css) && /\.td-scroll \.td-st \.cl \{ left: 24px; \}/.test(css) &&
   /\.td-st \.rk \{[^}]*width: 24px; min-width: 24px; max-width: 24px;/.test(css));
-A("the right edge fades while columns sit past it, not while the box has focus", /\.td-stw\.td-more:not\(:focus-visible\) \{/.test(css));
+/* v6.15: the fade is the kit's rule for every scroll box (ui.css .x-more, set by core.js S2.edges, which raceEdges calls) */
+A("the right edge fades while columns sit past it, not while the box has focus", /\.sbox\.x-more:not\(:focus-visible\) \{/.test(R("src/s2/css/ui.css")) && /var over = S2\.edges\(box\);/.test(td));
 A("a hovered pinned cell stays opaque under the row tint, hover gated to a fine pointer",
   /@media \(hover: hover\) and \(pointer: fine\) \{ \.td-st tbody tr:hover \{ background: var\(--fill-2\); \}\n  \.td-scroll \.td-st tbody tr:hover \.rk, \.td-scroll \.td-st tbody tr:hover \.cl \{ background: linear-gradient\(var\(--fill-2\), var\(--fill-2\)\), var\(--canvas\); \} \}/.test(css));
 A("a long club name is cut, never the row", /\.td-st \.nm \{ min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; \}/.test(css));

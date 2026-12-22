@@ -169,7 +169,7 @@ const BAN_571 = [
   ["    var field = S2.$(\"#banAppealWhy\", el);\n    if (field && draft) { field.value = draft.why; if (draft.at) field.setSelectionRange(draft.at[0], draft.at[1]); }\n", ""],
   ["banDraft = { who: pid, why: \"\" }; box.hidden = false;", "box.hidden = false;"],
   ["    if (field) field.addEventListener(\"input\", function () { banDraft = { who: pid, why: field.value }; });\n", ""],
-  ["banAppealFiled = true; if (banDraft && banDraft.who === pid) banDraft = null; banScreen();", "banAppealFiled = true; banScreen();"]
+  ["banAppealFiled = pid; if (banDraft && banDraft.who === pid) banDraft = null; banScreen();", "banAppealFiled = pid; banScreen();"]
 ].reduce((s, x) => swap(s, x[0], x[1]), BAN);
 A("...and rebuilds v5.71's screen and v5.73's overlay stack from them for the counterfactuals (each v5.76 line found once)",
   !/banDraft = \{|banDraft = null;\s*banScreen|S2\.layer\.sync\(\)|field\.|draft \?/.test(BAN_571) && !/ban \|\||toasts\.inert/.test(LAYERS_573));
@@ -269,8 +269,8 @@ const formShut = () => !!$("banAppeal") && $("banAppeal").hidden && !!$("banAppe
     c.sent.length === 1 && c.sent[0] === "action_requests.insert|ME|appeal|" + WORDS + "|ME", c.sent);
   A("...and once it is filed, the note takes the form's place and the words are dropped", !!$("banAppealDone") && /is filed/.test($("banAppeal").textContent) && c.banDraft === null, c.banDraft);
   /* a filing answered after another member's screen is drawn (it went out before the change of member, so the door let it
-     through): it drops only its own member's words. Known, and left for its own change: banAppealFiled names no member, so
-     the new member's screen then says an appeal is filed (the hand-over note's follow-up) */
+     through): it drops only its own member's words. v6.15: banAppealFiled is the id of the member who filed, so the new
+     member's screen does not say an appeal is filed (it named no member, and said so to whoever was on screen) */
   c = mkCtx(); page(c); c.A.profile = banned("ME", GROUNDS); c.banScreen(); write(c);
   let answer; c.answer = new Promise((r) => { answer = r; });
   $("banAppealSend").fire("click");
@@ -278,6 +278,15 @@ const formShut = () => !!$("banAppeal") && $("banAppeal").hidden && !!$("banAppe
   answer({ data: [{ id: "6a1d0d6e-0000-4000-8000-0000000000ab" }] }); await tick();
   A("a filing answered after another member's screen was drawn drops only the sender's words: the words kept are the new member's",
     !!c.banDraft && c.banDraft.who === "B" && c.banDraft.why === "B's own grounds, in a sentence or two.", c.banDraft);
+  A("...and the new member is not told an appeal is filed: their form is still open with their words (v6.15)",
+    !$("banAppealDone") && !!$("banAppealWhy") && $("banAppealWhy").value === "B's own grounds, in a sentence or two." && !$("banAppeal").hidden, $("banScreen").textContent);
+  /* a second expelled member on the same tab, after the first one filed: the door, never the first member's note */
+  c = mkCtx(); page(c); c.A.profile = banned("ME", GROUNDS); c.banScreen(); write(c);
+  c.answer = Promise.resolve({ data: [{ id: "6a1d0d6e-0000-4000-8000-0000000000ac" }] });
+  $("banAppealSend").fire("click"); await tick();
+  c.A.profile = banned("B", "Abuse of staff (Rule 7.1)."); c.banScreen();
+  A("a second expelled member on the same tab reads the appeal door, not the first member's filed note (v6.15)",
+    !$("banAppealDone") && !!$("banAppealOpen") && !$("banAppealOpen").hidden, $("banScreen").textContent);
   A("none of these reported an error", !c.errors.length && !o.errors.length, c.errors.concat(o.errors));
 
   console.log("2. Tab stays on the screen: the site behind it is inert (js/core.js syncLayers and S2.layer, as written)");

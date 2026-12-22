@@ -38,13 +38,13 @@
     return first - 30 * 60000;
   }
   function picks(g) {
-    var row = LB.picks[g.id]; if (row === undefined) readPicks(g);
+    var row = lbNow().picks[g.id]; if (row === undefined) readPicks(g);
     row = row || {};
     return { home: { first: row.pref1 || "", second: row.pref2 || "" }, away: { veto: row.veto || "", prefer: row.preferred || "" } };
   }
   /* the database settles the night (resolve_game_server, Rule 4.2's order); the opponent's picks never reach this page */
   function settle(g) {
-    var c = LB.codes[g.id]; if (!c && sess().user && Date.now() >= releaseAt(g)) readCodes(g);
+    var c = lbNow().codes[g.id]; if (!c && sess().user && Date.now() >= releaseAt(g)) readCodes(g);
     return c && c.server ? { server: c.server, why: "settled by the league from both clubs' picks at the night's lock" } : { server: "Still settling", why: "the league settles the server from both clubs' picks at the night's lock" };
   }
   /* the database's answer decides; a refusal is said and the select put back (savePick), never thrown at the caller */
@@ -52,13 +52,21 @@
     if (SERVERS.indexOf(v) < 0 && v !== "") throw new Error("S2.lobby.setPick: " + v + " is not on the server list");
     var q = savePick(g, side, key, v); q.catch(function () {}); return q;
   }
-  function sees(g) { var c = LB.codes[g.id]; return !!(c && c.can); }   /* can_see_match, the database's own answer */
+  function sees(g) { var c = lbNow().codes[g.id]; return !!(c && c.can); }   /* can_see_match, the database's own answer */
   function code(g) {
-    var c = LB.codes[g.id]; if (!c && sess().user) readCodes(g);
+    var c = lbNow().codes[g.id]; if (!c && sess().user) readCodes(g);
     return c && c.code ? c.code : "being read";
   }
 
-  var LB = { codes: {}, picks: {}, reading: {} };
+  /* v6.15 (the open item of v5.59, "later writes name their member"): what was read belongs to the member it was read
+     for (for), as the Staff Desk's LV does (js/pages/desk.js lvNow). It was one store for the tab, so a member who signed
+     in over another on the same browser, with no reload, could be shown a code or a club's picks the first member's
+     read had cached, and Rule 4.2 keeps both inside the two clubs. lbNow starts a new store once the member signed in
+     is not the one it was read for, and every reader asks it first. A read answers only the store it was asked for
+     (lb), so one that lands after the change never reaches the new member's page */
+  function lbFresh(who) { return { for: who, codes: {}, picks: {}, reading: {} }; }
+  var LB = lbFresh(null);
+  function lbNow() { var w = sess().profileId || null; if (LB.for !== w) LB = lbFresh(w); return LB; }
   function rd(q) {
     return Promise.resolve().then(function () {
       var c = S2.ensureSb ? S2.ensureSb() : null;
@@ -84,44 +92,47 @@
   function nightIds(g) { return M.games.filter(function (x) { return x.night === g.night && !x.voided; }).map(function (x) { return x.id; }); }
   /* one read for the whole night's codes, signed-in only (Rule 4.2); the games the viewer may see come back with can_view */
   function readCodes(g) {
-    if (!sess().user || LB.reading["c" + g.night]) return;
+    var lb = lbNow();
+    if (!sess().user || lb.reading["c" + g.night]) return;
     /* v5.59: the servers it settles go out once the read lands, so each names the member the page was drawn for when it
        read (who, opts.as): read when each went out, they went as whoever had signed in on this browser meanwhile */
-    var ids = nightIds(g), who = S2.pressedBy(); LB.reading["c" + g.night] = true;
+    var ids = nightIds(g), who = S2.pressedBy(); lb.reading["c" + g.night] = true;
     rd(function (c) { return c.from("games_public").select("id,game_code,server,can_view").in("id", ids); }).then(function (rows) {
-      LB.reading["c" + g.night] = false;
-      rows.forEach(function (r) { LB.codes[r.id] = { code: r.game_code || null, server: r.server || null, can: !!r.can_view }; });
+      lb.reading["c" + g.night] = false;
+      rows.forEach(function (r) { lb.codes[r.id] = { code: r.game_code || null, server: r.server || null, can: !!r.can_view }; });
       /* past the lock, the viewer's own club's games whose server is still unset are settled now, as the current site does
          on load (the database's night_board settles every night by itself too) */
       var mine = actClub(), own = function (id) { var x = M.games.filter(function (y) { return y.id === id; })[0]; return x && (x.home === mine || x.away === mine); };
       var due = rows.filter(function (r) { return r.can_view && !r.server && Date.now() >= releaseAt(g) && own(r.id); });
-      return due.reduce(function (p, r) { return p.then(function () { return S2.write("resolve_game_server", { p_game: r.id }, { as: who }).then(function (res) { LB.codes[r.id].server = res.data || null; }); }); }, Promise.resolve());
-    }).then(function () { paintNight(ids); }, function (e) {
-      LB.reading["c" + g.night] = false;
+      return due.reduce(function (p, r) { return p.then(function () { return S2.write("resolve_game_server", { p_game: r.id }, { as: who }).then(function (res) { lb.codes[r.id].server = res.data || null; }); }); }, Promise.resolve());
+    }).then(function () { if (lb === lbNow()) paintNight(ids); }, function (e) {
+      lb.reading["c" + g.night] = false;
       console.error("S2 lobby: the codes could not be read", e);
-      ids.forEach(function (id) { if (!LB.codes[id]) LB.codes[id] = { code: null, server: null, can: false, err: e.message }; });
-      paintNight(ids);
+      ids.forEach(function (id) { if (!lb.codes[id]) lb.codes[id] = { code: null, server: null, can: false, err: e.message }; });
+      if (lb === lbNow()) paintNight(ids);
     });
   }
   function readPicks(g) {
-    var code = actClub(), tid = code && teamId(code), key = "p" + g.night + code;
-    if (!tid || LB.reading[key] || [g.home, g.away].indexOf(code) < 0) return;
-    LB.reading[key] = true;
+    var lb = lbNow(), code = actClub(), tid = code && teamId(code), key = "p" + g.night + code;
+    if (!tid || lb.reading[key] || [g.home, g.away].indexOf(code) < 0) return;
+    lb.reading[key] = true;
     var ids = M.games.filter(function (x) { return x.night === g.night && (x.home === code || x.away === code); }).map(function (x) { return x.id; });
     rd(function (c) { return c.from("game_vetoes").select("game_id,team_id,veto,preferred,pref1,pref2").eq("team_id", tid).in("game_id", ids); }).then(function (rows) {
-      LB.reading[key] = false;
-      ids.forEach(function (id) { LB.picks[id] = null; });
-      rows.forEach(function (r) { LB.picks[r.game_id] = r; });
-      LB.pickErr = null;
+      lb.reading[key] = false;
+      ids.forEach(function (id) { lb.picks[id] = null; });
+      rows.forEach(function (r) { lb.picks[r.game_id] = r; });
+      lb.pickErr = null;
+      if (lb !== lbNow()) return;   /* v6.15: read for a member who has since left this tab */
       /* the servers block is Team HQ's (hq.js serversInner), which repaints itself in place on "s2:lobby" (QA nits
          2026-11-25: a second, whole-page repaint followed it for the same read) */
       document.dispatchEvent(new CustomEvent("s2:lobby", { detail: { picks: ids } }));
     }, function (e) {
       /* a failed read is said once: the night's picks are marked read (none on hand), so the next draw of the block does
          not read and toast again; S2.lobby.pickErr holds the words and S2.lobby.retryPicks(g) reads again */
-      LB.reading[key] = false; console.error("S2 lobby: the server picks could not be read", e);
-      ids.forEach(function (id) { if (LB.picks[id] === undefined) LB.picks[id] = null; });
-      LB.pickErr = e.message;
+      lb.reading[key] = false; console.error("S2 lobby: the server picks could not be read", e);
+      ids.forEach(function (id) { if (lb.picks[id] === undefined) lb.picks[id] = null; });
+      lb.pickErr = e.message;
+      if (lb !== lbNow()) return;   /* v6.15: the new member is not told of a read that was never theirs */
       S2.toast("The server picks could not be read: " + e.message, "err");
       document.dispatchEvent(new CustomEvent("s2:lobby", { detail: { picks: ids, err: e.message } }));
     });
@@ -131,7 +142,7 @@
   /* v5.59: the night settled again after a pick (the league office, past the lock) goes out once the pick lands, so both
      name the member who pressed (who, opts.as) */
   function savePick(g, side, key, v) {
-    var code = actClub(), tid = code && teamId(code), home = g.home === code, row = LB.picks[g.id] || {}, who = S2.pressedBy();
+    var lb = lbNow(), code = actClub(), tid = code && teamId(code), home = g.home === code, row = LB.picks[g.id] || {}, who = S2.pressedBy();
     var back = function (msg) { var el = S2.$('[data-srv="' + g.id + '"][data-key="' + key + '"]'); if (el) el.value = (picks(g)[side] || {})[key] || ""; S2.toast(msg, "err"); return Promise.reject(new Error(msg)); };
     if (!tid || (!home && g.away !== code)) return back("Only the two clubs' front offices pick a game's server (Rule 4.2).");
     var rec = { game_id: g.id, team_id: tid, updated_by: sess().profileId || null, updated_at: new Date().toISOString() };
@@ -145,13 +156,13 @@
     return S2.write("game_vetoes.upsert", { row: rec, onConflict: "game_id,team_id", select: "game_id,team_id,veto,preferred,pref1,pref2" },
       { approval: "owner", action: "schedule_pick", queueArgs: { game_id: g.id, veto: rec.veto || null, preferred: rec.preferred || null, pref1: rec.pref1 || null, pref2: rec.pref2 || null }, as: who }).then(function (res) {
       if (res.queued) { var el = S2.$('[data-srv="' + g.id + '"][data-key="' + key + '"]'); if (el) el.value = (picks(g)[side] || {})[key] || ""; S2.toast("Sent to your Owner for approval.", "ok"); return res; }
-      LB.picks[g.id] = (res.data && res.data[0]) || Object.assign({}, row, rec);
+      lb.picks[g.id] = (res.data && res.data[0]) || Object.assign({}, row, rec);
       /* v3.79: after the lock only the league office can change a pick, and the night is settled again at once */
       /* v6.13 (review of mirror-gamenight-5): Team HQ now offers a commissioner this pick after the freeze, and its caller
          says nothing on a rejection ("said by savePick"). The pick above is kept and the database has settled the game
          again by then (office_late_server_pick), so a failure here is only the settled server not read back: it is said,
          the select stays on the pick that was kept, and nothing reads as done */
-      if (Date.now() >= releaseAt(g) && sess().isCommissioner) return S2.write("resolve_game_server", { p_game: g.id }, { as: who }).then(function (r) { (LB.codes[g.id] = LB.codes[g.id] || {}).server = r.data || null; return res; },
+      if (Date.now() >= releaseAt(g) && sess().isCommissioner) return S2.write("resolve_game_server", { p_game: g.id }, { as: who }).then(function (r) { (lb.codes[g.id] = lb.codes[g.id] || {}).server = r.data || null; return res; },
         function (e) { S2.toast("The pick was kept, but the settled server could not be read back. Read the page again to see it. The league said: " + e.message, "err"); throw e; });
       return res;
     }, function (e) { return back(e.message); });
@@ -169,12 +180,12 @@
   /* the pulse (js/live.js): a code or server changed somewhere; the games already read are read again */
   S2.live.on("codes", function () {
     if (!sess().user) return;
-    var nights = {}; Object.keys(LB.codes).forEach(function (id) { var g = M.games.filter(function (x) { return x.id === id; })[0]; if (g) nights[g.night] = g; });
+    var nights = {}; Object.keys(lbNow().codes).forEach(function (id) { var g = M.games.filter(function (x) { return x.id === id; })[0]; if (g) nights[g.night] = g; });
     Object.keys(nights).forEach(function (k) { readCodes(nights[k]); });
   });
 
   function section(g) {
-    var rel = releaseAt(g), open = Date.now() >= rel, at = (M.etTime(new Date(rel).toISOString()) + " ET").replace(/ /g, "\u00a0"), c = LB.codes[g.id], signed = !!sess().user, h, p, body = "", big = "";
+    var rel = releaseAt(g), open = Date.now() >= rel, at = (M.etTime(new Date(rel).toISOString()) + " ET").replace(/ /g, "\u00a0"), c = lbNow().codes[g.id], signed = !!sess().user, h, p, body = "", big = "";
     if (open && signed && !c) readCodes(g);
     if (!open) {
       h = "The code arrives at " + at;
@@ -213,6 +224,6 @@
   S2.lobby = { SERVERS: SERVERS, STANDARD: STANDARD, releaseAt: releaseAt, code: code, picks: picks, setPick: setPick, settle: settle, sees: sees, section: section,
     savePick: savePick, teamId: teamId,
     /* a failed picks read: its words (null when the last read worked), and a fresh read for a Try again (Team HQ) */
-    pickErr: function () { return LB.pickErr || null; },
-    retryPicks: function (g) { M.games.filter(function (x) { return x.night === g.night; }).forEach(function (x) { if (LB.picks[x.id] === null) delete LB.picks[x.id]; }); LB.pickErr = null; readPicks(g); } };
+    pickErr: function () { return lbNow().pickErr || null; },
+    retryPicks: function (g) { lbNow(); M.games.filter(function (x) { return x.night === g.night; }).forEach(function (x) { if (LB.picks[x.id] === null) delete LB.picks[x.id]; }); LB.pickErr = null; readPicks(g); } };
 })();
