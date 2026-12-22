@@ -72,7 +72,10 @@ console.log("\n— 2. a trade no longer waits on three games; a waiver still doe
   A("...and the Trade button is outside that gate",
     /: '<button class="btn btn-ghost btn-sm" data-trade="'\+p\.id\+'">Trade<\/button>'\)\+\s*\n\s*\(function\(\)\{ if \(CG\.faMovesClosedForMe && CG\.faMovesClosedForMe\(\)\) return [^\n]*\n(?:\s*\/\*[^]*?\*\/\n\s*if \(susp && CG\.role\(\)!=="commish"\) return [^\n]*\n)?\s*var mv = \(CG\.role\(\)!=="commish" && CG\.canMovePlayer\)/.test(hub));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): the "Outside Season 2" no-service carve-out is deleted; 2.3 states only the one game for the club (Rule S2.5) */
-  A("2.3 states the one-game proviso of Rule S2.5, with no Season 1 carve-out", /In Season 2, a club may trade a player only after the player has played one \(1\) regular-season game for that club \(Rule S2\.5\)\./.test(sec("2.3")) && !/Outside Season 2, a traded player needs no minimum service/.test(book) && !/a club may trade a player on the day it acquires them/.test(book));   /* v5.34: Season 2 requires one game for the club (Rule S2.5) */
+  /* v6.14 (audit of 2026-12-22, rulesA-11): the proviso is a standing rule (Rule 2.4 states it with no season, and
+     can_move_player applies it in every market season), so its lead-in "In Season 2, " is deleted. The check held the
+     sentence with the lead-in. It now holds that the lead-in is GONE and that the kept sentence stays, word for word. */
+  A("2.3 states the one-game proviso of Rule S2.5 as a standing rule (no \"In Season 2\" lead-in), with no Season 1 carve-out", /\. A club may trade a player only after the player has played one \(1\) regular-season game for that club \(Rule S2\.5\)\./.test(sec("2.3")) && !/In Season 2, a club may trade/.test(sec("2.3")) && !/Outside Season 2, a traded player needs no minimum service/.test(book) && !/a club may trade a player on the day it acquires them/.test(book));   /* v5.34: Season 2 requires one game for the club (Rule S2.5) */
   A("...and the old proviso is gone", !/provided every player in the trade has appeared in three/.test(sec("2.3")));
   /* v3.41, hours later: the commissioner lifted the WAIVE minimum too, so 2.4 now restricts neither
      and survives only as a season setting sitting at zero. The trade half of this change stands. */

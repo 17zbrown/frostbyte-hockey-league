@@ -66,7 +66,9 @@ console.log("\n— 2.1 states the shape that is actually in force");
     /The composition is published as the minimum number of forwards, defensemen and goaltenders a club must carry on its active roster, together with the total it may not exceed\./.test(sec("2.1")) &&
     /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender, no maximum in any position group and no club training camps \(Rules S2\.4 and S2\.5\)\./.test(sec("2.1")) &&
     !/For Season 1 the composition was seven \(7\) forwards/.test(all.join(" ")) &&
-    /The size and composition in force appear on the Seasons page and in Team HQ\./.test(sec("2.1")) &&
+    /* v6.14 (audit of 2026-12-22, rulesA-6): the page is named as the site names it. The sentence read "appear on the
+       Seasons page and in Team HQ." and the header item and the page are "Season". */
+    /The size and composition in force appear on the Season page and in Team HQ\./.test(sec("2.1")) &&
     !/The composition in force is seven/.test(sec("2.1")));
   A("...and no longer leads with the full format's per-group quota",
     !/composition by position group/.test(sec("2.1")));

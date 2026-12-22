@@ -48,7 +48,12 @@ const r26 = secs.find((x) => x.id === "2.6"), s22 = secs.find((x) => x.id === "S
 A("Rule 2.6 says only a signed-up member applies, in both formats",
   [r26.paragraphs[3], r26.full[3]].every((p) => /^An owner application is made for one season, and only a member signed up to play in that season may make one;/.test(p)));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
-A("Chapter S2.2 says Season 1 players sign up for Season 2 like anyone else", /A player still playing out Season 1 signs up for Season 2 like any other member, and doing so does not affect their Season 1 club\./.test(s22.paragraphs[0]) && !/The seasons do not overlap/.test(s22.paragraphs[0]));
+/* v6.14 (audit of 2026-12-22, rulesB-13): Season 1 is complete, so the sentence on a player still playing out Season 1
+   was deleted from Rule S2.2 as spent. The check that it was PRESENT is now a check that it is GONE and that the
+   sentences the row kept still stand, the sign-up requirement this file is about among them. */
+A("Chapter S2.2 no longer speaks of a player still playing out Season 1, and keeps the sentences that bind", !/still playing out Season 1/.test(s22.paragraphs.join(" ")) && !/does not affect their Season 1 club/.test(s22.paragraphs.join(" "))
+  && s22.paragraphs[0] === "Every club's ownership is decided again for Season 2: a sitting Owner applies for Season 2 like any other member. An application is made for one season, and an application for an earlier season carries no weight. Only a member signed up to play in Season 2 may apply."
+  && !/The seasons do not overlap/.test(s22.paragraphs[0]));
 const cl = rb.changelog.find((c) => c.version === "3.99");
 A("changelog 3.99 is in the book", !!cl && cl.items.length === 5);
 A("no em dash in what v3.99 wrote", !/—/.test(JSON.stringify(cl)) && !/—/.test(sql));

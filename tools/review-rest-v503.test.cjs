@@ -88,7 +88,8 @@ vm.runInContext(R("src/live/part3_content.js"), ctx);
 const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForFormat = function");
 vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
-const T = "A member of league staff may nonetheless withdraw a formal warning they issued (Rule S2.8).";
+/* v6.14 (audit of 2026-12-22, rulesB-19): wording only, "may nonetheless withdraw" now reads "may still withdraw" */
+const T = "A member of league staff may still withdraw a formal warning they issued (Rule S2.8).";
 for (const fmt of ["basic", "full"]) {
   const s71 = (ctx.CG.rulebookForFormat(rb, fmt).chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === "7.1") || { paragraphs: [] }).paragraphs.join(" ");
   A(fmt + ": Rule 7.1 names the own-warning withdrawal", s71.includes(T));

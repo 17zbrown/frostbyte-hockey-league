@@ -160,8 +160,11 @@ console.log("\n— the rulebook carries the procedure it is cited for");
      channels that show the games and codes and servers?"): the club room post is paused (app_config
      game_night_post_enabled), so the book no longer promises it; the night's codes and servers are on the site, on the
      matchup page and the schedule desk, from the freeze. Until v5.44 these pins asserted the club room notice. */
+  /* v6.14 (audit of 2026-12-22, rulesA-6): the two places are named as the site names them. The sentence read "on the
+     game's matchup page, to every member" and "and on the schedule desk in Team HQ, to each club's front office". Who
+     sees the code and the server, and when, is unchanged. */
   A("4.2 says where each club reads the night once the picks freeze",
-    /When the picks freeze, each game's lobby code and the server settled for that game are shown on the site: on the game's matchup page, to every member who may see the code under the first paragraph of this rule, and on the schedule desk in Team HQ, to each club's front office\./.test(body));
+    /When the picks freeze, each game's lobby code and the server settled for that game are shown on the site: in the game's Game Center, to every member who may see the code under the first paragraph of this rule, and on the Game nights tab of Team HQ, to each club's front office\./.test(body));
   A("...and that none of it shows early", /Neither is shown before the picks freeze\./.test(body) && !/because until then the codes are not released/.test(body));
   A("...and it no longer promises a club room notice", !/posts in each club's own club room a single notice/.test(body) && !/No part of that notice is sent/.test(body) && !/receives no such notice/.test(body));
 }

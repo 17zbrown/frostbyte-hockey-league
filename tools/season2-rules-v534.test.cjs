@@ -132,7 +132,10 @@ A("the Season 2 site's engine copy agrees", /playoff_min_gp:12/.test(R("src/s2/j
     && /does not run between 10:00 PM and 8:00 AM Eastern Time/.test(sec("S2.5")) && /may instead pass/.test(sec("S2.5")) && /assumes that contract in full/.test(sec("S2.5"))
     && /played one \(1\) regular-season game for that club since joining it/.test(sec("S2.5")));
   /* v5.77 (commissioner 2026-12-17, "Delete them"): 2.4's "For Season 2, Rule S2.5 sets a separate requirement" beside a figure of zero gave way to the one-game minimum service as the rule itself */
-  A("2.3 and 2.4 point to the Season 2 one-game requirement", /In Season 2, a club may trade a player only after the player has played one \(1\) regular-season game for that club \(Rule S2\.5\)\./.test(sec("2.3")) && /Minimum service\. A club may waive or trade a player only after the player has played one \(1\) regular-season game for that club since joining it \(Rule S2\.5\)\./.test(sec("2.4")) && !/Rule S2\.5 sets a separate requirement/.test(sec("2.4")));
+  /* v6.14 (audit of 2026-12-22, rulesA-11): Rule 2.3 states the requirement as a standing rule, as Rule 2.4 does, so its
+     lead-in "In Season 2, " is deleted. The check held the sentence with the lead-in. It now holds that the lead-in is
+     GONE and that the kept sentence, with its pointer to Rule S2.5, stays word for word. */
+  A("2.3 and 2.4 point to the Season 2 one-game requirement", /\. A club may trade a player only after the player has played one \(1\) regular-season game for that club \(Rule S2\.5\)\./.test(sec("2.3")) && !/In Season 2, a club may trade/.test(sec("2.3")) && /Minimum service\. A club may waive or trade a player only after the player has played one \(1\) regular-season game for that club since joining it \(Rule S2\.5\)\./.test(sec("2.4")) && !/Rule S2\.5 sets a separate requirement/.test(sec("2.4")));
   A("the stale figures are gone from the book", !/is six \(6\), the number of league games|twelve \(12\) players|ten \(10\) rounds|\$30,000,000|first valid claim|three \(3\) forwards, two \(2\) defensemen|A twelve-player roster|stays on waivers for twenty-four/.test(all));
   A("no em or en dashes in the changed sections", !["8.3", "S2.3", "S2.4", "S2.5", "S2.7", "2.3", "2.4"].some((id) => DASHES.test(sec(id))));
   const v = (ctx.CG.CONTENT.rulebook.changelog || []).find((e) => e.version === "5.34");

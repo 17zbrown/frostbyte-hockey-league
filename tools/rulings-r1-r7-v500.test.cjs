@@ -88,10 +88,13 @@ const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForF
 vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const T = {
-  "7.1": "The league's tools do not refuse a commissioner's ruling, as a commissioner may act on any matter; a commissioner who is involved in a matter shall nonetheless hand it to another commissioner, as a duty under this rule.",
-  "7.6": "An appeal of an expulsion is likewise decided only by a commissioner, who, for an expulsion decided by vote, enters the result of the new vote.",
+  /* v6.14 (audit of 2026-12-22, rulesB-19): wording only, no ruling changed. Rule 7.1 is split at its semicolon and
+     "shall nonetheless hand it" reads "shall still hand it". Rule 7.6 says "also" for "likewise". Rule 7.2 opens
+     "A commissioner may, however, lift it" for "Notwithstanding the preceding sentence, a commissioner may lift it". */
+  "7.1": "The league's tools do not refuse a commissioner's ruling, as a commissioner may act on any matter. A commissioner who is involved in a matter shall still hand it to another commissioner, as a duty under this rule.",
+  "7.6": "An appeal of an expulsion is also decided only by a commissioner, who, for an expulsion decided by vote, enters the result of the new vote.",
   "7.6b": "The extension of a suspension is a new decision, which may itself be appealed once.",
-  "7.2": "Notwithstanding the preceding sentence, a commissioner may lift it at any time.",
+  "7.2": "A commissioner may, however, lift it at any time.",
   "S2.8": "A committee manager lifts a suspension under paragraph 7 of Rule 7.2 only once the member's appeal of it is granted, and does not decide the appeal of an expulsion, which only a commissioner decides (Rule 7.6).",
   "2.3": "each may read and answer the request whatever access the Owner has set for that seat (Rule 2.6)",
   /* v5.06 (commissioner, 2026-12-03, "Yes, send all"; review of v5.03, rulings-v500 0): R5 counts the open request with the

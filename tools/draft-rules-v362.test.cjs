@@ -42,7 +42,13 @@ const e = rb.changelog.find((c) => c.version === "3.62");
 A("changelog records 3.62", !!e);
 A("0.5.2: a skipped selection goes empty", /the selection is skipped and goes empty/.test(secs["0.5"].paragraphs[1]) && !/remains the club's to use/.test(secs["0.5"].paragraphs[1]));
 A("2.8.3: no standings order, no lottery", /No order based on standings, and no lottery weighted by a previous season, is used\./.test(secs["2.8"].paragraphs[2]));
-A("2.8.5: no deferred selection used later", !/deferred/.test(secs["2.8"].paragraphs[4]));
+/* v6.14 (audit of 2026-12-22, rulesA-4): this check read paragraphs[4], the salary scale, which never spoke of deferral,
+   so it passed by accident while paragraph 7 (paragraphs[6]) still said "or defers it; a deferred selection is not
+   forfeited and remains the club's to use at any time before the draft is concluded". The book now says what ruling
+   Q44 of 2026-09-28 and the draft room do, so the check reads the right paragraph and holds the new sentence. */
+A("2.8.7: no deferred selection used later (a club may not defer one, and a selection not made on the clock is skipped)",
+  /A club uses its own selection in every round and may not defer one\. A selection that is not made on the clock is skipped and is replaced under paragraph 8\./.test(secs["2.8"].paragraphs[6])
+  && !/deferred|or defers it/.test(secs["2.8"].paragraphs.join(" ")));
 A("2.8.6: no one makes a skipped selection later", /no one, the league office included, makes a skipped selection later in the draft/.test(secs["2.8"].paragraphs[5]));
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the random depth placement in a camp with room and the cap redraw gave way to the random assignment for unused selections, the training camp pool for the rest, and no player for a club that cannot pay the league minimum */
 A("2.8.8: self-concluding, skip not defer, a random assignment for unused selections, the rest to the pool, no placement over the cap", /concludes by itself when no selection is left on the clock/.test(secs["2.8"].paragraphs[7]) && !/defer a selection/.test(secs["2.8"].paragraphs[7]) && /chosen at random from the players not selected who keep the club able to meet the minimums of Rule S2\.4/.test(secs["2.8"].paragraphs[7]) && /Every registered player who is neither selected nor placed for a selection a club never used joins the training camp pool \(Rule S2\.5\)\./.test(secs["2.8"].paragraphs[7]) && !/whose camp has room/.test(secs["2.8"].paragraphs[7]) && /A club that cannot pay the league minimum receives no player for a selection it never used, and a selection that cannot be filled lapses \(Rule S2\.3\)\./.test(secs["2.8"].paragraphs[7]) && !/is never drawn for a placement/.test(secs["2.8"].paragraphs[7]));

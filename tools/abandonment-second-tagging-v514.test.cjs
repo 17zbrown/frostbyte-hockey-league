@@ -33,7 +33,12 @@ for (const fmt of ["basic", "full"]) {
     && text(fmt, "1.5").includes("A missed game, a late arrival or a failure to submit availability is not club abandonment")
     && text(fmt, "1.5").includes("An Owner who steps away from the club with the agreement of the other members of the club's management and of the league office has not abandoned the club.")
     && text(fmt, "1.5").includes("through the Action Center on the league's website, with the evidence it holds")
-    && text(fmt, "1.5").includes("A club is urged to report such a player rather than to waive or release the player."));
+    /* v6.14 (audit of 2026-12-22, rulesA-15): a club has no release (a rostered player leaves by waivers or by the league
+       office's removal, Rule S2.5), so "or release" is deleted. The check held "rather than to waive or release the
+       player." It now holds that "waive or release" is GONE and that the kept sentence stays. The duty to report, from
+       the rulings of 2026-12-05, is unchanged. */
+    && text(fmt, "1.5").includes("A club is urged to report such a player rather than to waive the player.")
+    && !text(fmt, "1.5").includes("waive or release"));
   A(fmt + ": Rule 7.2 carries both sanctions, the Owner's two (2) full seasons, decided by the vote",
     /* v5.15 (commissioner, 2026-12-05): the remainder of the season counts only after that season's draft; the wording is
        tools/abandonment-before-draft-v515.test.cjs's to pin */

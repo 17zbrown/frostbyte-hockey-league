@@ -15,8 +15,10 @@ A("Grudge Match Off and Allow Replay Skips On, right after Mode, as the classic 
   set.includes('["Mode", "EASHL 6v6 club game in a private lobby, on the game\'s code (Rules 4.1 and 4.2)"],\n      ["Grudge Match", "Off"],\n      ["Allow Replay Skips", "On"],\n      ["Periods",'));
 A("the comment quotes the ruling and says the rows are rulebook through Rule 4.1 p1", lobby.includes('"Yes, add both"') && lobby.includes("through Rule 4.1\n     p1 they are part of the rulebook"));
 A("the classic box agrees", R("src/live/part5b_public2.js").includes('["Grudge Match","Off"],') && R("src/live/part5b_public2.js").includes('["Allow Replay Skips","On"],'));
+/* v6.14 (audit of 2026-12-22, rulesA-6): Rule 4.1 names the place as the site does. It read "shown in the Lobby settings
+   box of each game's match card". The incorporation by reference is word for word as it was. */
 A("Rule 4.1 p1 still incorporates the box by reference",
-  R("src/live/part3_content.js").includes("using the lobby settings shown in the Lobby settings box of each game's match card, which form part of this rulebook by reference"));
+  R("src/live/part3_content.js").includes("using the lobby settings shown under Lobby settings in each game's Game Center, which form part of this rulebook by reference"));
 
 console.log("\n2. The week guide and the audit");
 /* FAQ guides follow-up (2026-12-02, after v5.00): the FAQ guides' v4.96 pass made the week guide's lobby slide a step slide beside the site's own Lobby settings

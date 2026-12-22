@@ -26,7 +26,13 @@ const RQ = "’";   /* the book's apostrophe in this paragraph */
 const LATE = "Availability submitted after the deadline is accepted at club management" + RQ + "s discretion for lineup purposes but is recorded as late by the league office.";
 const BINDS = "That discretion does not extend to the training camp rules (Rule S2.5), under which an answer of Available counts whether or not it is late.";
 /* v5.80's precedence sentence in paragraph 3, which the new one mirrors so the two read as one rule */
-const R51_2 = "An eligible rostered player who has said they are available for a game nonetheless takes precedence in that game over any training camp pool player, whatever the positions of either (Rule S2.5).";
+/* v6.14 (audit of 2026-12-22, rulesB-19): wording only, "nonetheless takes precedence" now reads "still takes
+   precedence". Every other word of the ruling's sentence is unchanged. */
+const R51_2 = "An eligible rostered player who has said they are available for a game still takes precedence in that game over any training camp pool player, whatever the positions of either (Rule S2.5).";
+/* v6.14 (audit of 2026-12-22, rulesB-9): the paragraph's last sentence now says what the record keeps (the first answer
+   and the last change, one late mark for the week), where it read "marks a post-deadline answer late, and the record
+   cannot be back-dated." The paragraph must still end on the late mark and the no back-dating clause. */
+const R51_END = "The system marks the week" + RQ + "s availability late once an answer is given or changed after the deadline, and the record cannot be back-dated.";
 
 console.log("1. Rule 5.1 in the rendered book");
 const ctx = { window: {}, CG: {} }; vm.createContext(ctx);
@@ -40,7 +46,7 @@ const p51 = secOf("5.1").paragraphs, all = book.map((x) => (x.paragraphs || []).
 A("5.1 paragraph 1: a late Available answer still puts the rostered player ahead of any camp player, right after the late-answer sentence",
   count(p51[0] || "", BINDS) === 1 && (p51[0] || "").indexOf(LATE + " " + BINDS) >= 0, p51[0]);
 A("...the discretion stays for everything else, and a late answer is still recorded late and cannot be back-dated",
-  count(p51[0] || "", LATE) === 1 && /marks a post-deadline answer late, and the record cannot be back-dated\.$/.test(p51[0] || ""), p51[0]);
+  count(p51[0] || "", LATE) === 1 && (p51[0] || "").endsWith(R51_END), p51[0]);
 A("...and paragraph 3 keeps v5.80's precedence sentence, so the two read as one rule", count(p51[2] || "", R51_2) === 1, p51[2]);
 A("the sentence appears once in the whole book (paragraphs of every chapter in force)", count(all, BINDS) === 1);
 A("Rule 5.1 has no full-format text, so Appendix A is untouched", (() => { let s = null; rb.chapters.forEach((c) => (c.sections || []).forEach((x) => { if (x.id === "5.1") s = x; })); return !!s && !s.full; })());

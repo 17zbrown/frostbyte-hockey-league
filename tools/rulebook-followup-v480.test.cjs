@@ -28,7 +28,12 @@ A("Rule S2.7: the same deadline, no puck-drop allowance, four games ends the ser
 console.log("\n# out-of-date statements");
 /* v5.77 (commissioner 2026-12-17, "Delete them"): Season 1's composition is deleted instead of stated as past; 2.1.1 states the Season 2 roster and minimums */
 A("Season 1's composition is gone and Rule 2.1 states the Season 2 roster", /For Season 2 the commissioner has set the roster at fifteen \(15\) players for the whole season, with minimums of six \(6\) forwards, four \(4\) defensemen and one \(1\) goaltender/.test(sec("2.1").paragraphs[0]) && hits(/For Season 1 the composition was/).length === 0 && !/The composition in force is seven/.test(sec("2.1").paragraphs[0]));
-A("nothing says Season 2 registration or owner applications remain open", hits(/remain open \(Rule (1\.1|2\.4)\)/).length === 0 && /Rule S2\.1 sets the date on which each closes\./.test(sec("S2.2").paragraphs[0]));
+/* v6.14 (audit of 2026-12-22, rulesB-13): the opening sentence of Rule S2.2, which ended "Rule S2.1 sets the date on
+   which each closes.", is spent and was deleted with two other Season 1 sentences. The check that the clause was
+   PRESENT is now a check that it is GONE from the whole book and that the three sentences the row kept are the
+   paragraph, word for word. Nothing may say "remain open", as before. */
+A("nothing says Season 2 registration or owner applications remain open, or when they opened", hits(/remain open \(Rule (1\.1|2\.4)\)/).length === 0 && hits(/Rule S2\.1 sets the date on which each closes|Registration for Season 2 and owner applications opened/).length === 0
+  && sec("S2.2").paragraphs[0] === "Every club's ownership is decided again for Season 2: a sitting Owner applies for Season 2 like any other member. An application is made for one season, and an application for an earlier season carries no weight. Only a member signed up to play in Season 2 may apply.");
 A("Chapter S2 no longer speaks of Season 1 as unfinished", !/Until Season 1 is complete|Season 1's final scheduled|If Season 1's final moves/.test(JSON.stringify(rb.chapters.find((c) => String(c.num) === "S2"))));
 A("the retired game stats desk is gone from Rule 2.6, both formats", hits(/game stats desk/).length === 0);
 A("the Discord grace period is twenty-four (24) hours, both formats", /out of the server for twenty-four \(24\) hours,/.test(sec("1.1").paragraphs[3]) && /out of the server for twenty-four \(24\) hours,/.test(sec("1.1").full[3]) && hits(/about a day,/).length === 0);

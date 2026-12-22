@@ -45,7 +45,9 @@ A("2.6.2 (Q48): the reset, in both formats", ["paragraphs", "full"].every((k) =>
 A("2.7.3 (Q54): the office holder's conduct duty", /shall not use it for their club's advantage; doing so is a conduct violation under Chapter 7/.test(secs["2.7"].paragraphs[2]));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("4.6.1 (Q57): outside the league, and it stands only where staff record it", /one outside the league/.test(secs["4.6"].paragraphs[0]) && /The arrangement stands only where the statistics staff or a commissioner records the substitution for that fixture under the next paragraph\./.test(secs["4.6"].paragraphs[0]) && !/This is rare/.test(secs["4.6"].paragraphs[0]));
-A("Q56: no 'settings sheet' left anywhere; the Lobby settings box instead", !/settings sheet/.test(all) && /Lobby settings box of each game's match card/.test(secs["4.1"].paragraphs[0]));
+/* v6.14 (audit of 2026-12-22, rulesA-6): Rule 4.1 names the place as the site does. It read "shown in the Lobby settings
+   box of each game's match card". Q56 itself (no "settings sheet" anywhere) is checked as before. */
+A("Q56: no 'settings sheet' left anywhere, and the Lobby settings of each game's Game Center instead", !/settings sheet/.test(all) && /shown under Lobby settings in each game's Game Center/.test(secs["4.1"].paragraphs[0]));
 A("no em dashes or spaced hyphens in the 3.63 entry", !/—| - /.test(JSON.stringify(e)));
 
 console.log("\n" + (fail ? fail + " of " + n + " FAILED" : "all " + n + " passed"));

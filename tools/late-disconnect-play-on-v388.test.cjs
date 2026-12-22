@@ -153,7 +153,14 @@ A("4.3.6: a stop with no disconnection behind it is held for the league office, 
 A("4.3.6: the reload of the time left is accepted within a minute either side of sixty", /The league's import therefore accepts the reload as completing regulation when the reload brings the game's total game clock to within one minute on either side of sixty \(60\) minutes; a game tied at that point goes to overtime as below/.test(p6));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("4.3.6: a disconnection just before the final five is dealt with as usual, even when its whistle falls inside them", /A disconnection that came before the final five \(5\) minutes is dealt with in the ordinary way, under Rules 4\.3\.2 and 4\.3\.5, even when its whistle falls within the final five \(5\) minutes\./.test(p6));
-A("4.3.6: the date it starts", /These provisions govern games played from October 8, 2026\./.test(p6));
+/* v6.14 (audit of 2026-12-22, rulesA-10): the book no longer prints the Season 1 start date (ruling of 2026-12-17,
+   "Delete them": Chapters 0 to 10 carry no Season 1 history). This check held that "These provisions govern games played
+   from October 8, 2026." was PRESENT. It now holds that the sentence is GONE and that the two sentences it sat between
+   are kept and meet. The date itself still binds the importer (finalStretchApplies, pinned above) and stays in the 3.88
+   changelog entry (pinned below). */
+A("4.3.6: the book prints no start date (the October 8, 2026 sentence is gone), and the sentences on either side of it stay",
+  !/These provisions govern games played from/.test(p6) && !/October 8, 2026/.test(p6)
+  && p6.includes("even when its whistle falls within the final five (5) minutes. A disconnection in overtime is dealt with in the same way as a disconnection early in the third period"));
 /* v4.79 wording (commissioner, 2026-12-01: plain legal wording, no rule changed) */
 A("4.3.6: overtime keeps its reload, and the early-third period reload is unchanged", /A disconnection in overtime is dealt with in the same way as a disconnection early in the third period: the clubs reload and play the first period of the new game as sudden-death overtime/.test(p6)
   && /within the first five \(5\) minutes of the third period, the clubs do not replay a full game/.test(p6));

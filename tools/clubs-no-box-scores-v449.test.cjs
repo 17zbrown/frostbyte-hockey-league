@@ -39,7 +39,10 @@ const text = r62 ? JSON.stringify(r62) : "";
 A("Rule 6.2 is found", !!r62);
 A("it says no club files, attaches or combines its own box scores", /No club files, attaches or combines its own box scores: every box score is imported automatically or entered by the statistics staff or a commissioner/.test(text));
 A("the stale sentence is gone", !/A club's management may attach the single sitting/.test(text));
-A("a late game is filed from the Stats manager, not the club desk", /filed by the league's statistics staff from the Stats manager rather than imported automatically/.test(text) && !/club game stats desk/.test(text));
+/* v6.14 (audit of 2026-12-22, main-1): the Season 2 site has no Stats manager. A late game is filed from the game's Game
+   desk on the Staff Desk, so the sentence read "from the Stats manager rather than imported automatically". Who files
+   it (the statistics staff, never the club) is unchanged, and the club desk is still named nowhere. */
+A("a late game is filed by the statistics staff from the game's Game desk on the Staff Desk, not the club desk", /filed by the league's statistics staff from the game's Game desk on the Staff Desk rather than imported automatically/.test(text) && !/from the Stats manager rather than imported/.test(text) && !/club game stats desk/.test(text));
 A("no rule anywhere still points at the club desk", !/club game stats desk/.test(JSON.stringify(C.rulebook.chapters)));
 const v = (C.rulebook.changelog || []).filter((e) => e.version === "4.49")[0];
 A("the 4.49 changelog entry exists and names Rule 6.2", !!v && /Rule 6\.2/.test(JSON.stringify(v)), v ? v.summary : "missing");

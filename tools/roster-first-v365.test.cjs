@@ -37,7 +37,8 @@ A("5.2 no longer says roster players come first, in either format", !/Roster pla
    long as they are available"): the precedence is a rule again, in new words (Rule 5.1 paragraph 3, and Rules S2.5 and
    5.3), and still not a mechanic: v3.80's "remove the mechanic for it" stands, so set_game_lineup does not apply it */
 A("5.1: since v5.80 an eligible rostered player who said Available takes precedence over any pool player, in the new words; the v3.65 phrase stays gone",
-  /An eligible rostered player who has said they are available for a game nonetheless takes precedence in that game over any training camp pool player/.test(secs["5.1"].paragraphs.join(" "))
+  /* v6.14 (audit of 2026-12-22, rulesB-19): wording only, "nonetheless takes precedence" now reads "still takes precedence" */
+  /An eligible rostered player who has said they are available for a game still takes precedence in that game over any training camp pool player/.test(secs["5.1"].paragraphs.join(" "))
   && !/comes before a training-camp player/.test(secs["5.1"].paragraphs.join(" ")));
 
 

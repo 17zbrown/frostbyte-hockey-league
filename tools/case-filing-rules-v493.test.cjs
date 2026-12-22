@@ -78,17 +78,22 @@ vm.runInContext(R("src/live/part3_content.js"), ctx);
 const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForFormat = function");
 vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
-const T23 = "A player files a request only with the front office of the club they are rostered on in the current season, and from Season 2 a request may not be filed once that season's movement is locked (Rule 2.4).";
+/* v6.14 (audit of 2026-12-22, rulesA-11): the limit is a standing rule (guard_trade_request_deadline refuses a request
+   once the season's moves are locked, in every market season), so "and from Season 2 a request may not be filed" now
+   reads "and a request may not be filed". Each check below that held the old sentence now holds the new one and also
+   holds that the "from Season 2" words (T23old) are GONE from the same text. */
+const T23 = "A player files a request only with the front office of the club they are rostered on in the current season, and a request may not be filed once that season's movement is locked (Rule 2.4).";
+const T23old = "from Season 2 a request may not be filed";
 const T72 = "An expelled member may file the appeal from that screen.";
 for (const fmt of ["basic", "full"]) {
   const book = ctx.CG.rulebookForFormat(rb, fmt);
   const sec = (id) => (book.chapters.filter((c) => !c.shelved).flatMap((c) => c.sections).find((s) => s.id === id) || { paragraphs: [] }).paragraphs.join(" ");
   /* trade requests are a basic-format paragraph of Rule 2.3; the shelved full format has none */
-  if (fmt === "basic") A(fmt + ": Rule 2.3 limits a trade request to the player's own club and the movement deadline", sec("2.3").includes(T23));
+  if (fmt === "basic") A(fmt + ": Rule 2.3 limits a trade request to the player's own club and the movement deadline", sec("2.3").includes(T23) && !sec("2.3").includes(T23old));
   /* v5.03 (review of v4.93, site-book-tests 6): the full format carries the basic text in its appendix, A.2.3 paragraph 4 */
   if (fmt === "full") {
     const a23 = (book.chapters.flatMap((c) => c.sections).find((s) => s.id === "A.2.3") || { paragraphs: [] }).paragraphs[3] || "";
-    A("full: Appendix A.2.3 paragraph 4 carries the same trade request limits", a23.includes(T23), a23.slice(0, 120));
+    A("full: Appendix A.2.3 paragraph 4 carries the same trade request limits", a23.includes(T23) && !a23.includes(T23old), a23.slice(0, 120));
   }
   A(fmt + ": Rule 7.2 says the expelled member appeals from the ban screen", sec("7.2").includes(T72));
 }
@@ -100,7 +105,7 @@ for (const fmt of ["basic", "full"]) {
   A(fmt + ": Rule 7.1 says the tools refuse an involved official's ruling where they can tell, and staff discipline is extended or lifted only by a commissioner",
     p2.includes(T71) && p2.includes(T71b) && !/do not stop an official mechanically/.test(p2));
 }
-A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes(T23) && R("src/s2/js/rulebook.js").includes(T72) && R("src/s2/js/rulebook.js").includes(T71)
+A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes(T23) && !R("src/s2/js/rulebook.js").includes(T23old) && R("src/s2/js/rulebook.js").includes(T72) && R("src/s2/js/rulebook.js").includes(T71)
   && !/do not stop an official mechanically/.test(R("src/s2/js/rulebook.js")));
 const log = rb.changelog.find((e) => e.version === "4.93");
 A("v4.93 (found by version), plain words, no dashes, Rules 2.3, 7.1 and 7.2", log && log.dateIso === "2026-12-01" && [log.summary].concat(log.items).every((t) => !/—|–| - /.test(t))

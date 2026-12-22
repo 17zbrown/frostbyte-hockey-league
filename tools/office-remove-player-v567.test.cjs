@@ -365,7 +365,12 @@ async function part2(T) {
   const POWER = "A commissioner may also remove a player from a club's roster at any time during Season 2, except a player who holds a seat in the club's management, who must first be removed from that seat (Rule 2.6).";
   const UNDO = "A commissioner may undo a removal during the same season while the player remains in the training camp pool, unless the player is up for bidding (Rule S2.6) or is not a member of the league Discord; the undo is refused when the club's roster is full, when the player's salary would take the club over the salary cap, or when it would leave the club unable to meet the minimums of this rule, in each case counting any player the club is leading for in a bidding event then under way (Rule S2.6). The player then returns to the club on the same contract, with the same salary, position and number; a player drawn in the meantime remains on the club, and a lineup from which the removal took the player is not restored.";
   const NODRAW = "The draw never places on a club a player whom the league office removed from that club during the season, unless the removal has been undone.";
-  const R25 = "A player the league office removes from a club's roster in Season 2 joins the training camp pool without passing through waivers; the draw of Rule S2.4 may place the player on another club, but not back on the club from which the player was removed.";
+  /* v6.14 (audit of 2026-12-22, rulesA-11): the removal sentence of ruling (A) is a standing rule, so its words "in Season 2"
+     are deleted (Rule S2.4 keeps the Season 2 detail). Ruling (A) itself is unchanged: the removed player joins the pool,
+     never waivers, and the draw never puts them back. The checks that held the sentence with those words now hold that
+     the words (R25old) are GONE and that the kept sentence stays, in the same place and once in the Season 2 site's copy. */
+  const R25 = "A player the league office removes from a club's roster joins the training camp pool without passing through waivers; the draw of Rule S2.4 may place the player on another club, but not back on the club from which the player was removed.";
+  const R25old = "removes from a club's roster in Season 2 joins";
   const R22 = "a player leaves a club's roster through waivers or the league office's removal (Rule S2.4), and players without a club form the training camp pool (Rule S2.5)";
   A("Rule S2.4 (rendered, basic format): a commissioner may remove a player from a club's roster, never a seat holder until the seat is vacated (Rule 2.6)", count(s("S2.4"), POWER) === 1);
   A("...the player joins the pool, the contract and its cap hit end, the record stays; a club left short gets the draw, none after the deadline",
@@ -384,13 +389,13 @@ async function part2(T) {
      "A commissioner may move, remove or edit any player at any time" */
   A("Rule S2.5: a rostered player joins the pool by waivers or by the league office's removal, and the stale sentence is gone",
     s("S2.5").includes("A player on a club's roster joins the training camp pool only by being placed on waivers or by the league office's removal (Rule 2.6).") && !s("S2.5").includes("only by being placed on waivers. ") && secOf("S2.5").paragraphs.length === 3);
-  A("Rule 2.5: in Season 2 a removed player goes to the pool without passing through waivers, and the draw may place them on another club but not back on theirs",
-    s("2.5").includes("no club signs a waived player. " + R25) && !s("2.5").includes("without passing through waivers (Rule S2.4)."));
+  A("Rule 2.5: a removed player goes to the pool without passing through waivers, and the draw may place them on another club but not back on theirs (a standing rule, no \"in Season 2\")",
+    s("2.5").includes("no club signs a waived player. " + R25) && !s("2.5").includes(R25old) && !s("2.5").includes("without passing through waivers (Rule S2.4)."));
   A("Rule 2.2: in Season 2 a player leaves a club's roster through waivers or the league office's removal", count(s("2.2"), R22) === 1 && !s("2.2").includes("a player leaves a club's roster through waivers, and"));
   A("the changed sections keep the house rules: no dashes, neutral pronouns", ["S2.4", "S2.5", "2.5", "2.2"].every((x) => !DASHES.test(s(x)) && !/\b(he|his|him|she|her)\b/.test(s(x))));
   const S2RB = R("src/s2/js/rulebook.js");
   A("the Season 2 site's copy of the book carries the new text (src/s2/js/rulebook.js)", count(S2RB, POWER) === 1 && count(S2RB, UNDO) === 1 && S2RB.includes("only by being placed on waivers or by the league office's removal (Rule 2.6).")
-    && count(S2RB, NODRAW) === 1 && count(S2RB, R25) === 1 && count(S2RB, R22) === 1 && !S2RB.includes("as though the removal had not been made"));
+    && count(S2RB, NODRAW) === 1 && count(S2RB, R25) === 1 && !S2RB.includes(R25old) && count(S2RB, R22) === 1 && !S2RB.includes("as though the removal had not been made"));
   const log = (rb.changelog || []).find((x) => x.version === "5.67"), logT = log ? [log.summary].concat(log.items || []).join(" ") : "";
   A("the changelog has a 5.67 entry dated 2026-12-17, its keys in the order the build reads", !!log && log.dateIso === "2026-12-17" && same(Object.keys(log), ["version", "dateIso", "summary", "items"]), JSON.stringify(log && Object.keys(log)));
   A("...it says what changed: People, Remove, the training camp pool, Undo, the seat, the draw, Rules S2.4 and S2.5",

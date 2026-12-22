@@ -161,7 +161,9 @@ const S25_0b = "A club that breaks either condition, whether before or after the
 /* v5.85 (the rulebook session's OK, 2026-12-17, following the approved Q3 (a)): the Staff Desk sentence says the count is the one
    taken when the request was made, and names every eligible rostered player who said Available and is not on the filed lineup */
 const S25_2 = "On the Staff Desk, each request also shows how many of the club's eligible rostered players had said they were available for that game when the request was made and, where the pool player is on the club's filed lineup for that game, every eligible rostered player who has said they are available for it and is not on that lineup.";
-const R51_2 = "An eligible rostered player who has said they are available for a game nonetheless takes precedence in that game over any training camp pool player, whatever the positions of either (Rule S2.5).";
+/* v6.14 (audit of 2026-12-22, rulesB-19): wording only, "nonetheless takes precedence" now reads "still takes
+   precedence". Every other word of the ruling's sentence is unchanged. */
+const R51_2 = "An eligible rostered player who has said they are available for a game still takes precedence in that game over any training camp pool player, whatever the positions of either (Rule S2.5).";
 const R53_3 = "The pool player may be dressed only when every one of the club's eligible rostered players who has said they are available for that game is dressed in it, whatever their positions (Rule S2.5).";
 const p53 = secOf("5.3").paragraphs;
 const s25 = secOf("S2.5").paragraphs, p51 = secOf("5.1").paragraphs;

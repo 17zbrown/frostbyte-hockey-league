@@ -74,8 +74,13 @@ const rule = (arr) => (arr || []).some((p) => /A player chooses their own number
   && /on a trade, the number they were wearing; on a contract rollover, the number they wore the season before; and on a reinstatement, the number they wore when they were removed/.test(p)
   && /In a trade the numbers are settled once every player in it has moved/.test(p) && /other than a player on a pre-season loan or one placed on the club as depth under Rule 2\.8/.test(p));
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the basic jersey paragraph (now 2.1.4) says "on a club's roster wear the same one" and "renumber ... on the same terms;" in place of "active or training camp" and the pre-season loan or depth exception; the full twin keeps both */
+/* v6.14 (audit of 2026-12-22, rulesA-14): a contract rollover is a full-format mechanism (Rule 2.5 gives the basic format no
+   extension and no re-signing), so the basic paragraph loses it from both lists. ruleBasic held the three-part sentence
+   with "on a contract rollover, the number they wore the season before". It now holds that "contract rollover" is GONE
+   from the basic paragraph and that the kept sentence (a trade, a reinstatement) stays. The full twin keeps all three
+   and is read by rule as before. */
 const ruleBasic = (arr) => (arr || []).some((p) => /A player chooses their own number in their league profile, and that number belongs to the player/.test(p) && /no two \(2\) players on a club's roster wear the same one\./.test(p) && /a renumbering changes the number a player wears for the club but not the number the player has chosen/.test(p)
-  && /on a trade, the number they were wearing; on a contract rollover, the number they wore the season before; and on a reinstatement, the number they wore when they were removed/.test(p)
+  && /on a trade, the number they were wearing, and on a reinstatement, the number they wore when they were removed\./.test(p) && !/contract rollover/.test(p)
   && /In a trade the numbers are settled once every player in it has moved/.test(p) && /Club management may renumber its own players in Team HQ on the same terms; a renumbering changes/.test(p) && !/active or training camp/.test(p) && !/pre-season loan|as depth under Rule 2\.8/.test(p));
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the basic text is read by ruleBasic (Season 2 wording), the full text by rule as before */
 A("Rule 2.1 states it, in both formats", ruleBasic(s21.paragraphs) && rule(s21.full));

@@ -33,7 +33,10 @@ const s2book = R("src/s2/js/rulebook.js");
 
 /* the new text, word for word */
 const T = {
-  p01: "six (6) game-weeks, a postseason of best-of-seven series, and every player returned to the draft pool at its end.",
+  /* v6.14 (audit of 2026-12-22, rulesA-13): the sentence ended "and every player returned to the draft pool at its end."
+     No player is returned to a draft pool (a player enters a draft by their own sign-up for that season, Rule 2.5), so
+     it now ends with what the basic format does at a season's end. The series wording v5.11 set is as it was. */
+  p01: "six (6) game-weeks, a postseason of best-of-seven series, and every contract expiring at its end.",
   p08: "Season 2 has no divisions or conferences: the top four (4) clubs in points qualify, the first seed meets the fourth and the second seed meets the third, and the two winners meet in the final, so that the Season 2 postseason is played over two (2) rounds in two (2) game-weeks (Rule S2.9).",
   p81: "Season 2 has no divisions or conferences: its clubs are ranked in a single table, and Rule S2.9 governs their qualification and seeding in place of paragraphs 1 and 4 of this rule.",
   p83: "For Season 2, no club receives a bye, and in every series, the final included, the higher seed is the club seeded higher under Rule S2.9.",
@@ -73,7 +76,8 @@ A("no departing club is named, and no EASHL club id or other long number is prin
 
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the general rule no longer keeps Season 1's divisions; it states the single table */
 console.log("\n# the general rule states the single table and points to S2.9");
-A("Rule 0.1 names the series, not a round count", sec("0.1")[1].includes(T.p01));
+/* v6.14 (audit of 2026-12-22, rulesA-13): also holds that the draft pool claim is gone from the paragraph */
+A("Rule 0.1 names the series, not a round count", sec("0.1")[1].includes(T.p01) && !sec("0.1")[1].includes("returned to the draft pool"));
 /* v5.77 (commissioner 2026-12-17, "Delete them"): 0.8 states the top four, no divisions and no bye as its own text, in place of the Season 2 rider after the default */
 A("Rule 0.8 states the Season 2 field and bracket as its standing text", sec("0.8")[0].includes(V577.p08) && sec("0.8")[0].includes(V577.p08b) && sec("0.8")[0].endsWith("Seeding does not change between rounds.") && !BOUND.includes(T.p08), sec("0.8")[0]);
 /* v5.77 (commissioner 2026-12-17, "Delete them"): the two-division default is deleted, not kept, so it is pinned gone from the binding book */

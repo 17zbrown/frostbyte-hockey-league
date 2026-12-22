@@ -83,8 +83,11 @@ A("0.8: the top four (4), no divisions or conferences, no bye, two rounds", P("0
 A("0.8: both series limits are named", P("0.8", 2).includes("No player may play in more than two (2) of the first four (4) games of a series (Rule S2.7)."));
 A("2.2: no free agency and no signings, keeping the v5.67 removal clause once",
   P("2.2", 1).includes("The basic format has no free agency and no signings:") && count(ALL, "a player leaves a club's roster through waivers or the league office's removal (Rule S2.4), and players without a club form the training camp pool (Rule S2.5)") === 1);
-const REMOVED = "A player the league office removes from a club's roster in Season 2 joins the training camp pool without passing through waivers; the draw of Rule S2.4 may place the player on another club, but not back on the club from which the player was removed.";
-A("2.5.4: the v5.67 removal sentence is kept once, right after 'no club signs a waived player. '", count(ALL, REMOVED) === 1 && P("2.5", 4).includes("no club signs a waived player. " + REMOVED), P("2.5", 4));
+/* v6.14 (audit of 2026-12-22, rulesA-11): the v5.67 removal sentence is a standing rule, so its words "in Season 2" are
+   deleted (Rule S2.4 keeps the Season 2 detail). The check held the sentence with those words. It now holds that the
+   words are GONE from the binding book and that the kept sentence stays once, in the same place. */
+const REMOVED = "A player the league office removes from a club's roster joins the training camp pool without passing through waivers; the draw of Rule S2.4 may place the player on another club, but not back on the club from which the player was removed.";
+A("2.5.4: the v5.67 removal sentence is kept once, without 'in Season 2', right after 'no club signs a waived player. '", count(ALL, REMOVED) === 1 && !ALL.includes("removes from a club's roster in Season 2 joins") && P("2.5", 4).includes("no club signs a waived player. " + REMOVED), P("2.5", 4));
 A("2.5.4: a waived player goes on waivers in waiver order (Rule S2.5), with no Season 1 'no claim'",
   P("2.5", 4).includes("A waived player is offered to the other clubs in waiver order for up to twenty-four (24) hours of waiver clock and may be claimed as Rule S2.5 provides") && !/There is no waiver period and no claim/.test(ALL));
 /* v5.84 (commissioner, 2026-12-17, approving the position-ruling list: "Approve all (a)", edit 4; the ruling: "even if both team goalies do no have availability to play, someone else on the
@@ -92,7 +95,9 @@ A("2.5.4: a waived player goes on waivers in waiver order (Rule S2.5), with no S
 A("2.4.1: after the deadline a commissioner may still remove a player and assign one from the pool, with no emergency goaltender rider",
   P("2.4", 1).includes("except that a commissioner may remove a player from a club's roster and may assign a player from the training camp pool to a club (Rule S2.4).") && !/emergency goaltender|unable to ice a goaltender/.test(P("2.4", 1)));
 A("8.3.4: a goaltender a commissioner assigns after the deadline is playoff-eligible notwithstanding the floor",
-  P("8.3", 4).includes("A goaltender a commissioner assigns to a club after the movement deadline (Rule S2.4) is playoff-eligible notwithstanding the floor and the date on which the goaltender joined."));
+  /* v6.14 (audit of 2026-12-22, rulesB-19): wording only, the exemption is unchanged. The sentence ended
+     "is playoff-eligible notwithstanding the floor and the date on which the goaltender joined." */
+  P("8.3", 4).includes("A goaltender a commissioner assigns to a club after the movement deadline (Rule S2.4) is playoff-eligible even if the goaltender has not reached the floor, whatever the date on which the goaltender joined."));
 const exempt = (R("sql/2026-11-24-s2-playoff-rules-v461.rehearsal.sql").match(/create or replace function public\._playoff_floor_exempt[\s\S]*?\$f\$;/) || [""])[0];
 A("...which the database still grants: a goaltender spot created after the movement deadline is exempt",
   /rs\.position = 'G'/.test(exempt) && /rs\.created_at > coalesce\(public\.fa_moves_close_at\(p_season\), 'infinity'::timestamptz\)/.test(exempt));

@@ -51,7 +51,10 @@ A("the dashboard card tells you which games you are dressed for", /This week’s
 console.log("— rulebook");
 const rb = JSON.parse(content.match(/CG\.CONTENT = (\{[\s\S]*?\});\n/)[1]).rulebook;
 const sec = (id) => { for (const ch of rb.chapters) for (const s of ch.sections) if (s.id === id) return s.paragraphs.join(" "); };
-A("Rule 5.1 says the answer is per game, with a note per night", /Available or Not Available for each of the club’s games that week, with an optional note per night/.test(sec("5.1")));
+/* v6.14 (audit of 2026-12-22, rulesB-8): the Season 2 site takes no night note, so Rule 5.1 lost "with an optional note
+   per night". The check that the clause was PRESENT is now a check that it is GONE and that the sentence the row kept
+   (the answer is per game) still stands, ending at "that week." The clause returns with the release that adds a note field. */
+A("Rule 5.1 says the answer is per game, and no longer promises a note per night", /Available or Not Available for each of the club’s games that week\. /.test(sec("5.1")) && !/optional note per night/.test(sec("5.1")));
 /* v2.95 re-pointed: the sentence now opens with the player being NOTIFIED when he is dressed, and
    the week's sheets follow it in the same paragraph. */
 A("Rule 5.3 says a player is told when they are dressed", /A player is notified the moment their club dresses them for a game/.test(sec("5.3")));
