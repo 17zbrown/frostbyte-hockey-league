@@ -49,15 +49,17 @@
     var app = document.getElementById("app"); if (!app) return;
     app.innerHTML = '<main id="page" class="boot"><div class="empty-state ' + kind + '"' + (kind === "err" ? ' role="alert"' : ' aria-live="polite"') + '><div class="empty-t">' +
       '<p class="t-head">' + esc(title) + "</p>" + (text ? '<p class="t-foot">' + esc(text) + "</p>" : "") +
-      (retry ? '<div class="empty-acts"><button type="button" class="btn" id="s2Retry">Try again</button></div>' : "") + "</div></div></main>";
-    var b = document.getElementById("s2Retry"); if (b) b.addEventListener("click", function () { location.reload(); });
+      (retry ? '<div class="empty-acts"><button type="button" class="btn" id="s2Retry">' + esc(retry === true ? "Try again" : retry) + "</button></div>" : "") + "</div></div></main>";
+    /* v6.06: retry is true (Try again reloads) or the label of the one way out, which opens the bare address: the
+       "No such season" screen told the reader to "Remove ?season from the address" and gave them nothing to press */
+    var b = document.getElementById("s2Retry"); if (b) b.addEventListener("click", function () { if (retry === true) location.reload(); else location.href = location.pathname + location.hash; });
   }
   function fail(e) {
     console.error("S2 load:", e);
     var st = e && e.status, code = e && e.code;
     if (st === 401) show("err", "Sign in again", "Your sign-in has expired, so the league could not be read as you.", true);
     else if (code === "42501" || st === 403) show("err", "Not open to you", "The league did not let this account read it.", false);
-    else if (code === "P0002") show("err", "No such season", "There is no Season " + asked + ". Remove ?season from the address to see the current season.", false);
+    else if (code === "P0002") show("err", "No such season", "There is no Season " + asked + ".", "Open the current season");
     else if (code === "57014" || st === 503 || st === 504 || (e && e.name === "AbortError")) show("err", "The league did not answer", "The league's data service did not respond just now. Wait a minute, then try again.", true);
     else if (e && e.name === "TypeError") show("err", "The league did not load", "Check your connection, then try again.", true);
     else show("err", "The league did not load", (e && e.message) || String(e), true);

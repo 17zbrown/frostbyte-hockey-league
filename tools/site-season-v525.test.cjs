@@ -51,7 +51,10 @@ A("the season taking sign-ups is the newest row with registration open", /M\.reg
 A("core.js keeps no rule of its own: both seasons are the model's", /function currentSeason\(\) \{ var m = S2\.M; return m \? rowFor\(m\.currentSeason\) : null; \}/.test(core) && /function siteSeason\(\) \{ var m = S2\.M; return m \? rowFor\(m\.siteSeason\) : null; \}/.test(core));
 A("a page that belongs to the current season moves to the site season", /cur = siteSeason\(\), view = S2\.M && S2\.M\.view;/.test(core));
 A("the season menu names the site season and does not list it again as an archive", /var cur = siteSeason\(\), out = \[/.test(core) && /s\.status === "complete" && !\(cur && s\.number === cur\.number\)/.test(core));
-A("a write refused on another season names where the current one is", /S2\.currentSeasonAt = function/.test(core) && S["pages/hq.js"].includes('open Team HQ " + S2.currentSeasonAt() + ", then try again.') && S["trade.js"].includes('open it " + S2.currentSeasonAt() + "'));
+A("a write refused on another season names where the current one is", /S2\.currentSeasonAt = function/.test(core) &&
+  /* v6.06: the helper answers a whole sentence a member can follow (it was a fragment, "without ?season in the address") */
+  core.includes('"Open " + n + " from the Season menu, then try again." : "Add ?season=" + c.number + " to the address, then try again."') &&
+  S["pages/hq.js"].includes('Its tools act on " + name + ". " + S2.currentSeasonAt())') && S["trade.js"].includes('(cur.name || "Season " + cur.number) + ". " + S2.currentSeasonAt())'));
 A("owner applications are open from the moment a season takes sign-ups until its own deadline, a deadline not set yet leaving them open (as guard_owner_app_deadline does)",
   /return !!\(s && \(!s\.owner_app_deadline \|\| Date\.parse\(s\.owner_app_deadline\) > now\)\);/.test(flows));
 A("the sign-up form names the season taking sign-ups", flows.includes('return signedUp() ? "Update your " + n + " sign-up" : "Register for " + n;') && /function regName\(\)/.test(flows));

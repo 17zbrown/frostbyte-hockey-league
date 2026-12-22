@@ -27,6 +27,8 @@
 .lg-hero-text { display: grid; gap: 22px; justify-items: start; }
 .lg-h1 { max-width: 13.5em; overflow-wrap: anywhere; text-wrap: balance; }
 .lg-h1.long { font-size: clamp(2.75rem, 9.6vw, 6.75rem); line-height: .88; }
+/* v6.06: a 16-character console name measures about 8.3 times the font size, 365px at the long floor of 44px. 38px fits a 375px phone */
+.lg-h1.wordy { font-size: clamp(2.375rem, 9.6vw, 6.75rem); line-height: .88; }
 .lg-h1-xl { font-size: clamp(4.5rem, 22.5vw, 15rem); line-height: .8; letter-spacing: -0.02em; max-width: none; }   /* "SEASON 2" is about 4em wide: one line from 375px up */
 .lg-hero .lede-l { text-wrap: pretty; }
 .lg-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }

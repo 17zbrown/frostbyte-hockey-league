@@ -264,10 +264,17 @@ const NET = ["<b>From your visits:</b> to enforce the one-account rule (Rule 1.1
   "Our sign-in provider records the network address of each sign-in, as sign-in services do, and the league's nightly encrypted backups keep a copy of those records for 30 days.",
   "For the one-account check, the league keeps only a coded value made from that address with a secret key, never the address itself.",
   /* review, 2026-12-11: "may", since a shared network the check leaves out is never reported */
-  "If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address; when either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them.",
-  "A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records; reports already made are kept with the league's records."];
-for (const [site, src, upd] of [["Season 2", office, "Last updated December 11, 2026. Applies to chelgamingleague.com and the league Discord."], ["classic", live, "Last updated December 11, 2026 · applies to chelgamingleague.com and the league Discord."]]) {
-  A(site + " Privacy: What we store names the check, the coded value, who sees a match, the year, and the kept reports", NET.every((t) => src.includes(t)) && !src.includes("(only the commissioners do when either one is on league staff)")
+  /* v6.06: the Season 2 page's sentences no longer join with a semicolon. The classic page keeps its text, so a pair
+     here is [the Season 2 page, the classic page] and each site is held to its own */
+  ["If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address. When either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them.",
+    "If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address; when either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them."],
+  ["A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records. Reports already made are kept with the league's records.",
+    "A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records; reports already made are kept with the league's records."]];
+/* v6.06: the Season 2 pages each carry their own date beside their text (LEGAL's upd). Privacy last changed on
+   December 17 (v5.70, the Twitch channel), so that is its date. The classic page keeps its one line */
+A("Season 2: Privacy and Terms each print their own date", office.includes("Last updated ' + esc(L.upd) + \". Applies to chelgamingleague.com and the league Discord.</p>\"") && office.includes('t: "Terms of play", upd: "December 11, 2026",'));
+for (const [site, src, upd, k] of [["Season 2", office, 't: "Privacy", upd: "December 17, 2026",', 0], ["classic", live, "Last updated December 11, 2026 · applies to chelgamingleague.com and the league Discord.", 1]]) {
+  A(site + " Privacy: What we store names the check, the coded value, who sees a match, the year, and the kept reports", NET.every((t) => src.includes(Array.isArray(t) ? t[k] : t)) && !src.includes("(only the commissioners do when either one is on league staff)")
     && !src.includes("league staff see the two names") && !src.includes("as sign-in services do; the league keeps only"), site);
   A(site + " Privacy: the data's country, the right to see it, the values deleted with the account, the new date",
     src.includes("data lives in Supabase (Postgres) in the United States") && src.includes("to see what the league keeps about you or to delete your account.")

@@ -21,7 +21,7 @@ A("twelve anchors, each matched exactly once, and the three lists must be the sa
   && body.includes("raise exception 'v4.98: % functions, % anchors, % replacements'"));
 A("R2: an appeal naming no suspension from a banned member is a commissioner's to decide",
   body.includes("if new.suspension_id is null and exists (select 1 from public.profiles p where p.id = new.profile_id and p.banned) then")
-  && body.includes("An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026"));
+  && body.includes("An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026"));   /* the database's own sentence (a dated sql record), which keeps its text. The Staff Desk's copy, below, was reworded */
 A("R3: extended_at stamped by both extensions, appeal_of set under the lock, one appeal per decision, the notice and the cap read it",
   body.includes("add column if not exists extended_at timestamptz") && body.includes("add column if not exists appeal_of timestamptz")
   && body.includes("set games_total = games_total + p_games, extended_at = now(),") && body.includes("set ends_at = v_new, extended_at = now(),")
@@ -67,7 +67,7 @@ A("R2: the desk offers an expulsion appeal's decision to a commissioner only, an
      (appeal_of), not by the filer's ban today, which mislabeled an older appeal and freed one decided after an unban */
   desk.includes('function expulsionAppeal(a) { return !!a && a.type === "appeal" && !a.suspension_id && !!a.appeal_of; }')
   && desk.includes("(G.commish || (!expulsionAppeal(x) && (LV.flip ? G.cm && !staffRole(x.filer)") && desk.includes("filer:profiles!action_requests_profile_id_fkey(gamertag,role,banned)")
-  && desk.includes("An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026"));
+  && desk.includes("An appeal of an expulsion is decided only by a commissioner. For a ban entered on or after November 30, 2026"));
 A("R2: Lift the ban says whether a new vote or a commissioner decides, by the ban's date",
   desk.includes('var votedBan = !!R0.bannedAt && Date.parse(R0.bannedAt) >= Date.parse("2026-11-30T05:00:00Z");') && desk.includes("This ban predates the vote (November 30, 2026), so a commissioner decides its appeal (Rule 7.6)."));
 A("R4: Lift on a departure suspension waits for a granted appeal, for anyone but a commissioner",

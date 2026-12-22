@@ -145,7 +145,7 @@ A("the model: M.officePicks (Season 2 on, as public._awards_finalists_on), M.fin
   && model.includes('const h = holderOf(a, "M.votedAwards: Season " + n + "\'s " + a.category);'));
 A("...office awards in the season's order (December before January), the teams in rink order", model.includes('at: [0, (+m[1] + 4) % 12]') && model.includes('const TEAM_SLOT = { lw: "LW", c: "C", rw: "RW", d1: "D", d2: "D", g: "G" };') && model.includes('label: "Player of the Month for " + MONTH[+m[1] - 1]'));
 A("the ballot offers an award's finalists from Season 2 on, none before they are named, and says a vote for anyone else counts for nobody",
-  league.includes("function ballotFinalists(cat) { return M.officePicks(VIEW.season) ? M.finalists(VIEW.season)[cat[0]] || [] : null; }") && league.includes('"Finalists to be named; the vote opens when they are"')
+  league.includes("function ballotFinalists(cat) { return M.officePicks(VIEW.season) ? M.finalists(VIEW.season)[cat[0]] || [] : null; }") && league.includes('"Finalists to be named. The vote opens when they are"')
   && league.includes('"Your vote for " + pick.tag + " counts for nobody: pick a finalist"'));
 A("the commissioner's own ballot in the Control Center reads the same finalists", control.includes("var fin = M().officePicks(n) ? M().finalists(n) : null;") && control.includes("pl = fin ? fin[a[0]] || [] : pool;"));
 A("the Awards page lists the league office's awards after the ballot, each holder and line (Rule 9.4), and the profile carries them",

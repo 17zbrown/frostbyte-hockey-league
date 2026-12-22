@@ -60,7 +60,9 @@
   }
   function groupOf(x) {
     if (WS_HINT[x.hint]) return "work";
-    if (x.icon === "clubs" && /Division/.test(x.hint || "")) return "club";
+    /* v6.06: by address, as players and games are. It read the word Division in the hint, and Season 2 has no
+       divisions (Rule 8.1), so every club was filed under Pages and the Clubs group never showed */
+    if (/^#\/club\//.test(x.href)) return "club";
     if (/^#\/player\//.test(x.href)) return "player";
     if (/^#\/game\//.test(x.href)) return "game";
     return "page";

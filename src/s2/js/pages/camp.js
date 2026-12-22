@@ -38,6 +38,9 @@
   var ORD = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth"];
   function ordinal(n) { return ORD[n] || n + "th"; }
   function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
+  /* v6.06: the market's season by name (the current one, as liveHero reads its draft date). The kickers and the pool
+     sentence had Season 2 written in, which goes stale when Season 3 runs. Empty when the model never loaded */
+  function seasonNm() { return M && S2.seasonName ? S2.seasonName(M.currentSeason) : ""; }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s"); }
   function iso(ms) { return new Date(ms).toISOString(); }
   function team(code) { return M.team(code); }
@@ -107,7 +110,7 @@
   function heroSide() {
     var lr = liveRoom(), nb = K.nextBidNight();
     if (lr) return '<a class="cp-cd" href="#/bidding"><span class="d-num cp-live">Live</span><span class="cp-cd-l">' +
-      (lr.state === "live" ? "Saturday bidding is open until 10:00 PM ET." : "No new bidding after 10:00 PM; the last countdowns are running.") + " Open the bid room</span></a>";
+      (lr.state === "live" ? "Saturday bidding is open until 10:00 PM ET." : "No new bidding after 10:00 PM. The last countdowns are running.") + " Open the bid room</span></a>";
     if (!nb) return "";
     return '<div class="cp-cd">' + big(nb.opens - K.now()) + ' <span class="cp-cd-l">until Saturday bidding opens, ' + esc(nb.short) + ", 9:00 PM ET</span></div>";
   }
@@ -125,8 +128,8 @@
     var t = st.error ? "The training camp pool could not be read" : !st.loaded ? "Reading the training camp pool" : !st.draftDone ? "The pool opens after the draft" : null;
     if (!t) return null;
     var lede = st.error ? "The league did not answer just now (" + esc(st.error) + "). Reload the page to try again."
-      : !st.loaded ? "One moment while the league's market is read." : "The training camp pool is every player signed up for Season 2 who holds no club roster spot once the draft is complete" + (draft ? ", " + esc(M.etLong(draft)) : "") + ". Clubs then request them for games, claim waived players and bid on Saturdays.";
-    return '<div class="cp-hero-copy"><span class="kicker">Season 2, training camp</span><h1 class="d-hero cp-h1">' + esc(t) + "</h1></div>" +
+      : !st.loaded ? "One moment while the league's market is read." : "The training camp pool is every player signed up for " + esc(seasonNm()) + " who holds no club roster spot once the draft is complete" + (draft ? ", " + esc(M.etLong(draft)) : "") + ". Clubs then request them for games, claim waived players and bid on Saturdays.";
+    return '<div class="cp-hero-copy"><span class="kicker">' + esc(seasonNm()) + ', training camp</span><h1 class="d-hero cp-h1">' + esc(t) + "</h1></div>" +
       '<div class="cp-hero-foot"><div class="cp-hero-text"><p class="lede-l"' + (st.error ? ' role="alert"' : ' aria-live="polite"') + ">" + lede + '</p><div class="cp-cta"><a class="btn site" href="#/bidding">Open the bid room</a></div></div>' +
       '<div class="cp-hero-side" id="cpHeroSide"></div></div>';
   }
@@ -148,7 +151,7 @@
        never the app's pill */
     var cta = '<a class="btn site" href="#/bidding">Open the bid room</a>' + (office() ? '<a class="btn site outline" href="#/hq?tab=bidding">Your bid board</a>'
       : actFor() ? "" : '<button type="button" class="btn site outline" data-cp="office">Front office tools</button>') + actFor();
-    return '<div class="cp-hero-copy"><span class="kicker">Season 2, training camp</span><h1 class="d-hero cp-h1">' + esc(title) + "</h1></div>" +
+    return '<div class="cp-hero-copy"><span class="kicker">' + esc(seasonNm()) + ', training camp</span><h1 class="d-hero cp-h1">' + esc(title) + "</h1></div>" +
       '<div class="cp-hero-foot"><div class="cp-hero-text"><p class="lede-l">' + lede + '</p><div class="cp-cta">' + cta + "</div></div>" +
       '<div class="cp-hero-side" id="cpHeroSide">' + heroSide() + "</div></div>";
   }
@@ -202,7 +205,7 @@
   }
   function pastRow(w) {
     var how = w.claimedBy ? crest(w.claimedBy) + "<span>Claimed by " + esc(city(w.claimedBy)) + ", " + esc(M.etDateTime(iso(w.claimedAt))) + "</span>"
-      : w.voided ? "<span>" + esc(voidWords(w)) + "</span>" : '<span>Every club passed or let its turn run out; joined the pool</span>';
+      : w.voided ? "<span>" + esc(voidWords(w)) + "</span>" : '<span>Every club passed or let its turn run out, and the player joined the pool</span>';
     /* a claim refused because another club got there first is said here, where the player now is */
     return '<li class="cp-row cp-past' + just(w.pid) + '" data-row="' + esc(w.pid) + '"><div class="cp-who">' + tagLink(w.player, w.tag) + '<span class="cp-meta">Waived by ' + esc(city(w.from)) + " · " + esc(M.money(w.salary)) + "</span></div>" +
       '<div class="cp-from">' + how + "</div>" + say("wv:" + w.pid) + "</li>";
@@ -215,7 +218,7 @@
     return '<h3 class="kicker cp-subh" id="cpOrderH">Waiver order</h3><ol class="cp-order" aria-labelledby="cpOrderH">' + o.map(function (x) {
       return '<li class="cp-ord' + (office() && x.code === c ? " is-me" : "") + '"><span class="cp-ord-n num">' + x.place + "</span>" + crest(x.code) + '<span class="cp-ord-c">' + esc(city(x.code)) + "</span>" +
         '<span class="cp-ord-p num"><abbr title="Points percentage">P%</abbr> ' + pct(x) + "</span>" + (x.claimed ? '<span class="cp-ord-x">Claimed ' + esc(M.etDate(iso(x.lastClaim))) + "</span>" : "") + "</li>";
-    }).join("") + '</ol><p class="t-foot">Clubs that have not claimed come first, lowest points percentage first; a club that claims a player goes to the back of the line for the next waiver, all season.</p>';
+    }).join("") + '</ol><p class="t-foot">Clubs that have not claimed come first, lowest points percentage first. A club that claims a player goes to the back of the line for the next waiver, all season.</p>';
   }
   function waiversIn() {
     var now = K.waivers(), past = wireLog().filter(function (w) { return !w.claimable; }).slice(0, 6);
@@ -223,7 +226,7 @@
     var list = now.length ? '<ul class="cp-list" aria-labelledby="cpWvH">' + now.map(wvRow).join("") + "</ul>" :
       '<p class="cp-empty">Nobody is on waivers right now. A club places a player on waivers from its roster in Team HQ, and they show here while the other clubs take their turns.</p>';
     return head({ kicker: "On waivers", id: "cpWvH", title: title,
-        text: "A waived player is offered to the other clubs one at a time in waiver order, for up to " + hours() + " hours of waiver clock, which stops from " + esc(K.WAIVER_QUIET) + ", split evenly into one turn per club. Only the club on turn may claim, at the salary the player carried, with an open roster spot and room under the cap; a claim wins at once, and the club may pass to hand the turn on. A player no club claims joins the pool (" + rule("S2.5") + ")." }) +
+        text: "A waived player is offered to the other clubs one at a time in waiver order, for up to " + hours() + " hours of waiver clock, which stops from " + esc(K.WAIVER_QUIET) + ", split evenly into one turn per club. Only the club on turn may claim, at the salary the player carried, with an open roster spot and room under the cap. A claim wins at once, and the club may pass to hand the turn on. A player no club claims joins the pool (" + rule("S2.5") + ")." }) +
       '<div class="cp-split solo"><div class="cp-main">' + list + orderIn() +
         (past.length ? '<h3 class="kicker cp-subh" id="cpPastH">Earlier waivers</h3><ul class="cp-list cp-quiet" aria-labelledby="cpPastH">' + past.map(pastRow).join("") + "</ul>" : "") + "</div></div>";
   }
@@ -327,7 +330,7 @@
       busy(b, true);
       (what === "request" ? askable(c, k).then(function (no) { return no ? { ok: false, said: no } : K.request(pid, { club: c, game: k }); }) : K.release(pid, { club: c, game: k })).then(function (r) {
         busy(b, false);
-        if (r.ok) { paint(""); S2.toast(what === "request" ? tagOf(pid) + " requested for game " + k + "; they answer on the site." : was === "Release" ? tagOf(pid) + " released from game " + k + "." : "Request for game " + k + " withdrawn.", "ok"); return; }
+        if (r.ok) { paint(""); S2.toast(what === "request" ? tagOf(pid) + " requested for game " + k + ". They answer on the site." : was === "Release" ? tagOf(pid) + " released from game " + k + "." : "Request for game " + k + " withdrawn.", "ok"); return; }
         paint(r.said || texts(r).join(" "));
       });
     });
@@ -360,7 +363,7 @@
     var head0 = '<div class="cp-ask" id="cpAsk"' + only + ' aria-labelledby="cpAskH"><' + hl + ' class="cp-ask-h" id="cpAskH">Requests for you</' + hl + ">";
     var mine = K.asksFor(me).filter(function (a) { return !gameId || a.gameId === gameId; }), open = mine.filter(function (a) { return a.state === "pending"; });
     if (gameId && !mine.length) return none;
-    return head0 + '<p class="t-foot">' + (open.length ? "Answer by " + esc(lockTime(tn)) + ", the night's lock; an unanswered request lapses." : "Nothing waits for an answer.") + "</p>" +
+    return head0 + '<p class="t-foot">' + (open.length ? "Answer by " + esc(lockTime(tn)) + ", the night's lock. An unanswered request lapses." : "Nothing waits for an answer.") + "</p>" +
       '<div class="list cp-ask-l">' + mine.map(function (a) {
         var ids = ' data-pid="' + esc(a.pid) + '" data-club="' + esc(a.club) + '" data-game="' + a.game + '"' + (a.id ? ' data-id="' + esc(a.id) + '"' : "");
         /* the player withdraws an acceptance until the lock (sql v4.59, decision 2026-11-24) */
@@ -368,7 +371,7 @@
           : st === "accepted" && K.now() < tn.requestsCloseAt ? '<span class="cp-ask-b"><button type="button" class="btn sm secondary" data-cp="decline"' + ids + ">Withdraw</button></span>" : "";
         var line = { pending: "Waiting for your answer", accepted: "Accepted: the lobby code reaches you by bot DM for this game", declined: "You declined", withdrawn: "Withdrawn by the club", closed: "Closed: " + (a.why || "no longer open"), lapsed: "Lapsed unanswered" }[st] || st;
         return '<div class="row cp-ask-r" data-ask="' + esc(a.club + ":" + a.game) + '">' + crest(a.club) + '<span class="grow"><span class="title">' + esc(full(a.club)) + " · game " + a.game + ", " + esc(a.time.replace(/ /g, "\u00a0")) + '</span><span class="sub">' + esc(line) + "</span></span>" + act + "</div>";
-      }).join("") + '</div><p class="t-foot">You play for one club a night, with no roster spot, contract or club room; the slip ends with the game (' + rule("S2.5") + ').</p></div>';
+      }).join("") + '</div><p class="t-foot">You play for one club a night, with no roster spot, contract or club room. The slip ends with the game (' + rule("S2.5") + ').</p></div>';
   }
   function answerAsk(b, yes) {
     if (b.disabled) return;
@@ -397,7 +400,7 @@
     if (K.gameNights().length) return head({ kicker: "Game nights", id: "cpTnH", title: "The regular season is over", text: "No game nights remain, and pool players are not requested in the playoffs (" + rule("S2.7") + ")." });
     var pd = (M.cal(M.currentSeason) || {}).puckDrop, ahead = pd && Date.parse(pd) > K.now();
     return head({ kicker: "Game nights", id: "cpTnH", title: "No game nights yet",
-      text: "The game nights follow the " + esc(S2.seasonName(M.currentSeason)) + " schedule, which is not set yet" + (ahead ? "; puck drop is " + esc(M.etLong(pd)) : "") + ". Clubs then request pool players for their games (" + rule("S2.5") + ")." });
+      text: "The game nights follow the " + esc(S2.seasonName(M.currentSeason)) + " schedule, which is not set yet" + (ahead ? ". Puck drop is " + esc(M.etLong(pd)) : "") + ". Clubs then request pool players for their games (" + rule("S2.5") + ")." });
   }
   function tonightIn() {
     var tn = K.tonight(), t = K.now();
@@ -414,12 +417,12 @@
       : tn.state === "done" ? "Tonight's games are done" : "Requests closed at the night's lock";
     /* v5.80: tonight's line says when a club may request (Rule S2.5; the ruling is quoted at gamesBody) */
     var text = tn.state === "before" ? cap(plural(nAv, "pool player")) + " can be asked, and " + (nAsk ? word(nAsk) + (nAsk === 1 ? " has" : " have") + " been requested" : "no club has requested one yet") +
-        '. A club requests a camp player only for a game in which fewer than six of its eligible rostered players said Available, and the player accepts or declines that game on the site; the first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close at the night\'s lock, ' + lockTime(tn) + ', when the server picks freeze; an unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
+        '. A club requests a camp player only for a game in which fewer than six of its eligible rostered players said Available, and the player accepts or declines that game on the site. The first acceptance wins, and a camp player plays for one club a night. A club uses up to ' + word(M.RULES.s2.poolNight) + ' different camp players a night and three in any one game. Requests and answers close at the night\'s lock, ' + lockTime(tn) + ', when the server picks freeze. An unanswered request lapses then, and which club asked stays between that club and the staff until then (' + rule("S2.5") + ")."
       : tn.state === "live" ? cap(plural(nAsk, "camp player")) + (nAsk === 1 ? " is" : " are") + " filling in for the clubs whose games they accepted. Each game counts toward " + sixW() + " once the night ends."
       : cap(plural(nAsk, "camp player")) + " filled in tonight, one game toward " + sixW() + " for each game played. Requests for the next game night open at midnight.";
     var waits = office() ? K.asks(c).filter(function (a) { return a.state === "pending"; }) : [];
     var you = office() && reqOpen(tn) ? '<p class="cp-you">' + (mine.length || waits.length ? esc(city(c)) + (mine.length ? " has " + mine.map(function (q) { var p = M.player(q.pid); return esc(p ? p.tag : "a player") + " for " + gameWord(q.games); }).join(", ") + " (" + mine.length + " of " + M.RULES.s2.poolNight + " camp players for the night)" : " has no camp player yet") +
-        (waits.length ? "; " + plural(waits.length, "request") + " " + (waits.length === 1 ? "waits" : "wait") + " for an answer" : "") + "."
+        (waits.length ? ". " + plural(waits.length, "request") + " " + (waits.length === 1 ? "waits" : "wait") + " for an answer" : "") + "."   /* v6.06: two sentences (they were joined by a semicolon) */
       : esc(city(c)) + " has not requested anyone for " + (same ? "tonight" : esc(tn.short)) + ".") + "</p>" : "";
     return head({ kicker: when, id: "cpTnH", title: title, text: text, aside: '<div id="cpTnLeft">' + tnLeft(tn) + "</div>" }) + you + asksCard() +
       '<div class="cp-split solo"><div class="cp-main">' + (rows.length ? '<ul class="cp-list" aria-labelledby="cpTnH">' + shown.map(function (x) { return tnRow(x, tn); }).join("") + "</ul>" :
@@ -597,7 +600,7 @@
       busy(b, false);
       if (!r.ok) return sayIn("wv:" + pid, r);
       var next = r.data && r.data.next;
-      CP.say = null; S2.toast(city(club()) + " passed on " + tagOf(pid) + (next ? "; it is now " + city(next) + "'s turn." : "; no club is left in line, so they join the training camp pool."), "ok");
+      CP.say = null; S2.toast(city(club()) + " passed on " + tagOf(pid) + (next ? ". It is now " + city(next) + "'s turn." : ". No club is left in line, so they join the training camp pool."), "ok");
     });
   }
   function board(pid, b) {
@@ -643,7 +646,7 @@
   S2.page("camp", {
     title: "Training camp", repaintsItself: true,
     render: function (r) {
-      if (!M || !K) return '<header class="hero"><span class="kicker">Season 2</span><h1 class="d-1">Training camp</h1><p class="lede-l" role="alert">The Season 2 market did not load, so the pool cannot be shown. Reload the page.</p></header>';
+      if (!M || !K) return '<header class="hero">' + (seasonNm() ? '<span class="kicker">' + esc(seasonNm()) + "</span>" : "") + '<h1 class="d-1">Training camp</h1><p class="lede-l" role="alert">The market did not load, so the pool cannot be shown. Reload the page.</p></header>';
       CP.unit = UNITS.some(function (u) { return u[0] === r.q.pos; }) ? r.q.pos : "all";
       CP.elig = elig().some(function (u) { return u[0] === r.q.elig; }) ? r.q.elig : "all";
       CP.say = null; CP.just = null; CP.more = { tn: false, road: false, pool: false };

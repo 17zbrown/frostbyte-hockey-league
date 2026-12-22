@@ -69,7 +69,7 @@ A("the club's figures come from M.clubStats, the row's from the standings", /var
 A("the page binds the edges after it draws", /after: function \(root\) \{ bindRail\(root\); raceEdges\(root\);/.test(td));
 A("raceEdges pins only while the table scrolls, and lets go of a box that left the page",
   /box\.classList\.toggle\("td-scroll", over\);/.test(tbl) && /if \(!box\.isConnected\) \{ if \(ro\) ro\.disconnect\(\); return; \}/.test(tbl));
-A("the legend says what each number counts", td.includes("<span>Goals and special teams count every final; shots, saves and faceoffs count the games with a box score</span>"));
+A("the legend says what each number counts", td.includes("<span>Goals and special teams count every final. Shots, saves and faceoffs count the games with a box score</span>"));
 
 console.log("\n# the look");
 A("one column: the two-up grid for Season 1's divisions is gone", /\.td-race-divs \{ display: grid; gap: 40px; \}/.test(css) && !/\.td-race-divs \{ grid-template-columns/.test(css));

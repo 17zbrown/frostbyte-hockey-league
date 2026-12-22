@@ -71,7 +71,7 @@ function build(b) {
   const f = M2.playoffFormat;
   A("the playoff format is the row's playoff_field: four in points, two rounds (semi-final, final), cut after fourth", f.field === 4 && f.perDiv === null && f.cut === 4 && f.rounds === 2 &&
     JSON.stringify(f.roundNames) === JSON.stringify(["semi-final", "final"]) && M2.cutLine.after === 4 && M2.cutLine.label === "Top 4 in points make the playoffs", f);
-  A("the format in words is the ruling's", f.say === "The top four clubs in points qualify. First plays fourth and second plays third; the two winners meet in the final.", f.say);
+  A("the format in words is the ruling's", f.say === "The top four clubs in points qualify. First plays fourth and second plays third, and the two winners meet in the final.", f.say);
   const P = M2.standings("playoffs"), r1 = P.divisions[0].rounds[0];
   A("the projected bracket seeds 1 v 4 and 2 v 3 from the table, then the final", P.divisions.length === 1 && P.divisions[0].rounds.length === 1 && r1.name === "semi-final" && !r1.bye &&
     r1.series.length === 2 && r1.series[0].high.code === divs[0].rows[0].code && r1.series[0].low.code === divs[0].rows[3].code && r1.series[1].high.code === divs[0].rows[1].code &&

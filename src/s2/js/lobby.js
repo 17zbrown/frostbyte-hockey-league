@@ -198,10 +198,10 @@
       ["Mode", "EASHL 6v6 club game in a private lobby, on the game's code (Rules 4.1 and 4.2)"],
       ["Grudge Match", "Off"],
       ["Allow Replay Skips", "On"],
-      ["Periods", "Three periods of 4:00; the game clock shows 20:00, and the last minute of the third runs in real time"],
-      ["Overtime", "Sudden death, five on five, in continuous 4:00 periods until a club scores; no shootout and no tie"],
+      ["Periods", "Three periods of 4:00 (the game clock shows 20:00, and the last minute of the third runs in real time)"],
+      ["Overtime", "Sudden death, five on five, in continuous 4:00 periods until a club scores, with no shootout and no tie"],
       ["Sides", "The club listed Home selects Home, and the club listed Away selects Away"],
-      ["Streaming", "Not required, in the regular season or the playoffs; recommended as evidence (Rule 6.2)"]];
+      ["Streaming", "Not required in the regular season or the playoffs, but recommended as evidence (Rule 6.2)"]];
     return '<h3 class="kicker lb-set-h">Lobby settings</h3><dl class="spec lb-spec lb-set">' + rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl>" +
       '<p class="t-foot">A game played on any other settings is unofficial and is replayed on the right ones at the league office\'s direction (Rule 4.1).</p>';
   }

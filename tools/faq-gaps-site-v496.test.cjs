@@ -18,7 +18,7 @@ A("the Withdraw door closes the same wrapper", body.includes("data-ya=\"su-withd
 A("the section is head plus one element: two children", (body.match(/return head\(/g) || []).length === 1 && body.includes('size: "d-2 sec-h-sm", p: "Sign-ups close'));
 
 console.log("\n2. The permission row is one plain line");
-A("Waivers and bidding: claims and bids, and who makes them under Owner approves", hq.includes('["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids; under Owner approves, only the Owner makes them", true],'));
+A("Waivers and bidding: claims and bids, and who makes them under Owner approves", hq.includes('["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids. Under Owner approves, only the Owner makes them", true],'));
 A("v4.95's two sentences are gone", !hq.includes("A claim or a live bid cannot wait for approval"));
 
 console.log("\n3. Game nights: the suggested servers stand apart from the picks card");

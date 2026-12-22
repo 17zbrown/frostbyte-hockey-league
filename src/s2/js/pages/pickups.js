@@ -266,7 +266,7 @@
       if (req !== I.seq) return;
       I.searching = false;
       if (!o || o.error) I.err = (o && o.error) || "The server did not answer.";
-      else if (!Array.isArray(o.clubs)) I.err = "The server’s answer had no club list. Nothing was searched; try again.";
+      else if (!Array.isArray(o.clubs)) I.err = "The server’s answer had no club list. Nothing was searched. Try again.";
       else I.clubs = o.clubs;
       impPaint(I.clubs && I.clubs.length ? '#puImpOut [data-pu="club"]' : null);
       say("puSay", I.err ? "" : plural(I.clubs.length, "club") + " found.");
@@ -322,7 +322,7 @@
     var t = e.target; if (t.name !== "puMatch") return false;
     IMP.picked[t.value] = t.checked; IMP.res = null;
     if (t.checked && picks().length > MERGE_MAX) { IMP.picked[t.value] = false; t.checked = false; S2.toast("Four sittings is the most one game can be imported from.", "err"); }
-    else if (t.checked && !samePair(IMP.matches, IMP.picked)) { IMP.picked[t.value] = false; t.checked = false; S2.toast("Those sittings are not all between the same two clubs; a game that lagged out always is.", "err"); }
+    else if (t.checked && !samePair(IMP.matches, IMP.picked)) { IMP.picked[t.value] = false; t.checked = false; S2.toast("Those sittings are not all between the same two clubs. A game that lagged out always is.", "err"); }
     paint("puImpBar");
     return true;
   }
@@ -386,11 +386,11 @@
   function listPage() {
     /* a result says what just happened: a later visit starts clean, unless it is the landing after a delete on the game page */
     LIST.res = LIST.flash; LIST.flash = null;
-    return '<div class="pu" id="puRoot">' + '<header class="hero pu-hero reveal"><span class="kicker">Statistics desk</span><h1 class="d-hero">Drop-in games</h1>' +
+    return '<div class="pu" id="puRoot">' + '<header class="hero pu-hero reveal"><span class="kicker">Not league play</span><h1 class="d-hero">Drop-in games</h1>' +   /* v6.06: a public page, so its kicker is the one a drop-in game and a profile's drop-in section carry (it read "Statistics desk") */
       '<p class="lede-l">Games from the #drop-ins lobbies, imported from EA. They show on player profiles and never count toward league standings, eligibility, ratings or awards.</p></header>' +
       PARTS.puImp() + PARTS.puList() +
       S2.about(["Drop-in lines live in their own two tables, which no league rule reads: the playoff floor, draft and bidding eligibility, ratings, standings and leaders never see them.",
-        "EA keeps only each club’s last few private matches, so import soon after playing. Statistics staff import, correct and delete drop-in games here; the import reaches EA through the league’s bot server."]) + "</div>";
+        "EA keeps only each club’s last few private matches, so import soon after playing. Statistics staff import, correct and delete drop-in games here. The import reaches EA through the league’s bot server."]) + "</div>";
   }
 
   /* ---------------------------------------- one game ---------------------------------------- */
@@ -449,7 +449,7 @@
     var g = G.g, d = etDate(g.played_at);
     var f = function (lbl, k, type, v) { return '<div class="field"><label for="puM-' + k + '">' + lbl + '</label><input class="input" id="puM-' + k + '" data-m="' + k + '" type="' + type + '"' + (type === "number" ? ' inputmode="numeric"' : "") + ' value="' + esc(v == null ? "" : v) + '"' + (k === "played_at" ? ' data-orig="' + esc(d) + '"' : "") + "></div>"; };
     return '<section class="pu-sec" id="puMeta" aria-labelledby="puMetaH">' + S2.secHead({ kicker: "Statistics desk", id: "puMetaH", h: "The game",
-      p: "Correct a club name, the score, the date or the overtime mark. Player profiles show the change at once; league results are not affected." }) +
+      p: "Correct a club name, the score, the date or the overtime mark. Player profiles show the change at once. League results are not affected." }) +
       '<div class="pu-meta">' + f("Club A", "club_a", "text", g.club_a) + f("Score A", "score_a", "number", g.score_a) + f("Score B", "score_b", "number", g.score_b) + f("Club B", "club_b", "text", g.club_b) +
       f("Date played", "played_at", "date", d) + '<label class="pu-check"><input type="checkbox" data-m="went_ot"' + (g.went_ot ? " checked" : "") + "> Overtime</label></div>" +
       '<p class="pu-say" id="puMetaMsg" role="status"></p><div class="pu-acts"><button type="button" class="btn sm" data-pu="meta-save">Save the game</button>' +

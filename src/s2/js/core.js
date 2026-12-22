@@ -827,10 +827,13 @@
     var col = function (h, links) { return '<div class="foot-col"><span class="foot-h">' + h + "</span>" + links.map(function (l) { return '<a href="' + l[1] + '"' + (l[2] ? ' data-flow="' + l[2] + '"' : "") + ">" + l[0] + "</a>"; }).join("") + "</div>"; };
     var G = {}; S2.navGroups().forEach(function (g) { G[g.id] = g; });
     var top = function (id) { var g = G[id]; return g && g.href ? [[g.label, g.href]] : []; };
-    var links = function (id, i) { var c = G[id] && G[id].cols && G[id].cols[i]; return c && Array.isArray(c.links) ? c.links.filter(may).map(function (l) { return [l.t, l.href, l.flow]; }) : []; };
+    /* v6.06: a column whose links are a function (the Season menu's first) is read too. It was skipped, so the footer
+       never offered the Draft room, the Bid room or Training camp */
+    var links = function (id, i) { var c = G[id] && G[id].cols && G[id].cols[i], ls = c && (typeof c.links === "function" ? call(c.links, id + " footer links") : c.links); return Array.isArray(ls) ? ls.filter(may).map(function (l) { return [l.t, l.href, l.flow]; }) : []; };
     /* the clubs counted from the league read (QA round 2, 2026-11-25: "Eight clubs" was typed in, and would have outlived an
        added franchise); a read with no clubs leaves the count out rather than saying "No clubs" */
     var nc = S2.M && Array.isArray(S2.M.clubsNow) ? S2.M.clubsNow.length : 0, cw = S2.words(nc);   /* v5.11: the current season's clubs */
+    var nSeasons = seasonLinks().length;   /* v6.06: the Season menu's first column opens with these (the season, then each archive) */
     return '<footer class="site-foot" data-theme="dark" data-look-scope><div class="foot-in">' +
       '<div class="foot-brand">' + S2.mark(40) + '<p class="d-2">Chel Gaming<br>Hockey League</p><p class="foot-line">Competitive 6v6 EA Sports NHL. ' +
         (nc ? cw.charAt(0).toUpperCase() + cw.slice(1) + (nc === 1 ? " club" : " clubs") + ", one league office" : "One league office") + ", every line counted.</p>" +
@@ -838,10 +841,12 @@
       '<div class="foot-cols">' +
         /* drawn from S2.NAV through may(), so the footer never offers a door the menu hides from this role (audit
            2026-11-09: it showed Own a club and Join the staff to staff, and its File a case went somewhere else) */
-        col("League", top("today").concat(top("games"), links("league", 0))) +
-        col("Season", seasonLinks().slice(0, 1).map(function (l) { return [l.t, l.href]; }).concat(links("season", 1))) +
-        col("League office", top("rulebook").concat([["Players", "#/stats?tab=players"], ["Awards", "#/stats?tab=awards"]],
-          G.action ? [["File a case", "#/you?tab=inbox", "case"]] : [])) +
+        /* v6.06: Players and Awards are Stats tabs, so they sit under League (they were typed in under League office),
+           and the Season column carries the season's own pages after the season itself. Both are read from the menu.
+           The archives stay in the menu only, as before */
+        col("League", top("today").concat(top("games"), links("league", 0), links("league", 2).filter(function (l) { return /tab=(players|awards)$/.test(l[1]); }))) +
+        col("Season", links("season", 0).filter(function (l, i) { return !i || i >= nSeasons; }).concat(links("season", 1))) +
+        col("League office", top("rulebook").concat(G.action ? [["File a case", "#/you?tab=inbox", "case"]] : [])) +
       "</div></div>" +
       /* the small print. Commissioner, 2026-10-21, for the concept only: "Keep the fact that none of the edits on the
          concept site actually change anything for the actual league on the current site". That note and the concept's
@@ -956,7 +961,13 @@
   S2.siteSeason = siteSeason;   /* -> the seasons row (settings) a bare address opens on */
   /* where a write's season is on screen, for a refusal that sends the reader there: the bare address, or ?season=n
      between seasons, when the bare address shows the season just finished */
-  S2.currentSeasonAt = function () { var c = currentSeason(), s = siteSeason(); return !c || (s && s.number === c.number) ? "without ?season in the address" : "with ?season=" + c.number + " in the address"; };
+  /* v6.06: a whole sentence a member can follow (it read "open Team HQ without ?season in the address"). The Season
+     menu's first link is the season a bare address opens on (seasonLinks, below). Between seasons the season a write
+     acts on has no menu link yet, so the address is still named there */
+  S2.currentSeasonAt = function () {
+    var c = currentSeason(), s = siteSeason(), n = c ? c.name || "Season " + c.number : "the current season";
+    return !c || (s && s.number === c.number) ? "Open " + n + " from the Season menu, then try again." : "Add ?season=" + c.number + " to the address, then try again.";
+  };
   function seasonLinks() {
     var cur = siteSeason(), out = [{ t: cur ? cur.name || "Season " + cur.number : "This season", href: S2.seasonHref(null, "#/season") }];
     /* v5.25: the season a bare address shows is not listed again as an archive (between seasons it is a complete one) */
@@ -999,7 +1010,7 @@
         var f = S2.nav.draw[c.draw];
         if (!f) console.error("S2.nav: no list named " + c.draw);
         body = f ? call(function () { return f(where); }, "the " + c.draw + " list") : null;
-        if (body == null) body = '<p class="nav-empty">This list could not be drawn. The details are in the console.</p>';
+        if (body == null) body = '<p class="nav-empty">This list could not be drawn. Reload the page and try again.</p>';
       }
       return '<div class="nav-col' + (c.lead ? " lead" : "") + (c.wide ? " wide" : "") + (c.fit ? " fit" : "") + '">' + (titled ? "" : '<p class="nav-h" id="' + hid + '">' + S2.esc(c.h) + "</p>") + body +
         (links.length ? '<ul aria-labelledby="' + hid + '">' + links.map(function (l) { return navLink(l, c.lead); }).join("") + "</ul>" : "") + "</div>";
@@ -1234,7 +1245,7 @@
   function failed(where, e) {
     console.error("S2 page " + where + " failed:", e);
     return '<section class="page-head reveal"><h1 class="t-large">This page could not be drawn.</h1><p class="t-sub">' + S2.esc(where) + " stopped with: <span class=\"mono\">" +
-      S2.esc(e && e.message || e) + '</span>. The details are in the console.</p><p><a class="btn secondary" href="#/today">Back to Today</a></p></section>';
+      S2.esc(e && e.message || e) + '</span>. Reload the page and try again.</p><p><a class="btn secondary" href="#/today">Back to Today</a></p></section>';
   }
   /* ---------- the page a person meets at a workspace that is not theirs (S2.route draws it for a workspace the role does
      not hold, js/pages/tradebuild.js for Team HQ's trade builder): a site page in the website type, saying who it is for and
@@ -1260,7 +1271,7 @@
     };
   }
   S2.page("locked", {
-    title: function (r) { var L = locks(); return (L[r.name] || L.hq)[0]; }, tab: "", mode: "site",
+    title: function (r) { var L = locks(); return (L[r.name] || L.hq)[0]; }, mode: "site",
     render: function (r) {
       var L = locks(), l = L[r.name] || L.hq, mem = S2.has("member"), next = l[4];
       return '<section class="hero ws-lock reveal"><span class="kicker">' + l[0] + '</span><h1 class="d-1">' + l[1] + '</h1><p class="lede-l">' + S2.esc(mem ? l[3] : l[2]) + "</p>" +
@@ -1273,7 +1284,7 @@
      HQ's Trades for a seat of the club, and for a commissioner previewing that club; any other case opens on the Staff
      Desk for the office; a case the reader cannot read says so, and nothing else */
   S2.page("case", {
-    title: "Case", tab: "", mode: "site",
+    title: "Case", mode: "site",
     render: function () { return '<section class="page-head"><h1 class="t-large">Opening the case</h1><p class="t-sub" id="caseWhere" role="status">Finding where this case is kept.</p></section>'; },
     after: function (page, r) {
       var id = r && r.q && r.q.id, me = S2.session && S2.session.profileId;
@@ -1283,7 +1294,7 @@
          still here is sent on. A not-found line points staff to the Staff Desk, not to their inbox */
       var here = function () { return S2.parse().name === "case"; };
       var gone = function () {
-        say("This case is not one you can open, or it has been removed. " + (S2.has("staff") ? "The league office's cases are on the Staff Desk." : "Your own cases are in your inbox."));
+        say("This case is not one you can open, or it has been removed. " + (S2.has("staff") ? "The league office's cases are on the Staff Desk." : "Your own cases are in your Inbox."));
       };
       /* v4.97 (review of v4.93, site-book-tests 1 and trade-requests 1): "no one signed in yet" is not "signed out". The first
          route runs before a stored session lands, and sending that reader to #/you lost the case; while the role is only
@@ -1302,7 +1313,7 @@
         });
         return;
       }
-      if (!id) { say("This link names no case. Your own cases are in your inbox."); return; }
+      if (!id) { say("This link names no case. Your own cases are in your Inbox."); return; }
       /* core's one uuid test (S2.isUuid): a malformed id is not read, so Postgres's 22P02 text never reaches the reader */
       if (!S2.isUuid(id)) { gone(); return; }
       S2.rd(function (c) { return c.from("action_requests").select("id,profile_id,route,team_id").eq("id", id).maybeSingle(); },
@@ -1725,7 +1736,7 @@
     page.innerHTML = html;
     if (fo) { try { openLand(page, fo); } catch (e) { console.error("S2.route: the open sections could not be opened again after the repaint", e); } }
     S2.setTitle(title);
-    if (def.after) { try { def.after(page, r); } catch (e) { console.error("S2 page after() failed:", e); S2.toast("Part of this page did not load. The details are in the console.", "err"); } }
+    if (def.after) { try { def.after(page, r); } catch (e) { console.error("S2 page after() failed:", e); S2.toast("Part of this page did not load. Reload the page and try again.", "err"); } }
     S2.charts && S2.charts.hydrate(page);
     /* a page whose last element (at any depth) is a full-width band runs straight into the footer, no white seam */
     var tail = page, endsBand = false;
@@ -1771,7 +1782,7 @@
     /* the results come grouped from S2.search (js/search.js: role-gated, the rulebook included, matched words marked);
        the arrow keys walk one flat list across the groups */
     function draw() {
-      if (!S2.search) { console.error("S2.palette: js/search.js is not loaded"); res.innerHTML = '<p class="t-sub pal-none">Search did not load. The console names the error.</p>'; return; }
+      if (!S2.search) { console.error("S2.palette: js/search.js is not loaded"); res.innerHTML = '<p class="t-sub pal-none">Search did not load. Reload the page and try again.</p>'; return; }
       var groups = S2.search(inp.value.trim()), n = 0;
       items = []; groups.forEach(function (g) { g.items.forEach(function (x) { items.push(x); }); });
       sel = Math.min(sel, Math.max(0, items.length - 1));

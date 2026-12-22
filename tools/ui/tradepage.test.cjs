@@ -282,7 +282,7 @@ const TRADES = [{ id: PEND, from: "DET", to: "BOS", note: NOTE }, { id: INC, fro
     const s1 = S2.M.control.seasons.filter((s) => s.number === 1)[0].settings, was = [s1.status, S2.M.currentSeason, S2.M.siteSeason]; s1.status = "complete"; S2.M.currentSeason = 2; S2.M.siteSeason = 2;
     try { await S2.trade.door.block(pid, false); return { sent: true }; } catch (e) { return { code: e.code, msg: e.message }; } finally { s1.status = was[0]; S2.M.currentSeason = was[1]; S2.M.siteSeason = was[2]; }
   }, meIds[1]);
-  A("on an archive the trade block door refuses with what to do, and nothing is written", r.code === "S2_ARCHIVE" && /open it without \?season/.test(r.msg) && calls().length === before, JSON.stringify(r));
+  A("on an archive the trade block door refuses with what to do, and nothing is written", r.code === "S2_ARCHIVE" && /Open Season \d+ from the Season menu, then try again\./.test(r.msg) && calls().length === before, JSON.stringify(r));
   /* QA round 2 (2026-11-25): on an archive the page drew the whole builder, whose every door then refused; it still reads,
      but draws no door, and its send section leads to the current season's trade page */
   r = await x.p.evaluate(async () => {

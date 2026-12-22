@@ -138,14 +138,19 @@ const office = R("src/s2/js/pages/office.js"), you = R("src/s2/js/pages/you.js")
 const PRIV = ["to see what the league keeps about you or to delete your account.", "applications, messages, and coded network values.",
   "The permanent game record (box scores, results, seasons, awards and discipline) stays under the name Former member, the same way any league's record book works.",
   /* review 2026-12-11: cases and case messages stay, and so do the office's logs, so the page says both */
-  "The messages removed are the direct messages you sent; your cases, and what you wrote in other members' cases and applications, stay with those records.",
-  "unless another member goes by the same name, the news, notices and transactions on the website; what other members wrote, and what was already posted in the league Discord, stay as they are.",
-  "A commissioner can restore a deleted account for 30 days. After that the league keeps the record of the deletion (who made it, when and why) and the league office's internal logs, which only league staff can read and which keep the names and account details they recorded at the time;",
+  /* v6.06: the Season 2 page's sentences no longer join with a semicolon. The classic page keeps its text, so a pair
+     here is [the Season 2 page, the classic page] and each site is held to its own */
+  ["The messages removed are the direct messages you sent. Your cases, and what you wrote in other members' cases and applications, stay with those records.",
+    "The messages removed are the direct messages you sent; your cases, and what you wrote in other members' cases and applications, stay with those records."],
+  ["unless another member goes by the same name, the news, notices and transactions on the website. What other members wrote, and what was already posted in the league Discord, stay as they are.",
+    "unless another member goes by the same name, the news, notices and transactions on the website; what other members wrote, and what was already posted in the league Discord, stay as they are."],
+  ["A commissioner can restore a deleted account for 30 days. After that the league keeps the record of the deletion (who made it, when and why) and the league office's internal logs, which only league staff can read and which keep the names and account details they recorded at the time.",
+    "A commissioner can restore a deleted account for 30 days. After that the league keeps the record of the deletion (who made it, when and why) and the league office's internal logs, which only league staff can read and which keep the names and account details they recorded at the time;"],
   "the 30 days to restore, then the 30 days the nightly backups are kept", "If you were expelled, the league keeps privately only what it needs to enforce the expulsion (Rule 1.1)."];
-for (const [site, src] of [["Season 2", office], ["classic", live]]) A(site + " Privacy: what a deletion removes, what stays under Former member, the 30 days, the backups, the expelled",
-  PRIV.every((t) => src.includes(t)) && !src.includes("is retained with your gamertag") && !src.includes("after that only the record of the deletion remains"), site);
+for (const [site, src, k] of [["Season 2", office, 0], ["classic", live, 1]]) A(site + " Privacy: what a deletion removes, what stays under Former member, the 30 days, the backups, the expelled",
+  PRIV.every((t) => src.includes(Array.isArray(t) ? t[k] : t)) && !src.includes("is retained with your gamertag") && !src.includes("after that only the record of the deletion remains"), site);
 A("Your data, both sites: the record stays under Former member, and the Privacy page says what else is kept",
-  you.includes("Deletion erases your name and private data; the league\\'s permanent game record stays under the name Former member, and the Privacy page says what else is kept.") && !you.includes("box scores keep your gamertag")
+  you.includes("Deletion erases your name and private data. The league\\'s permanent game record stays under the name Former member, and the Privacy page says what else is kept.") && !you.includes("box scores keep your gamertag")
   && live.includes("Deletion erases your name and private data; the league’s permanent game record stays under the name Former member, and the Terms &amp; Privacy page says what else is kept.")
   && !live.includes("(box scores keep your gamertag)") && ![you, live].some((t) => t.includes("Deletion covers everything except")));
 
@@ -187,7 +192,7 @@ A("the restore's toast says how much league text was edited after the deletion",
 A("tallies count members, not names: two deleted accounts are two scorers and two title holders",
   R("src/s2/js/pages/today.js").includes("var k = o.pid || o.tag;") && lg.includes("var k = x.id || x.tag; byWho[k] = (byWho[k] || 0) + 1; whoTag[k] = x.tag;") && lg.includes("whoTag[most] + \" takes \""));
 A("the confirm sheets say the website's text changes, Discord posts stay, and the restore returns unedited text",
-  desk.includes("their name leaves the website's box scores, news and notices; posts already made in the league Discord stay as they are.") && desk.includes("and to league text not edited since the deletion."));
+  desk.includes("their name leaves the website's box scores, news and notices. Posts already made in the league Discord stay as they are.") && desk.includes("and to league text not edited since the deletion."));
 
 /* ------------------------------------------------------------------ the UI suite */
 console.log("\n## the UI suite");

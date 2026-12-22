@@ -107,15 +107,15 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
   r = await p.evaluate(() => ({ names: [...document.querySelectorAll(".cc-cmt-n")].map((x) => x.textContent), t: document.getElementById("page").textContent, count: (document.querySelector('[data-cc-tab="staff"] .count') || {}).textContent || "",
     btns: document.querySelectorAll("button.cc-mgr, [data-cc-mgr]").length }));
   A("the Control Center lists the six committees", JSON.stringify(r.names) === JSON.stringify(SIX), r.names);
-  A("it states the rulings, not open questions", /six committees/.test(r.t) && /Your rulings, November 23/.test(r.t) && /On owner, staff, GM or AGM and committee manager applications\. A staff, GM or AGM or committee manager application passes when more than half of them approve/.test(r.t) && /You vote like everyone, and may also decide one alone from its page on the Staff Desk\. Only a commissioner decides an owner application, from the same page; the votes on it are advice \(Rule 2\.6\)/.test(r.t) /* v4.70 */ && !/staffing questions are open|Your call/.test(r.t), r.t.slice(0, 200));
+  A("it states the rulings, not open questions", /six committees/.test(r.t) && /Your rulings, November 23/.test(r.t) && /On owner, staff, GM or AGM and committee manager applications\. A staff, GM or AGM or committee manager application passes when more than half of them approve/.test(r.t) && /You vote like everyone, and may also decide one alone from its page on the Staff Desk\. Only a commissioner decides an owner application, from the same page\. The votes on it are advice \(Rule 2\.6\)/.test(r.t) /* v4.70 */ && !/staffing questions are open|Your call/.test(r.t), r.t.slice(0, 200));
   /* qa (function 9): every manager suspends within Rule 7.2 and decides appeals (Rule 7.6); "powers for Draft and Bidding
      only" contradicted the "Who suspends" ruling on the same pane */
   A("what a manager adds: priorities, the go-to person, no extra vote, suspensions and appeals for every manager, and the bidding pause and draft room for Draft and Bidding",
-    /The committee's priorities/.test(r.t) && /The go-to person/.test(r.t) && /No extra vote/.test(r.t) && /Every manager may suspend within the limits of Rule 7\.2 and decide appeals of sanctions not decided by vote; an appeal of a voted sanction goes to a new vote \(Rule 7\.6\)/.test(r.t) &&
+    /The committee's priorities/.test(r.t) && /The go-to person/.test(r.t) && /No extra vote/.test(r.t) && /Every manager may suspend within the limits of Rule 7\.2 and decide appeals of sanctions not decided by vote\. An appeal of a voted sanction goes to a new vote \(Rule 7\.6\)/.test(r.t) &&
     /pauses and resumes Saturday bidding and runs the draft room \(Rule S2\.8\)/.test(r.t) && !/Draft and Bidding only|Draft and Bidding seat only/.test(r.t), null);
   /* v4.69 (commissioner, 2026-11-29, "Appoint now + rule"): a commissioner may appoint, from the Staff Desk, so the Control
      Center's seats stay read-only (no button) and say so */
-  A("a seat is filled by a staff vote or a commissioner's appointment on the Staff Desk; the Control Center itself has no button", /A seat is filled by staff applying and the other staff voting, or by a commissioner's appointment from the Staff Desk \(Rule S2\.8\); the Control Center shows who holds each\./.test(r.t) && !/appoints no one/.test(r.t) &&
+  A("a seat is filled by a staff vote or a commissioner's appointment on the Staff Desk; the Control Center itself has no button", /A seat is filled by staff applying and the other staff voting, or by a commissioner's appointment from the Staff Desk \(Rule S2\.8\)\. The Control Center shows who holds each\./.test(r.t) && !/appoints no one/.test(r.t) &&
     r.btns === 0 && !/a commissioner names|Name managers/i.test(r.t), r);
   A("the Staff tab carries no open-questions count, and the page no old names", r.count === "" && !OLD.test(r.t), r.count);
   await done(p);
@@ -220,7 +220,7 @@ const DESK_TABLES = { action_requests: [], action_messages: [], owner_applicatio
     groupFlags: [...document.querySelectorAll("#dkTx table.dk-tx tbody tr")].reduce((n, tr) => n + [...tr.querySelectorAll("td")].slice(0, 3).filter((td) => td.classList.contains("dk-over")).length, 0),
     quiet: document.querySelectorAll("#dkTx td.dk-pre").length, rows: document.querySelectorAll("#dkTx table.dk-tx tbody tr").length }));
   A("qa (visual 19, function 15): before the draft no club's F, D or G count is flagged, the counts read quietly, and the lede names the draft day",
-    !r.draft && r.rows > 0 && r.groupFlags === 0 && r.quiet === 3 * r.rows && /Rosters are built at the draft on .+; the minimums apply from the draft \(Rule S2\.4\)\./.test(r.sub) && !/short of a minimum/.test(r.sub), r);
+    !r.draft && r.rows > 0 && r.groupFlags === 0 && r.quiet === 3 * r.rows && /Rosters are built at the draft on .+\. The minimums apply from the draft \(Rule S2\.4\)\./.test(r.sub) && !/short of a minimum/.test(r.sub), r);
   A("qa (visual 31): a desk pane's window title names the workspace", r.title === "Transactions · Staff Desk · CGHL", r.title);
   await L.p.evaluate(() => { location.hash = "#/desk"; }); await wait(400);
   r = await L.p.evaluate(() => ({ title: document.title, rep: (document.getElementById("dkReports") || {}).textContent || "", at: S2.M.etTime(new Date(S2._desk.LV.at).toISOString()) }));

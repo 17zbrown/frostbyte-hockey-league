@@ -51,8 +51,8 @@
   /* filter is the inbox's (js/inbox.js; v5.57: read, its page-only read overrides, went with Mark all unread), lu the
      lineup sheets as read from the league (js/pages/lineups.js),
      late the member's late marks (js/pages/you.js), night the night on screen, blk, bpos and belig this page's filters.
-     shortcut: sent is only js/inbox.js's demo path's; drop it when the inbox's owner removes that path */
-  var ST = { late: {}, filter: "all", lu: {}, night: null, sent: [], blk: "all", bpos: "all", belig: "all" };
+     v6.06: sent, the inbox's demo path's list, went with that path (nothing read it) */
+  var ST = { late: {}, filter: "all", lu: {}, night: null, blk: "all", bpos: "all", belig: "all" };
   /* the league's own clock (the plan rows' countdowns, the tab badges, the next night, the lineup words and the server
      freeze all read this; e1, from e2's hand-over 2026-11-24) */
   function now() { return Date.now(); }
@@ -73,9 +73,9 @@
     return '<span class="hqx-vs-l">' + esc(vs(g, code)) + '</span><span class="hqx-vs-s" aria-hidden="true">' + esc((g.home === code ? "vs " : "at ") + team(opp(g, code)).city) + "</span>";
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
-  /* M.money(0) prints "$0K" (a front-office seat or an empty camp); reported to the data owner. shortcut: guarded here,
-     remove when model.js returns "$0" */
-  function money(n) { return n === 0 ? "$0" : M.money(n); }
+  /* M.money(0) printed "$0K" (a front-office seat or an empty camp), so this guarded it. v6.06: model.js says "$0"
+     itself now, and the guard is gone */
+  function money(n) { return M.money(n); }
   function ord(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function iso(ms) { return new Date(ms).toISOString(); }
   function stamp(ms) { return M.etDateTime(iso(ms)); }
@@ -439,7 +439,7 @@
     if (!cur || !v || v.season === cur.number) return null;
     /* an earlier season is its archive; a later one (only on an address typed by hand) is named as it is */
     var name = cur.name || "Season " + cur.number, shown = v.season < cur.number ? v.name + "'s archive" : v.name;
-    return Object.assign(new Error("This page shows " + shown + ", so Team HQ is read only here. Its tools act on " + name + ": open Team HQ " + S2.currentSeasonAt() + ", then try again."), { code: "S2_ARCHIVE", season: name, shown: shown });
+    return Object.assign(new Error("This page shows " + shown + ", so Team HQ is read only here. Its tools act on " + name + ". " + S2.currentSeasonAt()), { code: "S2_ARCHIVE", season: name, shown: shown });
   }
   function ro() { return !!archErr(); }
   /* the doors act() opens (each one writes, or opens the sheet that writes): refused on an archive with archErr's words */
@@ -564,7 +564,7 @@
     var pg = TAB_PAGE[tab]; if (!pg || access(pg) !== "approve" || ro()) return "";
     var me_ = S2.session && S2.session.profileId, mine = offReady(code) ? OFF.pend.filter(function (m) { return m.page === pg && m.requested_by === me_; }) : [];
     return '<div class="hqx-callout hqx-apnote"><p class="t-sub hqx-ink"><b>The Owner approves ' + esc(pageLabel(pg).toLowerCase()) + " moves.</b> Everything you do on this page is sent to the Owner and takes effect only when they approve it, and you are told either way (Rule 2.6)." +
-      (mine.length ? " " + esc(plural(mine.length, "move") + " of yours " + (mine.length === 1 ? "is" : "are") + " waiting: " + mine.map(function (m) { return m.summary; }).join("; ") + ".") : "") + "</p>" +
+      (mine.length ? " " + esc(plural(mine.length, "move") + " of yours " + (mine.length === 1 ? "is" : "are") + " waiting. " + mine.map(function (m) { return String(m.summary || "").replace(/\.$/, ""); }).join(". ") + ".") : "") + "</p>" +   /* v6.06: one sentence a move (they were joined by semicolons) */
       (mine.length === 1 ? '<div class="hqx-actions"><button type="button" class="btn secondary sm" data-act="mv-withdraw" data-id="' + esc(mine[0].id) + '">Withdraw</button></div>' : "") + "</div>";
   }
   function hiddenPane(tab) {
@@ -678,7 +678,7 @@
       /* v4.95 (FAQ rewrite audit, item 33): the cap figure is the database's (_set_team_seat: the highest of the seat's
          figure, the salary held before the first seat and the league minimum), so the confirm names all three (Rule 2.6) */
       why: [p.tag + " keeps their roster spot, position and number. Only the seat ends: their cap figure becomes the highest of the league minimum, the seat's figure and the salary they earned before their first seat (Rule 2.6).",
-        "It takes effect at once, the move posts to the transaction wire, and the league office is told. No vote is needed to remove a manager."],
+        "It takes effect at once, the move posts to the transaction log, and the league office is told. No vote is needed to remove a manager."],
       html: '<p class="hqx-err" role="alert"></p>',
       onOk: function (sh) {
         var ok = S2.$('[data-cf="ok"]', sh.el); ok.disabled = true; S2.$(".hqx-err", sh.el).textContent = "";
@@ -708,7 +708,7 @@
     var wait = offWait(code); if (wait) return head({ k: "Nominations", size: "d-2 sec-h-sm", h: "Nominations" }) + wait;
     var list = OFF.apps;
     return head({ k: "Nominations · Rule 2.6", size: "d-2 sec-h-sm", h: list.length ? plural(list.length, "nomination") : "No nominations yet",
-        p: "Each General Manager and Assistant General Manager nomination this club has filed, and the league office's answer. A nominee is seated the moment the vote approves them; a seat that is still held is never filled over (Rule 2.6)." }) +
+        p: "Each General Manager and Assistant General Manager nomination this club has filed, and the league office's answer. A nominee is seated the moment the vote approves them. A seat that is still held is never filled over (Rule 2.6)." }) +
       (list.length ? '<div class="list hqx-list">' + list.map(function (a) {
         var st = APP_STATE[a.status] || ["", a.status];
         return '<div class="row hqx-ap"><span class="grow"><span class="title">' + esc(tagOf(a.nominee_id, a.nominee) + ", " + (SEAT_NAME[String(a.role).toUpperCase()] || a.role)) + "</span>" +
@@ -729,7 +729,7 @@
     /* v4.95 (FAQ rewrite audit, item 25): one permission, "freeagents", gates the Bidding tab, live bids and waiver claims
        (TAB_PAGE, market_claim, market_bid), so the row names both */
     /* v4.96: one plain line; v4.95's two sentences ran to six lines in the table (the office guide's capture) */
-    ["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids; under Owner approves, only the Owner makes them", true],
+    ["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids. Under Owner approves, only the Owner makes them", true],
     ["draft", "Draft", "The club's draft board and its picks on the clock", true],
     ["management", "Front office", "This tab: the Owner's alone unless opened. Opening it lets a manager read the seats, the queue and these settings", false]
   ];
@@ -756,7 +756,7 @@
     if (wait) return head({ size: "d-2 sec-h-sm", k: "Approvals · Rule 2.6", h: "Approvals" }) + wait;
     var pend = livePending(code), recent = OFF.recent.filter(function (m) { return boss || m.requested_by === me_; });
     return head({ size: "d-2 sec-h-sm", k: "Approvals · Rule 2.6", h: pend.length ? plural(pend.length, "move") + " waiting for " + (boss ? "you" : "the Owner") : "Nothing waiting",
-        p: boss ? "When you set a page to Owner approves, your General Manager's and Assistant General Manager's moves on it wait here. Approving makes the move at once, through the league's usual checks; denying tells them why." :
+        p: boss ? "When you set a page to Owner approves, your General Manager's and Assistant General Manager's moves on it wait here. Approving makes the move at once, through the league's usual checks. Denying tells them why." :
           /* QA visual 37 (2026-11-25): the GM never sees the Owner's "set a page to Owner approves", so "a page" is said here */
           "When the Owner sets a page of moves to Owner approves, your moves there wait here until they decide, and you are told either way (Rule 2.6)." }) +
       (pend.length ? '<div class="list hqx-list hqx-approvals">' + pend.map(function (m) { return moveRow(code, m, true); }).join("") + "</div>" : "") +
@@ -959,7 +959,7 @@
     var k = "Trade requests", wait = offWait(code);   /* v5.08 (ruling R11): not private from the commissioners */ if (wait) return head({ k: k, h: "Trade requests" }) + wait;
     var all = OFF.reqs, open = all.filter(rqOpen).length, me_ = S2.session && S2.session.profileId;
     return head({ k: k, h: open ? plural(open, "player") + (open === 1 ? " has" : " have") + " asked to be traded" : "No open trade requests",
-        p: "A player's request comes to the Owner, GM and AGM. The commissioners can also read and answer it; league staff never see it. The club is under no obligation to act on it. Resolving or denying one takes a final decision statement, which the player reads on the request (Rules 1.4 and 2.3)." }) +
+        p: "A player's request comes to the Owner, GM and AGM. The commissioners can also read and answer it. League staff never see it. The club is under no obligation to act on it. Resolving or denying one takes a final decision statement, which the player reads on the request (Rules 1.4 and 2.3)." }) +
       (all.length ? '<div class="list hqx-list">' + all.map(function (a) {
         var st = RQ_STATE[a.status] || ["", a.status], msgs = (OFF.msgs[a.id] || []).filter(function (m) { return !m.deleted_at; });
         return '<div class="row hqx-ap hqx-req" data-rq="' + esc(a.id) + '"><span class="grow"><span class="title">' + esc(tagOf(a.profile_id, a.filer)) + '</span><span class="sub">' + esc(a.details || a.subject || "") + "</span>" +
@@ -978,7 +978,7 @@
     var a = OFF.reqs.filter(function (x) { return x.id === id; })[0]; if (!a) return S2.toast("That request is no longer on file.", "err");
     var who = tagOf(a.profile_id, a.filer), reply = v === "reply";
     var sh = sheet({ title: reply ? "Reply to " + who : (v === "resolved" ? "Resolve " : "Deny ") + who + "'s request", back: ['[data-act="' + (reply ? "rq-reply" : "rq") + '"][data-id="' + id + '"]' + (reply ? "" : '[data-v="' + v + '"]')],
-      html: '<div class="hqx-rev"><p class="t-sub">' + (reply ? "The exchange is between " + esc(who) + ", your front office and the commissioners; league staff never see it (Rule 2.3)." : "Your final decision statement: " + esc(who) + " reads it on the request and in the notice that tells them. It closes the request (Rules 1.4 and 2.3).") + "</p>" +
+      html: '<div class="hqx-rev"><p class="t-sub">' + (reply ? "The exchange is between " + esc(who) + ", your front office and the commissioners. League staff never see it (Rule 2.3)." : "Your final decision statement: " + esc(who) + " reads it on the request and in the notice that tells them. It closes the request (Rules 1.4 and 2.3).") + "</p>" +
         '<div class="field"><label for="hqxRq">' + (reply ? "Your reply" : "Decision statement") + '</label><textarea class="input" id="hqxRq" rows="4" maxlength="2000" data-autofocus></textarea></div><p class="hqx-err" role="alert"></p>' +
         '<div class="hqx-actions"><button type="button" class="btn' + (v === "denied" ? " danger" : "") + '" data-x="go">' + (reply ? "Send reply" : v === "resolved" ? "Resolve" : "Deny") + '</button><button type="button" class="btn secondary" data-x="keep">Cancel</button></div></div>' });
     pinFoot(sh);
@@ -1056,7 +1056,7 @@
       return '<label class="hqx-srv-f"><span class="t-foot">' + label + '</span><select class="input" data-srv="' + esc(g.id) + '" data-side="' + side + '" data-key="' + key + '" aria-label="' + esc(label + ", " + gname(g)) + '">' + opts(cur, none) + "</select></label>";
     };
     return head({ k: "Servers · " + esc(n.label), h: frozen ? "Settled for the night" : "Picks freeze at " + esc(at),
-        p: "At home you name a first and a second choice; away, one server you will not play on and, if you like, one you prefer. Each club's picks are its own until " + esc(at) + ", when the night settles and its codes go out (Rule 4.2). With nothing named, the game is on " + L.STANDARD + "." }) +
+        p: "At home you name a first and a second choice. Away, you name one server you will not play on and, if you like, one you prefer. Each club's picks are its own until " + esc(at) + ", when the night settles and its codes go out (Rule 4.2). With nothing named, the game is on " + L.STANDARD + "." }) +
       '<div class="list hqx-list hqx-srv">' + n.games.map(function (g) {
         var home = g.home === code, pk = L.picks(g), st = L.settle(g);
         return '<div class="row hqx-srv-r"><span class="hqx-srv-g">' + M.crest(opp(g, code)) + '<span class="title">' + (home ? "vs " : "at ") + esc(team(opp(g, code)).city) + '</span><span class="t-foot num">' + esc(g.time) + "</span></span>" +
@@ -1175,7 +1175,7 @@
   function decided(st) { return !!st && st.w + st.l + st.otl > 0; }
   function startAt() { var c = M.view.empty.finals ? cal(M.view.season, "starts_at") : null; return c ? M.etLong(c.at) : null; }
   function recLine(st) {
-    if (decided(st)) return '<span class="hqx-rec num">' + esc([rec(st), st.pts + " points", ord(st.div_rank) + " in " + M.inTable(st.division)].map(nb).join(" · ")) + "</span>";
+    if (decided(st)) return '<span class="hqx-rec num">' + esc([rec(st), plural(st.pts, "point"), ord(st.div_rank) + " in " + M.inTable(st.division)].map(nb).join(" · ")) + "</span>";
     var go = startAt();
     return go ? '<span class="hqx-rec num">' + esc([M.view.name + " starts", go].map(nb).join(" ")) + "</span>" : "";
   }
@@ -1184,8 +1184,8 @@
     if (M.view.empty.finals) return '<section class="hqx-block">' + head({ k: "Playoff picture", size: "d-2 sec-h-sm", h: "The race starts at puck drop",
         p: esc("No club has played yet, so no club holds a place: the standings count from the first final." + (startAt() ? " " + M.view.name + " starts " + startAt() + "." : "") + " The " + M.cutLine.label.charAt(0).toLowerCase() + M.cutLine.label.slice(1) + "."), go:   /* v5.11: the season's format */ ["The race", "#/standings?view=race"] }) + "</section>";
     return '<section class="hqx-block">' + head({ k: "Playoff picture", size: "d-2 sec-h-sm", h: esc(ord(st.div_rank) + " in " + M.inTable(st.division)),
-        p: esc(st.pts + " points, " + rec(st) + ". " + (st.clinched ? "Playoff spot clinched." : st.eliminated ? "Eliminated from the playoffs." : "Magic number " + st.magic + ": points " + team(code).city + " gains plus points the closest chaser drops.") +
-          " " + plural(leftG, "game") + " left; " + M.cutLine.label.charAt(0).toLowerCase() + M.cutLine.label.slice(1) + "."),   /* v5.11: the season's format, from its row */ go: ["The race", "#/standings?view=race"] }) +
+        p: esc(plural(st.pts, "point") + ", " + rec(st) + ". " + (st.clinched ? "Playoff spot clinched." : st.eliminated ? "Eliminated from the playoffs." : "Magic number " + st.magic + ": points " + team(code).city + " gains plus points the closest chaser drops.") +
+          " " + plural(leftG, "game") + " left, and the " + M.cutLine.label.charAt(0).toLowerCase() + M.cutLine.label.slice(1) + "."),   /* v5.11: the season's format, from its row */ go: ["The race", "#/standings?view=race"] }) +
       form(st.last5) + "</section>";
   }
   /* form reads oldest first in small squares, as on Standings (league.js form()) and the club page; st.last5 comes
@@ -1251,11 +1251,11 @@
       '<div data-noshow="0" data-own="0" data-them="0"></div>';
     var h = n ? plural(n, "no-show forfeit") + " in " + t.city + " games" : "Not one no-show forfeit in " + t.city + " games";
     var p = !n ? "Every game " + t.city + " was due to play so far went ahead, or was decided after it was played." :
-      a && b ? t.city + " did not show for " + a + " of them; its opponents did not show for " + b + "." :
+      a && b ? t.city + " did not show for " + a + " of them. Its opponents did not show for " + b + "." :
       a ? (n === 1 ? t.city + " was the club that did not show." : t.city + " was the club that did not show, every time.") :
-      (n === 1 ? "It was the opponent that did not show; " : "Each time it was the opponent that did not show; ") + t.city + " was there.";
-    var thr = f.total >= FF_REMOVE ? "That reaches the sixteen that are grounds to remove a club's management, which the league staff decide." : f.total >= FF_REVIEW ? "That reaches the ten that refer a club to the league office for review under Chapter 7; sixteen are grounds to remove its management." :
-      plural(FF_REVIEW - f.total, "more forfeit") + " would refer " + t.city + " to the league office for review under Chapter 7; sixteen are grounds to remove its management.";
+      (n === 1 ? "It was the opponent that did not show. " : "Each time it was the opponent that did not show. ") + t.city + " was there.";
+    var thr = f.total >= FF_REMOVE ? "That reaches the sixteen that are grounds to remove a club's management, which the league staff decide." : f.total >= FF_REVIEW ? "That reaches the ten that refer a club to the league office for review under Chapter 7. Sixteen are grounds to remove its management." :
+      plural(FF_REVIEW - f.total, "more forfeit") + " would refer " + t.city + " to the league office for review under Chapter 7. Sixteen are grounds to remove its management.";
     return head({ size: "d-2 sec-h-sm", k: "Forfeits · Rule 3.2", h: esc(h), p: esc(p + " A no-show forfeit is a forfeit with no box score: nobody played.") }) +
       (n ? '<div class="list hqx-list hqx-ffl" data-noshow="' + n + '" data-own="' + a + '" data-them="' + b + '">' + f.list.map(function (g) {
         var own = g.forfeit === code || g.forfeit === "both", res = g.winner === code ? "W" : "L";
@@ -1264,7 +1264,7 @@
           '<span class="grow"><span class="title">' + esc(vs(g, code)) + '</span><span class="sub hqx-ff-s"><span>' + esc(g.date) + "</span>" + tag(own ? "loss" : "", g.forfeit === "both" ? "Neither club showed" : own ? "Your no-show" : "Their no-show") + "</span></span>" + S2.chev() + "</a>";
       }).join("") + "</div>" : '<div data-noshow="0" data-own="0" data-them="0"></div>') +
       '<div class="hqx-ffm"><p class="hqx-ffm-t"><b class="d-num" data-fftotal="' + f.total + '">' + f.total + '</b><span class="t-sub">' + esc((f.total === 1 ? "forfeit" : "forfeits") + " by " + t.city + " this season, every kind counted. " + thr) + "</span></p>" +
-        '<div class="hqx-ffm-g" style="--n:' + N + '"><div class="hqx-ffm-c" role="img" aria-label="' + esc(f.total + " of " + FF_REMOVE + " forfeits; ten refer the club for review, sixteen are grounds to remove its management") + '">' + cells.join("") + "</div>" +
+        '<div class="hqx-ffm-g" style="--n:' + N + '"><div class="hqx-ffm-c" role="img" aria-label="' + esc(f.total + " of " + FF_REMOVE + " forfeits. Ten refer the club for review, and sixteen are grounds to remove its management") + '">' + cells.join("") + "</div>" +
           '<span class="hqx-ffm-k" style="grid-column:' + FF_REVIEW + '">' + FF_REVIEW + " · Review</span>" + '<span class="hqx-ffm-k rm" style="grid-column:' + FF_REMOVE + '">' + FF_REMOVE + " · Management</span></div></div>";
   }
   /* half: the Overview's half column takes the small headline; full width (Roster & cap) keeps the pane's d-2. Season 2
@@ -1273,7 +1273,7 @@
      bid room and the claim sheet say the same cap room (review 2026-11-02: three different numbers for Detroit) */
   function capCard(code, half) {
     var cs = S2.market && S2.market.clubState(code);
-    if (!cs) return empty("No cap figures", "The Season 2 market did not load, so there is no cap room to show. The console names the error.");
+    if (!cs) return empty("No cap figures", "The market did not load, so there is no cap room to show. Reload the page.");
     var cap = cs.cap, act = cs.payroll, room = cs.room, w = function (v) { return (Math.max(0, v) / Math.max(1, cap) * 100).toFixed(2) + "%"; };
     return '<section class="hqx-block hqx-cap">' + head({ k: "Season 2 salary cap · " + money(cap), size: half ? "d-2 sec-h-sm" : "d-2", h: esc(money(Math.abs(room)) + (room < 0 ? " over the cap" : " of cap room")),
         p: "Season 2 cap room: " + esc(money(cap)) + " less the active roster. Front-office seats count, and Season 2 has no club camps (Rule S2.5)." }) +
@@ -1301,7 +1301,7 @@
     var s2 = M.RULES.s2;
     return '<section class="hqx-block hqx-gaugecard">' + head({ k: "Rule S2.4", h: s2.limit + " players all season",
         p: "At least " + s2.min.F + " forwards, " + s2.min.D + " defense and " + s2.min.G + (s2.min.G === 1 ? " goaltender" : " goaltenders") + " from the draft on, measured against the active roster. Season 2 rosters are built at the draft, " + esc(calText(M.currentSeason, "draft_at")) +
-          ": the Owner and GM are seated before it and " + s2.draftRounds + " rounds follow (Rule S2.3); the AGM is then named from the club's own roster (Rule 2.6)." }) +
+          ": the Owner and GM are seated before it and " + s2.draftRounds + " rounds follow (Rule S2.3). The AGM is then named from the club's own roster (Rule 2.6)." }) +
       '<div data-w="gauge">' + gaugeInner(code) + "</div>" +
       /* the Season 2 moves that fill these limits: the trade page and the club's bid board (Bidding) */
       (ro() ? "" : '<div class="hqx-actions"><button type="button" class="btn secondary sm" data-flow="trade" data-club="' + code + '">Build a trade</button><a class="btn secondary sm" href="#/hq?tab=bidding">Saturday bidding</a></div>') + "</section>";
@@ -1311,7 +1311,7 @@
     ["F", "D", "G"].forEach(function (u) { for (var i = 0; i < n[u]; i++) cells.push(u); });
     while (cells.length < N) cells.push("");
     var over = Math.max(0, n.total - lim), mins = s2.min, live = minsInForce();
-    return '<div class="hqx-gauge" style="--n:' + N + '"><div class="hqx-cells" role="img" aria-label="' + n.total + " players against a limit of " + lim + '">' + cells.map(function (u, i) { return '<i class="hqx-cell ' + u + (u && i >= lim ? " over" : "") + '"></i>'; }).join("") + "</div>" +
+    return '<div class="hqx-gauge" style="--n:' + N + '"><div class="hqx-cells" role="img" aria-label="' + plural(n.total, "player") + " against a limit of " + lim + '">' + cells.map(function (u, i) { return '<i class="hqx-cell ' + u + (u && i >= lim ? " over" : "") + '"></i>'; }).join("") + "</div>" +
         '<span class="hqx-mark" data-lim="' + lim + '"><span class="t-foot num">Limit ' + lim + "</span></span></div>" +
       '<p class="hqx-gauge-t"><b class="d-num' + (over ? " hqx-bad" : "") + '">' + n.total + '</b> <span class="t-sub">' + (over ? "on the active roster, " + over + " over the " + lim + "-player limit" : "on the active roster, within the " + lim + "-player limit") + "</span></p>" +
       '<div class="hqx-mins">' + [["F", "Forwards"], ["D", "Defense"], ["G", "Goaltenders"]].map(function (u) {
@@ -1338,7 +1338,7 @@
     };
     /* Season 2 has no club camps (Rule S2.5): the ledger is the active roster */
     return '<section class="hqx-block">' + head({ k: "The roster", h: esc(plural(rv.n.pro.total, "player") + " on the active roster"),
-        p: "Rink order, then number. Each player's bar counts " + (M.floorByGroup ? "regular-season games at their signed-up position group" : "every regular-season game they played, at any position,") + " against the playoff floor; * marks a floor prorated for a late placement" +
+        p: "Rink order, then number. Each player's bar counts " + (M.floorByGroup ? "regular-season games at their signed-up position group" : "every regular-season game they played, at any position,") + " against the playoff floor. A * marks a floor prorated for a late placement" +
           (rv.pro.some(function (p) { return floorOf(p).restarted; }) ? ", † a count that started over when their position group changed" : "") + ". Tap a player for waivers or the trade block." }) +
       sec("Active roster", rv.pro, "No one on the active roster.") + "</section>";
   }
@@ -1372,7 +1372,7 @@
       (fl.prorated ? '<p class="t-foot">*Prorated: placed ' + esc(fl.since) + " with " + fl.leftAtPlacement + " of " + fl.total + " games left.</p>" : "") +
       (fl.floor && fl.restarted ? '<p class="t-foot">†The count started over ' + esc(fl.restarted) + ", when their position changed to " + GROUP_AT[fl.group] + " (Rule 2.9).</p>" : "") +
       '<div class="list hqx-list"><a class="row" href="' + esc(p.href) + '"><span class="grow title">Open profile</span>' + S2.chev() + "</a>" +
-        (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? "; taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "Only front offices and the league office see a listing (Rule 2.3)") +
+        (ro() ? "" : row("block", p.onBlock ? "Take off the trade block" : "Put on the trade block", seat ? "Holds the " + seat + " seat, so they can't be listed (Rule 2.6)" + (p.onBlock ? ". Taking them off is open" : "") : p.onBlock ? "Listed: every front office sees it (Rule 2.3)" : "Only front offices and the league office see a listing (Rule 2.3)") +
         row("trade", "Trade", seat ? "Holds the " + seat + " seat: a manager can't be traded (Rule 2.6)" : tradeUntil()) +
         row("waive", "Put on waivers", seat ? "Holds the " + seat + " seat: a manager can't be waived (Rule 2.6)" : "Offered to the other clubs one at a time in waiver order, then the training camp pool (Rule S2.5)")) + "</div>" +
       (ro() ? '<p class="hqx-fine">' + esc(archErr().message) + "</p>" : "");
@@ -1417,8 +1417,8 @@
     var code = asClub || club(), own = w.from === code, cs = K.clubState(code), fits = cs.freeSpots > 0 && cs.freeRoom >= w.salary;
     /* v5.34: whose turn it is, and this club's place in the line (the database's turn_order and turn_idx) */
     var onTurn = w.onTurn === code, at = w.order.indexOf(code) + 1;
-    var turnLine = w.onTurn ? "It is the " + team(w.onTurn).full + (/s$/.test(team(w.onTurn).full) ? "'" : "'s") + " turn until " + stamp(w.turnEnds) + "; " + (w.after ? plural(w.after, "more club") + " after it" : "it is the last club in line") + ", and the waiver ends by " + stamp(w.until) + " at the latest."
-      : "The first turn opens within a few seconds; the waiver ends by " + stamp(w.until) + " at the latest.";
+    var turnLine = w.onTurn ? "It is the " + team(w.onTurn).full + (/s$/.test(team(w.onTurn).full) ? "'" : "'s") + " turn until " + stamp(w.turnEnds) + ". " + (w.after ? "After it " + (w.after === 1 ? "comes " : "come ") + plural(w.after, "more club") : "It is the last club in line") + ", and the waiver ends by " + stamp(w.until) + " at the latest."
+      : "The first turn opens within a few seconds. The waiver ends by " + stamp(w.until) + " at the latest.";
     var placeLine = own || onTurn ? "" : !at ? "The " + team(code).full + " is not in this waiver's order." : w.turnIdx && at < w.turnIdx ? "The " + team(code).full + (/s$/.test(team(code).full) ? "'" : "'s") + " turn has passed." :
       "The " + team(code).full + " is number " + at + " in line, so it may claim only when its turn comes.";
     /* another club's figures are its spots and Season 2 cap room BEFORE the bids it leads: net of leads, the gap named the
@@ -1429,7 +1429,7 @@
     var sh = sheet({ title: "Claim " + w.tag, back: ['[data-act="claim"][data-pid="' + pid + '"]'], html: '<div class="hqx-offer hqx-cl">' +
       '<p class="t-body">' + esc(w.tag) + " is on waivers from the " + esc(team(w.from).full) + ", offered to the other clubs one at a time in waiver order. " + esc(turnLine) + " The club on turn may claim them at once, at their " + esc(money(w.salary)) + " salary, onto its active roster, or pass (Rule S2.5).</p>" +
       (placeLine ? '<p class="t-body hqx-ink">' + esc(placeLine) + "</p>" : "") +
-      (own ? '<p class="t-body hqx-ink">The ' + esc(team(code).full) + " placed " + esc(w.tag) + " on waivers, so it cannot claim them back; it may bid on them once they clear waivers and become available in Saturday bidding (Rules S2.5 and S2.6).</p>" +
+      (own ? '<p class="t-body hqx-ink">The ' + esc(team(code).full) + " placed " + esc(w.tag) + " on waivers, so it cannot claim them back. It may bid on them once they clear waivers and become available in Saturday bidding (Rules S2.5 and S2.6).</p>" +
           (S2.has("commish") ? '<h4 class="hqx-group-h">Claim for another club</h4><div class="list hqx-list">' + others.map(function (o) {
             return '<button class="row" data-x="as" data-v="' + o.t.code + '">' + M.crest(o.t.code) + '<span class="grow"><span class="title">' + esc(o.t.full) + '</span><span class="sub">' + esc(plural(o.s.spots, "open spot") + " · " + money(o.s.room) + " of cap room") + "</span></span>" + (o.ok ? "" : tag("warn", "Short")) + S2.chev() + "</button>"; }).join("") + "</div>" : "") :
         '<dl class="spec hqx-spec4">' + [["Salary", money(w.salary)], ["Your open spots", cs.freeSpots + " of " + cs.limit], ["Your cap room", money(cs.freeRoom)], onTurn ? ["Turn left", left(w.turnLeft)] : ["Your place", at ? "Number " + at : "Not in line"]].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
@@ -1438,8 +1438,8 @@
     pinFoot(sh);
     var say = function (t) { S2.$(".hqx-err", sh.el).textContent = t; };
     /* v5.34: the turn refusals in plain words beside the league's own sentence */
-    var TURN = { not_open: "The first turn opens within a few seconds; try again then.", not_in_order: "Only the clubs in this waiver's order may claim, every club but the one that waived the player.",
-      turn_passed: "Each club gets one turn, and the player is now offered to the clubs after it.", not_your_turn: "Only the club on turn may claim or pass; the player is offered to each club in waiver order.", closed: "" };
+    var TURN = { not_open: "The first turn opens within a few seconds. Try again then.", not_in_order: "Only the clubs in this waiver's order may claim, every club but the one that waived the player.",
+      turn_passed: "Each club gets one turn, and the player is now offered to the clubs after it.", not_your_turn: "Only the club on turn may claim or pass. The player is offered to each club in waiver order.", closed: "" };
     var refusal = function (r) { var c0 = r.problems[0] && r.problems[0].code; return texts(r.problems).concat(TURN[c0] ? [TURN[c0]] : []).join(" "); };
     var run = function (c, btn) {
       if (btn.disabled) return;
@@ -1465,7 +1465,7 @@
           if (!r.ok) return say(refusal(r));
           sh.close(); refreshAll();
           var nx = r.data && r.data.next;
-          S2.toast("The " + team(code).full + " passed on " + w.tag + (nx ? "; it is now the " + team(nx).full + (/s$/.test(team(nx).full) ? "'" : "'s") + " turn (Rule S2.5)." : "; no club is left in line, so they join the training camp pool (Rule S2.5)."), "ok");
+          S2.toast("The " + team(code).full + " passed on " + w.tag + (nx ? ". It is now the " + team(nx).full + (/s$/.test(team(nx).full) ? "'" : "'s") + " turn (Rule S2.5)." : ". No club is left in line, so they join the training camp pool (Rule S2.5)."), "ok");
         });
       }
     });
@@ -1538,7 +1538,7 @@
     var all = listed(), mine = all.filter(function (l) { return l.club === code; }).length;
     return head({ k: "Trade block · front offices only", h: all.length ? plural(all.length, "player") + " on the block" : "Nobody on the block",
       /* v4.85 (commissioner, 2026-12-01): "Players listed on the trade block shall remain private." */
-      p: "A listing is private to front offices and the league office: every front office sees it, with position, overall, season to date and cap hit. Players and the public do not. It obliges nobody (Rule 2.3)." + (mine ? " " + plural(mine, "is yours", "are yours").replace(/^1 is/, "One is") + "." : ""),
+      p: "A listing is private to front offices and the league office: every front office sees it, with position, rating, season to date and cap hit. Players and the public do not. It obliges nobody (Rule 2.3)." + (mine ? " " + plural(mine, "is yours", "are yours").replace(/^1 is/, "One is") + "." : ""),
       side: ro() ? "" : '<button class="btn secondary sm" data-act="block-list">List a player</button>' });
   }
   function toDate(p) {
@@ -1625,7 +1625,7 @@
         : PAST_DEADLINE };
   }
   function paneBidding(code) {
-    if (!S2.market) return empty("Bidding is not available", "The Season 2 market did not load, so there is nothing to plan here. The console names the error.");
+    if (!S2.market) return empty("Bidding is not available", "The market did not load, so there is nothing to plan here. Reload the page.");
     /* the bid board, the waivers and the bid nights are the current season's market, never the archive's */
     var ae = archErr();
     if (ae) return S2.empty("lock", "Bidding runs in " + ae.season, "Saturday bidding, the bid board and waivers belong to " + esc(ae.season) + ". This page shows " + esc(ae.shown) + ".",
@@ -1646,7 +1646,7 @@
     var off = nights.filter(function (x) { return x.skipped; }).map(function (x) { return x.short; });
     var h = st === "live" ? "Bidding is live" : st === "closing" ? "The last countdowns are running" : st === "closed" ? "Bidding is over for the season" : b.label, early = t < K.deadline;
     var p = st === "before" ? plural(r.lots.length, "pool player") + (r.lots.length === 1 ? " has" : " have") + " " + S2.market.bidGames() + " and would open for bidding at 9:00 PM" + (onBoard ? ", " + onBoard + " of them on your board" : "") + "." :
-      st === "live" ? plural(r.running, "countdown") + " running and " + r.sold + " sold so far. Every bid starts five minutes again; no new player opens after 10:00 PM." :
+      st === "live" ? plural(r.running, "countdown") + " running and " + r.sold + " sold so far. Every bid starts five minutes again. No new player opens after 10:00 PM." :
       st === "closing" ? "No new player opens after 10:00 PM. The countdowns already running finish, and the room closes when the last one does." :
       /* a closed room is the last bid night; the movement deadline can still be days off, and waivers and claims run until
          it (review 2026-11-02: Jan 17 to 22 said the deadline had passed) */
@@ -1738,7 +1738,7 @@
   function wireInner(code) {
     var w = S2.market.waivers();
     return head({ k: "Waivers · Rule S2.5", size: "d-2 sec-h-sm", h: w.length ? plural(w.length, "player") + " on waivers" : "No one on waivers",
-        p: "A waived player is offered to the other clubs one at a time in waiver order, for up to 24 hours of waiver clock (stopped from " + S2.market.WAIVER_QUIET + "). The club on turn may claim them at the salary they carried, with an open spot and the cap room, and a claim wins at once; if no club does, they join the pool." }) +
+        p: "A waived player is offered to the other clubs one at a time in waiver order, for up to 24 hours of waiver clock (stopped from " + S2.market.WAIVER_QUIET + "). The club on turn may claim them at the salary they carried, with an open spot and the cap room, and a claim wins at once. If no club does, they join the pool." }) +
       (w.length ? '<div class="list hqx-list">' + w.map(function (x) {
         var own = x.from === code, mineT = x.onTurn === code;
         return '<div class="row hqx-ap hqx-wr">' + M.crest(x.from) + '<a class="grow hqx-bl-main" href="' + esc(x.player ? x.player.href : "#/camp") + '"><span class="title">' + esc(x.tag) + "</span>" +
@@ -2129,7 +2129,6 @@
     /* "<section> · Team HQ", which the router gives S2.setTitle (QA round 2 A1, 2026-11-25: a tab named itself alone,
        "Roster & cap · CGHL", with no word of the workspace it is in) */
     title: function (r) { var t = valid(HQ_TABS, r.q.tab); return t ? tabName(HQ_TABS, t) + " · Team HQ" : "Team HQ"; },
-    tab: "hq",
     /* the header's Workspaces menu lists these (js/core.js navTabs). v4.95 (FAQ rewrite audit, item 33): read when the menu
        opens, through the same access test as the page's own tab list, so a GM or AGM is not offered a tab the Owner hid
        (Front office is hidden by default) */

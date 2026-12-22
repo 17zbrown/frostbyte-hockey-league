@@ -27,7 +27,7 @@
   var S2 = window.S2, M = S2 && S2.M, K = S2 && S2.market, esc = S2 && S2.esc;
   if (!M || !K) {
     console.error("bidding.js needs S2.M and S2.market: load it after js/market.js");
-    if (S2 && S2.page) S2.page("bidding", { title: "Bid room", render: function () { return '<section class="page-head"><h1 class="t-large">Bid room</h1><p class="t-sub" role="alert">The Season 2 market did not load, so the room cannot be shown. Reload the page.</p></section>'; } });
+    if (S2 && S2.page) S2.page("bidding", { title: "Bid room", render: function () { return '<section class="page-head"><h1 class="t-large">Bid room</h1><p class="t-sub" role="alert">The market did not load, so the room cannot be shown. Reload the page.</p></section>'; } });
     return;
   }
 
@@ -139,12 +139,12 @@
       if (noNights()) return "Saturday bidding runs from 9 to 10 PM ET on the Saturday of every game week after the draft and before the movement deadline. The nights show here once the Season 2 schedule is set (Rule S2.6)."; }
     if (!r) return "Saturday bidding runs only before the movement deadline. After it, clubs use single-game requests from the training camp pool (Rule S2.5).";
     var nb = K.nextBidNight(), bp = pausedRoom(R);
-    if (bp) return bp.by + " paused the room at " + M.etTime(new Date(bp.at).toISOString()) + " ET. No bid is taken and every countdown waits where it stopped until the bidding resumes; waivers and the rest of the market carry on (Rules S2.6 and S2.8).";
+    if (bp) return bp.by + " paused the room at " + M.etTime(new Date(bp.at).toISOString()) + " ET. No bid is taken and every countdown waits where it stopped until the bidding resumes. Waivers and the rest of the market carry on (Rules S2.6 and S2.8).";
     if (r.state === "before") return "Bidding opens at 9:00 PM ET on " + n.label + " and runs one hour. Every pool player with " + S2.market.bidGames() + " is open at once, in rating order" +
-      (nb && nb.key === r.key ? "; the list is fixed at 9:00 PM." : ". This is a preview from today's pool: the list is fixed when that night opens.");
-    if (r.state === "live") return "New bidding closes at 10:00 PM. Each bid starts a five-minute countdown and a raise starts it again; the clubs bidding stay hidden until the bidding on a player is over (Rule S2.6).";
+      (nb && nb.key === r.key ? ". The list is fixed at 9:00 PM." : ". This is a preview from today's pool: the list is fixed when that night opens.");
+    if (r.state === "live") return "New bidding closes at 10:00 PM. Each bid starts a five-minute countdown and a raise starts it again. The clubs bidding stay hidden until the bidding on a player is over (Rule S2.6).";
     if (r.state === "closing") return (r.sold ? cap(word(r.sold)) + (r.sold === 1 ? " player has" : " players have") + " signed so far. " : "") +
-      "No bidding opens on a new player after 10:00 PM; the countdowns already running finish, and the top bid on each signs when its countdown ends.";
+      "No bidding opens on a new player after 10:00 PM. The countdowns already running finish, and the top bid on each signs when its countdown ends.";
     /* the recap's own sentence leads the section under the band; the band says what closing means */
     return "Every countdown has run out and the room is closed. Each signing is a contract to the end of the season, and now that the bidding is over the clubs are named (Rule S2.6)." +
       (nx ? " The next bid night is " + nx.label + "." : "");
@@ -170,7 +170,7 @@
      prices and clocks never stand there as current without a word */
   function staleHtml(R) {
     var st = K.status(); if (!R.room || !st.error) return "";
-    return '<p class="bd-stale" role="alert">' + esc("The league did not answer the last read (" + st.error + "), so the prices and clocks here may be out of date. The room reads again with the next change; reload the page to read it now.") + "</p>";
+    return '<p class="bd-stale" role="alert">' + esc("The league did not answer the last read (" + st.error + "), so the prices and clocks here may be out of date. The room reads again with the next change. Reload the page to read it now.") + "</p>";
   }
   function nowHtml(R) {
     var n = R.night;
@@ -243,9 +243,11 @@
     var role = S2.state.role, commish = S2.has("commish");
     /* review 2026-11-03: every game of the season counts toward the six, at any club (Rule S2.5 "tracks each pool
        player's games across every club"), not only games played from the pool; being bid on is Rule S2.6 */
-    var how = role === "guest" ? "Join with Discord and register for Season 2. A player who goes undrafted joins the training camp pool, and " + S2.market.bidGames() + " this season make them eligible here (Rule S2.6)."
-      : commish ? "A commissioner watches the room until they choose the club they act for under Acting for; only then do a bid or a board save go through, for that club."
-      : S2.has("staff") ? "The league office watches the room; staff never bid. A club bids through its Owner, GM or AGM."
+    /* v6.06: the season a guest would sign up for, by name (the one taking sign-ups, else the next to be played, as
+       you.js joinN reads it), and the crumb below names the market's season. Both had Season 2 written in */
+    var how = role === "guest" ? "Join with Discord and register for " + S2.seasonName(M.regSeason || M.setupSeason) + ". A player who goes undrafted joins the training camp pool, and " + S2.market.bidGames() + " this season make them eligible here (Rule S2.6)."
+      : commish ? "A commissioner watches the room until they choose the club they act for under Acting for. Only then do a bid or a board save go through, for that club."
+      : S2.has("staff") ? "The league office watches the room. Staff never bid. A club bids through its Owner, GM or AGM."
       : "Clubs bid through their front office: the Owner, GM or AGM. A player in the training camp pool can be requested for a club's games (Rule S2.5), and " + S2.market.bidGames() + " this season, at any club, make them eligible here (Rule S2.6).";
     return '<div class="bd-rail-in"><div class="bd-rail-h"><span class="kicker">' + (commish ? "Commissioner" : "Watching") + "</span>" + (commish ? pickHtml(null) : "") + '</div><p class="d-3 bd-watch-h">You are watching the room</p>' +
       '<p class="bd-note">' + esc(how) + "</p><p class=\"bd-note\">Bids are open to see, but the clubs bidding stay hidden until the bidding on a player is over.</p>" +
@@ -473,7 +475,7 @@
     /* RULED 2026-11-23: until a Draft and Bidding manager is seated, only a commissioner pauses and resumes bidding. The
        control shows only to who holds the power (pauseHtml); can_run_market decides */
     if (!S2.has("draftbid")) return S2.locked({ title: what === "pause" ? "Pause Saturday bidding" : "Resume Saturday bidding", who: "The Draft and Bidding committee manager, or a commissioner",
-      why: "The Draft and Bidding committee manager, or a commissioner, pauses and resumes Saturday bidding; it is the seat's own power beside the draft room's controls (Rule S2.8)." });
+      why: "The Draft and Bidding committee manager, or a commissioner, pauses and resumes Saturday bidding. It is the seat's own power beside the draft room's controls (Rule S2.8)." });
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
     (what === "pause" ? K.pauseBidding() : K.resumeBidding()).then(function (res) {
       if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
@@ -675,7 +677,7 @@
     if (st.error) return '<p class="t-foot" role="alert">' + esc("The bids could not be read (" + st.error + "). Reload the page to try again.") + "</p>";
     if (!st.loaded) return '<p class="t-foot">Reading the bids.</p>';
     var r = K.room(null, { as: null }), jk = justHeld(), held = jk && (!r || r.key !== jk) ? ccHeld(jk) : "";
-    if (!r) return held || '<p class="t-foot">' + (noNights() ? "No bid night is set yet; the nights come with the Season 2 schedule." : "No bid night is left before the movement deadline.") + "</p>";
+    if (!r) return held || '<p class="t-foot">' + (noNights() ? "No bid night is set yet. The nights come with the Season 2 schedule." : "No bid night is left before the movement deadline.") + "</p>";
     var withBids = r.lots.filter(function (l) { return l.bids; });
     var rows = withBids.filter(function (l) { return l.state === "running"; }).concat(withBids.filter(function (l) { return l.state === "sold"; })).slice(0, 6);
     var head = r.night.short + " · " + (r.state === "before" ? "opens 9:00 PM" : STATE_WORD[r.state].toLowerCase()) + " · " + plural(r.lots.length, "lot");
@@ -711,7 +713,7 @@
          own row, so the two rows of the season's ladder stay as they were */
       ["Drafted players", "A player drafted this season opens at the salary they carried when they left their club, not at the first bid above"],
       ["Two in a row", "Never. A club holding the top bid waits until another club raises it."],
-      ["The countdown", "Five minutes from each bid; a raise starts it again. When it runs out, the top bid signs the player to the end of the season."],
+      ["The countdown", "Five minutes from each bid. A raise starts it again. When it runs out, the top bid signs the player to the end of the season."],
       ["At 10:00 PM", "No bidding opens on a new player. Countdowns already running finish."],
       ["Room to bid", "An open roster spot and cap room for the bid, counting every bid the club already leads"],
       ["Bidders", "Hidden until the bidding on that player is over"], ["No bid", "The player returns to the pool, still eligible"]
@@ -726,7 +728,7 @@
   function howTitle() { var n = heldNights().length; return n ? "One hour, " + word(n) + (n === 1 ? " Saturday" : " Saturdays") : "One hour on Saturdays"; }
   function nightsLine() {
     var h = heldNights().map(function (b) { return b.label.replace(/^\w+, /, ""); }), off = K.bidNights().some(function (b) { return b.skipped; });
-    if (!h.length) return "Bid nights fall on the Saturday of every game week after the draft and before the movement deadline; they show here once the Season 2 schedule is set (Rule S2.6).";
+    if (!h.length) return "Bid nights fall on the Saturday of every game week after the draft and before the movement deadline. They show here once the Season 2 schedule is set (Rule S2.6).";
     return "Bid nights fall on the Saturdays after the draft and before the movement deadline: " + (h.length < 2 ? h[0] : h.slice(0, -1).join(", ") + " and " + h[h.length - 1]) + "." + (off ? " The holiday weeks have none" : "") + " (Rule S2.6).";
   }
   /* the league pulse never re-routes the room (a soft route mid-hour swapped every lot under the bidders): the market's
@@ -737,7 +739,7 @@
     S2.live.on(d, function () { if (S2.$("#bdRoom") || S2.$('[data-w="ccbids"]')) mark({ all: true }); });
   });
   S2.page("bidding", {
-    title: "Bid room", tab: "season", repaintsItself: true,
+    title: "Bid room", repaintsItself: true,
     render: function (rq) {
       K.ensure();   /* the market is read when a page asks; each answer repaints the room in place */
       if (rq && rq.q && rq.q.night && bidNight(rq.q.night)) VIEW.pick = rq.q.night;
@@ -745,7 +747,7 @@
       if (!acts() && VIEW.filter === "board") VIEW.filter = "all";
       var R = read(), filters = acts() ? FILTERS : FILTERS.filter(function (f) { return f[0] !== "board"; });
       return '<div id="bdRoom" class="' + roomCls(R) + '">' +
-        '<div class="bd-crumbs">' + S2.crumbs([["#/season", "Season 2"], ["", "Bid room"]]) + "</div>" +
+        '<div class="bd-crumbs">' + S2.crumbs([["#/season", S2.seasonName(M.currentSeason)], ["", "Bid room"]]) + "</div>" +
         '<section class="band ink bd-band reveal" data-theme="dark" data-look-scope data-finish="' + esc(S2.state.finish) + '" aria-label="The bid night">' +
           '<div id="bdNow">' + nowHtml(R) + "</div>" +
           '<div class="bd-band-ctl">' + pickerHtml(R.key) + "</div></section>" +

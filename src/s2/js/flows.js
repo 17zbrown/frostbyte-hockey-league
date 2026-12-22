@@ -242,7 +242,7 @@
        so this card no longer promises "any time" for a penalty */
     ["appeal", "Suspension or ban appeal", "Appeal a suspension, a ban or a formal warning at any time (Rule 7.6)."],
     /* v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners can read and answer every trade request (Rules 2.3 and 2.6); league staff never see one */
-    ["trade_request", "Trade request", "Ask your club's front office to trade you. The commissioners can read it too; league staff never see it (Rule 2.3)."],
+    ["trade_request", "Trade request", "Ask your club's front office to trade you. The commissioners can read it too. League staff never see it (Rule 2.3)."],
     ["position_change", "Position change", "Ask to change your registered position. Open until the trade deadline (Rule 2.9)."],
     /* v5.07 (commissioner, 2026-12-03, "Yes, send all", ruling R10): the EA ID is fixed once a member has signed up; a change
        is this request, decided by the league office like a position change (decide_ea_id_change) */
@@ -346,7 +346,7 @@
       title: function () { var n = regName(); return signedUp() ? "Update your " + n + " sign-up" : "Register for " + n; }, who: "member",
       lede: function () { var s = regSeason(); return "Every player signs up again for " + regName() + ", including everyone who played in " + (s ? "Season " + (s.number - 1) : "an earlier season") + " (Rule S2.2)."; },
       steps: [
-        { t: "Your details", note: function () { return "The league needs your EA ID, console and tag before you can register. What you have on file is filled in; once you have signed up, a change is a request the league office decides (Rule 1.1)."; }, fields: [
+        { t: "Your details", note: function () { return "The league needs your EA ID, console and tag before you can register. What you have on file is filled in. Once you have signed up, a change is a request the league office decides (Rule 1.1)."; }, fields: [
           { k: "ea", label: "EA ID", type: "text", req: true, ph: "e.g. YourEAName", help: "Exactly as it shows on your box score.", min: 2, show: function (d) { return !d.eaKept; } },
           { k: "eaKept", type: "html", show: function (d) { return !!d.eaKept; }, html: eaKeptHtml },
           { k: "console", label: "Console", type: "select", req: true, opts: CONSOLES.map(function (c) { return [c[0], c[1]]; }), help: "CGHL is played on console.", refresh: true, show: function (d) { return !d.pfKept; } },
@@ -405,7 +405,13 @@
       },
       /* the cutoff only ends draft entry (part_live.js:3424) */
       done: function (d) { if (d.regPos) return { t: "Your sign-up is updated", lines: ["Your details are saved, and your position stays as it was. A position changes only through a Position change request in the Action Center (Rule 2.9)."], go: ["#/you?tab=season", "See Your season"] };
-        return { t: "You're registered for Season 2!", lines: ["Sign up by the draft cutoff, 11:59 PM ET the day before the draft, to be in the draft. A later sign-up, or a player not drafted, joins the league-wide training camp pool (Rule S2.5).",
+        /* v6.06: the receipt speaks to a member who has just signed up, so it says where that sign-up puts them, by
+           whether the season's draft cutoff has passed (the instant the strip in core.js and the database read:
+           signup_deadline_at, else registration_deadline). It told them to "Sign up by the draft cutoff", after the
+           cutoff too, and named Season 2 by hand (the title reads regName() as the form does) */
+        var s = regSeason(), cut = s ? Date.parse(s.signup_deadline_at || s.registration_deadline) : NaN, now = M() && M().now ? M().now.getTime() : Date.now();
+        return { t: "You are signed up for " + regName(), lines: [cut && now > cut ? "The draft cutoff has passed, so you join the league-wide training camp pool (Rule S2.5)."
+          : "You signed up before the draft cutoff, 11:59 PM ET the day before the draft, so you are in the draft. A player not drafted joins the league-wide training camp pool (Rule S2.5).",
         "Leaving the Discord server withdraws a sign-up after one day's grace (Rule 1.1)."], go: ["#/you?tab=season", "See Your season"] }; }
     },
 
@@ -415,7 +421,7 @@
          applications until they remove themselves or are removed from their seat." The database refuses it
          (guard_app_role_conflict); the form says so first in its notes, below */
       /* "the review board" was the Season 1 Applications department; Season 2: every staffer votes (2026-11-23) */
-      lede: "Every club is decided again for Season 2, so current Owners apply too. Only a member signed up to play in Season 2 may apply. The staff may weigh in, and a commissioner decides each application after they close (Rule S2.2).",
+      lede: function () { var n = regName(); return "Every club is decided again for " + n + ", so current Owners apply too. Only a member signed up to play in " + n + " may apply. The staff may weigh in, and a commissioner decides each application after they close (Rule S2.2)."; },
       /* the real site reads the application on file first (mine): an edit starts from it, and the one edit (v4.20) is
          asked about before it is spent */
       prep: function (d, ctx) {
@@ -469,7 +475,7 @@
       title: "Apply to join the staff", who: "member",
       /* Rule 2.7's submission rule (2026-11-23): a club seat holder leaves the seat before applying. The database refuses
          it; the form says so first in its notes, as it does for a staffer or a commissioner (part_live.js:4411) */
-      lede: "In Season 2 the staff is one group. Every staffer works the whole Staff Desk; each of the six committees has a manager who sets its priorities. Staff applications are decided by a vote of all staff and commissioners, and one passes when more than half of them approve.",
+      lede: "The staff is one group. Every staffer works the whole Staff Desk, and each of the six committees has a manager who sets its priorities. Staff applications are decided by a vote of all staff and commissioners, and one passes when more than half of them approve.",
       prep: function (d, ctx) {
         return mine("staff").then(function (a) {
           ctx.prev = a;
@@ -504,12 +510,12 @@
           { k: "why", label: "Why you?", type: "textarea", rows: 4, req: true, ph: "What would you bring to the league office?" } ] }
       ],
       submit: "Submit application",
-      done: function (d, ctx) { var a = ctx && ctx.prev; return { t: a && a.status === "pending" ? "Application saved" : a ? "Application filed again" : "Application received", lines: [(a && a.status !== "pending" ? "It is voted on afresh. " : "") + "Every staffer and commissioner votes on it, and it passes when more than half of them approve. You'll get a notification either way.", "You can update or withdraw yours from Applications."], go: ["#/you?tab=applications", "See it in Applications"] }; }
+      done: function (d, ctx) { var a = ctx && ctx.prev; return { t: a && a.status === "pending" ? "Application saved" : a ? "Application filed again" : "Application received", lines: [(a && a.status !== "pending" ? "It gets a new vote. " : "") + "Every staffer and commissioner votes on it, and it passes when more than half of them approve. You'll get a notification either way.", "You can update or withdraw yours from Applications."], go: ["#/you?tab=applications", "See it in Applications"] }; }
     },
 
     "case": {
       title: "File a case", who: "member",
-      lede: "Cases go to the league office and follow Chapter 7: submission, review, then a written decision. Discipline may be appealed at any time; a decision on a game within 48 hours of its final score (Rule 7.6).",
+      lede: "Cases go to the league office and follow Chapter 7: submission, review, then a written decision. Discipline may be appealed at any time. A decision on a game may be appealed within 48 hours of its final score (Rule 7.6).",
       steps: [
         { t: "Type", fields: [
           { k: "type", label: "What do you need?", type: "cards", req: true, opts: function () { return S2.caseTypes(); }} ] },
@@ -581,7 +587,7 @@
           /* v5.03 (review of v4.93, trade-requests 5): what is true: the commissioners can read every request (ar_read), and
              act only where the club has no front office */
           /* v5.08 (commissioner, 2026-12-03, "Yes, send all", ruling R11): the commissioners may read and answer any request (Rule 2.6), not only where the club has no front office */
-          lines: front ? ["Your club's Owner, GM and AGM receive a trade request, and they are notified on the site and on Discord. The commissioners can also read and answer it; league staff never see it (Rule 2.3)."] :
+          lines: front ? ["Your club's Owner, GM and AGM receive a trade request, and they are notified on the site and on Discord. The commissioners can also read and answer it. League staff never see it (Rule 2.3)."] :
             ["Commissioners are notified at once. You can follow the case and reply to the official in your Inbox."], go: ["#/you?tab=inbox", "Open your Inbox"] };
       }
     },
@@ -747,7 +753,8 @@
         { k: "body", label: "Body", type: "textarea", rows: 8, req: true, ph: "Write like a beat reporter. Blank lines become paragraphs." } ] }],
       submit: "Publish and post to Discord",
       send: function (d) { return newsPublish({ title: d.title, category: d.cat, body: d.body }); },
-      done: function () { return { t: "Story published", lines: ["It is on the site now and posted to the Discord news channel. It leads Top stories on Today while that module is switched on in the Newsroom."], go: ["#/today", "See Today"] }; }
+      /* v6.06: the receipt names the page the story is on. It named a Top stories module on Today, which Today does not have */
+      done: function () { return { t: "Story published", lines: ["It is on the News page now and posted to the Discord news channel."], go: ["#/news", "See the News page"] }; }
     }
   };
 
@@ -1170,6 +1177,9 @@
 
   /* one list of franchises: the owner form here and the edit-once sheet in Applications (hq.js) */
   S2.FRANCHISES = FRANCHISES;
+  /* v6.06: one list of consoles too ([code, name, the tag's label], the live CG.PLATFORMS): the Staff Desk's console
+     details read it (desk.js) and no longer keep a second list written by hand, which had drifted to "PSN name" */
+  S2.CONSOLES = CONSOLES;
   S2.flows = FLOWS;
 
   /* every door: data-flow="<name>", optional data-kind etc. Delegated once, so re-rendered pages need no wiring */

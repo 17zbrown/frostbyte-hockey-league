@@ -19,13 +19,13 @@ const you = R("src/s2/js/pages/you.js"), flows = R("src/s2/js/flows.js"), core =
 console.log("\n1. Training camp page (items 7, 22, 23, 24)");
 A("7: the pool's channel is #training-camp, and #free-agency is gone", camp.includes("The pool's Discord channel, #training-camp, is private") && !camp.includes("#free-agency"));
 A("22: requests close at the night's lock, and the time says ET", camp.includes('function lockTime(tn) { return M.etTime(iso(tn.requestsCloseAt)) + " ET"; }')
-  && camp.includes("before the night's lock at \" + esc(lockTime(tn))") && camp.includes("\", the night's lock; an unanswered request lapses.\"")
+  && camp.includes("before the night's lock at \" + esc(lockTime(tn))") && camp.includes("\", the night's lock. An unanswered request lapses.\"")
   && camp.includes("\"Requests closed at the night's lock\"") && camp.includes("Requests and answers close at the night\\'s lock, ' + lockTime(tn) + ', when the server picks freeze"));
 A("22: no copy says requests close \"when lineups lock\" (only the comment that bans it)", (camp.match(/when lineups lock/g) || []).length === 1 && !/when lineups locked/.test(camp));
 A("22: How the pool works tells the night's lock from each game's own lineup lock", camp.includes("close at the night's lock, when the server picks freeze, 30 minutes before the night's first puck drop (8:30 PM ET for a 9:00 PM first game), while each game's lineup locks 30 minutes before its own puck drop"));
 A("22: the countdown and the title read the one lockTime", camp.includes("    var at = lockTime(tn);\n") && camp.includes('(same ? "Requests close at " + lockTime(tn)'));
 A("23: the pool is the signed-up players without a roster spot, in the hero, the pre-draft hero and the rules",
-  camp.includes("every player signed up for Season 2 who holds no club roster spot once the draft is complete")
+  camp.includes('every player signed up for " + esc(seasonNm()) + " who holds no club roster spot once the draft is complete')   /* v6.06: the season is read, never typed in */
   && camp.includes("The training camp pool is every player signed up for the season who holds no club roster spot. Clubs request")
   && camp.includes("\"Every player signed up for the season who holds no club roster spot, the players not drafted included.")
   && !camp.includes("every player without a club roster spot") && !camp.includes("Every player without a club roster spot"));
@@ -42,9 +42,9 @@ console.log("\n3. Game Center lobby (items 1, 3)");
 A("1: the Lobby section carries a Lobby settings box", lobby.includes("body + settingsHtml(c) + \"</section>\"") && lobby.includes("'<h3 class=\"kicker lb-set-h\">Lobby settings</h3>"));
 const set = lobby.slice(lobby.indexOf("function settingsHtml(c)"), lobby.indexOf("S2.lobby = {"));
 A("1: its rows are Chapter 4's: server, mode, periods, overtime, sides, streaming",
-  ["[\"Server\",", "[\"Mode\", \"EASHL 6v6 club game in a private lobby", "[\"Periods\", \"Three periods of 4:00; the game clock shows 20:00, and the last minute of the third runs in real time\"]",
-    "[\"Overtime\", \"Sudden death, five on five, in continuous 4:00 periods until a club scores; no shootout and no tie\"]",
-    "[\"Sides\", \"The club listed Home selects Home, and the club listed Away selects Away\"]", "[\"Streaming\", \"Not required, in the regular season or the playoffs; recommended as evidence (Rule 6.2)\"]"].every((s) => set.includes(s)));
+  ["[\"Server\",", "[\"Mode\", \"EASHL 6v6 club game in a private lobby", "[\"Periods\", \"Three periods of 4:00 (the game clock shows 20:00, and the last minute of the third runs in real time)\"]",
+    "[\"Overtime\", \"Sudden death, five on five, in continuous 4:00 periods until a club scores, with no shootout and no tie\"]",
+    "[\"Sides\", \"The club listed Home selects Home, and the club listed Away selects Away\"]", "[\"Streaming\", \"Not required in the regular season or the playoffs, but recommended as evidence (Rule 6.2)\"]"].every((s) => set.includes(s)));
 /* v4.98: the commissioner ruled both rows in (2026-12-02, "Yes, add both"); tools/faq-gaps-site-v498.test.cjs pins them */
 A("1: Grudge Match and Allow Replay Skips are decided by the commissioner, not left to the code", /Grudge Match/.test(set) && lobby.includes('"Yes, add both"'));
 A("1: the settled server is the database's, else the standard with the night's lock", set.includes("c && c.server ? c.server : STANDARD + \" unless the clubs' picks name another, settled at the night's lock (Rule 4.2)\""));
@@ -70,14 +70,14 @@ A("33: the Remove confirm names all three figures, as _set_team_seat sets them",
   && !hq.includes("becomes the league minimum unless the seat paid more"));
 A("33: the header menu reads Team HQ's tabs through the access test (a hidden Front office is not listed)", hq.includes("get views() { return hqTabs(); },") && !hq.includes("views: HQ_TABS"));
 /* v4.96 cut the row's description to one line (tools/faq-gaps-site-v496.test.cjs pins it); the name is v4.95's */
-A("25: the one freeagents permission is named for both doors it gates", hq.includes('["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids;'));
+A("25: the one freeagents permission is named for both doors it gates", hq.includes('["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids.'));
 A("25: the Season menu's club link is Your bid board, the public room stays Bid room", core.includes('{ t: "Your bid board", href: "#/hq?tab=bidding", hat: "office" }') && core.includes('{ t: "Bid room", href: "#/bidding" }') && !core.includes('{ t: "Saturday bidding", href: "#/hq?tab=bidding"'));
 
 console.log("\n5. You and the Action Center (items 2, 9, 11, 12)");
 A("2: the forms layer withdraws through withdraw_registration for the season taking sign-ups", flows.includes('return S2.write("withdraw_registration", { p_season: s.id }, { sections: ["signups"] });') && flows.includes("withdrawSignup: withdrawSignup };"));
 A("2: with no season taking sign-ups it refuses before sending", flows.includes("No season is taking sign-ups right now, so a sign-up is withdrawn only through the league office (Rule 1.1)."));
 A("2: Your season offers Withdraw only where the database takes it", you.includes("(su && su.status === \"pending\" && !p.rostered && regOpen() ? '<div class=\"hqx-actions\"><button class=\"btn secondary sm\" data-ya=\"su-withdraw\">Withdraw my sign-up</button></div>' : \"\")"));
-A("2: the confirm waits for the database and says the cutoff and the owner application", you.includes('else if (x === "su-withdraw") withdrawSignupSheet();') && you.includes("a sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).")
+A("2: the confirm waits for the database and says the cutoff and the owner application", you.includes('else if (x === "su-withdraw") withdrawSignupSheet();') && you.includes("A sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).")
   && you.includes('"A pending owner application for this season is withdrawn with it."') && you.includes("S2.forms.withdrawSignup().then("));
 A("9: the position change leaves the Action Center at the movement deadline", flows.includes('(c[0] !== "position_change" || !movesLocked()) &&') && flows.includes("function movesLocked() {") && flows.includes("function tradeRequestsClosed() { return tradeClosedSaid || movesLocked(); }"));
 A("9: Settings and Your season say the position is fixed after it", you.includes("Fixed for the season since the movement deadline (Rule 2.9).") && you.includes('" · fixed for the season (Rule 2.9)"') && you.includes("function posFixed() {"));

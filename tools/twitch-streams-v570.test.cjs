@@ -191,7 +191,7 @@ function page(MM, answer) {
   A("...the saved field shows what the league holds, and counts as clean for the pulse's repaint", YOU.includes('["ea", "plat", "tag", "srv", "tw"].forEach(function (k) {') && YOU.includes('el.value = k === "tw" ? tw || "" : el.value.trim();'));
   A("...the foot says the channel is public", YOU.includes("Your gamertag, position and EA ID are public on your profile (Rule 1.1), and so is your Twitch channel if you add one."));
   A("Privacy: the channel is named among what the league keeps from a member (the pinned start of the sentence unchanged)",
-    OFFICE.includes("<b>From you:</b> your EA ID, platform and console name, your Twitch channel if you add one, season registrations,") && OFFICE.includes("Last updated December 11, 2026. Applies to chelgamingleague.com and the league Discord."));
+    OFFICE.includes("<b>From you:</b> your EA ID, platform and console name, your Twitch channel if you add one, season registrations,") && OFFICE.includes('t: "Privacy", upd: "December 17, 2026",'));   /* v6.06: Privacy carries its own date, the day this sentence joined it (v5.70) */
   const s2css = fs.readdirSync(path.join(root, "src/s2/css")).filter((f) => /\.css$/.test(f)).map((f) => R("src/s2/css/" + f)).join("\n");
   const TWCSS = slice(CSS, "/* v5.70: Twitch.", ".td-mrow {") + slice(CSS, "/* v5.70: Watch live,", "/* Three Stars, set large */");
   A("Twitch purple is on the Twitch mark alone, never the site's color (no purple primary)", count(s2css.replace(/\/\*[\s\S]*?\*\//g, ""), "#9146ff") === 1 && /\.tw-chip \{[^}]*background: #9146ff; color: #fff; \}/.test(CSS) && !/#9146ff/i.test(R("src/s2/css/tokens.css")));

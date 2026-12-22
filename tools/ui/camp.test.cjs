@@ -52,7 +52,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("no sample clock, no sample chip, no Discord preview, and one About this data", !r.clock && r.samples === 0 && r.cards === 0 && r.about === 1, r);
   A("a public website page under the Season menu", /^Training camp/.test(r.title) && r.here && r.mode === "site", [r.title, r.here, r.mode]);
   A("an inactive player is reported to the league office, never waived (the case door)", r.inactive);
-  A("the club line says what the club has asked for tonight", r.you === mineCity + " has no camp player yet; 1 request waits for an answer.", r.you);
+  A("the club line says what the club has asked for tonight", r.you === mineCity + " has no camp player yet. 1 request waits for an answer.", r.you);
   A("copy: no em dash, no spaced hyphen, never the word the brief bans, no concept or sample wording", !/—| - /.test(r.words) && !/abandon/i.test(r.words) && !/concept|sample|\(demo\)|stand in/i.test(r.words));   /* escaped, so this file never spells either out */
   await ctx.close();
 
@@ -82,7 +82,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   const s2pTag = await p.evaluate((id) => S2.M.player(id).tag, S2P);
   A("the row says the game asked for is waiting and the door reads Requests", /Asked for game 1, waiting for an answer/.test(r.row) && r.btn === "Requests", r.row.length);
   A("the club line names the camp player who accepted, the game, the count against three, and the requests that wait",
-    r.you === myCity + " has " + s2pTag + " for game 1 (1 of 3 camp players for the night); 2 requests wait for an answer.", r.you.length);
+    r.you === myCity + " has " + s2pTag + " for game 1 (1 of 3 camp players for the night). 2 requests wait for an answer.", r.you.length);
   r = await p.evaluate((pid) => document.querySelector('#cpTn li[data-row="' + pid + '"]').textContent.replace(/\s+/g, " "), S2P);
   A("the accepted player's row names the game and the club", r.indexOf("Accepted game 1, " + myCity) >= 0, r.length);
   r = await p.evaluate((pid) => document.querySelector('#cpRoad li[data-row="' + pid + '"] .cp-road-n').textContent, S2P);
@@ -236,7 +236,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   A("...how many clubs come after and the latest the waiver can run", r.row.indexOf("Then " + r.after + " more clubs, by " + r.until + " at the latest") >= 0 && r.after === r.n - 1, r.row);
   A("the club on turn gets Claim (naming the salary) and Pass; the hero counts the waivers, one club at a time", r.btn === "Claim at $1M" && r.pass === "Pass" && /Two players are on waivers, offered one club at a time\./.test(r.lede), [r.btn, r.pass]);
   A("the section says the rule: one club at a time in waiver order, 24 hours of waiver clock stopped 10 PM to 8 AM ET, a claim wins at once",
-    /one at a time in waiver order, for up to 24 hours of waiver clock, which stops from 10 PM to 8 AM ET/.test(r.head) && /a claim wins at once/.test(r.head), r.head.slice(0, 400));
+    /one at a time in waiver order, for up to 24 hours of waiver clock, which stops from 10 PM to 8 AM ET/.test(r.head) && /A claim wins at once/.test(r.head), r.head.slice(0, 400));
   r = await p.evaluate(() => ({ h: (document.getElementById("cpOrderH") || {}).textContent, rows: S2.$$("#cpWv .cp-ord").map((e) => e.textContent.replace(/\s+/g, " ").trim()), me: S2.$$("#cpWv .cp-ord.is-me").length, n: S2.market.order().length }));
   A("the Waiver order list: every club by place, its points percentage, the club that claimed marked at the back, the viewer's club marked",
     r.h === "Waiver order" && r.rows.length === r.n && r.n > 3 && /^1\D/.test(r.rows[0]) && r.rows[0].indexOf(myCity) >= 0 && /P% \.\d{3}/.test(r.rows[0]) && /Claimed /.test(r.rows[r.rows.length - 1]) && !/Claimed /.test(r.rows[0]) && r.me === 1, r.rows);

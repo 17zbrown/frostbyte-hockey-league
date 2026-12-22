@@ -108,7 +108,7 @@ function world() {
     return { title: (s.querySelector("h2, .sheet-title, [id$='-title']") || {}).textContent || s.getAttribute("aria-label") || "", ok: ok.textContent, danger: ok.classList.contains("danger"), text: s.textContent.replace(/\s+/g, " ") }; });
   A("the sheet is titled for the player and the club, and its button, a danger one, names the club", sh.title === "Remove " + T0.tag + " from the " + T0.name + "?" && sh.ok === "Remove from the " + T0.name && sh.danger, sh);
   A("it says where the player goes, what becomes of the contract, the record and the lineups, who is told, and Undo",
-    sh.text.includes("comes off the " + T0.full + " roster now and goes to the training camp pool (Rule S2.5).") && /ends and leaves the club's cap; their games and statistics stay on their record\./.test(sh.text)
+    sh.text.includes("comes off the " + T0.full + " roster now and goes to the training camp pool (Rule S2.5).") && /ends and leaves the club's cap\. Their games and statistics stay on their record\./.test(sh.text)
     && /lineup the club has filed for a game not yet played/.test(sh.text) && /The club and the player are told/.test(sh.text) && /Undo on their row puts them back on the same contract while this page is open/.test(sh.text), sh.text.slice(0, 700));
   if (SHOTS) { await wait(450); await shot(L.p, "remove-sheet-1280"); }   /* once the sheet has finished coming in */
   await top(L.p).locator("button[data-cf=no]").click(); await wait(400);

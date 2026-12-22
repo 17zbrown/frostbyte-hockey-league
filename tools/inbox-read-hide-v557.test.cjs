@@ -702,7 +702,7 @@ console.log("\n3. The game importer: a re-import corrects a recap in place (RUN)
   A("second review: a failed read of the alerts is kept (N.alertsErr), cleared by a good read and by a sign-out, and the Inbox says it with Try again (S2.notifs.reload)",
     live.includes("N.alertsErr = r.error.message;") && live.includes("N.list = fresh; N.alertsErr = null;") && /if \(!user\) \{[^\n]*N\.alertsErr = null;/.test(live)
     && inbox.includes('if (alertsToo && N.alertsErr) err = sayOnce("alerts", N.alertsErr, S2.empty("err", "Your alerts could not be read", esc(N.alertsErr), { t: "Try again", data: { "inbox-retry-alerts": "" } })) + err;')
-    && inbox.includes('b.hasAttribute("data-inbox-retry-alerts") ? S2.notifs.reload()') && inbox.includes('(alertsToo && N.list == null))) return empty("Reading your inbox", "One moment.");'));
+    && inbox.includes('b.hasAttribute("data-inbox-retry-alerts") ? S2.notifs.reload()') && inbox.includes('(alertsToo && N.list == null))) return empty("Reading your Inbox", "One moment.");'));
   A("second review: the channel catches up on its first join (alerts and count) and on each rejoin (the cases and conversations too), spread over 2 to 30 seconds, never after a sign-out",
     live.includes('if (S2.session.profileId !== who) return;\n      if (status !== "SUBSCRIBED") { down = true; return; }\n      if (!joined && !down) { joined = true; readFirst(sb); countUnread(sb); return; }')
     && live.includes("rejoinT = setTimeout(function () { if (S2.session.profileId === who) { readFirst(sb); countUnread(sb); N.mine(true); } }, 2000 + Math.floor(Math.random() * 28000));")

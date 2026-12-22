@@ -15,7 +15,7 @@
 (function () {
   "use strict";
   var S2 = window.S2, M = S2.M, esc = S2.esc;
-  function fail(where) { return '<section class="hero reveal"><h1 class="d-1">' + esc(where) + " could not be drawn.</h1><p class=\"lede-l\">The league data did not load. The console names the error.</p></section>"; }
+  function fail(where) { return '<section class="hero reveal"><h1 class="d-1">' + esc(where) + " could not be drawn.</h1><p class=\"lede-l\">The league data did not load. Reload the page.</p></section>"; }
   function hero(k, title, lede) {
     return '<header class="hero of-hero reveal"><span class="kicker">' + esc(k) + '</span><h1 class="d-hero">' + esc(title) + "</h1>" + (lede ? '<p class="lede-l">' + lede + "</p>" : "") + "</header>";
   }
@@ -120,12 +120,12 @@
     if (!NEWS.rows) return (r.arg ? "" : hero("News", "League news", "")) + (NEWS.err
       ? S2.empty("err", "The news did not load", readFailed(NEWS.err), { t: "Try again", data: { news: "retry" } })
       : S2.empty("none", "Loading the news", ""));
-    var note = NEWS.wait ? "Reading the news again." : NEWS.err ? "The news could not be refreshed; these stories are from the earlier read." : "";
+    var note = NEWS.wait ? "Reading the news again." : NEWS.err ? "The news could not be refreshed. These stories are from the earlier read." : "";
     return (note ? '<p class="of-stale" role="status">' + S2.ic("alert") + "<span>" + note + "</span>" + (NEWS.wait ? "" : RETRY) + "</p>" : "") + newsPage(r);
   }
   S2.page("news", {
     /* a story is its own page in the News section ("<story> · News · CGHL", S2.setTitle's order) */
-    title: function (r) { var s = r.arg && M && NEWS.rows && storyById(r.arg); return s ? s.title + " · News" : "News"; }, tab: "news",
+    title: function (r) { var s = r.arg && M && NEWS.rows && storyById(r.arg); return s ? s.title + " · News" : "News"; },
     render: function (r) {
       if (!M) return fail("News");
       return '<div id="ofNews">' + newsBody(r) + "</div>";
@@ -169,22 +169,26 @@
      manually click an agree button?"): both pages gain "From your visits", the data's country and the right to see it,
      and the sign-up form's line beside its button accepts the rulebook and the Privacy page (js/flows.js, def.fine).
      Commissioner, 2026-12-11: the Privacy page is the only page that says what the league records from visits */
+  /* v6.06: each page carries its own "Last updated" date beside its text (upd), so an edit and its date sit together.
+     Move a page's date whenever its substance changes. One date was printed under both pages, and it stayed December 11
+     while Privacy changed three times (v5.36 what a deletion keeps, v5.37 the console name on ChelHead, v5.70 the Twitch
+     channel on December 17) */
   var LEGAL = {
-    terms: { k: "League office", t: "Terms of play", lede: "What you agree to by playing in the league.", secs: [
+    terms: { k: "League office", t: "Terms of play", upd: "December 11, 2026", lede: "What you agree to by playing in the league.", secs: [
       ["Terms of play", ["Chel Gaming Hockey League is a free, community-run competitive EA Sports NHL league. Registering commits you to the rulebook, availability, conduct and game-night procedures included. League staff and the commissioners may suspend or remove accounts that break it (Chapter 7).",
         "League decisions (rulings, forfeits, suspensions, roster moves) follow the <a href=\"#/rulebook\">rulebook</a> and are made by league staff and commissioners. The complaint and appeal process is in Chapter 7.",
         "The league is not affiliated with EA Sports, the NHL, Discord, or Twitch. Club names and marks belong to their owners."]]] },
-    privacy: { k: "League office", t: "Privacy", lede: "Exactly what the league stores about you, where it lives, and how to have it deleted.", secs: [
-      ["What we store", ["<b>From Discord, when you sign in:</b> your Discord id, username, display name, and avatar. Discord also passes your email to our sign-in provider, but the league never uses or displays it. If you're not in the Chel Gaming server yet, you'll get an in-site notification with the invite.",
+    privacy: { k: "League office", t: "Privacy", upd: "December 17, 2026", lede: "Exactly what the league stores about you, where it lives, and how to have it deleted.", secs: [
+      ["What we store", ["<b>From Discord, when you sign in:</b> your Discord id, username, display name, and avatar. Discord also passes your email to our sign-in provider, but the league never uses or displays it. If you are not in the league Discord yet, you get a notice on the site with the invite.",
         "<b>From you:</b> your EA ID, platform and console name, your Twitch channel if you add one, season registrations, weekly availability, applications, and anything you write on the site (messages, complaints, trade notes).",   /* v5.70: the Twitch channel (You page) */
         "<b>From play:</b> scores and full box-score statistics import automatically from the EA NHL match record after every league game. These form the league's permanent competitive record.",
-        "<b>From your visits:</b> to enforce the one-account rule (Rule 1.1), the league records each network you use the site from while signed in, including the one you sign up from. Our sign-in provider records the network address of each sign-in, as sign-in services do, and the league's nightly encrypted backups keep a copy of those records for 30 days. For the one-account check, the league keeps only a coded value made from that address with a secret key, never the address itself. If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address; when either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them. A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records; reports already made are kept with the league's records.",
+        "<b>From your visits:</b> to enforce the one-account rule (Rule 1.1), the league records each network you use the site from while signed in, including the one you sign up from. Our sign-in provider records the network address of each sign-in, as sign-in services do, and the league's nightly encrypted backups keep a copy of those records for 30 days. For the one-account check, the league keeps only a coded value made from that address with a secret key, never the address itself. If a member signing up for their first season shares a network with another member, league staff may see the two names, never an address. When either of the two is on league staff or is a commissioner, only the commissioners who are not one of the two see them. A shared network is a lead for staff to check, not proof. Each coded value is deleted one year after the last visit it records. Reports already made are kept with the league's records.",
         "Availability is visible only to your club's management and league staff. Complaint evidence is private to the league office.",
         /* v5.37 (commissioner, 2026-12-12: "Yes, build it"): the draft pool exception to Rule 1.1 */
         "Your console name is visible only to your club's management and league staff, with one exception: while you are in a season's draft pool, the management of every club in that season can see it through the draft room's link to your EASHL statistics on ChelHead, an independent statistics site. Following that link sends your console name to ChelHead."]],
       ["Where it lives", ["The site runs on Netlify, data lives in Supabase (Postgres) in the United States, game-night automation posts to the league's Discord server, and stream status is checked against Twitch. Each processor sees only what it needs to run its part.",
         "Backups of the league database are taken nightly and kept encrypted for 30 days."]],
-      ["Deleting your data", ["Message any commissioner from <a href=\"#/you?tab=inbox\">your inbox</a> (or on Discord) to see what the league keeps about you or to delete your account. Deletion removes your profile, registrations, availability, applications, messages, and coded network values. The messages removed are the direct messages you sent; your cases, and what you wrote in other members' cases and applications, stay with those records. Your name, Discord, EA ID and console are erased from your record, and your name, as it was recorded, is taken out of the league's box scores and, unless another member goes by the same name, the news, notices and transactions on the website; what other members wrote, and what was already posted in the league Discord, stay as they are. The permanent game record (box scores, results, seasons, awards and discipline) stays under the name Former member, the same way any league's record book works. A commissioner can restore a deleted account for 30 days. After that the league keeps the record of the deletion (who made it, when and why) and the league office's internal logs, which only league staff can read and which keep the names and account details they recorded at the time; every other copy is gone within about two months (the 30 days to restore, then the 30 days the nightly backups are kept). If you were expelled, the league keeps privately only what it needs to enforce the expulsion (Rule 1.1).",
+      ["Deleting your data", ["Message any commissioner from <a href=\"#/you?tab=inbox\">your inbox</a> (or on Discord) to see what the league keeps about you or to delete your account. Deletion removes your profile, registrations, availability, applications, messages, and coded network values. The messages removed are the direct messages you sent. Your cases, and what you wrote in other members' cases and applications, stay with those records. Your name, Discord, EA ID and console are erased from your record, and your name, as it was recorded, is taken out of the league's box scores and, unless another member goes by the same name, the news, notices and transactions on the website. What other members wrote, and what was already posted in the league Discord, stay as they are. The permanent game record (box scores, results, seasons, awards and discipline) stays under the name Former member, the same way any league's record book works. A commissioner can restore a deleted account for 30 days. After that the league keeps the record of the deletion (who made it, when and why) and the league office's internal logs, which only league staff can read and which keep the names and account details they recorded at the time. Every other copy is gone within about two months (the 30 days to restore, then the 30 days the nightly backups are kept). If you were expelled, the league keeps privately only what it needs to enforce the expulsion (Rule 1.1).",
         "Questions about any of this go to the league office: reach the commissioners in the league Discord."]]] }
   };
   function legal(key) {
@@ -192,11 +196,11 @@
     return hero(L.k, L.t, esc(L.lede)) + '<div class="of-legal reveal">' + L.secs.map(function (s, i) {
         return '<section class="of-l-sec" aria-labelledby="ofL' + i + '"><h2 class="d-3" id="ofL' + i + '">' + esc(s[0]) + "</h2>" + s[1].map(function (p) { return '<p class="of-p">' + p + "</p>"; }).join("") + "</section>";
       }).join("") +
-      '<p class="t-foot of-upd">Last updated December 11, 2026. Applies to chelgamingleague.com and the league Discord.</p>' +
+      '<p class="t-foot of-upd">Last updated ' + esc(L.upd) + ". Applies to chelgamingleague.com and the league Discord.</p>" +
       '<p class="of-back"><a class="arrow" href="' + other[0] + '"><span>' + other[1] + "</span>" + S2.ic("chev") + "</a></p></div>";
   }
-  S2.page("terms", { title: "Terms of play", tab: "", render: function () { return legal("terms"); } });
-  S2.page("privacy", { title: "Privacy", tab: "", render: function () { return legal("privacy"); } });
+  S2.page("terms", { title: "Terms of play", render: function () { return legal("terms"); } });
+  S2.page("privacy", { title: "Privacy", render: function () { return legal("privacy"); } });
 
   /* =================================== PICKUP IMPORT =================================== */
   /* the live page (CG.ROUTES["pickup-import"], the page the LFG bot links after every pickup game): search an EASHL club,
@@ -205,7 +209,7 @@
      importer is g5's port (S2.pickups.importHtml and bindImport, js/pages/pickups.js), the one the statistics staff use
      on #/pickups; a confirmed import lists the game among the pickup games on file */
   S2.page("pickup-import", {
-    title: "Import a drop-in game", tab: "",
+    title: "Import a drop-in game",
     render: function () {
       var member = S2.has("member");
       return hero("Drop-in stats", "Import a drop-in game", "Played a drop-in game between two EASHL clubs? Find your club, pick the game from EA's recent matches, and its box score goes onto each player's profile as drop-in stats.") +

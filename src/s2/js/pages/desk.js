@@ -252,7 +252,7 @@
     return { rows: rows, cs: rows[0] ? rows[0].cs : null, pre: pre, over: rows.filter(function (x) { return Object.keys(x.out).length; }) };
   }
   /* the sentence the desk says about the minimums before the draft: the day rosters are built */
-  function txPreSay() { var d = (M.cal(M.currentSeason) || {}).draft; return "Rosters are built at the draft" + (d ? " on " + esc(M.etDate(d)) : "") + "; the minimums apply from the draft (Rule S2.4)."; }   /* v5.25: the current season's draft */
+  function txPreSay() { var d = (M.cal(M.currentSeason) || {}).draft; return "Rosters are built at the draft" + (d ? " on " + esc(M.etDate(d)) : "") + ". The minimums apply from the draft (Rule S2.4)."; }   /* v5.25: the current season's draft */
   var TX_NONE = "The Season 2 market (js/market.js) did not load, so no club's Season 2 roster or cap room can be read.";
   var LEDE = {
     today: function () {
@@ -264,7 +264,7 @@
       var o = caseScope("open").length, u = caseScope("unclaimed").length;
       return (o === 1 ? "One case is open, and " + (u ? "nobody is on it yet." : "it is claimed.")
         : o ? o + " cases are open" + (u ? " and " + (u === 1 ? "one has nobody on it yet." : u + " have nobody on them yet.") : ", and every one is claimed.") : "No case is open.") +
-        " Every staffer sees every filing; the committee tag says whose topic it is. Trade requests go to the club's front office (Rule 2.3), not here.";
+        " Every staffer sees every filing. The committee tag says whose topic it is. Trade requests go to the club's front office (Rule 2.3), not here.";
     },
     games: function () {
       var n = gamesWaiting().length;
@@ -276,7 +276,7 @@
     /* qa (function 25): the same flip test the pane's body (lvAppsLead) and its ballots read */
     applications: function () { return (LV.flip ? "Every staffer and commissioner votes" : "The applications reviewers vote, every staffer and commissioner on a committee seat") + ", and the applicant only ever sees the decision. Owner applications stay confidential to the league office until owners are decided."; },
     people: function () { return people("all", "").length + " people on record. Open one for their club, their lines this season and the discipline tools."; },
-    committees: function () { return "One staff, " + S2.words(COMMITTEES.length, "zero") + " committees. Anyone on staff may pick up any item; each committee has a manager who knows the topic best and is the first stop when something needs a second look."; },
+    committees: function () { return "One staff, " + S2.words(COMMITTEES.length, "zero") + " committees. Anyone on staff may pick up any item. Each committee has a manager who knows the topic best and is the first stop when something needs a second look."; },
     transactions: function () {
       var t = txOver();
       if (!t || !t.cs) return TX_NONE;
@@ -335,7 +335,7 @@
     if (!list.length) body = stateBox("ok", "Nothing needs attention", "Every case is claimed, no game waits on the desk and no ballot or suspension request is waiting. Checked at " + esc(deskTime()) + " ET.");
     else body = '<div class="dk-rows" id="dkAtt" data-kbd-list>' + list.map(attRow).join("") + "</div>";
     return '<section class="dk-att ' + R + '" id="dkAttCard" aria-labelledby="dkAttH">' + secHead({ id: "dkAttH", k: "Every committee", h: "Needs attention",
-        p: !list.length ? "" : "Oldest first. Each item wears its committee; anyone on staff may pick it up.", arrow: arrowLink("#/desk?tab=cases", "All cases", "cases") }) +
+        p: !list.length ? "" : "Oldest first. Each item wears its committee. Anyone on staff may pick it up.", arrow: arrowLink("#/desk?tab=cases", "All cases", "cases") }) +
       '<div class="dk-panel">' + body + "</div></section>";
   }
   /* qa (function 28): one time per pane, the desk read's (LV.at, set when loadAll lands): the head, Needs attention and
@@ -588,10 +588,10 @@
     var dec = '<section class="dk-col dk-col-wide" data-stage="decided" aria-label="Decided"><div class="dk-col-h"><h3 class="d-3">Decided</h3><span class="t-foot">Every season</span></div><div class="dk-tallies">' +
       ((st.appType === "all" || st.appType === "owner") ? tally("Owners", d.owner, "approved", "") : "") +
       ((st.appType === "all" || st.appType === "staff") ? tally("Staff", d.staffOk, "approved", d.staffNo + " denied") : "") +
-      ((st.appType === "all" || st.appType === "management") ? tally("General managers", d.gm, "approved", "") + tally("Assistant GMs", d.agm, "approved", "") : "") +
+      ((st.appType === "all" || st.appType === "management") ? tally("General Managers", d.gm, "approved", "") + tally("Assistant GMs", d.agm, "approved", "") : "") +
       "</div></section>";
     return '<div class="dk-board" id="dkBoard">' +
-      column("ballot", "Needs my ballot", by("ballot"), st.appType === "management" ? "Management seats are decided by the club; nothing to vote on" : "No ballots waiting on you") +
+      column("ballot", "Needs my ballot", by("ballot"), st.appType === "management" ? "Management seats are decided by the club. Nothing to vote on" : "No ballots waiting on you") +
       column("voting", "Voting", by("voting"), "Nothing waiting on other staff") + dec + "</div>";
   }
   function tally(t, n, what, more) { return '<div class="dk-tally"><span class="t-stat-sm num">' + n + '</span><span><span class="title">' + esc(t) + '</span><span class="t-foot">' + esc(what + (more ? " · " + more : "")) + "</span></span></div>"; }
@@ -656,7 +656,7 @@
   /* the sentence under the name: what they asked for, when, and who may see it */
   function appLede(a) {
     var x = appX(a), A = x.ans, filed = "Filed " + dayOf(x.filedH), r0 = a.row, t0 = M.teamById(r0.team_id);
-    return a.kind === "mgmt" ? "Nominated as " + (r0.role === "agm" ? "assistant general manager" : "general manager") + (t0 ? " of the " + esc(t0.full) : "") + " by " + esc(nameOf(r0.owner, "the Owner")) + ". " + filed + "."
+    return a.kind === "mgmt" ? "Nominated as " + (r0.role === "agm" ? "Assistant General Manager" : "General Manager") + (t0 ? " of the " + esc(t0.full) : "") + " by " + esc(nameOf(r0.owner, "the Owner")) + ". " + filed + "."
       : a.kind === "cm" ? "Applying for the " + esc(comName(a.seat)) + " committee manager seat. " + filed + "."
       : a.kind === "staff" ? "Applying to join the staff. " + filed + "."
       : "Wants the " + esc(A.f1 || "club of their choice") + (A.f2 ? ", then the " + esc(A.f2) + (A.f3 ? " and the " + esc(A.f3) : "") : "") + ". " + filed + ". Confidential to the league office until owners are decided.";
@@ -673,12 +673,12 @@
     /* qa (nits 10): an owner application is held until its season's owner applications close (guard_owner_app_hold,
        _owner_app_decidable), so no side decides it the moment it reaches the line before then */
     var od = a.type === "owner" && a.stage !== "decided" ? ownerAppClose(a) : null;
-    var when = a.stage === "decided" ? "Decided" : cd ? "A commissioner decides it" + (od ? " after owner applications close on " + M.etDate(od) : "") + "; the ballots are advice"
+    var when = a.stage === "decided" ? "Decided" : cd ? "A commissioner decides it" + (od ? " after owner applications close on " + M.etDate(od) : "") + ". The ballots are advice"
       : t.need ? "Decided the moment a side reaches " + nw(t.need) : "Decided by more than half of the applications reviewers";
     return '<section class="band ink dk-sb dk-ab ' + R + '" id="dkAB" aria-label="Ballots" data-theme="dark" data-look-scope data-finish="' + esc(S2.state.finish) + '">' +
       '<div class="dk-sb-top"><span class="kicker">CGHL · ' + esc(AKIND[a.kind]) + "</span>" + tag("applications") + "</div>" +
       '<div class="dk-sb-row">' + side("ap", "Approve") + '<div class="dk-sb-mid">' + score(t.ap, "ap") + '<span class="dk-sb-dash" aria-hidden="true"></span>' + score(t.dn, "dn") + "</div>" + side("dn", "Deny") + "</div>" +
-      (t.of ? '<div class="dk-ab-meter" style="--n:' + t.of + '" role="img" aria-label="' + esc(t.ap + " to approve, " + t.dn + " to deny, " + (t.of - t.n) + " still to vote, of " + t.of + " voters; " + (cd ? "a commissioner decides it" : t.need + " decide it")) + '">' + slots + "</div>" : "") +
+      (t.of ? '<div class="dk-ab-meter" style="--n:' + t.of + '" role="img" aria-label="' + esc(t.ap + " to approve, " + t.dn + " to deny, " + (t.of - t.n) + " still to vote, of " + t.of + " voters. " + (cd ? "A commissioner decides it" : t.need + " decide it")) + '">' + slots + "</div>" : "") +
       '<div class="dk-sb-foot"><span class="dk-sb-state" data-k="state">' + esc(s[0]) + '</span><span class="dk-sb-when">' + esc(votedText(t) + " · " + when) + "</span></div></section>";
   }
 
@@ -702,7 +702,7 @@
     if (a.kind === "mgmt") {
       var r0 = a.row, t0 = M.teamById(r0.team_id);
       return '<section class="dk-gsec dk-a-ans ' + R + '" id="dkAAns" aria-labelledby="dkAAnsH">' + secHead({ lvl: 2, id: "dkAAnsH", k: "Filed " + dayOf(appX(a).filedH), h: "The nomination", p: "As the club's Owner filed it (Rule 2.6)." }) +
-        '<dl class="dk-ans">' + [["Club", t0 ? t0.full : "A club"], ["Seat", r0.role === "agm" ? "Assistant general manager" : "General manager"], ["Nominated by", nameOf(r0.owner, "The Owner")], ["Why them", r0.pitch]].map(function (x) {
+        '<dl class="dk-ans">' + [["Club", t0 ? t0.full : "A club"], ["Seat", r0.role === "agm" ? "Assistant General Manager" : "General Manager"], ["Nominated by", nameOf(r0.owner, "The Owner")], ["Why them", r0.pitch]].map(function (x) {
           return '<div class="dk-ans-r"><dt>' + esc(x[0]) + "</dt><dd>" + (x[1] ? esc(x[1]) : '<span class="muted">Left blank</span>') + "</dd></div>"; }).join("") + "</dl></section>";
     }
     var fk = a.kind === "cm" ? "committee" : a.kind === "staff" ? "staff" : "owner", x = appX(a), flow = S2.flows && S2.flows[fk];
@@ -717,7 +717,7 @@
     var who = applicant(a), L0 = LV.amsgs[a.id], body0 = a.type === "committee" ? stateBox("muted", "No message thread", "A committee seat application is between staff: talk it over in the staff channel.")
       : L0 && L0.err ? stateBox("err", "The conversation did not load", esc(L0.err)) : L0 === undefined ? '<p class="t-foot">Loading the conversation…</p>' : convHtml(a);
     return '<section class="dk-gsec dk-a-thread ' + R + '" id="dkAThread" aria-labelledby="dkAThreadH">' + secHead({ lvl: 2, sm: true, id: "dkAThreadH", k: "Conversation", h: "Messages",
-        p: a.type === "committee" ? "" : "Ask " + esc(who) + " anything about their application; they read and reply here. They never see a ballot." }) +
+        p: a.type === "committee" ? "" : "Ask " + esc(who) + " anything about their application. They read and reply here. They never see a ballot." }) +
       /* the conversation sits straight in the pane, as the rail's flex column needs it (css/desk.css .dk-a-rail): a wrapper
          between them left the pinned log 30px tall (i3d, 2026-11-25) */
       '<div class="dk-a-pane">' + body0 + "</div></section>";
@@ -917,13 +917,13 @@
     if (cs && W && ms.draftDone && cs.active[p.unit] - 1 < cs.mins[p.unit]) {
       var left = cs.active[p.unit] - 1;
       notes.push("The " + name + " drop to " + S2.words(left) + " " + W[left === 1 ? 0 : 1] + ", under the minimum of " + S2.words(cs.mins[p.unit]) + ". " + (ms.movesLocked
-        ? "The movement deadline has passed, so no replacement is drawn; the club is told it is below the minimum (Rule S2.4)."
+        ? "The movement deadline has passed, so no replacement is drawn. The club is told it is below the minimum (Rule S2.4)."
         : "A " + W[0] + " is drawn at random from the training camp pool and placed on the club at the league minimum (Rule S2.4)."));
     }
     writeSheet({ title: "Remove " + tag + " from the " + name + "?", ok: "Remove from the " + name, busy: "Removing…", danger: true,
       why: tag + " comes off the " + full + " roster now and goes to the training camp pool (Rule S2.5). Their contract" + (p.salary ? " (" + M.money(p.salary) + ")" : "") +
-        " ends and leaves the club's cap; their games and statistics stay on their record. They come off any lineup the club has filed for a game not yet played. The club and the player are told, and the move is listed with the league's transactions. " +
-        "Undo on their row puts them back on the same contract while this page is open, as long as they are still in the training camp pool and the club still has room for them; their lineups are not restored.",
+        " ends and leaves the club's cap. Their games and statistics stay on their record. They come off any lineup the club has filed for a game not yet played. The club and the player are told, and the move is listed with the league's transactions. " +
+        "Undo on their row puts them back on the same contract while this page is open, as long as they are still in the training camp pool and the club still has room for them. Their lineups are not restored.",
       html: notes.map(function (n) { return '<p class="t-foot dk-campnote">' + esc(n) + "</p>"; }).join(""),
       read: function () { return { club: code }; },
       run: function (x) {
@@ -1066,7 +1066,7 @@
       (l.length ? S2.sbox({ key: "dkPeople-camp-" + (q || ""), cls: "dk-pbox", label: "Training camp pool", html: '<div class="dk-prows" id="dkPeopleRows" data-kbd-list>' + l.map(function (e) { return campRow(e, cm); }).join("") + "</div>" })
         : stateBox("muted", q ? "No one matches “" + q + "”" : "Nobody in the pool", q ? "Search covers gamertags and positions." : "Every signed-up player is on a roster or on waivers.")) +
       '<p class="caption dk-pad" id="dkPCount">' + l.length + " of " + all.length + " in the training camp pool" + (late ? ", " + late + (late === 1 ? " a late sign-up" : " of them late sign-ups") : "") +
-      ". Late: signed up after the sign-up cutoff" + (c && c.signupsClose ? ", " + esc(M.etDateTime(c.signupsClose)) : "") + ". OVR with * is provisional (under " + M.SETTLE_GP + " games at that position); GP counts this season's regular-season games." +
+      ". Late: signed up after the sign-up cutoff" + (c && c.signupsClose ? ", " + esc(M.etDateTime(c.signupsClose)) : "") + ". OVR with * is provisional (under " + M.SETTLE_GP + " games at that position). GP counts this season's regular-season games." +
       (cm ? " Assign puts the player on a club at " + esc(M.money(S2.market.MIN)) + ", the league minimum, to the end of the season (Rule S2.4)." : " Only a commissioner can assign a player to a club (Rule S2.4).") +
       (wv ? (cm ? " Undo waiver puts a player on waivers back on the club that waived them, on the same contract, while no club has claimed them (Rule S2.5)." : " Only a commissioner can undo a waiver (Rule S2.5).") : "") + "</p></section>";
   }
@@ -1136,7 +1136,7 @@
        player comes off that club's lineup for the game, and the club and the player are told */
     var tn = e.tonight || {}, nm = function (c) { var t = M.team(c); return "the " + (t ? t.name : c); }, asked = (tn.asked || []).map(nm), notes = [];
     if (tn.requestedBy) notes.push(tag + " accepted a request from " + nm(tn.requestedBy) + " to play tonight. Assigning closes it before the game starts: they come off that club's lineup for it, and the club and the player are told.");
-    if (asked.length) notes.push((asked.length === 1 ? asked[0] + " is" : asked.slice(0, -1).join(", ") + " and " + asked[asked.length - 1] + " are") + " waiting on " + (asked.length === 1 ? "an answer to a request" : "answers to requests") + " for tonight; assigning closes " + (asked.length === 1 ? "it." : "them."));
+    if (asked.length) notes.push((asked.length === 1 ? asked[0] + " is" : asked.slice(0, -1).join(", ") + " and " + asked[asked.length - 1] + " are") + " waiting on " + (asked.length === 1 ? "an answer to a request" : "answers to requests") + " for tonight. Assigning closes " + (asked.length === 1 ? "it." : "them."));
     if (e.suspended) notes.push(tag + " is suspended, and the suspension stays in force on the club.");
     if (!open) notes.unshift("No club can take " + tag + " now: every roster is full or short of cap room.");
     writeSheet({ title: "Assign " + tag + " to a club", ok: "Assign", busy: "Assigning…",
@@ -1292,7 +1292,7 @@
     var m = p.file, row = function (t, v) { return '<div class="row dk-det-row"><span class="title">' + esc(t) + '</span><span class="dk-det-v">' + esc(v) + "</span></div>"; };
     return '<div class="dk-ps"><h3 class="t-title2 dk-ps-name">' + esc(p.tag) + '</h3><p class="t-foot">On none of this season\'s lists: no roster spot, game, rating or sign-up this season.</p>' +
       '<div class="list dk-det-list dk-mt">' + row("Discord", m.discord ? "@" + m.discord : "Not linked") + row("Server", m.in_guild ? "In the server" : "Left the server") +
-      row("EA ID", m.ea_id || "Not given") + row("Console", DET_CONSOLE[m.platform] || "Not given") + row("Games on file", String(m.games || 0)) +
+      row("EA ID", m.ea_id || "Not given") + row("Console", m.platform ? (detConsole(m.platform) || [0, m.platform])[1] : "Not given") + row("Games on file", String(m.games || 0)) +
       row("Seasons signed up", (m.seasons || []).length ? m.seasons.map(function (n) { return "Season " + n; }).join(", ") : "None") + row("Joined", m.joined ? M.etFull(m.joined) : "Not known") +
       (m.banned ? row("Standing", "Banned") : "") + "</div>" + mdelHtml(p) + "</div>";
   }
@@ -1307,8 +1307,8 @@
     if (!me().commish || !p || p.id === myId()) return;
     var name = String(p.tag || "");
     writeSheet({ title: "Delete " + name + "'s account?", ok: "Delete account", danger: true, busy: "Deleting…",
-      why: "Their name, Discord, EA ID, console, sign-in and private data are erased, and their name leaves the website's box scores, news and notices; posts already made in the league Discord stay as they are. Their games, seasons, awards and discipline stay on the record under Former member, so every season still adds up. " +
-        "A banned member keeps the ban, so they cannot sign up or sign back in; anyone else who signs in with Discord again starts as a new member with none of this history. Nobody is told. The account can be restored for 30 days (Rule 1.1).",
+      why: "Their name, Discord, EA ID, console, sign-in and private data are erased, and their name leaves the website's box scores, news and notices. Posts already made in the league Discord stay as they are. Their games, seasons, awards and discipline stay on the record under Former member, so every season still adds up. " +
+        "A banned member keeps the ban, so they cannot sign up or sign back in. Anyone else who signs in with Discord again starts as a new member with none of this history. Nobody is told. The account can be restored for 30 days (Rule 1.1).",
       html: '<label class="dk-a-lbl" for="dkMdWhy">Reason<span class="t-foot">Required. Kept on the league\'s audit record</span></label><textarea class="input" id="dkMdWhy" rows="3" maxlength="500" placeholder="For example: the member asked for their data to be deleted" data-autofocus></textarea>' +
         '<label class="dk-a-lbl" for="dkMdName"><span>Type <span class="dk-mdel-name">' + esc(name) + '</span> to confirm</span></label><input class="input" id="dkMdName" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64">',
       read: function (el, err) {
@@ -1406,8 +1406,8 @@
       body = '<div class="dk-ps"><h3 class="t-title2 dk-ps-name">' + esc(p.tag) + '</h3><div class="dk-ps-top">' + M.crest(p.club, "lg") + '<div><p class="t-head">' + esc(p.team ? p.team.full : "No club") + '</p><p class="t-foot">' + esc([p.posName, p.num != null ? "#" + p.num : null, squadLabel(p), p.seat].filter(Boolean).join(" · ")) + "</p></div></div>" +
         '<div class="dk-ps-kpis"><div><span class="t-foot">Rating</span><span class="t-stat-sm num">' + (p.ovr ? p.ovr.ovr : "–") + '</span><span class="t-foot">' + esc(p.ovr ? M.GROUP_NAME[p.ovr.pos] + (p.ovr.provisional ? ", provisional" : "") : "No games yet") + "</span></div>" +
         '<div><span class="t-foot">Games</span><span class="t-stat-sm num">' + p.gp + '</span><span class="t-foot">Every role counted</span></div><div><span class="t-foot">Salary</span><span class="t-stat-sm num">' + esc(p.salary ? M.money(p.salary) : "–") + '</span><span class="t-foot">' + esc(p.origin === "assigned" ? "Placed" : p.origin === "free_agency" ? "Free agency" : p.origin === "depth_random" ? "Depth placement" : "–") + "</span></div></div>" +
-        detHtml(p) + '<p class="t-cap dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + S.gp + " games</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
-        (G ? '<div class="row"><span class="grow"><span class="title">In goal</span><span class="sub">' + G.gp + " games" + (G.record ? " · " + esc(G.record) : "") + '</span></span><span class="num">' + esc(M.display("sv_pct", G.svpct)) + " SV%</span></div>" : "") + (!S && !G ? '<div class="row"><span class="sub">No games this season</span></div>' : "") + "</div>" +
+        detHtml(p) + '<p class="t-cap dk-mt">Season ' + esc(M.view.season) + ' lines</p><div class="list">' + (S ? '<div class="row"><span class="grow"><span class="title">Skating</span><span class="sub">' + plural(S.gp, "1 game", "games") + "</span></span><span class=\"num\">" + S.g + " G · " + S.a + " A · " + S.p + " P</span></div>" : "") +
+        (G ? '<div class="row"><span class="grow"><span class="title">In goal</span><span class="sub">' + plural(G.gp, "1 game", "games") + (G.record ? " · " + esc(G.record) : "") + '</span></span><span class="num">' + esc(M.display("sv_pct", G.svpct)) + " SV%</span></div>" : "") + (!S && !G ? '<div class="row"><span class="sub">No games this season</span></div>' : "") + "</div>" +
         '<p class="t-cap dk-mt">Clubs this season</p><ol class="dk-tl">' + (p.tenures.length ? p.tenures.slice().reverse().map(function (t) { return '<li><span class="dk-tl-dot"></span><span class="title">' + esc(t.club + " · " + t.pos) + '</span><span class="t-foot">' + esc(t.fromLabel + " to " + t.toLabel + (t.how_in ? " · " + t.how_in : "")) + "</span></li>"; }).join("") : '<li><span class="t-foot">No club tenures</span></li>') + "</ol>" +
         '<a class="btn sm secondary dk-mt" href="' + esc(p.href) + '">Open public profile</a>' + mdelHtml(p) + "</div>";
     }
@@ -1430,7 +1430,10 @@
      the console and console name theirs to correct on You. The site name is not here: it follows the Discord name (v3.22)
      and discord-sync would put it back. Office staff read the group; Rule 1.1 shows the console name to league staff */
   var DET_COLS = "id,ea_id,platform,preferred_server";   /* v5.48: the console name comes from public.console_name (S2.withConsoleName) */
-  var DET_CONSOLE = { XSX: "Xbox", PS5: "PlayStation" };
+  /* v6.06: the console's name and its tag label come from the forms' one list (S2.CONSOLES, js/flows.js, the live
+     CG.PLATFORMS). This desk kept its own map, its own option list and its own labels ("PSN name", "Xbox gamertag") */
+  function detConsole(k) { return (S2.CONSOLES || []).filter(function (c) { return c[0] === k; })[0] || null; }
+  function detTagLabel(k) { var c = detConsole(k); return c ? c[2] : "Console name"; }
   function detLoad(pid) {
     if (LV.det[pid] && LV.det[pid] !== "err") return Promise.resolve(LV.det[pid]);
     LV.det[pid] = null;
@@ -1456,18 +1459,18 @@
     };
     var dis = ed ? "" : " disabled";
     var opts = function (list, cur, none) { return (none ? '<option value="">' + esc(none) + "</option>" : "") + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); };
-    var pfName = function (k) { return DET_CONSOLE[k] || ""; };
-    var tagLabel = d && d.pf === "PS5" ? "PSN name" : d && d.pf === "XSX" ? "Xbox gamertag" : "Console name";
+    var pfName = function (k) { var c = detConsole(k); return c ? c[1] : ""; };
+    var tagLabel = detTagLabel(d && d.pf);
     return '<section class="dk-det dk-mt" data-det-pid="' + esc(p.id) + '"' + (ed ? " data-editing" : "") + ' aria-labelledby="dkDetH">' + head +
       '<div class="list dk-det-list">' +
       row("ea", "EA ID", "dkDetEa", v && v.ea, '<input class="dk-det-in" id="dkDetEa" data-k="ea" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" value="' + esc(d ? d.ea : "") + '"' + dis + ">") +
-      row("pf", "Console", "dkDetPf", v && pfName(v.pf), '<select class="dk-det-in" id="dkDetPf" data-k="pf"' + dis + ">" + opts([["XSX", "Xbox"], ["PS5", "PlayStation"]], d ? d.pf : "", "Not given") + "</select>") +
+      row("pf", "Console", "dkDetPf", v && pfName(v.pf), '<select class="dk-det-in" id="dkDetPf" data-k="pf"' + dis + ">" + opts((S2.CONSOLES || []).map(function (c) { return [c[0], c[1]]; }), d ? d.pf : "", "Not given") + "</select>") +
       row("tag", tagLabel, "dkDetTag", v && v.tag, '<input class="dk-det-in" id="dkDetTag" data-k="tag" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" value="' + esc(d ? d.tag : "") + '"' + dis + ">") +
       row("srv", "Suggested server", "dkDetSrv", v && v.srv, '<select class="dk-det-in" id="dkDetSrv" data-k="srv"' + dis + ">" + opts(S2.lobby.SERVERS.map(function (x) { return [x, x]; }), d ? d.srv : "", "No preference") + "</select>", "No preference") +
       "</div>" + (cm && r ? '<div class="dk-det-why"' + (ed ? "" : " inert") + '><div><label class="dk-a-lbl" for="dkDetWhy">Reason<span class="t-foot">The member reads it with the notice</span></label>' +
         '<textarea class="input" id="dkDetWhy" rows="2" maxlength="500" placeholder="For example: their EA ID was misspelled at sign-up"' + dis + ">" + esc(ed ? ed.why : "") + "</textarea>" +
         '<p class="t-foot dk-det-say" id="dkDetSay" role="status"></p></div></div>' : "") +
-      '<p class="t-foot dk-det-foot">' + (cm ? "Members cannot change their EA ID, console or console name once signed up; you can. The member is told on the site, and every change is recorded (Rule 1.1)."
+      '<p class="t-foot dk-det-foot">' + (cm ? "Members cannot change their EA ID, console or console name once signed up, but you can. The member is told on the site, and every change is recorded (Rule 1.1)."
         : "A commissioner corrects these. A member changes them only by request once signed up (Rule 1.1).") + "</p></section>";
   }
   function detSection(pid) { var ps = st.psheet; return ps && ps.p.id === pid && ps.sh.el.isConnected ? $('[data-det-pid="' + pid + '"]', ps.sh.el) || $(".dk-det", ps.sh.el) : null; }
@@ -1484,7 +1487,7 @@
     var save = $('[data-det="save"]', el), say = $("#dkDetSay", el), dirty = detDirty(ed), why = ed.why.trim().length >= 5;
     if (save) save.disabled = ed.busy || !dirty || !why;
     if (say && !ed.err) say.textContent = !dirty ? "Change a detail to save." : !why ? "Add a reason of at least five characters." : "";
-    var lab = $('label[for="dkDetTag"]', el); if (lab) lab.textContent = ed.v.pf === "PS5" ? "PSN name" : ed.v.pf === "XSX" ? "Xbox gamertag" : "Console name";
+    var lab = $('label[for="dkDetTag"]', el); if (lab) lab.textContent = detTagLabel(ed.v.pf);
   }
   function detEdit(pid) {
     var r = LV.det[pid]; if (!r || r === "err" || !me().commish) return;
@@ -1580,7 +1583,7 @@
     community: ["#/desk?tab=people", "People", "people"], transactions: ["#/desk?tab=transactions", "Transactions", "transactions"], draft: ["#/bidding", "Bid room", "bidding"] };
   /* what is next for a committee with nothing open: the next game night for Officiating (the Control Center's calendar
      and the market are read by their own pages, not the desk) */
-  function comNext(key) { var n = nextNight().next; return key === "officiating" && n ? "Next game night: " + n.label + ", " + n.games.length + " games." : ""; }
+  function comNext(key) { var n = nextNight().next; return key === "officiating" && n ? "Next game night: " + n.label + ", " + plural(n.games.length, "1 game", "games") + "." : ""; }   /* v6.06 (count-wording sweep): "1 game", "1 point", "1 day" on this desk */
   function ageStrip(h) {
     var aged = h.ages[0] + h.ages[1] + h.ages[2] + h.ages[3];
     if (!aged) return '<span class="dk-strip-none">' + (h.n ? "No wait time is kept for these items." : "Nothing waiting.") + "</span>";
@@ -1619,14 +1622,14 @@
       "<p>" + (mg ? esc(mg) + (mine ? " (you)" : "") + " manages this committee and is the first stop when one of its items needs a second look. " : "") + say + (h.n ? " Anyone on staff may pick up any of them." : "") + "</p></div>" +
       (home ? arrowLink(home[0], home[1], home[2]) : "") +
       /* i3d (g5's hand-over): the pickup tools (js/pages/pickups.js) are Statistics' too */
-      (key === "statistics" ? arrowLink(S2.pickups.href(), "Pickup games") : "") + "</div>" + list + "</section>";
+      (key === "statistics" ? arrowLink(S2.pickups.href(), "Drop-in games") : "")   /* v6.06: the page's own name (commissioner, 2026-12-01, on the Drop-in rename: "yes rename everything") */ + "</div>" + list + "</section>";
   }
   /* the commissioner's rulings of 2026-11-23 (Rule S2.8 and Rule 7.2) */
   var CALLS = [
     /* qa (function 9): every manager suspends within Rule 7.2 and decides appeals (Rule 7.6), as "Who suspends" below says
        (v4.69: appeals of sanctions not decided by vote; a voted sanction's appeal goes to a new vote);
        the Draft and Bidding manager's own powers are the bidding pause and the draft room (Rule S2.8) */
-    ["What a manager adds", "A manager sets the committee's priorities and is the go-to person for its topic. Every staffer has the same vote. Every manager may suspend within the limits of Rule 7.2 and decide appeals of sanctions not decided by vote; an appeal of a voted sanction goes to a new vote (Rule 7.6). The Draft and Bidding manager also pauses Saturday bidding and runs the draft room (Rule S2.8)."],
+    ["What a manager adds", "A manager sets the committee's priorities and is the go-to person for its topic. Every staffer has the same vote. Every manager may suspend within the limits of Rule 7.2 and decide appeals of sanctions not decided by vote. An appeal of a voted sanction goes to a new vote (Rule 7.6). The Draft and Bidding manager also pauses Saturday bidding and runs the draft room (Rule S2.8)."],
     /* v4.69 (commissioner, 2026-11-29): past the limits, through a season and bans go to a vote of league staff and the commissioners (Rule 7.2) */
     ["Who suspends", "Only a committee manager or a commissioner, up to 14 days, or up to 18 games in steps of three. Anything longer, a suspension for the rest of a season, an extension past those limits and a ban go to a vote of the staff and the commissioners, with anyone involved left out: open at least 24 hours, at least three votes, a majority of the votes cast. A commissioner then enters the result. Other staff may request a suspension (Rule 7.2)."],
     ["Who votes on applications", "Every staffer and every commissioner, on owner, staff, GM or AGM and committee manager applications. A staff, GM or AGM or committee manager application passes when more than half of them approve, and a commissioner, who votes like everyone, may also decide one alone. On an owner application the votes are advice: only a commissioner decides it (Rule 2.6)."],
@@ -1646,7 +1649,7 @@
           : '<button type="button" class="btn sm secondary" data-flow="committee">Apply for an open seat</button>' }) +
       '<div class="lineup dk-lineup" id="dkLineup">' + COMMITTEES.map(function (c) { return comCardHtml(c, c.key === f); }).join("") + "</div></section>" +
       '<div class="' + R + '">' + focusSection(f) + "</div>" +
-      '<section class="dk-calls ' + R + '" aria-labelledby="dkCallsH">' + secHead({ id: "dkCallsH", k: "The commissioner's rulings, November 23 and 29", h: "How the committees work", p: "Rule S2.8 holds each committee's charter; Rule 7.2 holds who may suspend." }) +
+      '<section class="dk-calls ' + R + '" aria-labelledby="dkCallsH">' + secHead({ id: "dkCallsH", k: "The commissioner's rulings, November 23 and 29", h: "How the committees work", p: "Rule S2.8 holds each committee's charter. Rule 7.2 holds who may suspend." }) +
       '<div class="dk-panel"><div class="dk-rows">' + CALLS.map(function (x) {
         return '<div class="row dk-callrow"><span class="grow"><span class="title">' + esc(x[0]) + '</span><span class="sub">' + esc(x[1]) + "</span></span></div>";
       }).join("") + "</div></div></section>";
@@ -1685,9 +1688,9 @@
         /* before the draft the minimums are said as what starts at the draft; the pane's lede names the day */
         (pre ? "Season 2 limits: " + cs0.limit + " active under a " + esc(M.money(cs0.cap)) + " cap, and from the draft at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + (cs0.mins.G === 1 ? " goaltender" : " goaltenders") + " (Rule S2.4). "
           : "Season 2 limits in force: " + cs0.limit + " active, with at least " + cs0.mins.F + " forwards, " + cs0.mins.D + " defense and " + cs0.mins.G + (cs0.mins.G === 1 ? " goaltender" : " goaltenders") + ", under a " + esc(M.money(cs0.cap)) + " cap (Rule S2.4). ") +
-        "Season 2 cap room: " + esc(M.money(cs0.cap)) + " less the active roster; Season 2 has no club camps. Bids a club leads in a live room stay hidden until the lot ends (Rule S2.6), so they are not counted here." +
+        "Season 2 cap room: " + esc(M.money(cs0.cap)) + " less the active roster. Season 2 has no club camps. Bids a club leads in a live room stay hidden until the lot ends (Rule S2.6), so they are not counted here." +
         (over.length ? " " + (over.length === 1 ? "One club is" : over.length + " clubs are") + " outside a limit, marked in red." : "") }) +
-      (!cs0 ? stateBox("err", "Couldn't read the Season 2 figures", esc(TX_NONE) + " Reload the page; if it stays, check that js/market.js loads.") :
+      (!cs0 ? stateBox("err", "Couldn't read the Season 2 figures", esc(TX_NONE) + " Reload the page. If it stays, check that js/market.js loads.") :
       '<div class="card pad-0"><div class="tbl-wrap"><table class="tbl dk-tx"><thead><tr><th scope="col">Club</th><th scope="col" title="Forwards">F</th><th scope="col" title="Defense">D</th><th scope="col" title="Goaltenders">G</th><th scope="col">Active</th><th scope="col">Payroll</th><th scope="col">Cap room</th><th scope="col">Seats</th></tr></thead><tbody>' +
       t.rows.map(function (x) {
         /* the AGM is named after the draft from the club's own roster (RULING 2026-11-23), so before it the seat is not open */
@@ -1697,10 +1700,10 @@
       }).join("") + "</tbody></table></div></div>") + "</section>" + tradesHtml() +
       '<div class="dk-two">' +
       '<section class="dk-aside-sec ' + R + '" aria-labelledby="dkTrH">' + secHead({ id: "dkTrH", k: comName("transactions"), h: "Trades", sm: true,
-          p: "A trade is made in the Trade Hub by the two clubs agreeing; the office takes no part as it is made, and the cap and roster checks run at acceptance (Rule 2.3). Only completed trades are public." }) + "</section>" +
+          p: "A trade is made in the Trade Hub by the two clubs agreeing. The office takes no part as it is made, and the cap and roster checks run at acceptance (Rule 2.3). Only completed trades are public." }) + "</section>" +
       '<section class="dk-aside-sec ' + R + '" aria-labelledby="dkS2H">' + secHead({ id: "dkS2H", k: "Season 2", h: "Rules this desk will check", sm: true, p: "From the Season 2 rulebook chapter." }) +
         '<div class="dk-rows dk-hair"><div class="row"><span class="grow"><span class="title">Roster size</span><span class="sub">All season, the draft included</span></span><span class="num">' + s2.limit + "</span></div>" +
-        '<div class="row"><span class="grow"><span class="title">Minimums</span><span class="sub">A club’s own move below them is refused; an involuntary shortfall is filled by a random draw from the pool at $750K, with no draw after the movement deadline (Rule S2.4)</span></span><span class="num">' + s2.min.F + "F, " + s2.min.D + "D, " + s2.min.G + "G</span></div>" +
+        '<div class="row"><span class="grow"><span class="title">Minimums</span><span class="sub">A club’s own move below them is refused. An involuntary shortfall is filled by a random draw from the pool at $750K, with no draw after the movement deadline (Rule S2.4)</span></span><span class="num">' + s2.min.F + "F, " + s2.min.D + "D, " + s2.min.G + "G</span></div>" +
         '<div class="row"><span class="grow"><span class="title">Salary cap</span></span><span class="num">' + esc(M.money(s2.cap)) + "</span></div></div></section></div>";
   }
   function paneTx() { return '<div id="dkTx">' + txInner() + "</div>"; }
@@ -1736,7 +1739,7 @@
   }
   function tradesHtml() {
     var G = LV.G || {}, T0 = LV.trades, head = function (p) { return secHead({ id: "dkTradesH", k: comName("transactions"), h: "Trades this season", p: p }); }, body;
-    if (!G.commish && !G.tx) body = head(LV.flip ? "Offers are private to the two front offices; completed trades are listed on the league's transaction wire (Rule 2.3)."
+    if (!G.commish && !G.tx) body = head(LV.flip ? "Offers are private to the two front offices. Completed trades are listed on the league's transaction log (Rule 2.3)."
       : "The league shows offers to the transactions staff and the commissioners only, so none are listed for this account (Rule 2.3).");
     else if (!T0 || !T0.at) body = head("Reading the season's trades.") + stateBox("muted", "Reading the trades", "One moment.");
     else if (T0.err) body = head("The trades could not be read.") + stateBox("err", "Couldn't read the trades", esc(T0.err) + " This is not the same as no trades.", '<button type="button" class="btn sm secondary" data-act="tx-retry">Try again</button>');
@@ -1788,13 +1791,13 @@
       '<section class="' + R + '" aria-labelledby="dkPwH">' + /* no Media committee in Season 2 (2026-10-22): the recap and the rankings are automatic, and in one staff anyone may write a story */
       secHead({ id: "dkPwH", k: "Automatic", h: "Power rankings", p: "Automatic, from the table: the club rating mixes record, goal difference, goaltending, depth and form. Anyone on staff may check the order before it publishes.",
         arrow: arrowLink("#/standings?view=power", "Public rankings") }) +
-      '<div class="card pad-0">' + (!pw.length ? stateBox("muted", "No rankings yet", "The power rankings start with the season&rsquo;s first final; until then every club is level.") : '<div class="dk-rows">' + pw.map(function (p) {
+      '<div class="card pad-0">' + (!pw.length ? stateBox("muted", "No rankings yet", "The power rankings start with the season&rsquo;s first final. Until then every club is level.") : '<div class="dk-rows">' + pw.map(function (p) {
         var mv = p.move > 0 ? '<span class="delta up num">▲' + p.move + "</span>" : p.move < 0 ? '<span class="delta down num">▼' + (-p.move) + "</span>" : '<span class="t-foot">Same</span>';
-        return '<a class="row" href="' + esc(p.href) + '"><span class="d-num dk-rank">' + p.rank + "</span>" + M.crest(p.code) + '<span class="grow"><span class="title">' + esc(p.team.full) + '</span><span class="sub">' + p.pts + " points</span></span>" + mv + '<span class="num dk-ovr">' + p.ovr + "</span></a>";
+        return '<a class="row" href="' + esc(p.href) + '"><span class="d-num dk-rank">' + p.rank + "</span>" + M.crest(p.code) + '<span class="grow"><span class="title">' + esc(p.team.full) + '</span><span class="sub">' + plural(p.pts, "1 point", "points") + "</span></span>" + mv + '<span class="num dk-ovr">' + p.ovr + "</span></a>";
       }).join("") + "</div>") + "</div></section>" +
       '<div class="dk-aside">' +
       '<section class="dk-aside-sec ' + R + '" aria-labelledby="dkRcH">' + secHead({ id: "dkRcH", k: "Automatic", h: "Night recap", sm: true, p: "One post per game night in the news channel, written by the recap job after the last final. Spotlights stay on the site." }) +
-        '<p class="dk-next">' + esc(nx ? "Next: " + nx.label + ", " + nx.games.length + " games" : "No game night is scheduled") + "</p></section>" +
+        '<p class="dk-next">' + esc(nx ? "Next: " + nx.label + ", " + plural(nx.games.length, "1 game", "games") : "No game night is scheduled") + "</p></section>" +
       '<section class="dk-aside-sec ' + R + '" aria-labelledby="dkStH">' + secHead({ id: "dkStH", k: "Any staffer", h: "Stories", sm: true, p: "Anyone on staff drafts and publishes stories, on the site and in the Discord news channel." }) +
         '<button class="btn sm secondary" data-flow="story">Write a story</button></section>' +
       '<section class="dk-aside-sec ' + R + '" aria-labelledby="dkFpH">' + secHead({ id: "dkFpH", k: "The site", h: "Front page", sm: true, p: "Which modules lead the site's front page, saved for every visitor. " + (commish ? "" : '<span class="chip dk-lockchip">' + ic("lock") + "Commissioner only</span>") }) +
@@ -2169,8 +2172,8 @@
        appeal from Season 1 is decided here with no rule cited (tools/ui/staffing.test.cjs pins the words) */
     else if (o && a.type === "forfeit_appeal") { if (may("forfeit-appeal")) decide = '<button class="btn sm" data-act="lv-ffa" data-v="overturn">Overturn the forfeit</button><button class="btn sm danger" data-act="lv-ffa" data-v="deny">Deny the appeal</button>'; else note = "Only a commissioner decides a forfeit appeal."; }
     else if (o && a.type === "appeal") { if (may("appeal", a)) decide = '<button class="btn sm secondary" data-act="resolve">' + S2.ic("check") + "Resolve" + k("E") + '</button><button class="btn sm danger" data-act="deny">Deny</button>';
-      else if (rule) note = expulsionAppeal(a) ? "An appeal of an expulsion is decided only by a commissioner; for a ban entered on or after November 30, 2026, the commissioner enters the result of a new vote (Rules 7.2 and 7.6)." /* v5.00 (R2) */
-        : LV.flip && staffRole(a.filer) ? "An appeal by a member of league staff is decided by a commissioner (Rule 7.6)." : LV.flip ? "A committee manager or a commissioner decides an appeal of a sanction not decided by vote; an appeal of a voted sanction goes to a new vote of league staff and the commissioners, and a commissioner enters the result (Rule 7.6)." : "The " + (a.dept === "community" ? "community" : "officiating") + " department or a commissioner decides this appeal (Rule 7.6)."; }
+      else if (rule) note = expulsionAppeal(a) ? "An appeal of an expulsion is decided only by a commissioner. For a ban entered on or after November 30, 2026, the commissioner enters the result of a new vote (Rules 7.2 and 7.6)." /* v5.00 (R2) */
+        : LV.flip && staffRole(a.filer) ? "An appeal by a member of league staff is decided by a commissioner (Rule 7.6)." : LV.flip ? "A committee manager or a commissioner decides an appeal of a sanction not decided by vote. An appeal of a voted sanction goes to a new vote of league staff and the commissioners, and a commissioner enters the result (Rule 7.6)." : "The " + (a.dept === "community" ? "community" : "officiating") + " department or a commissioner decides this appeal (Rule 7.6)."; }
     else if (o && rule) decide = '<button class="btn sm secondary" data-act="resolve">' + S2.ic("check") + "Resolve" + k("E") + '</button><button class="btn sm danger" data-act="deny">Deny</button>';
     /* after the flip a staffer who manages no committee warns from the case, and files a suspension request for anything more */
     var disc = o && rule && a.type === "complaint" ? (may("suspend") || may("warn") ? '<button class="btn sm plain" data-act="lv-disc">Issue discipline</button>' : "") +
@@ -2272,7 +2275,7 @@
   function eaAsks(a) {
     var out = [];
     if (a.requested_ea_id) out.push("EA ID " + a.requested_ea_id);
-    if (a.requested_platform) out.push("console " + (a.requested_platform === "PS5" ? "PlayStation" : "Xbox"));
+    if (a.requested_platform) out.push("console " + (detConsole(a.requested_platform) || [0, a.requested_platform])[1]);   /* v6.06: named from the one list, and a code the list does not hold is shown as it is (it read Xbox) */
     if (a.requested_platform_gamertag) out.push("console name " + a.requested_platform_gamertag);
     return out.length ? out.join(", ") : "?";
   }
@@ -2366,14 +2369,14 @@
        suspension of one's own record or, for anyone but a commissioner, of a member of league staff or a commissioner; no
        request about oneself */
     var mayRule = cm || (p.id !== myId() && !office);
-    if (may("warn") && mayRule) tools.push(["Warn", "warn", "A formal warning on their record; it is not a suspension."]);
+    if (may("warn") && mayRule) tools.push(["Warn", "warn", "A formal warning on their record. It is not a suspension."]);
     if (!run) { /* one suspension at a time (Rule 7.2): a member already serving one is extended, never suspended twice */
       /* the limits _issue_suspension holds: 18 games either side of the flip; 30 days before it, 14 after (and longer is
          applied for through a request instead of going to the commissioner's office) */
       var past = LV.flip ? "longer is applied for." : "longer goes to the commissioner's office.";
-      if (canSusp && mayRule) tools.push(p.rostered ? ["Suspend for games", "games", cm ? "Up to 18 games directly; longer only once the vote of Rule 7.2 has passed." : "In steps of three games, up to 18; " + past] : ["Suspend until a date", "date", cm ? "Up to 14 days directly; later only once the vote of Rule 7.2 has passed." : "Up to " + (LV.flip ? 14 : 30) + " days; " + past]);
+      if (canSusp && mayRule) tools.push(p.rostered ? ["Suspend for games", "games", cm ? "Up to 18 games directly. Longer only once the vote of Rule 7.2 has passed." : "In steps of three games, up to 18. Anything " + past] : ["Suspend until a date", "date", cm ? "Up to 14 days directly. Later only once the vote of Rule 7.2 has passed." : "Up to " + (LV.flip ? 14 : 30) + " days. Anything " + past]);
       if (canSusp && cm && p.id !== myId()) tools.push(["Suspend through a season", "seasons", "Only once the vote of league staff and the commissioners has passed (Rule 7.2)."]);
-      if (may("request") && p.id !== myId()) tools.push(["Request a suspension", "request", canSusp ? "Longer than you may issue, or through a season: it goes to the vote of league staff and the commissioners (Rule 7.2)." : "A committee manager or a commissioner acts on it within the limits of Rule 7.2; anything longer goes to the vote."]);
+      if (may("request") && p.id !== myId()) tools.push(["Request a suspension", "request", canSusp ? "Longer than you may issue, or through a season: it goes to the vote of league staff and the commissioners (Rule 7.2)." : "A committee manager or a commissioner acts on it within the limits of Rule 7.2. Anything longer goes to the vote."]);
     }
     /* v5.00 (ruling R2): a ban entered from November 30, 2026 was decided by vote, so it is lifted only on a new vote's result;
        an earlier one was a commissioner's own ruling, whose appeal a commissioner decides (Rules 7.2 and 7.6) */
@@ -2381,7 +2384,7 @@
     /* v5.20 (commissioner, 2026-12-09, chose "Club front office"): the ban from club management, a commissioner's door
        (ban_from_management, lift_management_ban); the member keeps playing and signing up */
     if (cm && p.id !== myId()) tools.push(R0.mgmtBan ? ["Lift the management ban", "mgmt-unban", "They may hold and apply for a front-office seat again. A seat they lost is not restored by this.", "Lift"]
-      : ["Ban from club management", "mgmt-ban", "Only as the result of the vote of Rule 7.2 or an appeal under Rule 7.6. No Owner, General Manager or Assistant General Manager seat or application; they may still play.", "Ban"]);
+      : ["Ban from club management", "mgmt-ban", "Only as the result of the vote of Rule 7.2 or an appeal under Rule 7.6. No Owner, General Manager or Assistant General Manager seat or application. They may still play.", "Ban"]);
     if (may("ban")) tools.push(R0.banned ? ["Lift the ban", "unban", (votedBan ? "Only as the result of a new vote of league staff and the commissioners on appeal (Rule 7.6)." : "This ban predates the vote (November 30, 2026), so a commissioner decides its appeal (Rule 7.6).") + " They regain access to the league."] : ["Ban", "ban", "Only once the vote of league staff and the commissioners has passed (Rule 7.2). Removes them from every roster, seat and sign-up."]);
     return '<div class="dk-ps" data-lv-rec="' + esc(p.id) + '">' + (R0.banned ? '<p class="dk-private">' + ic("lock") + "Banned" + (R0.why ? ": " + esc(R0.why) : "") + "</p>" : "") +
       (R0.mgmtBan ? '<p class="dk-private">' + ic("lock") + "Banned from club management since " + esc(M.etDate(R0.mgmtBan.since)) + (R0.mgmtBan.reason ? ": " + esc(R0.mgmtBan.reason) : "") + "</p>" : "") +
@@ -2478,7 +2481,7 @@
   /* v5.13 (commissioner, 2026-12-05: "Add suspension announcements to be sent to the #league-moves channel"): the click is
      public and cannot be taken back, so the confirm says so. Only a new suspension from play and a ban post (the
      database's announce_suspension_move and announce_expulsion_move); a warning, an extension or a request does not */
-  var LM_SUSP = "A suspension is announced in #league-moves (Rule 7.2); a formal warning is not.";
+  var LM_SUSP = "A suspension is announced in #league-moves (Rule 7.2). A formal warning is not.";
   var LM_NEW = "It is announced in #league-moves (Rule 7.2).";
   /* one discipline form for every kind: o = { pid, kind: warn|games|date|seasons|request|extend|extend-request, caseId, susp } */
   function lvDiscSheet(o) {
@@ -2518,7 +2521,7 @@
     }
     return writeSheet({ title: title + (who ? ": " + who : ""), ok: kind === "request" || kind === "extend-request" ? "File the request" : kind === "warn" ? "Issue the warning" : title, danger: kind !== "warn" && kind !== "request" && kind !== "extend-request",
       why: kind === "request" ? (may("suspend") ? "Anything past 14 days or 18 games, or through a season, is applied for: it goes to the vote of league staff and the commissioners with your grounds, and a commissioner enters the result (Rule 7.2)." : "Only a committee manager or a commissioner suspends a member. Your request goes to them with your grounds (Rule 7.2).")
-        : kind === "extend-request" ? "They are serving a suspension, so this asks to extend it, in its own terms. " + (may("suspend") ? "Past your limits the vote of league staff and the commissioners decides it (Rule 7.2)." : "A committee manager or a commissioner decides it within the limits of Rule 7.2; past them, the vote decides it.")
+        : kind === "extend-request" ? "They are serving a suspension, so this asks to extend it, in its own terms. " + (may("suspend") ? "Past your limits the vote of league staff and the commissioners decides it (Rule 7.2)." : "A committee manager or a commissioner decides it within the limits of Rule 7.2. Past them, the vote decides it.")
         : pick ? "This resolves the case, tells the member disciplined (with appeal instructions, Chapter 7) and posts to the staff channel. " + LM_SUSP
         : "The member is told at once, with their right to appeal (Rule 7.6)." + (kind === "warn" || kind === "extend" ? "" : " " + LM_SUSP),
       html: '<div class="dk-lv-form">' + fields + "</div>", busy: "Saving…",
@@ -2552,7 +2555,7 @@
       },
       done: function (res, x) {
         var d = res && res.data, ext = d && typeof d === "object" && d.extends;
-        var msg = kind === "extend" ? "Suspension extended" : kind === "request" || kind === "extend-request" ? (ext ? "Extension request filed: a committee manager or a commissioner decides it within the limits of Rule 7.2; longer goes to the vote" : "Suspension request filed: a committee manager or a commissioner decides it within the limits of Rule 7.2; longer goes to the vote")
+        var msg = kind === "extend" ? "Suspension extended" : kind === "request" || kind === "extend-request" ? (ext ? "Extension request filed: a committee manager or a commissioner decides it within the limits of Rule 7.2. Longer goes to the vote" : "Suspension request filed: a committee manager or a commissioner decides it within the limits of Rule 7.2. Longer goes to the vote")
           : x.len.p_mode === "warning" ? "Formal warning issued" : "Suspension issued";
         if (pick) { lvAfterDisc(x.pid, msg + ". The case is resolved."); lvAfterCase(o.caseId, null); return; }
         lvAfterDisc(x.pid || (s0 && s0.profile_id), msg);
@@ -2591,7 +2594,7 @@
     /* v4.75 (review #7): the commissioner's correction of where the conduct took place, with its headings */
     if (t === "venue" && row) {
       writeSheet({ title: "Correct where it happened", ok: "Save the correction", danger: false,
-        why: recWhat(row) + ", recorded as " + (row.venue === "discord" ? "conduct in a league space" : "conduct on the ice") + ". Made one for a league space, a running suspension times the member out in the Discord and bars their sign-ups and applications; made one for the ice, it ends both. The member is not told by this correction, and the audit log keeps what it replaced (Rule 7.7).",
+        why: recWhat(row) + ", recorded as " + (row.venue === "discord" ? "conduct in a league space" : "conduct on the ice") + ". Made one for a league space, a running suspension times the member out in the Discord and bars their sign-ups and applications. Made one for the ice, it ends both. The member is not told by this correction, and the audit log keeps what it replaced (Rule 7.7).",
         html: '<div class="dk-lv-form">' + venueField(false) + headingField() + reasonField(true) + "</div>", busy: "Saving…",
         mounted: function (el) { wireVenue(el, { venue: row.venue, codes: row.reason_codes }); },
         read: function (el, err) {
@@ -2609,7 +2612,7 @@
         : row.mode === "date" ? '<label class="dk-a-lbl" for="dkLvDate">Last day<span class="t-foot">Through 11:59 PM ET</span></label><input class="input" id="dkLvDate" type="date" value="' + esc(row.ends_at ? S2.CG.etYMD(row.ends_at) : "") + '">'
         : '<label class="dk-a-lbl" for="dkLvSeason">Final season<span class="t-foot">It ends when this season is completed</span></label><input class="input dk-lv-num" id="dkLvSeason" type="number" inputmode="numeric" min="1" value="' + esc(row.until_season || curSeasonNo()) + '">';
       writeSheet({ title: "Change the length", ok: "Save the length", danger: false,
-        why: recWhat(row) + ". Shorter or longer, in its own terms: enter what a vote or an appeal decided, or correct the record (Rules 7.2 and 7.6). The member is told the new length and the reason; it is not announced.",
+        why: recWhat(row) + ". Shorter or longer, in its own terms: enter what a vote or an appeal decided, or correct the record (Rules 7.2 and 7.6). The member is told the new length and the reason. It is not announced.",
         html: '<div class="dk-lv-form">' + fld + '<label class="dk-a-lbl" for="dkLvWhy">Reason<span class="t-foot">Required. The member and league staff see it</span></label><textarea class="input" id="dkLvWhy" rows="3" placeholder="The decision this enters, or what is being corrected"></textarea></div>', busy: "Saving…",
         read: function (el, err) {
           var x = { p_id: row.id, p_games: null, p_ends_at: null, p_until_season: null, p_reason: val(el, "dkLvWhy").trim() };
@@ -2662,8 +2665,8 @@
   /* the suspension requests waiting on a decision (the flip's suspension_requests; none before it) */
   function reqWhat(q) {
     var who = nameOf(q.member, "A member");
-    if (q.extends_id) return "Extend " + who + "'s suspension by " + (q.mode === "games" ? q.games + " games" : q.days + " days, through " + M.etDate(q.ends_at));
-    return who + ": " + (q.mode === "games" ? q.games + " games" : q.mode === "date" ? "through " + M.etDate(q.ends_at) : "through Season " + q.until_season);
+    if (q.extends_id) return "Extend " + who + "'s suspension by " + (q.mode === "games" ? plural(q.games, "1 game", "games") : plural(q.days, "1 day", "days") + ", through " + M.etDate(q.ends_at));
+    return who + ": " + (q.mode === "games" ? plural(q.games, "1 game", "games") : q.mode === "date" ? "through " + M.etDate(q.ends_at) : "through Season " + q.until_season);
   }
   function lvWaiting() {
     var L = LV.reqs || []; if (!L.length) return "";
@@ -2800,7 +2803,7 @@
     var mine = (LV.apps || []).filter(function (a) { return a.stage === "ballot" && may("vote", a) && !lvMine(a) && a.profile_id !== myId(); });
     if (mine.length) out.push(Object.assign({ key: "la", kind: "application", c: "applications", note: "Your ballot is waiting", href: "#/desk?tab=applications", pane: "applications" }, group(mine.length, "application waiting on your ballot", "applications waiting on your ballot")));
     var rq = LV.reqs || [];
-    if (rq.length) out.push(Object.assign({ key: "lr", kind: "discipline", c: "officiating", note: "A committee manager or a commissioner decides each one within the limits of Rule 7.2; longer ones go to the vote", href: "#/desk", pane: "today" }, group(rq.length, "suspension request waiting", "suspension requests waiting")));
+    if (rq.length) out.push(Object.assign({ key: "lr", kind: "discipline", c: "officiating", note: "A committee manager or a commissioner decides each one within the limits of Rule 7.2. Longer ones go to the vote", href: "#/desk", pane: "today" }, group(rq.length, "suspension request waiting", "suspension requests waiting")));
     var gw = gamesWaiting();
     if (gw.length) out.push(Object.assign({ key: "lg", kind: "import", c: "statistics", note: "Held, or no result two hours after puck drop", href: "#/desk?tab=games", pane: "games" }, group(gw.length, "game waiting on the desk", "games waiting on the desk")));
     return out.sort(function (a, b) { return (b.ageHours == null ? -1 : b.ageHours) - (a.ageHours == null ? -1 : a.ageHours); });
@@ -2869,7 +2872,7 @@
   /* -------- APPLICATIONS, live: the lead sentence and your part -------- */
   function lvAppsLead() {
     var n = LV.voters, need = n ? Math.floor(n / 2) + 1 : null;
-    return (LV.flip ? "Every staffer and every commissioner votes on owner, staff and front office applications and on committee seats. A staff, front office or committee seat application is approved when more than half of them approve it" + (need ? " (" + need + " of " + n + " today)" : "") + ", and denied once that can no longer happen; on an owner application the votes are advice, and only a commissioner decides it."
+    return (LV.flip ? "Every staffer and every commissioner votes on owner, staff and front office applications and on committee seats. A staff, front office or committee seat application is approved when more than half of them approve it" + (need ? " (" + need + " of " + n + " today)" : "") + ", and denied once that can no longer happen. On an owner application the votes are advice, and only a commissioner decides it."
       : "The applications reviewers vote on owner, staff and front office applications, and every staffer and commissioner on a committee seat" + (need ? " (" + need + " of " + n + " decide a seat today)" : "") + ".") +
       " A commissioner may also decide one alone. The applicant only ever sees the decision.";
   }
@@ -2892,7 +2895,7 @@
           '<div class="dk-actions"><button class="btn" data-act="a-cast">' + (mb ? "Update ballot" : "Cast ballot") + "</button>" + (mb ? '<button class="btn secondary" data-act="a-retract">Withdraw my ballot</button>' : "") + "</div>" +
           '<p class="dk-a-err" id="dkAErr" role="alert">' + esc(x.err) + '</p><p class="t-foot dk-a-fine">You may change or withdraw it until the application is decided.</p>';
       } else { h = "No ballot from this account"; p = "The league does not count a ballot from this account on this application."; }
-      if (may("override")) body += '<p class="t-cap dk-mt">Decide now</p><p class="t-foot">' + (commDecides(a) ? "Only a commissioner decides an owner application; the ballots are advice." : "A commissioner may decide without waiting for a majority.") + ' Every ballot stays on the record.</p>' +
+      if (may("override")) body += '<p class="t-cap dk-mt">Decide now</p><p class="t-foot">' + (commDecides(a) ? "Only a commissioner decides an owner application. The ballots are advice." : "A commissioner may decide without waiting for a majority.") + ' Every ballot stays on the record.</p>' +
         '<div class="dk-actions"><button class="btn secondary" data-act="a-decide" data-v="approve">' + S2.ic("check") + 'Approve now</button><button class="btn danger" data-act="a-decide" data-v="deny">' + S2.ic("x") + "Deny now</button></div>";
     }
     return '<section class="dk-gsec dk-a-mine ' + R + '" id="dkAMine" aria-labelledby="dkAMineH">' + secHead({ lvl: 2, id: "dkAMineH", k: k, h: h, p: p, focus: true, swap: "mine" }) + body + "</section>";
@@ -3178,11 +3181,11 @@
     get LV() { return lvNow(); }, may: may, loadAll: loadAll };
 
   if (!M) {
-    S2.page("desk", { title: "Staff Desk", tab: "desk", render: function () { return '<div class="page-head"><h1 class="t-large">Staff Desk</h1></div>' + stateBox("err", "Couldn't load the league", "The league read did not load, so nothing here can be trusted as empty. Reload the page."); } });
+    S2.page("desk", { title: "Staff Desk", render: function () { return '<div class="page-head"><h1 class="t-large">Staff Desk</h1></div>' + stateBox("err", "Couldn't load the league", "The league read did not load, so nothing here can be trusted as empty. Reload the page."); } });
     return;
   }
   S2.page("desk", {
-    title: titleFor, tab: "desk", views: PANES,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
+    title: titleFor, views: PANES,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
     render: function (r) { R = "reveal"; return paint(r); },
     after: function (root, r) { mount(r); }
   });

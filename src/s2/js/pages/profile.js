@@ -248,7 +248,7 @@
   var ONE = { C: "center", W: "winger", D: "defense player", G: "goaltender" };
   var MANY = M.GROUP_MANY;
   var RES_WORD = { W: "Win", L: "Loss", OTL: "Overtime loss" };
-  var SEAT = { Owner: "Owner", GM: "General manager", AGM: "Assistant GM" };
+  var SEAT = { Owner: "Owner", GM: "General Manager", AGM: "Assistant GM" };
 
   /* ---------- radar reference: the median category score of each rating group (non-provisional rows) ----------
      v5.24: counted by the model (M.ratingMedian), the one definition the draft room's player card reads too; a model
@@ -435,9 +435,9 @@
       var mw = leagueMax("w", "G"), ms = leagueMax("sv", "G"), svr = M.rank(L, "sv_pct");
       rings = [{ v: num(L.w), max: mw, label: "Wins", color: "var(--chart-a)", note: num(L.w) >= mw ? "Most in the league" : "League high " + mw },
                { v: num(L.sv), max: ms, label: "Saves", color: "var(--accent-2)", note: num(L.sv) >= ms ? "Most in the league" : "League high " + S2.fmt(ms) },
-               { v: L.gp, max: cg, label: "Games in goal", color: "var(--ink-2)", note: "Of " + cg + " club games" }];
+               { v: L.gp, max: cg, label: "Games in goal", color: "var(--ink-2)", note: "Of " + plural(cg, "club game") }];   /* v6.06: "1 club game", "1 win", "1 goal" (count-wording sweep) */
       var svHead = !(num(L.w) && num(L.w) >= mw) && svr && !svr.few && svr.rank <= 3;   /* the save percentage rank leads, so the sentence names its pool */
-      h = num(L.w) && num(L.w) >= mw ? L.w + " wins. Nobody has more." : svHead ? "A " + M.display("sv_pct", L.sv_pct) + " save percentage, " + lcFirst(svr.text) + " " + MANY.G + "." : (L.record ? "A " + L.record + " record in goal." : plural(L.gp, "game") + " in goal.");
+      h = num(L.w) && num(L.w) >= mw ? plural(num(L.w), "win") + ". Nobody has more." : svHead ? "A " + M.display("sv_pct", L.sv_pct) + " save percentage, " + lcFirst(svr.text) + " " + MANY.G + "." : (L.record ? "A " + L.record + " record in goal." : plural(L.gp, "game") + " in goal.");
       sent = esc(p.tag) + (L.record ? " is " + esc(L.record) + " in " + plural(L.gp, "game") + " in goal" : " has " + plural(L.gp, "game") + " in goal") + ", with " + plural(num(L.sv), "save") + " on " + plural(num(L.sa), "shot") +
         (L.sv_pct != null ? " (a " + esc(M.display("sv_pct", L.sv_pct)) + " save percentage)" : "") + ", " + esc(M.display("gaa", L.gaa)) + " goals against a game and " + (num(L.so) ? plural(num(L.so), "shutout") : "no shutouts") + "." + (keeperBits(L).length ? " Also " + keeperBits(L).join(", ") + "." : "") +
         (svHead ? " The rank counts the " + svr.n + " " + MANY.G + " with " + word(M.SETTLE_GP) + " or more games in goal." : "");
@@ -446,11 +446,11 @@
       var race = M.filedTitles(M.view.season).length ? null : p.honors.filter(function (x) { return x.kind === "title_race" && x.category === "points_title"; })[0];   /* a filed title ends the race */
       rings = [{ v: num(L.g), max: mg, label: "Goals", color: "var(--chart-a)", note: num(L.g) >= mg ? "Most in the league" : "League high " + mg },
                { v: num(L.a), max: ma, label: "Assists", color: "var(--accent-2)", note: num(L.a) >= ma ? "Most in the league" : "League high " + ma },
-               { v: L.gp, max: cg, label: "Games", color: "var(--ink-2)", note: "Of " + cg + " club games" }];
-      h = num(L.g) && num(L.g) >= mg ? L.g + " goals. Nobody has more." : num(L.p) && num(L.p) >= mp ? L.p + " points. Nobody has more." : num(L.a) && num(L.a) >= ma ? L.a + " assists. Nobody has more." :
+               { v: L.gp, max: cg, label: "Games", color: "var(--ink-2)", note: "Of " + plural(cg, "club game") }];
+      h = num(L.g) && num(L.g) >= mg ? plural(num(L.g), "goal") + ". Nobody has more." : num(L.p) && num(L.p) >= mp ? plural(num(L.p), "point") + ". Nobody has more." : num(L.a) && num(L.a) >= ma ? plural(num(L.a), "assist") + ". Nobody has more." :
         !num(L.p) ? plural(L.gp, "game") + ", still looking for a first point." : pr && pr.rank <= 10 ? plural(L.p, "point") + ", " + place(pr) + " in the league." : plural(L.p, "point") + " in " + plural(L.gp, "game") + ".";
       sent = esc(p.tag) + " has " + plural(num(L.g), "goal") + " and " + plural(num(L.a), "assist") + " in " + plural(L.gp, "game") + ", " + esc(M.display("pts_pg", L.pts_pg)) + " points a game" +
-        (race ? ", " + ord(race.place) + " in the Scoring Title race" : "") + ", with a " + signed(num(L.pm)) + " plus/minus" +
+        (race ? ", " + ord(race.place) + " in the Scoring Title race" : "") + ", with a " + signed(num(L.pm)) + " plus-minus" +
         (num(L.sog) ? " and " + esc(M.display("shot_pct", L.shot_pct)) + " shooting on " + plural(num(L.sog), "shot") : "") + "." +
         (num(L.fot) && !M.rank(L, "fo_pct") ? " At center, " + num(L.fow) + " of " + plural(num(L.fot), "faceoff") + " won (" + esc(M.display("fo_pct", L.fo_pct)) + ") in " + plural(num(L.fo_games), "game") + "." : "");
     }
@@ -474,7 +474,7 @@
     var bi = -1; d.forEach(function (x, i) { if (x != null && (bi < 0 || x > d[bi])) bi = i; });
     var h = !r ? "Not rated yet." : bi >= 0 && d[bi] > 0 ? r.radar.axes[bi] + " " + r.radar.values[bi] + ", " + d[bi] + " above the median " + ONE[r.pos] + "." : "Rated " + r.ovr + " as a " + ONE[r.pos] + ".";
     return headCopy({ copyId: "pfRadarHd", kicker: "CGHL rating", id: "pfRadarH", h: h,
-      p: r ? "Rated " + r.ovr + " as a " + esc(ONE[r.pos]) + " over " + plural(r.gp, "game") + (r.provisional ? ", provisional until " + M.SETTLE_GP + " games" : "") + ". The solid shape is " + esc(p.tag) + "; the dashed one is the median " + esc(ONE[r.pos]) + "." : "" });
+      p: r ? "Rated " + r.ovr + " as a " + esc(ONE[r.pos]) + " over " + plural(r.gp, "game") + (r.provisional ? ", provisional until " + M.SETTLE_GP + " games" : "") + ". The solid shape is " + esc(p.tag) + ". The dashed one is the median " + esc(ONE[r.pos]) + "." : "" });
   }
   function radarBody(p, st) {
     var r = radarPick(p, st); if (!r) return '<div id="pfRadarB"></div>';
@@ -553,7 +553,7 @@
 
   /* ---- form: a scrubbable line from the game log, against the position median ---- */
   var FORM = {
-    S: [["p", "Points", "pts_pg", "points"], ["g", "Goals", "g_pg", "goals"], ["sog", "Shots", "sog_pg", "shots"], ["pm", "+/-", "pm_pg", "plus/minus"]],
+    S: [["p", "Points", "pts_pg", "points"], ["g", "Goals", "g_pg", "goals"], ["sog", "Shots", "sog_pg", "shots"], ["pm", "+/-", "pm_pg", "plus-minus"]],
     G: [["sv", "Saves", "sv_pg", "saves"], ["svp", "Save %", "sv_pct", "save percentage"], ["ga", "Goals against", "gaa", "goals against"]]
   };
   function formCalc(p, L, role, st) {
@@ -605,7 +605,7 @@
           '<span class="num">' + big + '</span><i class="pf-hc-r ' + r.result.toLowerCase() + (r.ff ? " ff" : "") + '"></i></button>';
       }).join("") + "</div></div>";
     }).join("");
-    return '<div class="pf-heat-x"><div class="pf-heat-l"><div class="pf-heat" role="group" aria-label="Games by week; left and right move between games, up and down between weeks">' + rowsH + "</div>" +
+    return '<div class="pf-heat-x"><div class="pf-heat-l"><div class="pf-heat" role="group" aria-label="Games by week. Left and right move between games, up and down between weeks">' + rowsH + "</div>" +
       '<div class="pf-heat-key"><span>Number: ' + (role === "G" ? "saves" : "points") + '</span><span><i class="pf-hc-r w"></i>Win</span><span><i class="pf-hc-r l"></i>Loss</span><span><i class="pf-hc-r otl"></i>Overtime loss</span>' +
       '<span class="pf-ramp" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>' + (role === "G" ? "Higher save %" : "More points") + "</span></div></div>" + detailHTML(log[sel], role) + "</div>";
   }
@@ -615,7 +615,7 @@
   function detailInner(r, role) {
     if (!r) return "";
     var line = role === "G" ? plural(num(r.sv), "save") + " on " + plural(num(r.sa), "shot") + (r.sa ? " (" + M.display("sv_pct", r.sv / r.sa) + ")" : "") + ", " + plural(num(r.ga), "goal") + " against" + keeperBits(r).map(function (b) { return ", " + b; }).join("")
-      : plural(num(r.g), "goal") + ", " + plural(num(r.a), "assist") + ", " + plural(num(r.sog), "shot") + ", " + signed(num(r.pm)) + " plus/minus";
+      : plural(num(r.g), "goal") + ", " + plural(num(r.a), "assist") + ", " + plural(num(r.sog), "shot") + ", " + signed(num(r.pm)) + " plus-minus";
     return '<div class="pfx-hd-top">' + plate(r.opp, "sm") + '<div class="grow"><span class="pfx-hd-k">' + esc(r.date) + "</span>" +
         '<p class="pfx-hd-t d-3">' + (r.home ? "vs " : "at ") + esc(r.opp) + ' <span class="pfx-res ' + r.result.toLowerCase() + '">' + esc((r.ff ? "Forfeit " + RES_WORD[r.result].toLowerCase() : RES_WORD[r.result]) + " " + r.score) + "</span></p></div></div>" +
       '<p class="pfx-hd-l">' + esc(line) + (r.toi_s ? ", " + esc(M.toi(r.toi_s)) + " on the ice" : "") + (r.pos && role !== "G" ? ", played " + esc(M.posName(r.pos) || r.pos) : "") + ".</p>" +
@@ -625,7 +625,7 @@
     var base = [{ k: "at", label: "Date", cell: function (r) { return '<a href="' + r.href + '">' + esc(M.etMonthDay(r.at)) + "</a>"; } },
       { k: "opp", label: "Opp", cell: function (r) { return (r.home ? "vs " : "at ") + esc(r.opp); } },
       { k: "result", label: "Result", cell: function (r) { return esc(r.result + " " + r.score) + (r.ff ? " (forfeit)" : ""); } }];
-    var S = [["g", "G", "Goals"], ["a", "A", "Assists"], ["p", "P", "Points"], ["pm", "+/-", "Plus/minus"], ["sog", "SOG", "Shots on goal"], ["hits", "HIT", "Hits"], ["tk", "TK", "Takeaways"], ["gv", "GV", "Giveaways (every lost puck)"]];
+    var S = [["g", "G", "Goals"], ["a", "A", "Assists"], ["p", "P", "Points"], ["pm", "+/-", "Plus-minus"], ["sog", "SOG", "Shots on goal"], ["hits", "HIT", "Hits"], ["tk", "TK", "Takeaways"], ["gv", "GV", "Giveaways (every lost puck)"]];
     var G = [["sv", "SV", "Saves"], ["sa", "SA", "Shots against"], ["ga", "GA", "Goals against"], ["dsv", "DS", "Desperation saves"], ["sop", "SOP", "Shutout periods"]];
     var cols = base.concat((role === "G" ? G : S).map(function (c) { return { k: c[0], label: c[1], title: c[2], cell: c[0] === "pm" ? function (r) { return signed(num(r.pm)); } : null }; }));
     if (role === "G") cols.push({ k: "svp", label: "SV%", title: "Save percentage", sortVal: function (r) { return r.sa ? r.sv / r.sa : null; }, cell: function (r) { return r.sa ? M.display("sv_pct", r.sv / r.sa) : "–"; } });
@@ -643,7 +643,7 @@
     var key = role === "G" ? "sv" : "p", best = null;
     log.forEach(function (r) { if (!best || num(r[key]) >= num(best[key])) best = r; });   /* a tie goes to the latest night */
     var h = "Best night: " + plural(num(best[key]), role === "G" ? "save" : "point") + (best.home ? " vs " : " at ") + best.opp + ", " + M.etMonthDay(best.at) + ".";
-    return sec("pfLogH", head({ kicker: "Game log", id: "pfLogH", h: h, p: plural(log.length, "game") + (role === "G" ? " in goal" : "") + ", one square each by week. The stronger the color, the bigger the night; select a square to read the game.",
+    return sec("pfLogH", head({ kicker: "Game log", id: "pfLogH", h: h, p: plural(log.length, "game") + (role === "G" ? " in goal" : "") + ", one square each by week. The stronger the color, the bigger the night. Select a square to read the game.",
       side: tabs("view", [["strip", "By week"], ["table", "Table"]], st.view, "Game log view", "sm") }) + logBody(p, role, st), "ink");
   }
 
@@ -653,7 +653,7 @@
   var STAGE = { pre: "Pre-season", reg: "Regular season", po: "Playoffs" };
   /* the columns of a career, by role; lead is the number the headline counts, set in bold */
   var CAREER_COLS = {
-    S: [["gp", "GP", "Games played"], ["g", "G", "Goals"], ["a", "A", "Assists"], ["p", "P", "Points", "lead"], ["pm", "+/-", "Plus/minus"], ["pim", "PIM", "Penalty minutes"], ["sog", "SOG", "Shots on goal"]],
+    S: [["gp", "GP", "Games played"], ["g", "G", "Goals"], ["a", "A", "Assists"], ["p", "P", "Points", "lead"], ["pm", "+/-", "Plus-minus"], ["pim", "PIM", "Penalty minutes"], ["sog", "SOG", "Shots on goal"]],
     G: [["gp", "GP", "Games played"], ["w", "W", "Wins", "lead"], ["l", "L", "Losses"], ["otl", "OTL", "Overtime losses"], ["sv_pct", "SV%", "Save percentage"], ["gaa", "GAA", "Goals against average"], ["so", "SO", "Shutouts"]]
   };
   function careerVal(k, v) { return k === "pm" ? signed(num(v)) : M.STATS[k] ? M.display(k, v) : (v == null ? "–" : S2.fmt(v)); }
@@ -734,8 +734,8 @@
     var series = function (where) { return tcity(x.club) + (x.l === 0 ? " swept " : " beat ") + tcity(x.over) + " " + x.w + "-" + x.l + " in the " + where; };
     var fin = key === "presidents_trophy" ? finOf(x.club, x.season) : null, team = M.team(x.club);
     var stats = key === "stanley_cup" ? series("final") : key === "wales_trophy" || key === "campbell_bowl" ? series((team ? team.divs[x.season] || "" : "") + " Division final")   /* v5.11: the trophy's season's division */
-      : key === "presidents_trophy" ? (fin ? fin.pts + " points, " + fin.w + "-" + fin.l + "-" + fin.otl : "")
-      : key === "jennings" ? tcity(x.club) + " allowed " + x.total + "; " + plural(x.gp, "game") + " in goal"
+      : key === "presidents_trophy" ? (fin ? plural(fin.pts, "point") + ", " + fin.w + "-" + fin.l + "-" + fin.otl : "")
+      : key === "jennings" ? tcity(x.club) + " allowed " + x.total + ", with " + plural(x.gp, "game") + " in goal"
       : M.TROPHY[key] ? x.total + " in " + plural(x.gp, "game")
       : S2.fmt(x.value, 2) + " over " + plural(x.gp, "game") + (key === "goaltending_title" ? " in goal" : "");
     if (!what || !stats) console.error("awardParts: no description or numbers for " + key);
@@ -757,7 +757,7 @@
       h = awards.length > 2 ? cap(word(awards.length)) + " awards" + (one ? " in Season " + awards[0].season : "") + "." : awards.length === 2 ? awards[0].short + " and " + awards[1].short + "." : cup ? "Stanley Cup champion." : awards[0].name + ".";
       /* QA nits 9 (2026-11-25): no Rule 9.1 here until the book carries the Cup's sharing (league.js awards, same note) */
       sent = (cup ? "The Stanley Cup goes to every player on the champion's roster or in its training camp when the final is decided. " : "") +
-        (seasonal.some(function (x) { return x.kind === "trophy"; }) ? "Trophies count season totals, the NHL's way; titles go to the best rate per game (Rule 9.2)."
+        (seasonal.some(function (x) { return x.kind === "trophy"; }) ? "Trophies count season totals, the NHL's way. Titles go to the best rate per game (Rule 9.2)."
           : seasonal.some(function (x) { return x.kind === "title"; }) ? "Titles go to the best rate per game among playoff-eligible players (Rule 9.2)." : "") +
         (potw.length ? " Also Player of the Week " + (potw.length > 1 ? word(potw.length) + " times" : "in Week " + potw[0].week) + "." : "");
     } else {
@@ -795,7 +795,7 @@
       /* the whole row is the link (v2 review: the club name alone was a 20px target) */
       return '<li class="pf-ten' + (t.to ? "" : " now") + '"><a class="pf-rec pf-press" href="#/club/' + esc(t.club) + '">' + M.crest(t.club) +
         '<span class="grow"><b>' + esc(t.team ? t.team.full : t.club) + "</b><span>" + esc(t.fromLabel) + " to " + esc(t.to ? t.toLabel : "now") + (t.pos ? ", " + esc(M.posName(t.pos) || t.pos) : "") +
-        ". " + esc(HOW_IN[t.how_in] || "Joined") + (t.how_out ? "; " + esc((HOW_OUT[t.how_out] || "Left").replace(/^./, function (c) { return c.toLowerCase(); })) : "") + ". " + esc(line) + ".</span></span>" + S2.chev() + "</a></li>";
+        ". " + esc(HOW_IN[t.how_in] || "Joined") + (t.how_out ? ", then " + esc((HOW_OUT[t.how_out] || "Left").replace(/^./, function (c) { return c.toLowerCase(); })) : "") + ". " + esc(line) + ".</span></span>" + S2.chev() + "</a></li>";
     }).join("");
     return '<div class="pfx-col">' + head({ kicker: "Clubs", id: "pfTenH", h: h, p: nC > 1 ? "Each stint, newest first, with that stint's games. The season numbers above count every club." : "Every game in the season numbers above was played for this club." }) +
       '<ol class="pfx-rows pf-tens">' + items + "</ol></div>";
@@ -821,13 +821,13 @@
   function aboutP(p) {
     var g = p.roles.indexOf("G") >= 0, s = p.roles.indexOf("S") >= 0;
     return about([
-      "CGHL ratings run from 75 to 99, and the league's middle player at each position rates 85. Each position played gets its own rating, built from that player's games at the position against everyone who plays it; under " + M.SETTLE_GP + " games it is provisional and can still move a lot.",
+      "CGHL ratings run from 75 to 99, and the league's middle player at each position rates 85. Each position played gets its own rating, built from that player's games at the position against everyone who plays it. Under " + M.SETTLE_GP + " games it is provisional and can still move a lot.",
       "Every line counts: season numbers include every game at every position in that role, for every club. A player who has played in goal and as a skater keeps both lines whole.",
       "Season rings: a full ring is the league's best total, and the gray ring is games played out of every game the club has had.",
-      "Ranks order per-game rates among players of the same position group with " + word(M.SETTLE_GP) + " or more games there, so 1st is the best. Players level at the precision shown share a rank (tied for 24th) and the next rank skips. A full bar is first and an empty one last; the tick is the middle of the pack." +
-        (s ? " For giveaways and penalty minutes, fewer ranks higher. EA counts every lost puck as a giveaway, so the numbers run high; a player's faceoff win rate counts only games played at center, and ranks among centers after 10 taken. Shots on net is shots on goal out of shot attempts, capped at 100%, because EA can credit a shot on goal without an attempt." : "") +
-        (g ? " For goals against, fewer ranks higher; saves and shots against a game measure workload (1st faced the most), so they carry no good or bad color. Desperation saves and shutout periods are EA's own counts; a shutout period is a period with no goal against, which a goaltender can earn in a loss." : ""),
-      "The form line plots one point per game, oldest on the left; the dashed line is the median player's per-game rate at the position.",
+      "Ranks order per-game rates among players of the same position group with " + word(M.SETTLE_GP) + " or more games there, so 1st is the best. Players level at the precision shown share a rank (tied for 24th) and the next rank skips. A full bar is first and an empty one last. The tick is the middle of the pack." +
+        (s ? " For giveaways and penalty minutes, fewer ranks higher. EA counts every lost puck as a giveaway, so the numbers run high. A player's faceoff win rate counts only games played at center, and ranks among centers after 10 taken. Shots on net is shots on goal out of shot attempts, capped at 100%, because EA can credit a shot on goal without an attempt." : "") +
+        (g ? " For goals against, fewer ranks higher. Saves and shots against a game measure workload (1st faced the most), so they carry no good or bad color. Desperation saves and shutout periods are EA's own counts. A shutout period is a period with no goal against, which a goaltender can earn in a loss." : ""),
+      "The form line plots one point per game, oldest on the left. The dashed line is the median player's per-game rate at the position.",
       "Career lists every season the player has played, a row for each season and kind of game, in each role, on any club, whether or not they are on a roster now.",
       "In the game log, each square is one game and the bar under it is the result, faded for a forfeit. Forfeits decide the result the way the standings do.",
       (function () {   /* keyed on what the Honors column shows (review 2026-11-23: the Cup alone drew a Player of the Week note) */
@@ -965,7 +965,6 @@
 
   var CUR = null;   /* the player on screen, for the delegated handlers */
   S2.page("player", {
-    tab: "stats",
     title: function (r) { var p = M.player(arg(r.arg) || M.examples.pointsLeader); return p ? p.tag : "Player"; },
     render: function (r) {
       fresh();
@@ -1178,7 +1177,7 @@
     var h = gdR && gdR.rank === 1 ? signed(row.diff) + " goal difference, " + (gdR.tied > 1 ? "tied for the best" : "best") + " in the league." : d.cur && d.cur.won && d.cur.n >= 3 ? cap(word(d.cur.n)) + " straight wins." :
       cap(word(w5)) + (w5 === 1 ? " win" : " wins") + " in the last " + word(l5.length || 5) + ".";
     var sent = row ? t.city + " is " + row.w + "-" + row.l + "-" + row.otl + " with a " + signed(row.diff) + " goal difference" +
-      (d.longW.n >= 3 ? "; its longest win streak is " + d.longW.n + ", " + M.etMonthDay(d.longW.from.g.at) + " to " + M.etMonthDay(d.longW.to.g.at) : "") + ". Drag across the line to read each game." : "";
+      (d.longW.n >= 3 ? ". Its longest win streak is " + d.longW.n + ", " + M.etMonthDay(d.longW.from.g.at) + " to " + M.etMonthDay(d.longW.to.g.at) : "") + ". Drag across the line to read each game." : "";
     var run = 0, vals = d.res.map(function (x) { run += x.gf - x.ga; return run; }), lo = Math.min.apply(null, vals.concat([0]));
     var chart = n >= 2 ? lineChart({ w: chartW(), h: window.innerWidth < 700 ? 200 : 280, labels: d.res.map(function (x, i) { return "Game " + (i + 1); }),
         series: [{ name: "Goal difference", values: vals }].concat(lo < 0 ? [{ name: "Even", values: vals.map(function () { return 0; }), dashed: true, color: "var(--muted)" }] : []), area: lo >= 0, min: lo < 0 ? Math.floor(lo / 10) * 10 : 0,
@@ -1209,9 +1208,9 @@
        Season 2's twelve against its minimums, or at ?season=1 Season 1's group limits with its training camp (review
        2026-11-24: a live ?season=1 club said its camp stood in for the pool "in this preview") */
     var ru = viewRules(), byGroup = !!ru.composition;
-    /* shortcut: the model still trims a Season 1 club to the twelve (M.s2Standins marks the rest squad "tc"), so a
-       stand-in counts here as the active player it is; drop the s2Standin test once model.js drops s2Standins (i3) */
-    var inCamp = function (p) { return p.squad === "tc" && !p.s2Standin; };
+    /* v6.06: the model marks no Season 2 stand-ins any more (it trimmed a Season 1 club to twelve and marked the rest
+       squad "tc"), so the test for one is gone */
+    var inCamp = function (p) { return p.squad === "tc"; };
     var activeP = R.all.filter(function (p) { return !inCamp(p); }), campP = R.all.filter(inCamp), camp = campP.length, nm = M.view.name;
     var cs = !byGroup && S2.market && S2.market.clubState(t.code), s2 = M.RULES.s2, ac, mins = cs ? cs.mins : s2.min, limit = cs ? cs.limit : s2.limit, capAmt, payroll;
     if (byGroup) {   /* Season 1's shape: group maximums, an unlimited camp whose salaries counted toward the cap */
@@ -1262,7 +1261,7 @@
       { k: "psa", label: "PS", title: "Penalty shots stopped", sortVal: function (r) { return r.psa ? r.psv / r.psa : null; }, cell: function (r) { return r.psa ? r.psv + "/" + r.psa : "–"; } }];
     return [w, { k: "posTop", label: "Pos", title: "Most played position", cell: function (r) { return esc(r.posTop || "–"); } }, { k: "gp", label: "GP", title: "Games played" },
       { k: "g", label: "G", title: "Goals" }, { k: "a", label: "A", title: "Assists" }, { k: "p", label: "P", title: "Points" },
-      { k: "pm", label: "+/-", title: "Plus/minus", cell: function (r) { return signed(r.pm); } }, { k: "sog", label: "SOG", title: "Shots on goal" }, { k: "hits", label: "HIT", title: "Hits" },
+      { k: "pm", label: "+/-", title: "Plus-minus", cell: function (r) { return signed(r.pm); } }, { k: "sog", label: "SOG", title: "Shots on goal" }, { k: "hits", label: "HIT", title: "Hits" },
       { k: "ppg", label: "P/GP", title: "Points per game", cell: function (r) { return S2.fmt(r.ppg, 2); } }];
   }
   function statsRows(t, s) { return clubData(t.code).lines.filter(function (l) { return l.role === s.stats; }); }
@@ -1317,7 +1316,7 @@
       pkS = pkR ? "the penalty kill stopped " + (c.an - c.ag) + " of " + c.an + " (" + place(pkR) + " in the league)" : "no penalty kills yet";
     var st = sec("pfcSpH", head({ kicker: "Special teams", id: "pfcSpH",
         h: ppR ? "Power play " + S2.fmt(row.pp_pct, 1) + "%, " + place(ppR) + " of " + ppR.n + "." : "Penalty kill " + S2.fmt(row.pk_pct, 1) + "%, " + place(pkR) + " of " + pkR.n + ".",
-        p: ppS + "; " + pkS + "." }) +
+        p: ppS + ". " + cap(pkS) + "." }) +
       '<div class="pfc-meters">' + meter("Power play", row.pp_pct, leagueAvg("pp_pct"), ppR, plural(c.g, "goal") + " on " + plural(c.n, "chance"), "No power plays yet") +
       meter("Penalty kill", row.pk_pct, leagueAvg("pk_pct"), pkR, plural(c.an - c.ag, "kill") + " in " + plural(c.an, "time") + " shorthanded", "No penalty kills yet") + "</div>");
     return lines + ts + st;
@@ -1431,7 +1430,7 @@
     var rec = function (label, x, big, text) { return x ? '<li><a class="pfc-game pf-press" href="' + x.g.href + '"><span class="pfc-rec-n d-num">' + esc(big) + '</span><span class="grow"><b>' + esc(label) + "</b><span>" + esc(text) + "</span></span>" + S2.chev() + "</a></li>" : ""; };
     var vs = function (x) { return (x.home ? "vs " : "at ") + x.opp + ", " + M.etDate(x.g.at); };
     var recSec = sec("pfcRecH", head({ kicker: "Club records", id: "pfcRecH", h: d.best ? "Biggest win: " + d.best.gf + "-" + d.best.ga + (d.best.home ? " vs " : " at ") + d.best.opp + "." : "Club records.",
-        p: M.view.name + ". Streaks count every result; biggest win and most goals leave out forfeits, whose score is set by rule." }) +
+        p: M.view.name + ". Streaks count every result. Biggest win and most goals leave out forfeits, whose score is set by rule." }) +
       '<ul class="pfx-rows pfc-recs">' +
         rec("Biggest win", d.best, d.best ? d.best.gf + "-" + d.best.ga : "", d.best ? vs(d.best) : "") +
         rec("Most goals in a game", d.most, d.most ? String(d.most.gf) : "", d.most ? vs(d.most) : "") +
@@ -1446,14 +1445,14 @@
     var byRow = function (n, title, text) { return '<li><span class="pfc-game"><span class="pfc-rec-n d-num">S' + esc(n) + '</span><span class="grow"><b>' + esc(title) + "</b><span>" + esc(text) + "</span></span></span></li>"; };
     var byRows = M.control.seasons.map(function (sz) {
       var n = sz.number, f = finOf(t.code, n);
-      if (f) return byRow(n, sz.name, f.w + "-" + f.l + "-" + f.otl + ", " + f.pts + " points, " + ord(f.divRank) + " in " + M.inTable(f.division) + ". " + cap(seasonOut(f)) + ".");
-      if (n === M.view.season && row && !M.view.empty.games) return byRow(n, sz.name + ", in progress", row.w + "-" + row.l + "-" + row.otl + ", " + row.pts + " points, " + ord(row.rank) + " in " + M.inTable(t.division) + (row.mark ? ", " + (row.mark === "z" && !t.division ? "clinched first place" : MARK[row.mark].toLowerCase()) : ""));
+      if (f) return byRow(n, sz.name, f.w + "-" + f.l + "-" + f.otl + ", " + plural(f.pts, "point") + ", " + ord(f.divRank) + " in " + M.inTable(f.division) + ". " + cap(seasonOut(f)) + ".");
+      if (n === M.view.season && row && !M.view.empty.games) return byRow(n, sz.name + ", in progress", row.w + "-" + row.l + "-" + row.otl + ", " + plural(row.pts, "point") + ", " + ord(row.rank) + " in " + M.inTable(t.division) + (row.mark ? ", " + (row.mark === "z" && !t.division ? "clinched first place" : MARK[row.mark].toLowerCase()) : ""));
       if (sz.status === "upcoming") return byRow(n, sz.name + ", upcoming", (seasonDay(n, "owners_decided_by") ? "Owners decided " + seasonDay(n, "owners_decided_by") + ", draft " : "Draft ") + (seasonDay(n, "draft_at") || "to be set") + ", puck drop " + (seasonDay(n, "starts_at") || "to be set") + ".");
       return "";
     }).join("");
     var up = M.control.seasons.filter(function (sz) { return sz.status === "upcoming"; })[0];
     var seasons = '<div class="pfx-col">' + head({ kicker: "By season", id: "pfcBySH", h: up ? up.name + (seasonDay(up.number, "starts_at") ? " starts " + seasonDay(up.number, "starts_at") + "." : " is next.") : M.view.name + (M.view.status === "complete" ? " is complete." : " is under way."),
-        p: up ? "Every player reapplies, and rosters are rebuilt at the draft" + (seasonDay(up.number, "draft_at") ? " on " + seasonDay(up.number, "draft_at") : "") + "." : "" }) +
+        p: up ? "Every player signs up again, and rosters are rebuilt at the draft" + (seasonDay(up.number, "draft_at") ? " on " + seasonDay(up.number, "draft_at") : "") + "." : "" }) +
       '<ul class="pfx-rows">' + byRows + "</ul></div>";
     return weeksSec + recSec + '<section class="pfx-sec reveal pfx-split two" aria-label="Honors and seasons">' + honors + seasons + "</section>";
   }
@@ -1469,15 +1468,15 @@
     /* the roster shape of the season on screen (viewRules) */
     var ru = viewRules(), lim = ru.composition, nm = esc(M.view.name);
     var shape = lim
-      ? nm + " roster shape: up to " + plural(lim.F, "forward") + ", " + lim.D + " defense and " + plural(lim.G, "goaltender") + ", " + lim.total + " in all, per " + esc(ru.source) + "; training camp had no limit, and its salaries counted toward the cap."
-      : nm + " roster shape: " + ru.limit + " players all season, the Owner's and the General Manager's seats included, with at least " + plural(ru.min.F, "forward") + ", " + ru.min.D + " defense and " + plural(ru.min.G, "goaltender") + " and no maximums (Rule S2.4); clubs keep no training camp of their own (Rule S2.5).";
+      ? nm + " roster shape: up to " + plural(lim.F, "forward") + ", " + lim.D + " defense and " + plural(lim.G, "goaltender") + ", " + lim.total + " in all, per " + esc(ru.source) + ". Training camp had no limit, and its salaries counted toward the cap."
+      : nm + " roster shape: " + ru.limit + " players all season, the Owner's and the General Manager's seats included, with at least " + plural(ru.min.F, "forward") + ", " + ru.min.D + " defense and " + plural(ru.min.G, "goaltender") + " and no maximums (Rule S2.4). Clubs keep no training camp of their own (Rule S2.5).";
     return about([
       "Standings count forfeits the way the rulebook does: a forfeit decides the win and the loss, and a recorded forfeit score counts toward goal difference. The magic number is the points this club gains, plus the points the closest chaser drops, needed to lock a top-" + M.cutLine.after + " finish.",
-      "The goal difference line adds up goals scored minus goals allowed, game by game; the strip under it is every result, oldest on the left.",
-      "Club lines count only the games a player played for " + esc(t.code) + ", players who have left included; a player's own page shows their whole season." + (d.unlinked ? " " + plural(d.unlinked, "box score line") + " had no linked player and " + (d.unlinked === 1 ? "is" : "are") + " not shown." : ""),
+      "The goal difference line adds up goals scored minus goals allowed, game by game. The strip under it is every result, oldest on the left.",
+      "Club lines count only the games a player played for " + esc(t.code) + ", players who have left included. A player's own page shows their whole season." + (d.unlinked ? " " + plural(d.unlinked, "box score line") + " had no linked player and " + (d.unlinked === 1 ? "is" : "are") + " not shown." : ""),
       "Club stats: time on attack and passing are EA's own club figures, every sitting of a game added together. Hits, blocks, takeaways, interceptions, giveaways, penalty minutes and faceoffs add up every player line in the club's box scores, so the club's faceoff figure counts every position. For giveaways and penalty minutes, fewer ranks higher.",
-      "Power play: how often a man advantage ends in a goal. Penalty kill: how often a man disadvantage ends without one. Ranked among the " + league().length + " clubs.",
-      shape + " Ratings run 75 to 99 with a median of 85; a gray one is provisional (under " + M.SETTLE_GP + " games).",
+      "Power play: how often a power play ends in a goal. Penalty kill: how often a penalty kill ends without one. Ranked among the " + league().length + " clubs.",
+      shape + " Ratings run 75 to 99 with a median of 85. A gray one is provisional (under " + M.SETTLE_GP + " games).",
       "Roster moves fold moves inside the club" + (lim ? " (active roster and camp)" : "") + " into one stint, and only completed trades appear.",
       "Source: the league's standings, schedule, rosters and EA box scores, " + esc(M.view.name) + ", as of " + esc(M.etFull(M.generated)) + "."
     ]);
@@ -1485,7 +1484,6 @@
 
   var CURC = null;
   S2.page("club", {
-    tab: "clubs",
     title: function (r) { var t = M.team(r.arg); return t ? t.full : "Club"; },
     render: function (r) {
       fresh();

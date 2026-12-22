@@ -337,7 +337,7 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   A("Season 2: the ballot says the league office names three to five finalists once the regular season ends, and the vote on an award opens then", r.view === 2 && /The league office names three to five finalists for each award once the regular season ends, and the vote on an award opens then: one vote, for a finalist on another club and never yourself/.test(r.head), r.head);
   A("...the MVP offers its finalists and no one else, alphabetical, with Pick a finalist first", fin2.length >= 2 && fin2.every((o) => FIN2.indexOf(o[0]) >= 0) && r.mvp[0][0] === "" && r.mvp[0][1] === "Pick a finalist" &&
     fin2.every((o, i) => !i || fin2[i - 1][1].toLowerCase() <= o[1].toLowerCase()) && FIN2.filter((id) => id !== r.me).length >= fin2.length, r.mvp);
-  A("...an award with no finalists named offers no vote and says the vote opens when they are", !r.gk.sel && r.gk.say === "Finalists to be named; the vote opens when they are", r.gk);
+  A("...an award with no finalists named offers no vote and says the vote opens when they are", !r.gk.sel && r.gk.say === "Finalists to be named. The vote opens when they are", r.gk);
   A("the league office's awards follow the ballot: the Player of the Month before the All-CGHL First Team, each the holder and the line it was won with",
     r.office === "Two awards from the league office" && r.order.indexOf("hoffice") === r.order.indexOf("hvote") + 1 && r.rows.length === 2 &&
     r.rows[0][0] === "Player of the Month for December" && /, 4 GP, \.920 SV%, 2\.90 GAA$/.test(r.rows[0][1]) && r.rows[0][2] === "#/player/" + HOLD &&
@@ -465,9 +465,9 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   A("the scoring champion: each award says what it is and the numbers that won it, never a runner-up", JSON.stringify(r.rows.slice(0, 4).map((x) => x[2])) === JSON.stringify(["The most points in the regular season: 172 in 35 games.",
     "The most goals in the regular season: 102 in 35 games.", "The best points per game in the regular season: 4.91 over 35 games.", "The best goals per game in the regular season: 2.91 over 35 games."]) && !r.rows.some((x) => /was next|runner/i.test(x[2])), r.rows);
   A("the scoring champion: the season sentence no longer runs the Scoring Title race once the title is filed", !/Title race/.test(r.season), r.season);
-  A("the scoring champion: the sentence explains totals against rates and mentions the weekly honors", /^Trophies count season totals, the NHL's way; titles go to the best rate per game \(Rule 9\.2\)\. Also Player of the Week three times\.$/.test(r.p), r.p);
+  A("the scoring champion: the sentence explains totals against rates and mentions the weekly honors", /^Trophies count season totals, the NHL's way\. Titles go to the best rate per game \(Rule 9\.2\)\. Also Player of the Week three times\.$/.test(r.p), r.p);
   r = await prof(ID.jennings);
-  A("Seattle's goaltender: the Jennings, flagged and explained by the club's goals against", r.flags[0][1] === "Jennings Trophy" && r.h === "William M. Jennings Trophy." && r.rows[0][2] === "The goaltender of the club that allowed the fewest goals: Seattle allowed 150; 17 games in goal.", r);
+  A("Seattle's goaltender: the Jennings, flagged and explained by the club's goals against", r.flags[0][1] === "Jennings Trophy" && r.h === "William M. Jennings Trophy." && r.rows[0][2] === "The goaltender of the club that allowed the fewest goals: Seattle allowed 150, with 17 games in goal.", r);
   r = await prof(ID.goalieTitle);
   A("the Goaltending Title's holder: the title, with the rate it was won at", r.flags[0][1] === "Goaltending Title" && r.rows[0][2] === "The fewest goals against per game in the regular season: 2.68 over 25 games in goal." && JSON.stringify(r.rows.slice(1).map((x) => x[0])) === JSON.stringify(["W6", "W4"]), r);
   r = await prof(ID.cupOnly2);
@@ -496,7 +496,7 @@ const CUP = ["eefd9d4e-cd51-4747-8251-90244e1d9379", "a367a693-c97b-4d8d-98fa-45
   A("Boston: the hero flags the Cup; the column leads with it", JSON.stringify(r.flags) === JSON.stringify(["Stanley Cup champions"]) && r.h === "Stanley Cup champions.", r);
   A("Boston: the hero tells the season as it finished, with its final numbers and no next game (review 2026-11-23)", r.lede === "Boston finished Season 1 26-22-6 with 58 points, 1st in the East, and won the Stanley Cup." &&
     JSON.stringify(r.nums) === JSON.stringify(["26-22-6", "1st", "58", "+9"]) && !r.next, r);
-  A("Boston: the season's results say where they stop; By season names the draft's real date", r.kick === "Season 1 through " + r.thru && r.byP === "Every player reapplies, and rosters are rebuilt at the draft on Dec 12.", [r.kick, r.byP]);
+  A("Boston: the season's results say where they stop; By season names the draft's real date", r.kick === "Season 1 through " + r.thru && r.byP === "Every player signs up again, and rosters are rebuilt at the draft on Dec 12.", [r.kick, r.byP]);
   A("Boston: the whole season's Players of the Week, newest first", JSON.stringify(r.rows.slice(3).map((x) => x[0] + " " + x[1])) === JSON.stringify(["W6 " + T.bosW6, "W5 " + T.playmaker, "W5 " + T.bosW5d]), r.rows.slice(3));
   A("Boston: the club's trophies as rows, then its player's title as a link", JSON.stringify(r.rows.slice(0, 3)) === JSON.stringify([["S1", "Stanley Cup", "The playoff champion: Boston swept Vancouver 4-0 in the final.", false],
     ["S1", "Prince of Wales Trophy", "The East Division's playoff champion: Boston swept New York 4-0 in the East Division final.", false], ["S1", T.playmaker, "Playmaking Title, the best assists per game in the regular season: 2.57 over 14 games.", true]]), r.rows);

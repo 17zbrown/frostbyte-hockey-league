@@ -45,7 +45,7 @@ A("7.2 points at it", /The member may appeal the sanction at any time \(Rule 7\.
 {
   const live = R("src/live/part_live.js"), flows = R("src/s2/js/flows.js");
   A("no site copy gives discipline 48 hours any more", !/has 48 hours to appeal|he has 48 hours|appeals within 48 hours|Appeals are due within 48 hours|penalty within 48 hours/.test(live + flows + R("src/live/part9_staffdesks.js") + R("bot/staff-alerts.mjs")));
-  A("the Season 2 forms say both clocks", /Discipline may be appealed at any time; a decision on a game within 48 hours of its final score \(Rule 7\.6\)\./.test(flows));
+  A("the Season 2 forms say both clocks", /Discipline may be appealed at any time\. A decision on a game may be appealed within 48 hours of its final score \(Rule 7\.6\)\./.test(flows));
 }
 
 console.log("\n5. Rules 2.3 and 2.2: a private trade block, and tampering");

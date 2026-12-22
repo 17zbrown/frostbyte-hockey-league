@@ -58,7 +58,7 @@
     return { L: L, R: other(ev, L), s: s, pl: Math.round(s * 100), empty: ev.reading.state === "empty" };
   }
   function barLabel(ev, me, k) {
-    return k.empty ? "No players yet" : getsWord(k.L, me) + " " + ev.receives[k.L] + " in value, " + k.pl + "% of the whole; " + getsLow(k.R, me) + " " + ev.receives[k.R] + ", " + (100 - k.pl) + "%";
+    return k.empty ? "No players yet" : getsWord(k.L, me) + " " + ev.receives[k.L] + " in value, " + k.pl + "% of the whole, and " + getsLow(k.R, me) + " " + ev.receives[k.R] + ", " + (100 - k.pl) + "%";
   }
   function fill(k) { return "scaleX(" + (k.empty ? 0 : k.s).toFixed(4) + ")"; }
   function bar(ev, me, sm) {
@@ -103,11 +103,11 @@
      ratings were in play ("Not rated yet" here, the top row in the builder's options, 70 in the value) */
   function ratingText(x) {
     var h = x.headline, r = x.rating;
-    var also = x.others.length ? "; also rated " + x.others.map(function (o) { return o.ovr + " at " + o.posName + " in " + S2.plural(o.gp, "game"); }).join(" and ") : "";
+    var also = x.others.length ? ", and also rated " + x.others.map(function (o) { return o.ovr + " at " + o.posName + " in " + S2.plural(o.gp, "game"); }).join(" and ") : "";
     if (h.start) return "Rated " + h.ovr + " at " + (h.posName || "their signed-up position") + ", the starting rating before any games there" + also;
     if (!r || r.pos === h.pos) return "Rated " + h.ovr + " at " + h.posName + (h.provisional ? " (provisional, under six games)" : "");
     /* the headline is the rating at their signed-up position (v3.74), which the value counts */
-    return "Rated " + r.ovr + " at " + r.posName + (r.provisional ? " (provisional)" : "") + "; headline " + h.ovr + " at " + h.posName + ", which the value counts";
+    return "Rated " + r.ovr + " at " + r.posName + (r.provisional ? " (provisional)" : "") + ", and the headline is " + h.ovr + " at " + h.posName + ", which the value counts";
   }
   /* each part kept whole, so a record such as 4-8-0 never breaks at its hyphens on a phone */
   function lineHtml(l) {
@@ -194,7 +194,7 @@
     var cmp = ar.map(function (x, i) { return M().rankBetter(x, br[i]); }), cross = cmp.some(function (v) { return v === null; });
     var aw = cmp.map(function (v) { return v === 1; }), bw = cmp.map(function (v) { return v === -1; });
     var wins = aw.filter(Boolean).length, losses = bw.filter(Boolean).length;
-    var say = cross ? "They rank in different position groups (" + ar[0].n + " " + ar[0].groupMany + ", " + br[0].n + " " + br[0].groupMany + "), so neither is marked higher; the radar shows where each stands in their own group."
+    var say = cross ? "They rank in different position groups (" + ar[0].n + " " + ar[0].groupMany + ", " + br[0].n + " " + br[0].groupMany + "), so neither is marked higher. The radar shows where each stands in their own group."
       : wins !== losses ? (wins > losses ? A.tag : B.tag) + " ranks higher on " + Math.max(wins, losses) + " of " + c.axes.length + " measures."
       : wins ? "Each ranks higher on " + S2.plural(wins, "measure") + " of " + c.axes.length + "." : "Neither ranks higher on any of the " + c.axes.length + " measures.";
     return '<section class="tr-cmp">' + head + "<p>" + esc(say + " Each measure is their rank at their own position, among players with six or more games there.") + "</p></div>" +
@@ -238,7 +238,7 @@
     if (ev.clubs) {
       var n = chk.problems.length;
       body = '<p class="tr-chk ' + (n ? "bad" : "ok") + '">' + S2.ic(n ? "x" : "check") + "<span>" + esc(n ? (n === 1 ? "One problem" : n + " problems") + " if it went through now, called out below." + (o.proposing ? " You can still propose it: the check runs again when they accept, and the trade is refused if it still fails." : "")
-        : "Passes the Season 2 roster and cap checks as if it went through now (Rule S2.4).") + "</span></p>" +
+        : "Passes the roster and cap checks as if it went through now (Rule S2.4).") + "</span></p>" +
         '<div class="tr-after-g">' + clubAfter(ev, L, me) + clubAfter(ev, R, me) + "</div>";
     } else if (chk === null) {
       body = '<p class="tr-chk">Pick players on both sides to see each club after the trade.</p>';
@@ -263,9 +263,9 @@
         '<p class="tr-guide">' + esc(guide) + "</p></section>" +
       compareHtml(ev, me) + afterHtml(ev, me, o) +
       '<details class="tr-about"><summary>How the reading is worked out</summary><div>' +
-        "<p>" + esc("Each player's value starts from their headline rating (a player with no games yet at their signed-up position starts at the league median of 85). Ratings moved to a 75 to 99 scale in v4.48, so the rating is first read back on the old 50 to 99 scale (99 minus 29/14 of the gap to 99) and counts 10 for every point above 60 there, which keeps a typical player near 100. Then comes this season's production once they have games: a skater's points per game times 40, a goaltender's save percentage above .880 times 2,000 plus 3 a win, weighted in over their first five games. It costs 8 for every $1M of salary. A player's value is never below zero, and a side's value is the sum of its players'.") + "</p>" +
-        "<p>" + esc("The reading compares what each club receives. Under an 8% gap it is Even; otherwise it favors the club that receives more, by the gap as a share of the larger side. It is the same number the league's Trade Hub shows, and it is a reading, not a rule.") + "</p>" +
-        "<p>" + esc("Ranks place a player among everyone at the same position group with six or more games there, so 1st is the best. Players level at the precision shown share a rank (tied for 24th) and the next rank skips. A full bar is first and an empty one last. Ratings, statistics, salaries and rosters are the league's own records for the season on screen; the roster check follows the one the league runs at acceptance.") + "</p></div></details>" +
+        "<p>" + esc("Each player's value starts from their headline rating (a player with no games yet at their signed-up position starts at the league median of 85). Ratings run from 75 to 99, so the rating is first read back on the old 50 to 99 scale (99 minus 29/14 of the gap to 99) and counts 10 for every point above 60 there, which keeps a typical player near 100. Then comes this season's production once they have games: a skater's points per game times 40, a goaltender's save percentage above .880 times 2,000 plus 3 a win, weighted in over their first five games. It costs 8 for every $1M of salary. A player's value is never below zero, and a side's value is the sum of its players'.") + "</p>" +
+        "<p>" + esc("The reading compares what each club receives. Under an 8% gap it is Even. Otherwise it favors the club that receives more, by the gap as a share of the larger side. It is the same number the league's Trade Hub shows, and it is a reading, not a rule.") + "</p>" +
+        "<p>" + esc("Ranks place a player among everyone at the same position group with six or more games there, so 1st is the best. Players tied at the precision shown share a rank (tied for 24th) and the next rank skips. A full bar is first and an empty one last. Ratings, statistics, salaries and rosters are the league's own records for the season on screen. The roster check follows the one the league runs at acceptance.") + "</p></div></details>" +
       "</article>";
   };
 
@@ -324,12 +324,12 @@
       });
       after[code] = { active: act, camp: r.camp.length, limit: lim, min: min, payroll: pay, cap: cap, room: cap == null ? null : cap - pay };
       var The = poss(code).replace(/^the/, "The");
-      if (c.inn.length && act.total > lim) problems.push(prob("over_limit", The + " active roster would hold " + act.total + " players, over the Season 2 limit of " + lim + " (Rule S2.4).", false, code));
+      if (c.inn.length && act.total > lim) problems.push(prob("over_limit", The + " active roster would hold " + act.total + " players, over the roster limit of " + lim + " (Rule S2.4).", false, code));
       if (c.inn.length && cap != null && pay > cap) problems.push(prob("over_cap", The + " payroll would be " + M().money(pay) + ", over the " + M().money(cap) + " salary cap (Rule S2.4).", false, code));
       /* the words waive() uses for the same lock */
       if (c.out.length) ["F", "D", "G"].forEach(function (u) {
         if (act[u] < min[u] && act[u] < was[u]) problems.push(prob("minimum", The + " active roster would fall to " + words(act[u]) + " " + unitWord(u, act[u]) +
-          ", under the Season 2 minimum of " + min[u] + " (Rule S2.4).", false, code));
+          ", under the roster minimum of " + min[u] + " (Rule S2.4).", false, code));
       });
     });
     moves.forEach(function (m) { if (!m.to) placements.push({ pid: m.pid, tag: tag(m.pid), club: null, squad: null }); });
@@ -502,7 +502,7 @@
       if (n < b) {
         if (n < min[u]) return;   /* the check's own "minimum" problem says it, below */
         if (u === "G" && n === 1) needs.push("Leaves " + cty + " one goaltender on the active roster.");
-        else if (n === min[u]) needs.push("Leaves " + cty + " at the Season 2 minimum of " + min[u] + " " + unitWord(u, min[u]) + ".");
+        else if (n === min[u]) needs.push("Leaves " + cty + " at the roster minimum of " + min[u] + " " + unitWord(u, min[u]) + ".");
         else needs.push(cty + " goes from " + b + " to " + n + " " + unitWord(u, n) + " on the active roster.");
       } else if (n > b) needs.push(cty + " adds depth: " + n + " " + unitWord(u, n) + " on the active roster, up from " + b + ".");
     });
@@ -616,7 +616,7 @@
   /* a club's teams.id, which every door names. A missing id is an error, never a guess */
   function teamId(code) {
     var t = M().team(code);
-    if (!t || !t.id) throw Object.assign(new Error("The league data carries no id for " + (t ? "the " + t.full : code) + ", so the trade can't be sent from here. Reload the page and try again."), { code: "S2_NO_TEAM_ID" });
+    if (!t || !t.id) throw Object.assign(new Error("The league's record of " + (t ? "the " + t.full : code) + " did not load, so the trade can't be sent from here. Reload the page and try again."), { code: "S2_NO_TEAM_ID" });
     return t.id;
   }
   /* the season on screen's id (its seasons row in M.control): an offer is always for one season */
@@ -625,7 +625,7 @@
   function seasonId() {
     var cur = S2.currentSeason && S2.currentSeason(), v = M().view;
     if (!cur || !cur.id) throw Object.assign(new Error("The league data carries no current season, so this can't be sent from here. Reload the page and try again."), { code: "S2_NO_SEASON_ID" });
-    if (v && v.season !== cur.number) throw Object.assign(new Error("This page shows " + v.name + ". Trades and the trading block are for " + (cur.name || "Season " + cur.number) + ": open it " + S2.currentSeasonAt() + ", then try again."), { code: "S2_ARCHIVE" });
+    if (v && v.season !== cur.number) throw Object.assign(new Error("This page shows " + v.name + ". Trades and the trade block are for " + (cur.name || "Season " + cur.number) + ". " + S2.currentSeasonAt()), { code: "S2_ARCHIVE" });
     return cur.id;
   }
   function stamp() { return new Date().toISOString(); }

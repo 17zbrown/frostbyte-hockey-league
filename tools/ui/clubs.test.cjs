@@ -79,7 +79,7 @@ const TEAMROWS = L[2].teams.map((t) => Object.assign({ ea_club_id: STAY.indexOf(
   const st = await p.evaluate(() => ({ groups: S2.M.standings("division").map((d) => [d.division, d.rows.length]), label: S2.M.cutLine.label, say: S2.M.playoffFormat.say,
     po: S2.M.standings("playoffs").divisions[0].rounds[0].series.map((x) => [x.high && x.high.code, x.low && x.low.code]) }));
   A("the table is one group of eight with no division, its line after the fourth", JSON.stringify(st.groups) === JSON.stringify([[null, 8]]) && st.label === "Top 4 in points make the playoffs", st);
-  A("the format is the ruling's sentence", st.say === "The top four clubs in points qualify. First plays fourth and second plays third; the two winners meet in the final.", st.say);
+  A("the format is the ruling's sentence", st.say === "The top four clubs in points qualify. First plays fourth and second plays third, and the two winners meet in the final.", st.say);
   A("the bracket pairs first with fourth and second with third", st.po.length === 2 && st.po.every((x) => x[0] && x[1]), st.po);
   A("no page text names a division for Season 2", !/East|West|Division/.test(r.page.replace(/Season 1[^.]*\./g, "")), r.page.slice(0, 300));
   await done(p);
@@ -103,7 +103,7 @@ const TEAMROWS = L[2].teams.map((t) => Object.assign({ ea_club_id: STAY.indexOf(
   r = await p.evaluate(() => ({ cols: [...document.querySelectorAll(".lg-bracket.one .lg-br-col .lg-br-k")].map((x) => x.textContent), mus: [...document.querySelectorAll(".lg-bracket.one .lg-br-col .lg-mu")].map((m) => [...m.querySelectorAll(".lg-seed")].map((s) => s.textContent).join("v")),
     fin: ((document.querySelector(".lg-br-final .d-3") || {}).textContent || ""), page: document.getElementById("page").textContent }));
   A("the bracket: the semi-final pairs seed 1 with 4 and 2 with 3, the two winners meet in the final", JSON.stringify(r.cols) === '["Semi-final"]' && JSON.stringify(r.mus) === '["1v4","2v3"]' &&
-    r.fin === "The two semi-final winners" && /First plays fourth and second plays third; the two winners meet in the final\./.test(r.page) && !/East champion|Division/.test(r.page), r);
+    r.fin === "The two semi-final winners" && /First plays fourth and second plays third, and the two winners meet in the final\./.test(r.page) && !/East champion|Division/.test(r.page), r);
   await done(p);
   p = await open("#/today", "anon", null, true);
   r = await text(p, "#page");

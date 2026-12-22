@@ -105,7 +105,7 @@ const DK = R("src/s2/js/pages/desk.js"), HQ = R("src/s2/js/pages/hq.js"), YOU = 
   const say = (f) => { ctx.fl = f; return vm.runInContext("(function () { var sub = \"\";\n" + src + "\nreturn sub; })()", ctx); };
   A("the You pane tells the member the day it started over, and that every game still counts for their statistics",
     say({ floor: 12, group: "forward", restarted: "Dec 19" }) === " The count started over Dec 19, when your position changed: only games at forward since then count toward it (Rule 2.9), and every game still counts for your statistics.", say({ floor: 12, group: "forward", restarted: "Dec 19" }));
-  A("...a member who never changed group reads what they read before", say({ floor: 12, group: "forward", restarted: null }) === " Only games at forward, the position group you signed up for, count toward it; a night elsewhere still counts for your statistics.");
+  A("...a member who never changed group reads what they read before", say({ floor: 12, group: "forward", restarted: null }) === " Only games at forward, the position group you signed up for, count toward it. A night elsewhere still counts for your statistics.");
   /* v5.84 (the check of the rebase, 2026-12-22): a group is given, so the floor's own guard is what makes this empty */
   A("...no floor, nothing to say", say({ floor: 0, group: "forward", restarted: "Dec 19" }) === "");
   A("...nor a floor with no group to name, a restarted count included (v5.84)", say({ floor: 12, group: null, restarted: "Dec 19" }) === "" && say({ floor: 12, group: null, restarted: null }) === "");

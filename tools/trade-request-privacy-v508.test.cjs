@@ -28,11 +28,11 @@ A("no dashes in the record or the rehearsal", !DASHES.test(rec) && !DASHES.test(
 console.log("\n2. The site");
 const flows = R("src/s2/js/flows.js"), hq = R("src/s2/js/pages/hq.js");
 const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
-A("the card and the confirmation say the commissioners can read it, and promise no privacy", flows.includes('"Ask your club\'s front office to trade you. The commissioners can read it too; league staff never see it (Rule 2.3)."')
-  && flows.includes("The commissioners can also read and answer it; league staff never see it (Rule 2.3).") && !/Private to them|act on one only where the club has no front office/.test(code(flows)));
+A("the card and the confirmation say the commissioners can read it, and promise no privacy", flows.includes('"Ask your club\'s front office to trade you. The commissioners can read it too. League staff never see it (Rule 2.3)."')
+  && flows.includes("The commissioners can also read and answer it. League staff never see it (Rule 2.3).") && !/Private to them|act on one only where the club has no front office/.test(code(flows)));
 A("Team HQ's header, caption and reply sheet say the same", hq.includes('var k = "Trade requests", wait = offWait(code);')
-  && hq.includes("A player's request comes to the Owner, GM and AGM. The commissioners can also read and answer it; league staff never see it.")
-  && hq.includes("your front office and the commissioners; league staff never see it (Rule 2.3).") && !/to nobody else\. The league office neither|stays private to/.test(code(hq)));
+  && hq.includes("A player's request comes to the Owner, GM and AGM. The commissioners can also read and answer it. League staff never see it.")
+  && hq.includes("your front office and the commissioners. League staff never see it (Rule 2.3).") && !/to nobody else\. The league office neither|stays private to/.test(code(hq)));
 
 console.log("\n3. The rulebook and the changelog");
 const ctx = { window: {}, CG: {} }; vm.createContext(ctx);

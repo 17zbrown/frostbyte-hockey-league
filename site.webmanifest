@@ -1,7 +1,7 @@
 {
   "name": "Chel Gaming Hockey League",
   "short_name": "CGHL",
-  "description": "A competitive 6v6 EA Sports NHL league: eight clubs, two divisions, a full season with standings, stats, trades and playoffs.",
+  "description": "A competitive 6v6 EA Sports NHL league with standings, stats, trades, the draft and the playoffs.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

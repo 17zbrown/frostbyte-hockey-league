@@ -70,10 +70,10 @@
     /* v5.77 (commissioner, 2026-12-17, "Delete them"): Rule 5.2 no longer holds the forfeit appeal; Rule 7.6 still says a decision is appealed once */
     action_requests_one_forfeit_appeal: "This forfeit has already been appealed. A forfeit is appealed once, by the forfeiting club's front office (Rule 7.6).",
     /* v5.06: one appeal per expulsion, by the mark link_appeal sets */
-    action_requests_one_expulsion_appeal: "You have already appealed this expulsion. It may be appealed once (Rule 7.6); its decision is shown on this screen." };
+    action_requests_one_expulsion_appeal: "You have already appealed this expulsion. It may be appealed once (Rule 7.6). Its decision is shown on this screen." };
   function fromDb(err) {
     var said = err.code === "23505" ? Object.keys(UNIQUE_SAID).filter(function (k) { return String(err.message || "").indexOf(k) >= 0; })[0] : null;
-    var e = fail(said ? UNIQUE_SAID[said] : err.message || "The league could not save that.", err.code, err.hint); if (err.details) e.details = err.details; return e;
+    var e = fail(said ? UNIQUE_SAID[said] : err.message || "The league did not save that. Try again.", err.code, err.hint); if (err.details) e.details = err.details; return e;
   }
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: the return trip is simply not remembered */ } }
   function stored(k) { try { var v = localStorage.getItem(k); if (v != null) localStorage.removeItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } }
@@ -593,8 +593,8 @@
     var after = res.queued ? Promise.resolve(true) : S2.reread(opts.sections || [], { gameIds: opts.gameIds || null });
     return after.then(function (ok) {
       res.reread = ok;
-      if (!ok) S2.toast("Saved. The page could not refresh itself; reload it to see the change.", "err");
-      if (opts.repaint) { try { opts.repaint(res); } catch (e) { console.error("S2.write: the repaint after " + (res.queued ? "the request" : "the save") + " failed", e); S2.toast("Saved. Part of this page could not redraw; the details are in the console.", "err"); } }
+      if (!ok) S2.toast("Saved. The page could not refresh itself. Reload it to see the change.", "err");
+      if (opts.repaint) { try { opts.repaint(res); } catch (e) { console.error("S2.write: the repaint after " + (res.queued ? "the request" : "the save") + " failed", e); S2.toast("Saved. Part of this page could not redraw. Reload it to see the change.", "err"); } }
       return res;
     });
   }

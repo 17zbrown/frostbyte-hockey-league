@@ -407,7 +407,7 @@ const DESK = {
   r = await p.evaluate(() => ({ mvp: [...document.querySelectorAll('[data-cc-vote="mvp"] option')].map((o) => o.value).filter(Boolean),
     gk: !!document.querySelector('[data-cc-vote="best_goalie"]'), gkSay: (document.querySelector('[data-cc-award="best_goalie"]') || {}).textContent || "" }));
   A("from Season 2 the commissioner's vote offers the award's finalists and no one else (Rule 9.2)", r.mvp.length === 3 && FIN.every((id) => r.mvp.indexOf(id) >= 0), r);
-  A("an award with no finalists named takes no vote and says they are to be named on the Awards desk", !r.gk && /Finalists to be named on the Awards desk; no votes yet/.test(r.gkSay), r);
+  A("an award with no finalists named takes no vote and says they are to be named on the Awards desk", !r.gk && /Finalists to be named on the Awards desk, no votes yet/.test(r.gkSay), r);
   const cand = await p.evaluate(() => { const o = document.querySelector('[data-cc-vote="mvp"] option[value]:not([value=""])'); return o ? o.value : null; });
   await p.click('[data-cc-votesave="mvp"]');
   A("Save vote with no pick is refused in place, nothing written", /Pick a player first/.test(await txt(p, "#ccAwards [data-cc-awerr]")) && calls(p).length === 2);
@@ -421,7 +421,7 @@ const DESK = {
      so its vote has no close yet; the database refuses Finalize for it (finalize_season_award, 22023), and none is offered.
      Finalize itself is driven below, on Season 1 after its close */
   A("a season with no next owner deadline: the block says the vote closes at that deadline, not set yet, and offers no Finalize",
-    /The Season 2 vote closes when Season 3 owner applications close, and that deadline is not set yet; each award is then decided by itself\./.test(await txt(p, "#ccAwards")) &&
+    /The Season 2 vote closes when Season 3 owner applications close, and that deadline is not set yet\. Each award is then decided by itself\./.test(await txt(p, "#ccAwards")) &&
     await p.evaluate(() => document.querySelectorAll("#ccAwards [data-cc-final]").length === 0) && !calls(p).some((c) => c.rpc === "finalize_season_award"), await txt(p, "#ccAwards"));
   await done(p);
 
@@ -477,7 +477,7 @@ const DESK = {
   r = await p.evaluate(() => ({ t: document.getElementById("ccAwards").textContent.replace(/\s+/g, " "), fin: document.querySelectorAll("#ccAwards [data-cc-final]").length, votes: document.querySelectorAll("#ccAwards [data-cc-vote]").length,
     want: S2.M.etTime(S2.M.awardsCloseAt(1)) + " ET on " + S2.M.etLong(S2.M.awardsCloseAt(1)) }));
   A("after the close: the block says the vote closed and each award with one leader decided itself; Finalize breaks a tie",
-    r.t.indexOf("The vote closed at " + r.want + ", when Season 2 owner applications closed; each award with one leader is decided by itself at that minute. A tie at the top, or an award with no vote for a playoff-eligible player, comes to you: Finalize breaks a tie.") >= 0, r.t.slice(0, 400));
+    r.t.indexOf("The vote closed at " + r.want + ", when Season 2 owner applications closed. Each award with one leader is decided by itself at that minute. A tie at the top, or an award with no vote for a playoff-eligible player, comes to you: Finalize breaks a tie.") >= 0, r.t.slice(0, 400));
   A("after the close no vote is offered, and every undecided award offers Finalize", r.votes === 0 && r.fin === 4, r);
   await p.click('[data-cc-final="mvp"]'); await p.waitForSelector(".sheet #ccAwWin");
   r = await p.evaluate(() => [...document.querySelectorAll(".sheet #ccAwWin option")].map((o) => o.value));
@@ -686,7 +686,7 @@ const DESK = {
   p = await page("#/control?tab=clubs", { persona: "commissioner", read: clubRead });
   await until(p, () => /linked to EA/.test((document.getElementById("ccPane") || {}).textContent || ""));
   r = await txt(p, "#ccPane .sec-head");
-  A("qa (visual 27): more than two seat gaps read as a count of clubs, with no AGM gap before the draft", /Front office seats are open at \d+ clubs; each row shows which\./.test(r) && !/; the /.test(r) && !/no AGM/.test(r), r);
+  A("qa (visual 27): more than two seat gaps read as a count of clubs, with no AGM gap before the draft", /Front office seats are open at \d+ clubs\. Each row shows which\./.test(r) && !/: no /.test(r) /* v6.06: a named gap is a sentence of its own now ("The <club>: no <seat>."), so none of those */ && !/no AGM/.test(r), r);
   await done(p);
   const tFail = { on: true };
   p = await page("#/control?tab=clubs", { persona: "commissioner", quiet: /links could not be read/, read: baseRead({ "from:teams": () => (tFail.on ? { error: { code: "42703", message: "column teams.ea_club_id does not exist" } } : { data: TROWS }) }) });

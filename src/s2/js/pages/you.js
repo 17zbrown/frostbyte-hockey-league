@@ -28,7 +28,7 @@
     frame = HQ.frame, head = HQ.head, hqMeta = HQ.hqMeta,
     inkAttrs = HQ.inkAttrs, iso = HQ.iso, limitOf = HQ.limitOf, lockState = HQ.lockState, luStatus = HQ.luStatus,
     mark = HQ.mark, navRow = HQ.navRow, noYear = HQ.noYear, now = HQ.now, opp = HQ.opp,
-    pinFoot = HQ.pinFoot, plural = HQ.plural, refreshNav = HQ.refreshNav, repaint = HQ.repaint,
+    keep = HQ.keep, pinFoot = HQ.pinFoot, plural = HQ.plural, refreshNav = HQ.refreshNav, repaint = HQ.repaint,
     sheet = HQ.sheet, soft = HQ.soft, squadOf = HQ.squadOf, stamp = HQ.stamp,
     tabName = HQ.tabName, tag = HQ.tag, tbc = HQ.tbc, team = HQ.team, timeHtml = HQ.timeHtml, valid = HQ.valid,
     vs = HQ.vs, vsHtml = HQ.vsHtml, weekGames = HQ.weekGames, youTabs = HQ.youTabs;
@@ -108,8 +108,13 @@
   /* the borrowed line off every roster: Season 2 has no free agents (commissioner, 2026-11-02: "Any team can pick up a
      player placed on waivers up to 24 hours after they have been waived"), so a waived player is on waivers, then in the
      training camp pool (review 2026-11-02: this read "Free agent (Rule 2.2)", which Season 2 does not have) */
-  /* shortcut: a member on waivers reads the pool line too (the model carries no waiver row); read b4's
-     live market (S2.market.waiver) here when a member is to see it */
+  /* v6.06: a member on waivers reads that here, from the live market (S2.market.waiver, read once the page asks:
+     afterReal below). The market answers with the player's latest waiver, open or closed, so only a claimable one counts.
+     Until now they read the pool line, since the model carries no waiver row */
+  function onWaivers(p) {
+    var w = p && !p.rostered && M.view.season === M.currentSeason && S2.market && S2.market.waiver ? S2.market.waiver(p.id) : null;
+    return w && w.claimable ? w : null;
+  }
   /* QA function 29 (2026-11-25): from Season 2 on a member off every roster is not idle. Before the draft no club has a
      roster yet; after it, a signed-up member is in the training camp pool, where a club requests them one game at a time
      and they accept or decline each on the site (Rule S2.5). The plain line stays for a season without the pool, and for a
@@ -117,9 +122,12 @@
      (M.draftDone, QA round 2 nit, 2026-11-25: this read draft_state itself, so a draft the market already called done
      still read "Rosters are built at the draft") */
   function unrostered(p) {
-    var su = p && p.signup, signed = !!su && su.status !== "declined" && su.status !== "withdrawn", done = M.draftDone();
-    if (M.view.season >= 2 && signed && !done) return { where: "Not on a roster yet", say: "Rosters are built at the draft" + (cal(M.view.season, "draft_at") ? ", " + calText(M.view.season, "draft_at") : "") + " (Rule S2.3)." };
-    if (M.view.season >= 2 && signed) return { where: "Training camp pool", say: "You are in the training camp pool: clubs can request you for single games, and you accept or decline each on the site (Rule S2.5)." };
+    var w = onWaivers(p);
+    if (w) return { where: "On waivers", say: "You are on waivers. " + (w.onTurn ? team(w.onTurn).city + " has until " + stamp(w.turnEnds) + " to claim you." : "The waiver ends by " + stamp(w.until) + " at the latest.") +
+      " If no club claims you, you join the training camp pool (Rule S2.5)." };
+    var ss = M.signupState(p);   /* v6.06: the model's one reading, which the Players directory shares */
+    if (ss && ss.key === "signup") return { where: "Not on a roster yet", say: "Rosters are built at the draft" + (cal(M.view.season, "draft_at") ? ", " + calText(M.view.season, "draft_at") : "") + " (Rule S2.3)." };
+    if (ss) return { where: ss.label, say: "You are in the training camp pool: clubs can request you for single games, and you accept or decline each on the site (Rule S2.5)." };
     return { where: "Not on a roster", say: "You are not on a club's roster right now, so you play no games until one adds you." };
   }
   function youHtml(r) {
@@ -309,7 +317,7 @@
       !fl.floor ? "You were placed on " + fl.since + " with " + plural(fl.leftAtPlacement, "game") + " left, so the prorated floor is zero (Rule 8.3). You must still be on the roster at the movement deadline and not suspended." :
       need ? (leftG < need ? t.city + " has only " + plural(leftG, "regular-season game") + " left, fewer than the " + need + " you need." :
         reach < need ? "You can play at most " + reach + " more (" + limWords + "), fewer than the " + need + " you need." :
-        t.city + " has " + leftG + " regular-season games left" + (reach < leftG ? " and you may play up to " + reach + " of them (" + limWords + ")" : "") + ", so the floor is within reach.") :
+        t.city + " has " + plural(leftG, "regular-season game") + " left" + (reach < leftG ? " and you may play up to " + reach + " of them (" + limWords + ")" : "") + ", so the floor is within reach.") :
       "You have played the " + fl.floor + " games" + atGroup(fl) + " the floor asks for. You must also be on the roster at the movement deadline and not suspended.";
     /* any position on any night, but only games at the signed-up group count toward the floor (2026-11-24). v5.84: said only
        when there is a group to name (fl.group is null in a season without the market, which counts every position, and for
@@ -318,7 +326,7 @@
     /* v5.99 (commissioner, 2026-12-21; Rule 2.9): a change of position group starts the count over, and the pane says when. The
        figure below is labeled Counted, not Played: it is the games toward the floor, never the games they played */
     sub += !fl.floor || !fl.group ? "" : fl.restarted ? " The count started over " + fl.restarted + ", when your position changed: only games" + atGroup(fl) + " since then count toward it (Rule 2.9), and every game still counts for your statistics." :
-      " Only games" + atGroup(fl) + ", the position group you signed up for, count toward it; a night elsewhere still counts for your statistics.";
+      " Only games" + atGroup(fl) + ", the position group you signed up for, count toward it. A night elsewhere still counts for your statistics.";
     var logs = (p.roles || ["S"]).reduce(function (a, role) { return a.concat(M.log(p.id, role)); }, []).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-3).reverse();
     return '<div class="hqx-stack">' + youSummary(p) +
       '<section class="hqx-block hqx-floor">' + head({ k: "Playoff floor" + (M.view.season >= 2 ? " · Rule 8.3" : ""), h: esc(head_), p: esc(sub) }) +
@@ -341,10 +349,10 @@
     var check = [
       [!!su, su ? "Signed up for " + sn() : "Not signed up for " + sn(), su ? stamp(Date.parse(su.at)) + " · update your details" : "Sign up with your EA ID, console and position", ' data-flow="register"'],
       [!!a.in_guild, a.in_guild ? "In the CGHL Discord" : "Not in the CGHL Discord yet", a.in_guild ? "Your club talks there" : "Join it with the account the league follows (Rule 1.1)", ' href="#/you?tab=settings"'],
-      [!!su, "EA ID and console", "On your league profile; change them in Settings", ' href="#/you?tab=settings"'],
+      [!!su, "EA ID and console", "On your league profile. Change them in Settings", ' href="#/you?tab=settings"'],
       /* v4.95 (FAQ rewrite audit, item 9): after the movement deadline a position is fixed for the season (Rule 2.9 p2) */
       [!!pos, "Position", posName + (posFixed() ? " · fixed for the season (Rule 2.9)" : " · ask for a change"), posFixed() ? ' href="#/you?tab=settings"' : ' data-flow="case" data-type="position_change"']];
-    return head({ k: esc(sn()), h: su ? "You are signed up" : "You have not signed up", size: "d-2 sec-h-sm", p: "Sign-ups close " + esc(calText(n, "registration_deadline")) + "; the draft is " + esc(calText(n, "draft_at")) + "." }) +
+    return head({ k: esc(sn()), h: su ? "You are signed up" : "You have not signed up", size: "d-2 sec-h-sm", p: "Sign-ups close " + esc(calText(n, "registration_deadline")) + ". The draft is " + esc(calText(n, "draft_at")) + "." }) +
       /* v4.96: the checklist and its Withdraw door are ONE child of the section. Beside Last three games the section is a
          two-row subgrid (head, card; hq.css .hqx-pair), so a third child was laid over the card (v4.95's button sat on the
          first row in the signup guide's capture) */
@@ -358,14 +366,14 @@
   function withdrawSignupSheet() {
     S2.confirm({ open: function (o) { o.back = ['[data-ya="su-withdraw"]']; return sheet(o); },
       title: "Withdraw your " + sn() + " sign-up?", danger: true, ok: "Withdraw", cancel: "Keep it",
-      why: ["You come off the sign-up board and out of the draft pool. You may sign up again while registration is open; a sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).",
+      why: ["You come off the sign-up board and out of the draft pool. You may sign up again while sign-ups are open. A sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).",
         "A pending owner application for this season is withdrawn with it."],
       html: '<p class="hqx-err" role="alert"></p>',
       onOk: function (sh) {
         var ok = S2.$('[data-cf="ok"]', sh.el); ok.disabled = true; S2.$(".hqx-err", sh.el).textContent = "";
         S2.forms.withdrawSignup().then(function () {
           sh.close(); repaint("s2reg", function () { return s2RegInner(self()); });
-          S2.toast("Sign-up withdrawn. You may sign up again while registration is open.", "ok");
+          S2.toast("Sign-up withdrawn. You may sign up again while sign-ups are open.", "ok");
         }, function (e) { ok.disabled = false; S2.$(".hqx-err", sh.el).textContent = said(e); });
         return false;   /* the sheet stays until the database answers */
       } });
@@ -382,7 +390,7 @@
     return (p.roles || []).map(function (role) {
       var L = p.lines[role]; if (!L) return "";
       var cells = role === "G" ? [["GP", "Games played", L.gp], ["REC", "Record", L.record || "–"], ["SV", "Saves", L.sv], ["SV%", "Save percentage", M.display("sv_pct", L.svpct)], ["GAA", "Goals against average", L.gaa == null ? "–" : L.gaa.toFixed(2)], ["SO", "Shutouts", L.so]] :
-        [["GP", "Games played", L.gp], ["G", "Goals", L.g], ["A", "Assists", L.a], ["P", "Points", L.p], ["+/-", "Plus/minus", M.display("pm", L.pm)], ["HITS", "Hits", L.hits]];
+        [["GP", "Games played", L.gp], ["G", "Goals", L.g], ["A", "Assists", L.a], ["P", "Points", L.p], ["+/-", "Plus-minus", M.display("pm", L.pm)], ["HITS", "Hits", L.hits]];
       var h = role === "G" ? (L.svpct != null ? M.display("sv_pct", L.svpct) + " in " + plural(L.gp, "game") + " in goal" : plural(L.gp, "game") + " in goal") :
         plural(L.p, "point") + " in " + plural(L.gp, "game");
       var rating = p.ovr && role === p.mainRole ? " Rated " + p.ovr.ovr + " " + (({ C: "at center", W: "at wing", D: "on defense", G: "in goal" })[p.ovr.pos] || "") + " against a league median of " + M.OVR_CENTER + "." : "";
@@ -437,7 +445,7 @@
     var open = !!(S2.forms && S2.forms.ownerAppsOpen && S2.forms.ownerAppsOpen()), closed = rs && cal(n, "owner_app_deadline") ? "Owner applications for " + (rs.name || "Season " + rs.number) + " closed " + calText(n, "owner_app_deadline") + " (Rule 2.6)." : "Owner applications are not open now (Rule 2.6).";
     if (x && x.err) return wrap("Could not be read", esc(readSaid(x.err)), "", '<button class="btn secondary sm" data-ya="ap-reload">Try again</button>');
     if (!r) return wrap(owner ? (open ? "No owner application on file" : "Owner applications are closed") : "No staff application on file",
-      owner ? (open ? "A member signed up for the season may apply to own any of the 32 NHL franchises until " + esc(calText(n, "owner_app_deadline")) + " (Rule 2.6)." : esc(closed)) : "Season 2 has one staff group. Every staffer and commissioner votes on each application (Rule 2.6).",
+      owner ? (open ? "A member signed up for the season may apply to own any of the 32 NHL franchises until " + esc(calText(n, "owner_app_deadline")) + " (Rule 2.6)." : esc(closed)) : "The staff is one group. Every staffer and commissioner votes on each application (Rule 2.6).",
       "", owner && !open ? "" : '<button class="btn" data-flow="' + kind + '">' + (owner ? "Apply to own a club" : "Apply to join the staff") + "</button>");
     var pend = r.status === "pending", word = APP_WORD[r.status] || r.status;
     if (owner) {
@@ -495,8 +503,8 @@
      the classic CG.ROUTES.legal split in two) and the inbox for a message to a commissioner (the classic Messages) */
   function dataSheet() {
     sheet({ title: "Your data", back: ['[data-ya="data"]'], html: '<div class="yx-data">' +
-      '<p class="t-body">The league stores your Discord identity (id, username, avatar), your EA ID and platform, your registrations and availability, and the stats you generate in league games. Discord passes your email to our sign-in provider, but the league never uses or displays it; availability is visible only to your club\'s management and league staff.</p>' +
-      '<p class="t-body">Read the <a href="#/terms">Terms of play</a> and the <a href="#/privacy">Privacy</a> page. To delete your account and data, message any commissioner from <a href="#/you?tab=inbox">your inbox</a> (or on Discord). Deletion erases your name and private data; the league\'s permanent game record stays under the name Former member, and the Privacy page says what else is kept.</p></div>' });
+      '<p class="t-body">The league stores your Discord identity (id, username, avatar), your EA ID and platform, your registrations and availability, and the stats you generate in league games. Discord passes your email to our sign-in provider, but the league never uses or displays it. Availability is visible only to your club\'s management and league staff.</p>' +
+      '<p class="t-body">Read the <a href="#/terms">Terms of play</a> and the <a href="#/privacy">Privacy</a> page. To delete your account and data, message any commissioner from <a href="#/you?tab=inbox">your inbox</a> (or on Discord). Deletion erases your name and private data. The league\'s permanent game record stays under the name Former member, and the Privacy page says what else is kept.</p></div>' });
   }
   function lprofInner() { return lprofReal(self()); }
 
@@ -545,7 +553,7 @@
     if (j.wearing && j.chosen && j.chosen !== j.wearing)
       return "You wear <b>#" + j.wearing + "</b> for the " + club + ", and your saved choice is <b>#" + j.chosen + '</b>, which is free there. <button class="btn secondary sm" data-ya="wear" data-n="' + j.chosen + '">Wear #' + j.chosen + "</button>";
     if (j.wearing) return "You wear <b>#" + j.wearing + "</b> for the " + club + ". Enter another number and save: it changes on your club right away unless a teammate already wears it, and it goes with you if you move clubs.";
-    return "Your number, 1 to 99. When you join a club you wear it there if nobody else does; if somebody does, you get a free number and can change it here.";
+    return "Your number, 1 to 99. When you join a club you wear it there if nobody else does. If somebody does, you get a free number and can change it here.";
   }
   function lprofReal(p) {
     var foot = "Your gamertag, position and EA ID are public on your profile (Rule 1.1), and so is your Twitch channel if you add one. Your console name is seen only by your club's management and league staff, and, while you are in the draft pool, by every club's management. A position change is a request to the league office.";
@@ -555,7 +563,7 @@
     var opt = function (v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(label) + "</option>"; };
     return '<section><h3 class="hqx-group-h">League profile</h3><div class="list hqx-list">' +
         /* the name on its own line, never a trailing column: a long gamertag squeezed the sentence to one word a line at 375 */
-        '<div class="row"><span class="grow"><span class="title">Gamertag</span><span class="sub"><b class="yx-tag">' + esc(p.tag) + "</b> · follows your Discord display name; change it there and it flows here.</span></span></div>" +
+        '<div class="row"><span class="grow"><span class="title">Gamertag</span><span class="sub"><b class="yx-tag">' + esc(p.tag) + "</b> · follows your Discord display name. Change it there and it flows here.</span></span></div>" +
         (posFixed() ? '<div class="row"><span class="grow"><span class="title">Position</span><span class="sub">Fixed for the season since the movement deadline (Rule 2.9).</span></span><span class="trail">' + esc(p.posName || "Not set yet") + "</span></div></div>"
           : '<button class="row" data-flow="case" data-type="position_change"><span class="grow title">Position</span><span class="trail">' + esc(p.posName || "Not set yet") + "</span>" + S2.chev() + "</button></div>") +
       '<div class="hqx-form yx-prof" data-w="pform">' +
@@ -690,7 +698,7 @@
       DC.busy = null;
       if (S2.auth && S2.auth.profile) { S2.auth.profile.discord_id = String(d.discord_id || id); S2.auth.profile.in_guild = !!d.in_guild; }
       S2.paintChrome();   /* the footer's Join the Discord door reads in_guild (js/core.js footDoor) */
-      if (d.changed) S2.toast("Switched to " + (name || d.display || "your new account") + (d.in_guild ? ". Your Discord roles are moving over." : ". Site roles moved; join the server with it for Discord roles."), "ok");
+      if (d.changed) S2.toast("Switched to " + (name || d.display || "your new account") + (d.in_guild ? ". Your Discord roles are moving over." : ". Site roles moved. Join the server with it for Discord roles."), "ok");
     }, function (e) { DC.busy = null; S2.toast("Could not switch: " + ((e && e.message) || "the league refused it."), "err"); })
       .then(function () { DC.state = "idle"; return loadDc(); });
   }
@@ -727,7 +735,7 @@
       else if (x === "link") {
         b.disabled = true; DC.msg = "";
         /* the browser leaves for Discord; a refusal comes back in Supabase's words ("manual linking disabled" is a setting) */
-        S2.linkDiscord().catch(function (err) { DC.msg = "Could not start the link: " + ((err && err.message) || "Supabase refused it."); paintDc(); });
+        S2.linkDiscord().catch(function (err) { DC.msg = "Could not start the link: " + ((err && err.message) || "The sign-in service refused it."); paintDc(); });
       } else if (x === "recheck") {
         b.disabled = true; b.textContent = "Checking…";
         /* my_discord_accounts reads presence from the bot's guild_members row, so a join shows within seconds */
@@ -788,9 +796,9 @@
       '<section class="hero hqx-jhero' + rv + '"><span class="kicker">' + esc(jn) + (regOpen() ? " · Sign-ups open" : "") + '</span><h1 class="d-hero">Join the league</h1>' +
         '<p class="lede-l">Competitive 6v6 EASHL on Wednesday, Thursday and Friday nights.' + (mem != null ? ' <b class="hqx-ink">' + S2.fmt(mem) + "</b> members are already in the league Discord" + (su != null ? ', and <b class="hqx-ink">' + su + "</b> have signed up for " + esc(jn) + "." : ".") :
           su != null ? ' <b class="hqx-ink">' + S2.fmt(su) + "</b> " + (su === 1 ? "member has" : "members have") + " signed up for " + esc(jn) + "." : "") + "</p>" +
-        '<div class="hqx-jcta"><button class="btn site discord" data-act="join">Join with Discord</button><a class="btn site outline" href="#/season">See Season 2</a></div>' +
+        '<div class="hqx-jcta"><button class="btn site discord" data-act="join">Join with Discord</button><a class="btn site outline" href="#/season">See ' + esc(jn) + "</a></div>" +
         /* auto-join is retired (sign-in asks Discord for identify only): the invite, not the sign-in, puts a member in the server */
-        '<p class="hqx-fine">One Discord sign-in makes your account; the league invite takes you into the server, where your club talks.</p></section>' +
+        '<p class="hqx-fine">One Discord sign-in makes your account. The league invite takes you into the server, where your club talks.</p></section>' +
       /* v5.11: the clubs a guest would join, the current season's (M.clubsNow), named from data */
       '<nav class="hqx-clubbar' + rv + '" aria-label="' + esc("The " + S2.seasonName(M.currentSeason) + " clubs") + '">' + M.clubsNow.map(function (t) { return '<a href="' + esc(t.href) + '">' + M.crest(t.code, "lg") + "</a>"; }).join("") + "</nav>" +
       '<section class="hqx-jsec' + rv + '">' + head({ lv: 2, size: "d-1", k: "How a season works", h: "Sign up. Get drafted. Play.", p: "Three steps from the Discord to the ice, on the league office's own dates." }) +
@@ -799,8 +807,8 @@
             '<dl class="spec">' + x[3].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
             '<span class="arrow"><span>' + esc(x[4][0]) + "</span>" + S2.ic("chev") + "</span></a>";
         }).join("") + "</div></section>" +
-      '<section class="band ink hqx-jcal' + rv + '"' + inkAttrs() + ">" + head({ lv: 2, size: "d-1", k: "Season 2", h: days != null ? plural(days, "day") + " to puck drop" : "Season 2 dates", p: "Every date from the league office, in Eastern time.", go: ["Season 2", "#/season"] }) +
-        '<ol class="hqx-cal">' + dates.map(function (c) { return '<li><b class="d-num">' + esc(md(c)) + '</b><span class="hqx-cal-l">' + esc(c.label) + '</span><span class="t-foot">' + esc(c.date.split(",")[0] + ", " + c.time + " ET" + tbc(2, c.key)) + "</span></li>"; }).join("") + "</ol></section>" +
+      '<section class="band ink hqx-jcal' + rv + '"' + inkAttrs() + ">" + head({ lv: 2, size: "d-1", k: esc(jn), h: days != null ? plural(days, "day") + " to puck drop" : esc(jn) + " dates", p: "Every date from the league office, in Eastern time.", go: [jn, "#/season"] }) +   /* v6.06: the season a guest would join, by name (jn), here and on the button above. It was Season 2 written in */
+        '<ol class="hqx-cal">' + dates.map(function (c) { return '<li><b class="d-num">' + esc(md(c)) + '</b><span class="hqx-cal-l">' + esc(c.label) + '</span><span class="t-foot">' + esc(c.date.split(",")[0] + ", " + c.time + " ET" + tbc(joinN(), c.key)) + "</span></li>"; }).join("") + "</ol></section>" +
       '<section class="hqx-jsec hqx-office' + rv + '">' + head({ lv: 2, size: "d-1", k: "League office", h: "Everything is written down", p: "The rulebook, the calendar and the doors to run a club or join the staff." }) +
         '<div class="hqx-links">' + office.map(function (x) { return '<a class="hqx-link" href="' + x[2] + '"><span class="grow"><span class="d-3">' + esc(x[0]) + '</span><span class="t-sub">' + esc(x[1]) + "</span></span>" + S2.ic("chev") + "</a>"; }).join("") + "</div></section></div>";
   }
@@ -821,7 +829,6 @@
   S2.page("you", {
     /* "<section> · You" for S2.setTitle, as Team HQ's (QA round 2 A1, 2026-11-25: "Inbox · CGHL" named no page) */
     title: function (r) { var t = S2.has("member") && valid(youTabs(), r.q.tab); return t ? tabName(youTabs(), t) + " · You" : S2.has("member") ? "You" : "Join the league"; },
-    tab: "you",
     /* a member's You is a workspace on the gray app canvas; a guest's is a public join page on the white site canvas */
     get mode() { return S2.has("member") ? "app" : "site"; },
     render: function (r) {
@@ -860,11 +867,31 @@
       var l = S2.$("#yxTagL", host), t = S2.$("#yxTag", host), w = tagLabel(e.target.value);
       if (l) l.textContent = w; if (t) t.placeholder = w;
     });
+    /* v6.06: the market is read for a member off every roster, as the public player page does (profile.js), so a
+       waiver shows. Its answer repaints the pane in place (the market listener below) */
+    var me = self();
+    WV.drawn = me ? unrostered(me).where : null;
+    if (me && !me.rostered && S2.market && S2.market.ensure) S2.market.ensure();
     if (S2.$('[data-w="yweek"]', host)) ensureWeek();
     if (S2.$('[data-w="dc"]', host)) loadDc();
     if (S2.$('[data-w="lprof"]', host)) loadProfile();
     if (S2.$('[data-w="apps"]', host)) loadApps();
   }
+  /* v6.06: the market read lands after the page is drawn, and a waiver opens, moves on and closes while the page is
+     open. When the line the member reads has changed (On waivers, Training camp pool), the pane that shows it is drawn
+     again in place, as Team HQ closes a hidden tab (hq.js: the pane only, the router is never re-run). Your week shows
+     the line only for a member with no club games, so a week with answers on it is never redrawn here */
+  var WV = { drawn: null };
+  if (S2.market) S2.market.on(function (ev) {
+    if (ev.type === "tick") return;
+    var host = S2.$('.hqx[data-ws="you"]'), pane = host && S2.$(".hqx-pane", host), tab = host && host.dataset.tab, p = self();
+    if (!pane || !p || p.rostered) return;
+    var where = unrostered(p).where;
+    if (where === WV.drawn || (tab !== "season" && (tab !== "week" || S2.$('[data-w="yweek"]', pane)))) return;
+    WV.drawn = where;
+    keep(pane, function () { pane.innerHTML = '<h2 class="sr" id="hqxPaneT">' + esc(tabName(youTabs(), tab)) + "</h2>" + (tab === "week" ? paneWeek(p) : paneSeason(p)); });
+    if (S2.charts) S2.charts.hydrate(pane);
+  });
   /* a form filed through e5's flows (js/flows.js fires "s2:filed" after the database confirms): the applications are read
      again, and the sign-up checklist repaints from the league read the filing refreshed */
   document.addEventListener("s2:filed", function (e) {

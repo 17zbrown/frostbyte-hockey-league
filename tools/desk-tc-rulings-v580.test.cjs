@@ -117,7 +117,7 @@ A("How the pool works, Game nights: the same rule, in the pool's own words", cou
 A("...both quote the ruling once, by version (the pinned words above carry no dash; the page's own en dash marks an empty cell)",
   count(flat(camp), Q2) === 1 && /v5\.80: Game nights says the commissioner's ruling of 2026-12-17/.test(camp));
 A("the camp suite drives both (its v5.80 checks are there)", count(R("tools/ui/camp.test.cjs"), "(v5.80") >= 2);
-A("tonight's line on the same page says a club requests a camp player only below six", camp.includes("'. A club requests a camp player only for a game in which fewer than six of its eligible rostered players said Available, and the player accepts or declines that game on the site;")
+A("tonight's line on the same page says a club requests a camp player only below six", camp.includes("'. A club requests a camp player only for a game in which fewer than six of its eligible rostered players said Available, and the player accepts or declines that game on the site.")
   && /v5\.80: tonight's line says when a club may request \(Rule S2\.5; the ruling is quoted at gamesBody\)/.test(camp));
 const league = R("src/s2/js/pages/league.js");
 A("the league page's bidding sheet says it too, who plays first included, with the ruling quoted",

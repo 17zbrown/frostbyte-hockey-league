@@ -99,7 +99,7 @@
       var open = DR.picks.filter(function (x) { return !x.pid; }).length, made = DR.picks.length - open;
       head = '<div class="lg-dr-who"><span class="kicker">Complete</span><p class="d-1 lg-dr-club" id="drHead" tabindex="-1">The draft is over</p>' +
         '<p class="lg-dr-meta">' + esc(plural(made, "selection", "selections") + " made." + (open ? (open === 1 ? " The skipped pick is" : " Each of the " + open + " skipped picks is") +
-          " filled at random about ten minutes after the draft, at $750K, by an undrafted player who keeps the club able to reach the minimums; a pick with no such player lapses (Rule S2.3)." : "") +
+          " filled at random about ten minutes after the draft, at $750K, by an undrafted player who keeps the club able to reach the minimums. A pick with no such player lapses (Rule S2.3)." : "") +
           " Players not drafted join the league-wide training camp pool (Rule S2.5).") + "</p></div>";
     } else if (!k) {
       /* between a pick and the state that names the next one (or a board whose current pick is not on it): the room says
@@ -544,7 +544,7 @@
   function drPoolCountLive() {
     var rows = drPoolRowsLive(), left = drPoolLive().length, late = DR._late || 0, held = DR._held || 0;
     return esc((DR.status === "done" ? left + " players were not drafted and join the training camp pool (Rule S2.5). " : left + " players are still available. ") +
-      (rows.length === left ? "" : rows.length + " match the filter. ") + (late ? plural(late, "player", "players") + " signed up after the cutoff and " + (late === 1 ? "joins" : "join") + " the training camp pool after the draft. " : "") +
+      (rows.length === left ? "" : rows.length + (rows.length === 1 ? " matches" : " match") + " the filter. ") + (late ? plural(late, "player", "players") + " signed up after the cutoff and " + (late === 1 ? "joins" : "join") + " the training camp pool after the draft. " : "") +
       (held ? plural(held, "player", "players") + " signed up but " + (held === 1 ? "is" : "are") + " held out of the draft while serving a suspension for conduct in the league Discord (Rule 7.7). " : "") +
       "Best rating first.");
   }
@@ -584,7 +584,7 @@
      page with their games counted, never shown as new. The motion is the house's: the sheet's own entrance, then the ring
      and the bars drawn once by S2.charts.hydrate (Reduce Motion: none) */
   var DR_PK = {
-    S: [["gp", "Games"], ["g", "Goals"], ["a", "Assists"], ["p", "Points"], ["pm", "Plus/minus"], ["pim", "Penalty minutes"]],
+    S: [["gp", "Games"], ["g", "Goals"], ["a", "Assists"], ["p", "Points"], ["pm", "Plus-minus"], ["pim", "Penalty minutes"]],
     G: [["gp", "Games in goal"], ["rec", "Record"], ["sv_pct", "Save percentage"], ["gaa", "Goals against average"], ["so", "Shutouts"]] };
   var DR_PK_ROLE = { S: "Skating", G: "In goal" };
   function drPkTiles(L, role) {
@@ -686,15 +686,15 @@
     var k = drOn(), sn = DR.season, me = drMeLive();
     if (!sn) { S2.toast("The room does not know which season's draft this is. Reload the page.", "err"); return; }
     if (id === "start") drAsk(id, { title: "Start the draft", ok: "Start the draft", rpc: "start_draft", args: { p_season_number: sn, p_pick_seconds: DR.secs },
-      why: ["The first club goes on the clock with " + DR.secs + " seconds, and every club then picks in the drawn order (Rule 2.8). Each club needs its Owner and General Manager seated; the league refuses to start otherwise and names who is missing (Rule S2.3)."],
+      why: ["The first club goes on the clock with " + DR.secs + " seconds, and every club then picks in the drawn order (Rule 2.8). Each club needs its Owner and General Manager seated. The league refuses to start otherwise and names who is missing (Rule S2.3)."],
       done: "The draft is live" });
     else if (id === "pause") drWrite(id, "draft_pause", { p_season_number: sn }, "The draft is paused: the clock is frozen until it resumes");
     else if (id === "resume") drWrite(id, "draft_resume", { p_season_number: sn }, "The draft resumes: the clock is running");
     else if (id === "reset") drWrite(id, "draft_reset_clock", { p_season_number: sn, p_seconds: null }, "The clock is back to " + DR.secs + " seconds");
     else if (id === "skip" && k) drAsk(id, { title: "Skip this pick", ok: "Skip it", danger: true, rpc: "draft_skip_pick", args: { p_season_number: sn },
       why: ["The " + teamName(k.club) + " pick (round " + k.round + ", pick " + k.slot + ") is skipped and cannot be made up, and this cannot be reversed.",
-        "Once the draft is over, a random undrafted player who keeps the club able to reach the minimums fills it at $750K; if none fits, the pick lapses (Rule S2.3)."],
-      done: "The " + teamName(k.club) + " pick is skipped; a random undrafted player fills it after the draft at $750K (Rule S2.3)" });
+        "Once the draft is over, a random undrafted player who keeps the club able to reach the minimums fills it at $750K. If none fits, the pick lapses (Rule S2.3)."],
+      done: "The " + teamName(k.club) + " pick is skipped. A random undrafted player fills it after the draft at $750K (Rule S2.3)" });
     else if (id === "undo") {
       var l = drLastLive(), lp = l && M.player(l.pid); if (!l) return;
       drAsk(id, { title: "Reverse the last pick", ok: "Reverse it", danger: true, rpc: "draft_reverse_pick", args: { p_pick: l.id },
@@ -702,13 +702,13 @@
         done: (lp ? lp.tag : "The player") + " is back in the pool, and the " + teamName(l.club) + " pick reopens", sections: ["draft", "rosters"] });
     }
     else if (id === "conclude") drAsk(id, { title: "Conclude the draft", ok: "Conclude it", danger: true, rpc: "draft_conclude", args: { p_season_number: sn },
-      why: ["Every pick not yet made is skipped and the draft ends. About ten minutes later each club receives one random undrafted player who fits for each pick it missed, at $750K; a pick with no such player lapses (Rule S2.3). Everyone else joins the training camp pool (Rule S2.5)."],
+      why: ["Every pick not yet made is skipped and the draft ends. About ten minutes later each club receives one random undrafted player who fits for each pick it missed, at $750K. A pick with no such player lapses (Rule S2.3). Everyone else joins the training camp pool (Rule S2.5)."],
       done: "The draft is concluded" });
     else if (id === "redraw" && me.commish) {
       var rounds = drRow().draft_rounds || M.RULES.s2.draftRounds;
       drAsk(id, { title: DR.picks.length ? "Redraw the order" : "Draw the order", ok: DR.picks.length ? "Draw again" : "Draw it", rpc: "generate_draft_board",
         args: { p_season_number: sn, p_rounds: rounds, p_style: "random", p_manual: null },
-        why: ["The order of all " + M.clubsNow.length + " clubs is drawn at random, " + rounds + " rounds, and every club sees it at once (Rule 2.8)." + (DR.picks.length ? " It replaces the order drawn before; the league refuses once a pick is made or traded." : "")],
+        why: ["The order of all " + M.clubsNow.length + " clubs is drawn at random, " + rounds + " rounds, and every club sees it at once (Rule 2.8)." + (DR.picks.length ? " It replaces the order drawn before. The league refuses once a pick is made or traded." : "")],
         done: "The order is drawn", sections: ["draft", "seasons"] });
     }
   }
@@ -985,9 +985,9 @@
     var how = '<section class="lg-sec" aria-labelledby="hdrh">' + secHead({ kicker: "How draft night works", id: "hdrh", title: "One clock, " + word(n) + " front offices",
         text: "The draft rebuilds every roster. A club drafts to " + word(lim) + " with its Owner and GM seated first, names its AGM from them after, and the room holds it to the minimums." }) +
       '<dl class="spec lg-spec">' +
-        fact("Order", "Drawn at random before the night" + (DR.snake ? ", reversed every other round" : ", the same every round")) + fact("Clock", "Set by a commissioner or the Draft and Bidding manager; 120 seconds a pick by default") +
+        fact("Order", "Drawn at random before the night" + (DR.snake ? ", reversed every other round" : ", the same every round")) + fact("Clock", "Set by a commissioner or the Draft and Bidding manager, 120 seconds a pick by default") +
         fact("Roster", cap(word(lim)) + " all season, Owner, GM and AGM included") + fact("Minimums", cap(word(mn.F)) + " forwards, " + word(mn.D) + " defense, " + word(mn.G) + (mn.G === 1 ? " goaltender" : " goaltenders")) +
-        fact("A missed pick", "Goes empty; a random player who fits is placed right after the draft at $750K, and if none fits, the pick lapses") + fact("Not drafted", "Joins the league-wide training camp pool") +
+        fact("A missed pick", "Goes empty. A random player who fits is placed right after the draft at $750K, and if none fits, the pick lapses") + fact("Not drafted", "Joins the league-wide training camp pool") +
       '</dl><h3 class="kicker lg-dr-sch">Salary by round</h3><ol class="lg-dr-scale">' + scale.join("") + "</ol></section>";
     if (!DR.picks.length) return drEmptyHtml() + how;
     return inkBand("lg-dr-band", '<div id="drNow">' + drNowHtml() + "</div>", "Draft clock") +
@@ -1009,7 +1009,7 @@
   }
 
   S2.page("draft", {
-    title: "Draft room", tab: "season", repaintsItself: true,
+    title: "Draft room", repaintsItself: true,
     /* v5.23 (commissioner, 2026-12-10: "After the end of the season, the draft room should show the upcoming draft info"):
        the router opens it on the current season (the active one, else the next), never an archive's finished draft */
     current: "The draft room shows the current season's draft.",
@@ -1025,8 +1025,10 @@
           lede: esc("Draft night, " + drWhen() + ". " + who),
           cta: arrow("#/rulebook?rule=S2.3", "Rule S2.3") }) +
         '<div id="drRoom" class="lg-dr">' + drRoomInner() + "</div>" +
-        about(paras(["This is the league&rsquo;s draft room. The order, the clock and every pick are the league&rsquo;s own records, and they update here for everyone at once. A pick shows as made only once the league has recorded it; a refused pick shows the league&rsquo;s reason.",
-          "The pool is every player signed up for the season by the cutoff and not yet on a club, best headline rating first. Each club&rsquo;s Owner and General Manager are seated before the draft and hold roster spots; the Assistant General Manager is named from the club&rsquo;s twelve after the draft (" + rule("2.6") + ").",
+        about(paras(["This is the league&rsquo;s draft room. The order, the clock and every pick are the league&rsquo;s own records, and they update here for everyone at once. A pick shows as made only once the league has recorded it. A refused pick shows the league&rsquo;s reason.",
+          /* v6.06: the AGM line reads the season's roster number as the next paragraph does (it said twelve, the roster
+             before v5.34 made it fifteen) */
+          "The pool is every player signed up for the season by the cutoff and not yet on a club, best headline rating first. Each club&rsquo;s Owner and General Manager are seated before the draft and hold roster spots. The Assistant General Manager is named from the club&rsquo;s " + word(drLimit()) + " after the draft (" + rule("2.6") + ").",
           "The rules are Rule 2.8 (the random order, the snake, the clock, a skipped pick, pay by round, replacing unused picks, the commissioner&rsquo;s controls), " + rule("S2.3") + " (" + word(drRounds()) + " rounds, the Owner and General Manager seated first), " + rule("S2.4") + " (" + word(drLimit()) + " players all season and the minimums) and " + rule("S2.5") + " (the training camp pool)."]));
     },
     after: function (root) { if (M) drBind(root); }

@@ -625,7 +625,7 @@ async function liveSuite(b, errors) {
     r = await x.p.evaluate(() => ({ t: (document.querySelector(".sheet") || {}).textContent || "", anyway: /anyway/i.test((document.querySelector(".sheet") || {}).textContent || "") }));
     A("the claim sheet names the waiver on the league's clock, with no sample mark", /on waivers from the Boston Bruins/.test(r.t) && !/\(sample\)/.test(r.t), r.t);
     A("v5.34: the sheet says the waiver goes one club at a time, whose turn it is and that one more club comes after, with Claim and Pass for the club on turn",
-      /one at a time in waiver order\. It is the Detroit Red Wings' turn until .+ ET; 1 more club after it/.test(r.t) && await x.p.evaluate(() => !!document.querySelector('.sheet [data-x="pass"]')), r.t);
+      /one at a time in waiver order\. It is the Detroit Red Wings' turn until .+ ET\. After it comes 1 more club, and the waiver ends by /.test(r.t) && await x.p.evaluate(() => !!document.querySelector('.sheet [data-x="pass"]')), r.t);
     await x.p.click('.sheet [data-x="claim"]'); await wait(50);
     r = await x.p.evaluate(() => ({ dis: document.querySelector('.sheet [data-x="claim"]').disabled, w: window.__waive.slice() }));
     A("Claim calls the market's claim for the club on screen and waits for its answer", r.dis && JSON.stringify(r.w) === JSON.stringify([["claim", cl, "DET"]]), r);
@@ -879,7 +879,7 @@ async function liveSuite(b, errors) {
   A("the records still read: the seats, the waiting moves and the permissions as a table", /Recent decisions/.test(r.office) && /put a winger on the trade block/.test(r.office) && /What your managers may do|What the Owner lets each seat do/.test(r.office), r.office.slice(0, 200));
   const n0 = (await calls(x)).length, archPid = await x.p.evaluate(() => S2.M.roster("DET").active.filter((p) => !p.seat)[0].id);
   r = await x.p.evaluate((pid) => new Promise((res) => S2._hq.blockLive(S2.M.player(pid), true, (e) => res(e ? { code: e.code, msg: e.message } : { sent: true }))), archPid);
-  A("the block door refuses with S2_ARCHIVE and the way out", r.code === "S2_ARCHIVE" && /open Team HQ without \?season in the address/.test(r.msg), r);
+  A("the block door refuses with S2_ARCHIVE and the way out", r.code === "S2_ARCHIVE" && /Open Season \d+ from the Season menu, then try again\./.test(r.msg), r);
   await x.p.evaluate(() => { window.__toasts = []; location.hash = "#/hq?tab=office"; }); await wait(400);
   await x.p.evaluate(() => { const el = document.createElement("button"); el.dataset.act = "seat-nominate"; el.dataset.seat = "GM"; S2.$(".hqx-pane").appendChild(el); el.click(); el.remove(); });
   await x.p.evaluate((pid) => { S2.claimDoor(pid); S2._lineups.openSheet("DET", S2.M.games.filter((g) => g.home === "DET")[0].id); }, archPid); await wait(400);

@@ -127,7 +127,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   A("the third figure starts exactly under the Voting column", Math.abs(bd.figureLefts[2] - bd.votingLeft) <= 1, [bd.figureLefts, bd.votingLeft]);
   A("the two working columns start their contents on one line", bd.firstTops[0] === bd.firstTops[1], bd.firstTops);
   const allPlaces = bd.tallies, names = bd.names;
-  A("the figures are owners, staff, general managers and assistant GMs", names.join() === "Owners,Staff,General managers,Assistant GMs", names);
+  A("the figures are owners, staff, general managers and assistant GMs", names.join() === "Owners,Staff,General Managers,Assistant GMs", names);   /* v6.06: the seat's name is written one way, General Manager */
   bd = await boardAt(1280, "staff");
   A("a filter keeps a figure in a place the row already has: nothing jumps out of line", bd.tallies.length === 1 && bd.names[0] === "Staff" && bd.tallies[0].l === allPlaces[0].l && bd.tallies[0].w === allPlaces[0].w, bd.tallies);
   A("the first figure on a filter opens the row with no stray hairline", bd.gaps[0] === "0px", bd.gaps);
@@ -232,7 +232,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
      i3a); the review found the desk looked clubs up by an id the model did not carry */
   await page(L, "management-ma-1");
   const club = await q.evaluate(() => { const r = S2._desk.LV.apps.filter((a) => a.uuid === "ma-1")[0]; const t = r && S2.M.teams.filter((x) => x.id === r.row.team_id)[0]; return t ? t.full : null; });
-  A("gaps: a front office nomination names its club in the record and in the page's line", !!club && (await T(q, "#dkAAns")).indexOf("Club" + club) >= 0 && (await T(q, "#dk")).indexOf("assistant general manager of the " + club) >= 0 && !/A club/.test(await T(q, "#dkAAns")), [club, await T(q, "#dkAAns")]);
+  A("gaps: a front office nomination names its club in the record and in the page's line", !!club && (await T(q, "#dkAAns")).indexOf("Club" + club) >= 0 && (await T(q, "#dk")).indexOf("Assistant General Manager of the " + club) >= 0 && !/A club/.test(await T(q, "#dkAAns")), [club, await T(q, "#dkAAns")]);
   lerr.push.apply(lerr, L.errors); await L.close();
 
   console.log("## live: a member");

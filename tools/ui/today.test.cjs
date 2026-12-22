@@ -226,7 +226,7 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
       r.m[0].n === "League average " + r.avgPp.toFixed(1) + "% (the tick)." && /^Power play No power plays yet, league average /.test(r.m[0].aria), r);
     A("special teams: 'No power plays yet' is said twice (the lede and the value), and both notes end in a period", r && (r.p + r.m.map((m) => m.v + " " + m.n).join(" ")).split("No power plays yet").length === 3 && r.m.every((m) => /\.$/.test(m.n)), r && r.m.map((m) => m.n));
     A("special teams at 1280: the two bars and the two labels line up though one meter has no large numeral", r && r.m.length === 2 && Math.abs(r.m[0].bar - r.m[1].bar) <= 1 && Math.abs(r.m[0].lab - r.m[1].lab) <= 2, r && r.m.map((m) => [m.bar, m.lab]));
-    A("the penalty kill leads the section, ranked among the clubs with one (of " + (r && r.nPk) + ")", r && /^Penalty kill \d+(\.\d)?%, (tied for )?\d+(st|nd|rd|th) of \d+\.$/.test(r.h) && r.h.endsWith(" of " + r.nPk + ".") && /^No power plays yet; the penalty kill stopped \d+ of \d+ \(/.test(r.p) &&
+    A("the penalty kill leads the section, ranked among the clubs with one (of " + (r && r.nPk) + ")", r && /^Penalty kill \d+(\.\d)?%, (tied for )?\d+(st|nd|rd|th) of \d+\.$/.test(r.h) && r.h.endsWith(" of " + r.nPk + ".") && /^No power plays yet\. The penalty kill stopped \d+ of \d+ \(/.test(r.p) &&
       / of \d+$/.test(r.m[1].v) && r.m[1].v.endsWith(" of " + r.nPk) && r.m[1].fill, r);
     await done(p);
   }
@@ -398,7 +398,7 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   await done(p);
   p = await open("#/games", { phase: "schedule" });
   r = await p.evaluate(() => ({ k: document.querySelector(".td-ghero .kicker").textContent, h: document.getElementById("tdGH").textContent, lede: document.querySelector(".td-ghero .lede-l").textContent, e: (document.querySelector(".td-gempty .t-head") || {}).textContent }));   /* QA visual 6: the list's empty is S2.empty, its title the box's t-head */
-  A("Games, before the schedule: the season on screen, no games said as such", r.k === "Season 2 · Schedule and results" && r.h === "No games scheduled yet" && /first game night, Wednesday, December 16/.test(r.lede) && r.e === "Season 2 has no games yet", r);
+  A("Games, before the schedule: the season on screen, no games said as such", r.k === "Games, Season 2" && r.h === "No games scheduled yet" && /first game night, Wednesday, December 16/.test(r.lede) && r.e === "Season 2 has no games yet", r);
   await done(p);
   p = await open("#/player", { phase: "schedule" });
   r = await p.evaluate(() => ({ h: document.querySelector("#pfRoot h1").textContent, p: document.querySelector("#pfRoot .lede-l").textContent }));
@@ -434,7 +434,7 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   await done(p);
   p = await open("?season=1#/games", { phase: "offseason" });
   r = await p.evaluate(() => ({ k: document.querySelector(".td-ghero .kicker").textContent, h: document.getElementById("tdGH").textContent }));
-  A("?season=1: Games is Season 1's, every game played", r.k === "Season 1 · Schedule and results" && /^All \d+ games played$/.test(r.h), r);
+  A("?season=1: Games is Season 1's, every game played", r.k === "Games, Season 1" && /^All \d+ games played$/.test(r.h), r);
   await done(p);
   p = await open("?season=1#/club/BOS", { phase: "offseason" });
   r = await p.evaluate(() => ({ lede: document.querySelector("#pfcHero .pfx-lede").textContent, k: document.querySelector('[aria-labelledby="pfcSzH"] .kicker').textContent }));
@@ -462,7 +462,7 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   await done(p);
   p = await open("#/club/BOS", { phase: "draft" });
   r = await p.evaluate(clubRead);
-  A("Season 2 club About, read live: twelve all season, the minimums, no camps, no Oct 19 and no sample", r.about.indexOf("Season 2 roster shape: 12 players all season") >= 0 && /at least 6 forwards, 4 defense and 1 goaltender and no maximums \(Rule S2\.4\); clubs keep no training camp/   /* v5.34 (commissioner, 2026-12-11): minimums 6/4/2, were 3/2/1; v5.43 (2026-12-12): one goaltender */.test(r.about) &&
+  A("Season 2 club About, read live: twelve all season, the minimums, no camps, no Oct 19 and no sample", r.about.indexOf("Season 2 roster shape: 12 players all season") >= 0 && /at least 6 forwards, 4 defense and 1 goaltender and no maximums \(Rule S2\.4\)\. Clubs keep no training camp/   /* v5.34 (commissioner, 2026-12-11): minimums 6/4/2, were 3/2/1; v5.43 (2026-12-12): one goaltender */.test(r.about) &&
     !/Oct 19|sample|preview|Season 1 roster shape|\(active roster and camp\)/i.test(r.about), r.about);
   A("Season 2 club roster, read live: the seated players against Season 2's minimums, no camp and nothing sample", r.cols === 2 && r.rosH.indexOf("2 players on the active roster") === 0 && !r.campH && r.pay === "Season 2 payroll" &&
     /against Season 2 minimums of 6, 4 and 1 \(Rule S2\.4\)/   /* v5.34: 6/4/2; v5.43: 6/4/1 */.test(r.ros) && !/sample|preview|stand in|camp/i.test(r.ros) &&

@@ -195,7 +195,7 @@ A("the Season 2 site's copy is rebuilt", R("src/s2/js/rulebook.js").includes(SEN
 console.log("\n9. The confirm dialogs, the grant audit and the merge recipe");
 const desk = R("src/s2/js/pages/desk.js");
 A("the Staff Desk's discipline sheet says a suspension is announced in #league-moves; never on a warning or an extension",
-  desk.includes('var LM_SUSP = "A suspension is announced in #league-moves (Rule 7.2); a formal warning is not.";')
+  desk.includes('var LM_SUSP = "A suspension is announced in #league-moves (Rule 7.2). A formal warning is not.";')
   && desk.includes('(kind === "warn" || kind === "extend" ? "" : " " + LM_SUSP),') && desk.includes('posts to the staff channel. " + LM_SUSP'));
 A("the ban sheet and approving a new suspension request say it is announced in #league-moves",
   desk.includes('and lose access to the league. " + LM_NEW,') && desk.includes('(q.extends_id ? "" : " " + LM_NEW)')

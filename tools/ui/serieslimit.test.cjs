@@ -75,7 +75,7 @@ const EMPTY = ["game_lineups", "availability", "market_pool_requests", "team_lin
     Lu.slots = { LW: F[0].id, C: F[1].id, RW: F[2].id, LD: D[0].id, RD: D[1].id, G: G[0].id }; S2._lineups.paintSheet();
     return { tag: G[0].tag, slots: Object.assign({}, Lu.slots) };
   }, { gid: PO, code: CODE });
-  const MSG = placed.tag + " has already played 2 of the first 4 games of this series; a player may play 2 of them (Rule 8.3).";
+  const MSG = placed.tag + " has already played 2 of the first 4 games of this series. A player may play 2 of them (Rule 8.3).";
   mock.respond(ctx, "set_game_lineup", () => mock.fail("22023", MSG));
   await p.click('.sheet [data-x="file"]'); await wait(500);
   const after = await p.evaluate(() => ({ err: S2.$(".sheet .hqx-err").textContent, slots: Object.fromEntries([...document.querySelectorAll(".sheet .hqx-slot")].map((x) => [x.dataset.slot, x.dataset.pid || null])) }));

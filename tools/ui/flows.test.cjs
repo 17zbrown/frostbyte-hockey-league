@@ -124,7 +124,7 @@ function answers(o, reads, base) {
        rostered member who is offered it */
     A("a member's case types: the database's stats_correction key is the front office's, no stat_fix, and no trade request for a member on no club",
       await p.evaluate(() => { const k = S2.caseTypes().map((c) => c[0]); return !S2.session.teamId && k.indexOf("trade_request") < 0 && k.indexOf("complaint") >= 0 && k.indexOf("stats_correction") < 0 && k.indexOf("forfeit_appeal") < 0 && k.indexOf("stat_fix") < 0; }));
-    A("the survey's live answer shape passes its self-check (no console error) and is exported, and no answer is made up", await p.evaluate(() => typeof S2.survey.payload === "function" && S2.survey.KEY === "s2-2026" && S2.survey.sample().length === 0));
+    A("the survey's live answer shape passes its self-check (no console error) and is exported, and no answer is made up", await p.evaluate(() => typeof S2.survey.payload === "function" && S2.survey.KEY === "s2-2026" && S2.survey.sample === undefined));   /* v6.06: the sample maker is gone, not just empty */
     A("a door naming no form is said, never a stand-in form", await p.evaluate(() => S2.flow("no-such-form") === null && !document.querySelector(".sheet .fl")));
     await done(x);
   }
@@ -200,7 +200,7 @@ function answers(o, reads, base) {
     A("the profile's three details first, matched to the member", c[0] && c[0].rpc === "profiles.update" && JSON.stringify(c[0].args) === JSON.stringify({ set: { ea_id: "TestEaName", platform: "PS5", platform_gamertag: "TestTag" }, match: { id: MEMBER.profileId } }), c[0]);
     A("then the registration for the season taking sign-ups, one row per member and season", c[1] && c[1].rpc === "season_registrations.upsert" && c[1].args.onConflict === "season_id,profile_id"
       && JSON.stringify(c[1].args.row) === JSON.stringify({ season_id: s2.id, profile_id: MEMBER.profileId, position: "LD" }) && c.length === 2, c[1]);
-    A("the receipt only after the confirmation, with no demo line, and s2:filed fires", ok && /You're registered for Season 2!/.test(t) && !/Nothing was sent/.test(t) && JSON.stringify(await p.evaluate(() => window.__filed)) === '["register"]', t.slice(0, 160));
+    A("the receipt only after the confirmation, with no demo line, and s2:filed fires", ok && /You are signed up for Season 2/.test(t) && !/Nothing was sent/.test(t) && JSON.stringify(await p.evaluate(() => window.__filed)) === '["register"]', t.slice(0, 160));
     await done(x);
   }
   {

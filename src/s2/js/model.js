@@ -42,10 +42,10 @@ window.S2.playoffWords = function (p) {
     const pairs = []; for (let i = 1; i <= Math.floor(f / 2); i++) pairs.push(o(i) + " plays " + o(f + 1 - i));
     const said = pairs.length > 1 ? pairs.slice(0, -1).join(", ") + " and " + pairs[pairs.length - 1] : pairs[0];
     return "The top " + w(f) + " clubs in points qualify. " + cap(said) + (f % 2 ? ", and " + o(Math.ceil(f / 2)) + " has a bye" : "") +
-      (pairs.length === 2 && f === 4 ? "; the two winners meet in the final." : "; the winners play on, a round at a time, to the final.");
+      (pairs.length === 2 && f === 4 ? ", and the two winners meet in the final." : ". The winners play on, a round at a time, to the final.");
   }
   const per = (p && p.per_div) || 3;
-  return per === 3 ? "The first seed in each division has a bye; second meets third and the winner meets the first seed. The two division champions meet in the final."
+  return per === 3 ? "The first seed in each division has a bye. Second meets third and the winner meets the first seed. The two division champions meet in the final."
     : "The top " + w(per) + " in each division qualify. The two division champions meet in the final.";
 };
 /* S2.fillModel(D): fills S2.M from an S2DATA-shaped body (the fixture's shape; S2.buildModel turns an s2_league body into it) */
@@ -460,6 +460,18 @@ window.S2.fillModel = function (D) {
     var st = M.draft && M.draft.state, k = S2.market && S2.market.status ? S2.market.status() : null;
     return !!(st && st.status === "complete") || !!(k && k.loaded && k.draftDone);
   };
+  /* v6.06: ONE reading of where a member with a sign-up and no roster spot stands, for the You page and the Players
+     directory (the directory called a training camp pool player "Signed up", and one the league office removed "Waived",
+     while the You page said "Training camp pool"). From Season 2 on a sign-up that stands reads Signed up until the draft
+     is complete and Training camp pool after it (Rule S2.5). Null for a season without the pool and for a sign-up that
+     was declined or withdrawn: the caller keeps its own words for those.
+     shortcut: a player on waivers reads Training camp pool here for up to 24 hours (the model carries no waiver row),
+     read S2.market.waiver as the You page does when the directory loads the market */
+  M.signupState = function (p) {
+    var su = p && p.signup;
+    if (!su || su.status === "declined" || su.status === "withdrawn" || !(M.view && M.view.season >= 2)) return null;
+    return M.draftDone() ? { key: "pool", label: "Training camp pool" } : { key: "signup", label: "Signed up" };
+  };
   M.suspensions = arr(D.suspensions);
   /* v5.84 (edit 17 to Rule S2.5, approved by the commissioner 2026-12-17: "Approve all (a)": a pool player may be requested
      only while fewer than six of the club's ELIGIBLE rostered players said Available): a player under a suspension that
@@ -610,7 +622,7 @@ window.S2.fillModel = function (D) {
           divisions: [{ division: null, seeds: s, rounds: [{ name: f.roundNames[0], series: pairs, bye: s.length % 2 ? s[Math.floor(s.length / 2)] : null }].concat(later.slice(0, -1)) }],
           final: { name: f.roundNames[f.rounds - 1] || "final", series: [{ high: null, low: null }] } };
       }
-      return { projected: true, format: f, note: "Projected from today's table. The first seed in each division has a bye through the opening round; the second seed meets the third; the winner meets the first seed; the two division champions meet in the final.",
+      return { projected: true, format: f, note: "Projected from today's table. The first seed in each division has a bye through the opening round. The second seed meets the third, and the winner meets the first seed. The two division champions meet in the final.",
         divisions: M.divisions.map((d) => { const s = d.rows.slice(0, f.perDiv);
           return { division: d.division, seeds: s, rounds: [{ name: f.roundNames[0], series: [{ high: s[1] || null, low: s[2] || null }], bye: s[0] || null },
             { name: f.roundNames[1], series: [{ high: s[0] || null, low: null }] }] }; }),
@@ -703,7 +715,7 @@ window.S2.fillModel = function (D) {
   /* ---------- stats ---------- */
   M.STATS = {
     p: { label: "Points", short: "PTS", role: "S" }, g: { label: "Goals", short: "G", role: "S" }, a: { label: "Assists", short: "A", role: "S" },
-    pm: { label: "Plus/minus", short: "+/-", role: "S" }, sog: { label: "Shots", short: "SOG", role: "S" }, hits: { label: "Hits", short: "HIT", role: "S" },
+    pm: { label: "Plus-minus", short: "+/-", role: "S" }, sog: { label: "Shots", short: "SOG", role: "S" }, hits: { label: "Hits", short: "HIT", role: "S" },
     blk: { label: "Blocked shots", short: "BLK", role: "S" }, tk: { label: "Takeaways", short: "TK", role: "S" }, int: { label: "Interceptions", short: "INT", role: "S" },
     gv: { label: "Giveaways", short: "GV", role: "S", better: "low" }, pim: { label: "Penalty minutes", short: "PIM", role: "S", better: "low" },
     ppg: { label: "Power-play goals", short: "PPG", role: "S" }, shg: { label: "Shorthanded goals", short: "SHG", role: "S" }, gwg: { label: "Game-winning goals", short: "GWG", role: "S" },
@@ -712,7 +724,7 @@ window.S2.fillModel = function (D) {
     hits_pg: { label: "Hits per game", short: "HIT/GP", role: "S", rate: true, dec: 2 }, blk_pg: { label: "Blocks per game", short: "BLK/GP", role: "S", rate: true, dec: 2 },
     tk_pg: { label: "Takeaways per game", short: "TK/GP", role: "S", rate: true, dec: 2 }, int_pg: { label: "Interceptions per game", short: "INT/GP", role: "S", rate: true, dec: 2 },
     gv_pg: { label: "Giveaways per game (EA counts every lost puck)", short: "GV/GP", role: "S", rate: true, dec: 2, better: "low" },
-    pm_pg: { label: "Plus/minus per game", short: "+/-/GP", role: "S", rate: true, dec: 2 }, pim_pg: { label: "Penalty minutes per game", short: "PIM/GP", role: "S", rate: true, dec: 2, better: "low" },
+    pm_pg: { label: "Plus-minus per game", short: "+/-/GP", role: "S", rate: true, dec: 2 }, pim_pg: { label: "Penalty minutes per game", short: "PIM/GP", role: "S", rate: true, dec: 2, better: "low" },
     poss_s_pg: { label: "Possession per game (seconds)", short: "POSS", role: "S", rate: true, dec: 0 },
     shot_pct: { label: "Shooting percentage", short: "SH%", role: "S", rate: true, pct: true }, pass_pct: { label: "Pass completion", short: "PASS%", role: "S", rate: true, pct: true },
     fo_pct: { label: "Faceoff win rate at center", short: "FO%", role: "S", rate: true, pct: true },
@@ -934,7 +946,7 @@ window.S2.fillModel = function (D) {
 
   /* ---------- honors ---------- */
   M.honors = {
-    rule: "Statistical titles go to the best rate per game (fewest goals against per game for the Goaltending Title) among playoff-eligible players who reached their games-played floor at that position (Rule 9.2, Rule 8.3). They are filed when the regular season's last game is final; until then this is the race.",
+    rule: "Statistical titles go to the best rate per game (fewest goals against per game for the Goaltending Title) among playoff-eligible players who reached their games-played floor at that position (Rule 9.2, Rule 8.3). They are filed when the regular season's last game is final. Until then this is the race.",
     titles: Object.keys(TITLE_LABEL).reduce((a, k) => { a[k] = M.titles(k); return a; }, {}),
     potw: arr(obj(D.honors).potw).map((h) => ({ week: h.week, category: h.category, label: POTW_LABEL[h.category] || h.category, id: h.pid, tag: h.tag, club: h.club, line: h.line, href: "#/player/" + h.pid })),
   };
@@ -1258,10 +1270,10 @@ window.S2.fillModel = function (D) {
     ],
     attention: [
       Object.assign(small((bt.filter((x) => x.type === "trade_request" && x.status === "open")[0] || {}).n || 0, "trade request waiting for an official", "trade requests waiting for an official"),
-        { kind: "case", icon: "inbox", ageHours: (bt.filter((x) => x.type === "trade_request" && x.status === "open")[0] || {}).avg_hours || null, note: "None assigned yet; average age shown", href: "#/desk?tab=cases" }),
+        { kind: "case", icon: "inbox", ageHours: (bt.filter((x) => x.type === "trade_request" && x.status === "open")[0] || {}).avg_hours || null, note: "None assigned yet. Average age shown", href: "#/desk?tab=cases" }),
       Object.assign({ kind: "case", icon: "inbox", ageHours: (bt.filter((x) => x.type === "complaint" && x.status === "reviewing")[0] || {}).avg_hours || null, href: "#/desk?tab=cases" },
         small((bt.filter((x) => x.type === "complaint" && x.status === "reviewing")[0] || {}).n || 0, "complaint in review", "complaints in review")),
-      { kind: "application", icon: "doc", label: (OWN_N ? seasonNm(OWN_N) + " owner applications" : "Owner applications"), count: null, display: "A handful", shape: true, shapes: num(own[OWN_N + ":pending"]), confidential: true, note: (OWN_CAL.ownersClose ? "Close " + ownDay(OWN_CAL.ownersClose) + "; shown" : "Shown") + " as shapes until decided", href: "#/desk?tab=applications" },
+      { kind: "application", icon: "doc", label: (OWN_N ? seasonNm(OWN_N) + " owner applications" : "Owner applications"), count: null, display: "A handful", shape: true, shapes: num(own[OWN_N + ":pending"]), confidential: true, note: (OWN_CAL.ownersClose ? "Close " + ownDay(OWN_CAL.ownersClose) + ". Shown" : "Shown") + " as shapes until decided", href: "#/desk?tab=applications" },
       Object.assign({ kind: "application", icon: "doc", href: "#/desk?tab=applications" }, small(num(stf.pending), "staff application waiting", "staff applications waiting")),
       heldGames[0] ? { kind: "import", icon: "pulse", label: "Sitting held for a disconnect: " + GAME[heldGames[0]].away + " at " + GAME[heldGames[0]].home + ", " + GAME[heldGames[0]].date, count: 1, display: null, shape: false, gameId: heldGames[0], href: "#/desk/game/" + heldGames[0] } : null,
       Object.assign(small(susp.filter((s) => s.mode === "seasons" && s.status === "active").reduce((a, s) => a + num(s.n), 0), "season-long suspension in force", "season-long suspensions in force"), { kind: "discipline", icon: "gavel", href: "#/desk?tab=people" })
@@ -1303,9 +1315,8 @@ window.S2.fillModel = function (D) {
       management: { gm: num(mgmt["gm:approved"]), agm: num(mgmt["agm:approved"]) }
     },
     /* who is on staff and what they did last are s2_desk()'s, a staff read (M.partial.desk), never names made up here.
-       shortcut: empty lists keep the pages that still read them drawing; drop the three when the Staff Desk and the
-       Control Center read s2_desk and s2_control (i3a, 2026-11-25) */
-    staff: [], commissioners: [], activity: [],
+       v6.06: the three empty lists kept here for older pages (staff, commissioners, activity) are gone: the Staff Desk
+       and the Control Center read s2_desk and s2_control */
     sittings: M.sittings,
     examples: { held: heldGames, merged: mergeGames, struck: struckGames }
   };
@@ -1370,7 +1381,7 @@ window.S2.fillModel = function (D) {
       note: "Corrected: re-anchored on the last day so the line ends at today's " + num(MP.present) + " members (member_pop_stats anchors on the peak)." },
     accounts: { total: num(AN.accounts_total), days: arr(AN.accounts_by_day), by: (period) => series(arr(AN.accounts_by_day), "cum", period || "day", "last") },
     joinsDeparts: { labels: wks.map(weekLabel), weeks: wks, joins: wks.map((w) => pick(wkJ, w, "n")), departs: wks.map((w) => pick(wkD, w, "n")),
-      registered: wks.map((w) => pick(wkD, w, "registered")), hadClub: wks.map((w) => pick(wkD, w, "had_club")), note: "Departures are logged from Aug 3; joins count each member's latest join only" },
+      registered: wks.map((w) => pick(wkD, w, "registered")), hadClub: wks.map((w) => pick(wkD, w, "had_club")), note: "Departures are logged from Aug 3. Joins count each member's latest join only" },
     funnel: [{ label: "Site accounts", value: num(fun.site_accounts) }, { label: "In the Discord", value: num(fun.in_discord_now) }, { label: "Signed up for Season 1", value: num(fun.signed_up) },
       { label: "Ever rostered", value: num(fun.rostered_ever) }, { label: "Played a game", value: num(fun.played_a_game) }, { label: "Played 3 or more weeks", value: num(fun.played_3_plus_weeks) }],
     funnelGap: { discordMembers: num(GU.present_now), withAccount: num(GU.linked_present), withoutAccount: num(GU.present_now) - num(GU.linked_present), everSeen: num(GU.ever_seen) },
@@ -1398,11 +1409,11 @@ window.S2.fillModel = function (D) {
     setup: [
       { step: 1, key: "settings", label: "Season settings", state: su ? "done" : "next", detail: su ? SN + " row set: " + (su.settings || {}).weeks + " weeks, " + (su.settings || {}).nights_per_week + " nights, a " + (su.settings || {}).roster_max + "-player roster all season, cap " + M.money((su.settings || {}).salary_cap) : "No " + SN + " row yet" },
       { step: 2, key: "holidays", label: "Holidays", state: su && arr(su.settings.skip_holidays).length ? "done" : "next", detail: su ? plural(arr(su.settings.skip_holidays).length, "holiday") + " skipped" : "" },
-      { step: 3, key: "owners", label: "Owners", state: "next", detail: (SC.ownersClose ? "Applications close " + sd(SC.ownersClose) + ", 11:59 PM ET" : "Applications are open; the closing date is still to be set") + (SC.ownersDecided ? "; owners decided by " + smd(SC.ownersDecided) : "") + ". Pending applications show as shapes." },
-      { step: 4, key: "clubs", label: M.divisionsIn(M.setupSeason).length ? "Clubs and divisions" : "Clubs", state: "todo",   /* v5.11: Season 2 has no divisions; v5.25: the season being set up */ detail: "After owners are decided; a new franchise waits for the commissioner's go-ahead (v4.19)" },
+      { step: 3, key: "owners", label: "Owners", state: "next", detail: (SC.ownersClose ? "Applications close " + sd(SC.ownersClose) + ", 11:59 PM ET" : "Applications are open, and the closing date is still to be set") + (SC.ownersDecided ? ". Owners decided by " + smd(SC.ownersDecided) : "") + ". Pending applications show as shapes." },
+      { step: 4, key: "clubs", label: M.divisionsIn(M.setupSeason).length ? "Clubs and divisions" : "Clubs", state: "todo",   /* v5.11: Season 2 has no divisions; v5.25: the season being set up */ detail: "After owners are decided. A new franchise waits for the commissioner's go-ahead" },
       /* QA functional 2026-11-25: Season 2 has no placement (ruling: no depth or automatic placement), and its rollover is
          its own, read from its row (the Season 1 row is complete) */
-      { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far; sign-ups close " : "Sign-ups close ") + (SC.signupsClose ? M.etFull(SC.signupsClose) + ", 11:59 PM ET" : "a date to be set") + ", and later sign-ups join the training camp pool" },
+      { step: 5, key: "signups", label: "Sign-ups", state: "open", detail: (s2f ? num(s2f.signed_up) + " signed up so far. Sign-ups close " : "Sign-ups close ") + (SC.signupsClose ? M.etFull(SC.signupsClose) + ", 11:59 PM ET" : "a date to be set") + ", and later sign-ups join the training camp pool" },
       { step: 6, key: "draft", label: "Draft", state: "todo", detail: (SC.draft ? sd(SC.draft) + ", 9 PM ET" : "Date to be set") + (SR.draftRounds ? ", " + SR.draftRounds + " rounds" : ", rounds to be set") },
       /* the pool and the bid nights run in the database since v4.59 (market_tick, market_pool_requests) */
       { step: 7, key: "pool", label: "Camp pool and bidding", state: "todo",
@@ -1412,15 +1423,15 @@ window.S2.fillModel = function (D) {
              the market, once the draft is complete), and after the movement deadline, when waivers, bidding, trades and the
              Rule S2.4 draw stop, that request is the one way a club adds a player for a game */
           /* v5.25: a season with no draft date or no bid night yet says what follows, never "undefined" */
-          if (!SC.draft || !held.length) return "The training camp pool forms at the draft, from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5); the bid nights follow from the draft and the schedule once they are set.";
+          if (!SC.draft || !held.length) return "The training camp pool forms at the draft, from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5). The bid nights follow from the draft and the schedule once they are set.";
           return "The training camp pool forms at the draft, " + sd(SC.draft) + ", from every player not drafted and every later sign-up. Clubs request pool players one game at a time (Rule S2.5), " +
             "and after the movement deadline, " + M.deadlineWords(SC.deadline) + ", that is the only way to add a player. Saturday bidding from " + held[0] + ". Bid nights " + held.join(", ") +
-            (off.length ? " (" + off.join(" and ") + " skipped, holiday weeks)" : "") + "; none after the movement deadline."; })() },
-      { step: 8, key: "schedule", label: "Schedule", state: su && arr(su.settings.skip_holidays).length ? "todo" : "blocked", gate: "holidays", detail: "Generate after holidays are set (they are); puck drop " + sd(SC.puckDrop) },
+            (off.length ? " (" + off.join(" and ") + " skipped, holiday weeks)" : "") + ". None after the movement deadline."; })() },
+      { step: 8, key: "schedule", label: "Schedule", state: su && arr(su.settings.skip_holidays).length ? "todo" : "blocked", gate: "holidays", detail: "Generate after holidays are set (they are). Puck drop " + sd(SC.puckDrop) },
       /* v5.11: the format from the season row (playoff_field 4: one table, two rounds), never typed in */
       { step: 9, key: "playoffs", label: "Playoffs", state: "todo", detail: (() => { const p = obj(su && su.playoff), W = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], w = (n) => W[n] || String(n);
         return (p.field ? "The top " + w(p.field) + " in points" : (p.per_div ? w(p.per_div).charAt(0).toUpperCase() + w(p.per_div).slice(1) : "Three") + " per division") + ", " + w(p.rounds || 3) + " rounds, best of " + w(p.best_of || 7) +
-          "; games-played floor " + (SR.floor != null ? SR.floor : "still to be set") + ", prorated for a late placement (Rule 8.3)"; })() },
+          ". Games-played floor " + (SR.floor != null ? SR.floor : "still to be set") + ", prorated for a late placement (Rule 8.3)"; })() },
       { step: 10, key: "rollover", label: "Rollover", state: su && (su.settings || {}).status === "complete" ? "done" : "todo", detail: "Runs by itself minutes after the " + SN + " final" }
     ].map((s) => Object.assign(s, { derived: true }))
   };

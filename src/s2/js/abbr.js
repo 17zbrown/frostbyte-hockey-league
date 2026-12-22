@@ -21,7 +21,7 @@
      what the model does not. To add a term, add one line here; a page that prints it needs no change. Exact case, always. */
   var EXTRA = {
     /* stats the model's M.STATS does not name, or names for a chart ("Shots") rather than spelling the letters out */
-    SOG: "Shots on goal", "S%": "Shooting percentage", SH: "Shooting percentage", "FO%": "Faceoff percentage", "BRK%": "Breakaway save percentage", "+/−": "Plus/minus",
+    SOG: "Shots on goal", "S%": "Shooting percentage", SH: "Shooting percentage", "FO%": "Faceoff percentage", "BRK%": "Breakaway save percentage", "+/−": "Plus-minus",
     TOI: "Time on ice", "TOI/GP": "Time on ice per game", TOA: "Time on attack", "TOA/GP": "Time on attack per game",
     pts: "Points", OTL: "Overtime losses", "W-L-OTL": "Wins, losses and overtime losses", REC: "Record", OVR: "Overall rating", FO: "Faceoffs",
     PS: "Penalty shots", GF: "Goals for", GA: "Goals against", SA: "Shots against", DIFF: "Goal differential", "P%": "Points percentage",

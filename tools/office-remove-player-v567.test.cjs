@@ -154,7 +154,7 @@ console.log("\n   The Remove sheet, the door's answer, and Undo");
   let o = sheets.pop();
   A("the sheet: a danger confirm titled for the player and the club, its button naming the club", !!o && o.title === "Remove Skater 0 from the Bruins?" && o.ok === "Remove from the Bruins" && o.busy === "Removing…" && o.danger === true, o && JSON.stringify([o.title, o.ok, o.danger]));
   A("...it says what happens: the pool (Rule S2.5), the contract and its cap hit, the record kept, the lineups, who is told, the transactions, and Undo",
-    !!o && o.why === "Skater 0 comes off the Boston Bruins roster now and goes to the training camp pool (Rule S2.5). Their contract ($1M) ends and leaves the club's cap; their games and statistics stay on their record. They come off any lineup the club has filed for a game not yet played. The club and the player are told, and the move is listed with the league's transactions. Undo on their row puts them back on the same contract while this page is open, as long as they are still in the training camp pool and the club still has room for them; their lineups are not restored.",
+    !!o && o.why === "Skater 0 comes off the Boston Bruins roster now and goes to the training camp pool (Rule S2.5). Their contract ($1M) ends and leaves the club's cap. Their games and statistics stay on their record. They come off any lineup the club has filed for a game not yet played. The club and the player are told, and the move is listed with the league's transactions. Undo on their row puts them back on the same contract while this page is open, as long as they are still in the training camp pool and the club still has room for them. Their lineups are not restored.",
     o && o.why);
   A("...a club that stays at its minimums gets no note", !!o && o.html === "");
   cs(6);
@@ -163,7 +163,7 @@ console.log("\n   The Remove sheet, the door's answer, and Undo");
     o.html === '<p class="t-foot dk-campnote">The Bruins drop to five forwards, under the minimum of six. A forward is drawn at random from the training camp pool and placed on the club at the league minimum (Rule S2.4).</p>', o.html);
   cs(6, true);
   F.personRemove(id(500)); o = sheets.pop();
-  A("...after the movement deadline: no draw, and the club is told", o.html === '<p class="t-foot dk-campnote">The Bruins drop to five forwards, under the minimum of six. The movement deadline has passed, so no replacement is drawn; the club is told it is below the minimum (Rule S2.4).</p>', o.html);
+  A("...after the movement deadline: no draw, and the club is told", o.html === '<p class="t-foot dk-campnote">The Bruins drop to five forwards, under the minimum of six. The movement deadline has passed, so no replacement is drawn. The club is told it is below the minimum (Rule S2.4).</p>', o.html);
   mk.cs = { active: { F: 6, D: 4, G: 1, total: 11 }, mins: { F: 6, D: 4, G: 1 } }; mk.status = { loaded: true, error: null, draftDone: false, movesLocked: false };
   F.personRemove(id(500)); o = sheets.pop();
   A("...before the draft is done no minimum binds, so no note", o.html === "");

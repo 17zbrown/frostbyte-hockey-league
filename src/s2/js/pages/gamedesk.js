@@ -72,7 +72,7 @@
       return rd(function (c) { return c.rpc("ea_lookup_state", { p_id: id }); }).then(function (d) {
         if (!d) throw new Error("That EA lookup is gone. Search again.");
         if (d.pending === false) return id;
-        if (Date.now() - t0 > EA.WAIT_MS) throw new Error("The bot server did not answer within 25 seconds. Try again in a minute; the EA status line on this box says whether it is up.");
+        if (Date.now() - t0 > EA.WAIT_MS) throw new Error("The bot server did not answer within 25 seconds. Try again in a minute. The EA status line on this box says whether it is up.");
         return new Promise(function (res) { setTimeout(res, 1000); }).then(function () { return wait(id, t0); });
       }, function (e) { throw new Error("Could not check on the EA lookup: " + e.message); });
     }
@@ -430,7 +430,9 @@
     } else if (v === "box") {
       var nb = finalsNoBox(), ff = M.games.filter(function (g) { return g.forfeit && !g.hasBox; });
       body = (nb.length ? '<div class="dk-rows" data-kbd-list>' + nb.map(function (g) { return gameRow(g, '<span class="chip warn">No box</span>', "", { c: "statistics" }); }).join("") + "</div>"
-        : stateBox("ok", "Every final has a box score", "Checked against all " + M.games.filter(function (g) { return g.isFinal; }).length + " finals this season.")) +
+        /* v6.06 (count-wording sweep): before a season's first final this read "Every final has a box score. Checked
+           against all 0 finals", and after it "all 1 finals" */
+        : (function (n) { return n ? stateBox("ok", "Every final has a box score", "Checked against " + (n === 1 ? "the one final" : "all " + n + " finals") + " this season.") : stateBox("muted", "No final yet", "A final with no box score is listed here once the season has one."); })(M.games.filter(function (g) { return g.isFinal; }).length)) +
         '<details class="dk-more-d"><summary class="row"><span class="grow">Forfeits with no game played</span><span class="num t-foot">' + ff.length + "</span>" + S2.chev() + "</summary>" +
         '<div class="dk-rows">' + ff.map(function (g) { return gameRow(g, '<span class="dk-flag">No box by design</span>', "", { c: "officiating" }); }).join("") + "</div></details>";
       cap = "A forfeit with no game played keeps no box score, so those are listed apart and never counted as missing.";
@@ -441,12 +443,12 @@
         : !IMP.rows.length ? stateBox("ok", "Every import is checked", "Nothing the importer could not place is waiting.")
         : '<div class="dk-rows" id="dkImp" data-kbd-list>' + IMP.rows.map(impRow).join("") + "</div>";
       body += '<div class="dk-pad">' + EA.statusLine() + "</div>";
-      cap = "Sittings the importer could not file. Ones near a league fixture open its Game desk, where they are matched and filed; the rest are cleared here" + (matchMedia("(pointer: coarse)").matches ? "." : ", and E clears the selected row.");
+      cap = "Sittings the importer could not file. Ones near a league game open its Game desk, where they are matched and filed. The rest are cleared here" + (matchMedia("(pointer: coarse)").matches ? "." : ", and E clears the selected row.");
     } else {
       var n = nextNight(), t = n.tonight;
-      body = t ? slate(t) : stateBox("muted", "No games tonight", "It is " + esc(M.etLong(new Date(now()))) + ". " + (n.next ? "The next game night is " + esc(n.next.label) + ", " + n.next.games.length + " games in " + n.next.slots.length + " slots." : "No game night is scheduled."));
+      body = t ? slate(t) : stateBox("muted", "No games tonight", "It is " + esc(M.etLong(new Date(now()))) + ". " + (n.next ? "The next game night is " + esc(n.next.label) + ", " + plural(n.next.games.length, "1 game", "games") + " in " + plural(n.next.slots.length, "1 slot", "slots") + "." : "No game night is scheduled."));
       if (!t && n.next) body += '<div class="dk-slate-h"><span class="t-head">' + esc(n.next.label) + '</span><span class="t-foot">Week ' + n.next.week + "</span></div>" + slate(n.next);
-      cap = "On a game night this shows each slot as it plays. Each fixture opens its Game desk.";
+      cap = "On a game night this shows each slot as it plays. Each game opens its Game desk.";
     }
     return '<p class="dk-lead" id="dkGLead">' + cap + '</p><section class="card pad-0" id="dkGList">' + body + "</section>";
   }
@@ -573,14 +575,14 @@
     return '<header class="page-head dk-head dk-ghead ' + DESK.R + '"><nav class="dk-crumbs" aria-label="Breadcrumb"><a href="#/desk" data-pane="today">Staff Desk</a><span aria-hidden="true">/</span>' +
       '<a href="#/desk?tab=games" data-pane="games">Games</a><span aria-hidden="true">/</span><span aria-current="page">' + esc(t) + "</span></nav>" +
       '<span class="kicker">Game desk</span><h1 class="d-1" id="dkTitle" tabindex="-1">' + esc(t) + '</h1><p class="lede-l" id="dkSub">' +
-      (s ? gameLede(s) : "No fixture matches this link.") + "</p></header>";
+      (s ? gameLede(s) : "No game matches this link.") + "</p></header>";
   }
   /* the committee this fixture's question belongs to and its manager. One staff (S2 ruling, 2026-10-19): anyone on staff
      may act on it; the escalation the concept sketched has no door yet, so it is not offered */
   function comCard(s) {
     var c = topic(s), mg = manager(c), mine = me().manages === c;
     return '<section class="dk-gsec dk-com ' + DESK.R + '" id="dkCom" aria-labelledby="dkComH">' + secHead({ lvl: 2, sm: true, id: "dkComH", k: "Committee", h: comName(c),
-        p: (mg ? "Managed by " + esc(mg) + (mine ? " (you)" : "") + " " + mgrBadge() + ". " : "") + "Anyone on staff may act on this fixture." }) + "</section>";
+        p: (mg ? "Managed by " + esc(mg) + (mine ? " (you)" : "") + " " + mgrBadge() + ". " : "") + "Anyone on staff may act on this game." }) + "</section>";
   }
 
   /* ---------- sittings: the classic desk's find, for this fixture ---------- */
@@ -798,7 +800,7 @@
     else if (q.clubs && !q.clubs.length) out = '<p class="t-foot">EA found no club named “' + esc(q.q) + '”. Check the spelling.</p>';
     else if (q.clubs) out = '<p class="t-cap dk-ea-pick">Pick the club</p><div class="list dk-ea-list">' + q.clubs.map(function (c, i) {
       var lt = TEAMS.byEa[String(c.clubId)], picked = f.extra && f.extra.eaId === String(c.clubId);
-      return '<div class="row"><span class="grow"><span class="title">' + esc(c.name) + '</span><span class="sub">' + esc(lt ? teamName(lt.code) + "’s own EA club" : (c.memberCount ? c.memberCount + " members" : "Not a league club")) + "</span></span>" +
+      return '<div class="row"><span class="grow"><span class="title">' + esc(c.name) + '</span><span class="sub">' + esc(lt ? teamName(lt.code) + "’s own EA club" : (c.memberCount ? plural(c.memberCount, "1 member", "members") : "Not a league club")) + "</span></span>" +
         (picked ? '<span class="chip">' + (f.extra.loaded ? "Sittings read" : "Reading…") + "</span>" : '<button type="button" class="btn sm secondary" data-gd="ea-club" data-i="' + i + '">Use this club</button>') + "</div>";
     }).join("") + "</div>" + (f.extra && f.extra.loaded ? '<p class="t-foot">' + esc(f.extra.name) + "’s sittings near this game are under Sittings, above, with a way to match them to this game.</p>" : "");
     return '<section class="dk-gsec dk-ea ' + DESK.R + '" id="dkEa" aria-labelledby="dkEaH">' +
@@ -964,7 +966,7 @@
     var B = boxLines(s), lines = B.lines, bx = gd(s.g.id).box, club = s.club, sk = [], gl = [];
     (lines[club] || []).forEach(function (l, i) { (l.role === "G" ? gl : sk).push([l, i]); });
     var ck = boxCheck(s, club, lines), warn = "";
-    if (ck.off) warn = '<div class="dk-warnbar" role="status">' + ic("alert") + "<span>Goals in " + esc(club) + "'s box total <b class=\"num\">" + ck.ng + "</b>; the result says <b class=\"num\">" + ck.score + "</b>. Correct the result or fix a line.</span></div>";
+    if (ck.off) warn = '<div class="dk-warnbar" role="status">' + ic("alert") + "<span>Goals in " + esc(club) + "'s box total <b class=\"num\">" + ck.ng + "</b>. The result says <b class=\"num\">" + ck.score + "</b>. Correct the result or fix a line.</span></div>";
     var msg = bx.msg ? bx.msg : bx.err ? "The lines can't be changed here: " + bx.err : !B.live ? "Reading the lines…" : s.edits.length ? plural(s.edits.length, "One change", "changes") + " this session." : "Select a number to change it. Enter saves, Esc cancels, arrows move.";
     return '<div id="dkBoxBody">' + warn + '<div class="tbl-wrap">' + boxTable(s, club, sk, SKC, club + " skaters", B.live) + "</div>" + (gl.length ? '<div class="tbl-wrap">' + boxTable(s, club, gl, GKC, club + " goaltenders", B.live) + "</div>" : "") +
       '<div class="dk-boxbar"><span class="t-foot' + (bx.err || /^(Not|Couldn)/.test(bx.msg) ? " err" : "") + '" id="dkBoxMsg" aria-live="polite">' + esc(msg) + "</span>" +
@@ -973,7 +975,7 @@
   function boxCard(s) {
     var g = s.g, B = boxLines(s), any = (B.lines[g.away] || []).length + (B.lines[g.home] || []).length;
     if (!any) return '<section class="dk-gsec dk-box ' + DESK.R + '" id="dkBox" aria-labelledby="dkBoxH">' + secHead({ lvl: 2, id: "dkBoxH", k: "Box score", h: g.isFinal ? "No box score" : "No lines yet",
-      p: s.ruling && !s.ruling.kept ? "A forfeit with no game played keeps no box score; there is nothing to count." : gd(g.id).box.err ? "The lines could not be read: " + esc(gd(g.id).box.err) : g.isFinal ? "This final has no box score. File its sittings to build one." : "Lines arrive from EA after the game." }) + "</section>";
+      p: s.ruling && !s.ruling.kept ? "A forfeit with no game played keeps no box score. There is nothing to count." : gd(g.id).box.err ? "The lines could not be read: " + esc(gd(g.id).box.err) : g.isFinal ? "This final has no box score. File its sittings to build one." : "Lines arrive from EA after the game." }) + "</section>";
     var off = [g.away, g.home].some(function (c) { return boxCheck(s, c, B.lines).off; });
     return '<section class="dk-gsec dk-box ' + DESK.R + '" id="dkBox" aria-labelledby="dkBoxH">' + secHead({ lvl: 2, id: "dkBoxH", k: "Box score",
         h: !g.isFinal ? "Lines on file, no result yet" : off ? "The lines disagree with the result" : "The lines match the result",
@@ -999,7 +1001,7 @@
     var dec = dd === "upcoming" ? "Puck drop " + esc(g.date + ", " + g.time) + " ET."
       : dd === "void" ? "A voided game counts for no one."
       : dd === "held" || dd === "pending" ? "A result is published by filing the game's sittings (Sittings, on this page), or by a forfeit ruling."
-      : esc(r ? "Forfeit by the " + teamName(r.club) + (r.kept ? ". The forfeit decides the winner whatever the score; the box score still counts." : ". No box score counts.") : s.ot ? "Decided in overtime." : "Decided in regulation.");
+      : esc(r ? "Forfeit by the " + teamName(r.club) + (r.kept ? ". The forfeit decides the winner whatever the score. The box score still counts." : ". No box score counts.") : s.ot ? "Decided in overtime." : "Decided in regulation.");
     if (g.isFinal && !g.voided) {
       body = '<div class="dk-res"><div class="dk-res-line">' + M.crest(g.away) + "<span>" + esc(g.away) + '</span><b class="d-num" data-swap="ras">' + s.as + "</b></div>" +
         '<div class="dk-res-line">' + M.crest(g.home) + "<span>" + esc(g.home) + '</span><b class="d-num" data-swap="rhs">' + s.hs + "</b></div></div>";
@@ -1053,7 +1055,7 @@
       body = '<form class="dk-rulform" data-form="ruling" onsubmit="return false">' + r71(sg) +
         '<fieldset><legend class="t-cap">What happened?</legend>' +
         opt("noshow", "No-show or late", "Didn’t show, wasn’t ready ten minutes after puck drop, or conceded ahead of time (Rule 3.2). The other club wins 1-0 with no player stats.", kd.noshow) +
-        opt("dc3", "Three disconnections, or abandoned", "The game was played. The score and every stat line stand; the club charged takes a forfeit loss (Rule 4.3).", kd.dc3) + "</fieldset>" +
+        opt("dc3", "Three disconnections, or abandoned", "The game was played. The score and every stat line stand. The club charged takes a forfeit loss (Rule 4.3).", kd.dc3) + "</fieldset>" +
         '<p class="t-foot">Neither club showed? That is a void, not a forfeit (Rule 3.2): the league office voids it.</p>' +
         '<fieldset><legend class="t-cap">' + (kind === "dc3" ? "Which club is charged?" : "Which club didn’t show?") + "</legend>" +
         (kind === "dc3" ? '<p class="t-foot">The club with the third disconnection. For an abandoned game, the club that was behind when play stopped (Rule 4.3).</p>' : "") +
@@ -1089,7 +1091,7 @@
   }
   function paneGame(id) {
     var s = gs(id);
-    if (!s) { leaving(); return gameHeadHtml(null) + stateBox("err", "No fixture with that link", "The link may be old or mistyped. Every Game desk opens from a game list.", '<a class="btn sm secondary" href="#/desk?tab=games" data-pane="games">Back to games</a>'); }
+    if (!s) { leaving(); return gameHeadHtml(null) + stateBox("err", "No game with that link", "The link may be old or mistyped. Every Game desk opens from a game list.", '<a class="btn sm secondary" href="#/desk?tab=games" data-pane="games">Back to games</a>'); }
     resync(s);
     if (LAST !== id) { LAST = id; setTimeout(function () { if (LAST === id) enter(id); }, 0); }   /* a page entry is a fresh read; a repaint is not */
     else setTimeout(function () { EA.paintStatus($("#dkEa")); }, 0);
@@ -1238,7 +1240,7 @@
     var pairs = Object.keys(mm.map).map(function (eid) { return { eaId: eid, code: mm.map[eid], name: (info.unresolved.filter(function (u) { return u.eaId === eid; })[0] || {}).name || "EA club " + eid }; });
     var said = pairs.map(function (p) { return teamName(p.code) + " played " + G + " (" + M.etDateTime(new Date(g.at)) + ") as " + p.name + "."; });
     confirmSheet({ title: "Record the substitution for " + G + "?", ok: "Record it",
-      body: said.concat(["That EA club counts as that club in this one game and in no other (Rule 4.6).", "Nothing is filed by this step. While the game window is open, the league’s importer may file the game by itself within a few minutes; otherwise its sittings come back ticked under Sittings, ready to merge into the game."]).map(function (x) { return '<p class="t-sub">' + esc(x) + "</p>"; }).join(""),
+      body: said.concat(["That EA club counts as that club in this one game and in no other (Rule 4.6).", "Nothing is filed by this step. While the game window is open, the league’s importer may file the game by itself within a few minutes. Otherwise its sittings come back ticked under Sittings, ready to merge into the game."]).map(function (x) { return '<p class="t-sub">' + esc(x) + "</p>"; }).join(""),
       focus: function () { return $("#gdSitRes") || $("#gdMatch .dk-err") || $("#dkSitH"); },
       onOk: function () {
         m.busy = true; m.err = null; paintParts(id, ["dkSit"]);
@@ -1289,7 +1291,7 @@
   function report(gid) {
     var g = game(gid), what = g ? (g.voided ? "the void" : g.forfeit ? "the forfeit against " + g.forfeit : g.status === "final" ? "the filed result" : "this game") : "this game";
     S2.confirm({ title: "Report a mistake" + (g ? ": " + fx(g) : ""), ok: "Send to the commissioners",
-      why: "Only a commissioner can reverse or change a ruling. Say what is wrong with " + what + " and what it should have been; every commissioner is told at once.",
+      why: "Only a commissioner can reverse or change a ruling. Say what is wrong with " + what + " and what it should have been. Every commissioner is told at once.",
       html: '<label class="field"><span>What went wrong</span><textarea class="input" id="gdRrNote" rows="4" maxlength="1000" placeholder="e.g. I charged the forfeit to the wrong club: the away club did not show, not the home club."></textarea></label><p class="dk-err" id="gdRrErr" role="alert"></p>',
       onOk: function (sh) {
         var el = $("#gdRrNote"), note = (el && el.value || "").trim(), err = $("#gdRrErr"), okB = $('[data-cf="ok"]', sh.el);
@@ -1322,7 +1324,7 @@
           var wcode = (TEAMS.byId[d.winner] || {}).code || (code === sg.home ? sg.away : sg.home), sc = HA(d.score);
           var txt = d.kept_result ? fx(sg) + ": " + (sc ? scoreText(sg.away, sg.home, sc.a, sc.h) : "the played score") + " stands with every stat line, and " + code + " takes the forfeit loss."
             : fx(sg) + ": " + wcode + " wins 1-0 by forfeit (no-show).";
-          F.res = { ok: true, b: "Forfeit ruled.", text: txt + (d.was_held ? " It was held; it is final now." : "") };
+          F.res = { ok: true, b: "Forfeit ruled.", text: txt + (d.was_held ? " It was held. It is final now." : "") };
           F.open = false; F.kind = null; F.who = null; F.why = "";
           act(D, "Ruled a forfeit against " + code + (d.kept_result ? ", result kept" : ", no-show"));
           loadBox(id);

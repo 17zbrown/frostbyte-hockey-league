@@ -10,8 +10,8 @@ actually renders.
 ## 1. Who we are
 
 **Chel Gaming Hockey League** — abbreviated **CGHL** — is a free, community-run competitive
-EA Sports NHL league played 6-on-6 in World of Chel. Eight clubs, two divisions, a full season
-with live standings, imported box scores, trades, and playoffs.
+EA Sports NHL league played 6-on-6 in World of Chel, with standings, stats, trades, the draft and
+the playoffs. (The club count and the format are each season's own, so this line names neither.)
 
 - **Chel Gaming** is the umbrella brand (the organization). **CGHL** is its flagship league. Written
   in full it is the *Chel Gaming Hockey League*; in running text after first mention, *the league*

@@ -106,7 +106,7 @@
     return t;
   }
   function lede() {
-    var d = AW.data, say = " Players of the Week are named every Monday at 10 AM ET, the first place when nobody picks (Rule 9.1); every other award waits here until it is published on the site and in #news.";
+    var d = AW.data, say = " Players of the Week are named every Monday at 10 AM ET, the first place when nobody picks (Rule 9.1). Every other award waits here until it is published on the site and in #news.";
     if (AW.state !== "ready" || !d) return "Every award the league hands out, its ranked candidates and the pick." + say;
     var t = tally(d), a = t.pick === 1 ? "One award waits on a pick" : t.pick + " awards wait on a pick", b = t.pub === 1 ? "one is ready to publish" : t.pub + " are ready to publish";
     return (!t.pick && !t.pub ? "No award waits on a pick." : !t.pub ? a + "." : !t.pick ? (t.pub === 1 ? "One award is ready to publish." : t.pub + " awards are ready to publish.") : a + ", and " + b + ".") + say;
@@ -218,9 +218,11 @@
     var fin = d.awards.filter(function (a) { return a.kind === "finalists"; }), one = d.awards.filter(function (a) { return a.kind === "single"; });
     var s1 = fin[0] && !fin[0].finalists_on;
     return '<div class="dk-aw-head"><p class="dk-aw-say">' + (s1 ? "Season " + esc(seasonNo()) + " voted on its awards without finalists (Rule 9.2)." :
-        "Members vote on each of these four awards among the three to five finalists named here (Rule 9.2). Naming them opens the vote and posts the list on the site and in #news.") + "</p></div>" +
+        "Members vote on each of these four awards among the three to five finalists named here (Rule 9.2). Naming them opens the vote and posts the list on the site and in #news.") +
+        /* v6.06: the votes are counted and an award is finalized in the Control Center, a commissioner's page, which links here */
+        (S2.has("commish") ? ' <a href="#/control">The vote count is in the Control Center.</a>' : "") + "</p></div>" +
       '<div class="dk-aw-grid">' + fin.map(finCard).join("") + "</div>" +
-      '<div class="dk-aw-head dk-mt"><p class="dk-aw-say">Picked here and published on the site and in #news (Rule 9.4). The Playoff MVP once the final is decided; the rest once the regular season ends.</p></div>' +
+      '<div class="dk-aw-head dk-mt"><p class="dk-aw-say">Picked here and published on the site and in #news (Rule 9.4). The Playoff MVP once the final is decided. The rest once the regular season ends.</p></div>' +
       '<div class="dk-aw-grid">' + one.map(oneCard).join("") + "</div>";
   }
   function finCard(a) {
@@ -282,7 +284,7 @@
     var trail = k ? '<span class="t-foot">' + esc(TEAM[k.slot.charAt(0)]) + '</span><button type="button" class="btn sm secondary"' +
       btnData("aw-unpick", "all_cghl", null, k.slot, k.profile_id, k.tag, TEAM[k.slot.charAt(0)] + " " + M.POS_NAME[c.slot]) + ' data-pick="' + esc(k.id) + '">Take off</button>' : [1, 2].map(function (t) {
       var s = spot(t), what = TEAM[t] + " " + M.POS_NAME[c.slot];
-      if (!s) return '<button type="button" class="btn sm secondary" disabled title="Both ' + esc(TEAM[t]) + ' defense places are filled; take one off first.">' + (t === 1 ? "First" : "Second") + "</button>";
+      if (!s) return '<button type="button" class="btn sm secondary" disabled title="Both ' + esc(TEAM[t]) + ' defense places are filled. Take one off first.">' + (t === 1 ? "First" : "Second") + "</button>";
       return '<button type="button" class="btn sm secondary" aria-label="' + esc("Put " + c.tag + " on the " + what + (at[t + s] ? ", in place of " + at[t + s].tag : "")) + '"' +
         btnData("aw-pick", "all_cghl", null, t + s, c.profile_id, c.tag, what) + ">" + (t === 1 ? "First" : "Second") + "</button>";
     }).join("");

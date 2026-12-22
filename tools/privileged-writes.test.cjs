@@ -16,7 +16,9 @@ const A = (l, p, x) => { if (!p) ok = false; console.log(`${p ? "ok  " : "FAIL"}
 
 console.log("— there is exactly one definition of the check");
 {
-  const defs = (src.match(/your sign-in expired — sign out and back in/g) || []).length;
+  /* v6.06: the message lost its dash ("your sign-in expired. Sign out and back in, then retry"), which is also how the
+     help page quotes it, so the count is of the place that throws it */
+  const defs = (src.match(/throw new Error\("your sign-in expired\. Sign out and back in, then retry"\)/g) || []).length;
   A("one place decides what an expired session means", defs === 1, String(defs));
   A("CG.assertCommissioner is that place", /CG\.assertCommissioner = async function/.test(src));
   const calls = (src.match(/CG\.assertCommissioner\(\)/g) || []).length;
@@ -41,7 +43,7 @@ console.log("\n— the generator preflights, and explains RLS if it still bites"
     /row-level security/i.test(src) && /your sign-in expired mid-write/.test(src));
   A("...and says how many games were already written",
     /Generation stopped after "\+\(idx\*100\)\+" games/.test(src));
-  A("a refused preflight generates nothing", /Nothing was generated — /.test(src));
+  A("a refused preflight generates nothing", /Nothing was generated: /.test(src));
 }
 
 console.log("\n— it actually behaves that way when run");

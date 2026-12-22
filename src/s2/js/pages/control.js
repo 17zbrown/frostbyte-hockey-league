@@ -419,7 +419,7 @@
   }
   function attention() {
     var Mm = M(), dl = deadlineCheck(), mine = [];
-    if (dl && dl.off) mine.push({ icon: "warn", tone: "warn", label: "Check the " + setupName() + " sign-up deadline", meta: "Sign-ups close " + when(dl.reg) + "; the rule gives " + dl.wantLabel + ", 11:59\u00a0PM ET", act: "step:5" });
+    if (dl && dl.off) mine.push({ icon: "warn", tone: "warn", label: "Check the " + setupName() + " sign-up deadline", meta: "Sign-ups close " + when(dl.reg) + ". The rule gives " + dl.wantLabel + ", 11:59\u00a0PM ET", act: "step:5" });
     /* qa (visual 18, function 14): one row per club, and only the seats that can be filled now, in the order they are
        filled (Rule 2.6): an Owner comes from an approved owner application, the Owner nominates the GM, and the AGM is
        named after the draft from the club's own roster (RULING 2026-11-23), so before the draft an empty AGM seat is no
@@ -427,16 +427,17 @@
     var preDraft = !Mm.draftDone();   /* the one definition, js/model.js (QA round 2) */
     Mm.clubsNow.forEach(function (t) {   /* v5.11: the current season's clubs, never a club that has left the league */
       var r = Mm.roster(t.code); if (!r) return;
-      if (!r.seats.Owner) { mine.push({ icon: "people", label: t.full + ": no Owner", meta: "Owners come from the owner applications on the Staff Desk; the Owner then nominates the GM (Rule 2.6).", href: "#/desk?tab=applications" }); return; }
+      if (!r.seats.Owner) { mine.push({ icon: "people", label: t.full + ": no Owner", meta: "Owners come from the owner applications on the Staff Desk. The Owner then nominates the GM (Rule 2.6).", href: "#/desk?tab=applications" }); return; }
       var open = (r.seats.GM ? [] : ["GM"]).concat(r.seats.AGM || preDraft ? [] : ["AGM"]);
       if (open.length) mine.push({ icon: "people", label: t.full + ": no " + open.join(", no "), act: "club:" + t.code,
-        meta: "The Owner nominates " + (open.length > 1 ? "them" : "one") + " in Team HQ's Front office" + (open.indexOf("AGM") >= 0 ? ", the AGM from the club's own roster" : "") + "; you may also seat one in the club editor (Rule 2.6)." });
+        meta: "The Owner nominates " + (open.length > 1 ? "them" : "one") + " in Team HQ's Front office" + (open.indexOf("AGM") >= 0 ? ", the AGM from the club's own roster" : "") + ". You may also seat one in the club editor (Rule 2.6)." });
     });
     steps().filter(function (s) { return s.state === "blocked"; }).forEach(function (s) { mine.push({ icon: "lock", label: s.label + " is blocked", meta: setupName() + " setup, step " + s.step + ". " + detailOf(s), act: "step:" + s.step }); });
     /* Rule 2.3: a trade request is club business, so it is never Staff Desk work and never counts here (the desk's queue
        holds none) */
     var desk = deskNow().map(function (a) {
-      var age = a.ageHours ? "About " + Math.round(a.ageHours / 24) + " days old" : null;
+      /* v6.06 (count-wording sweep): a fresh item read "About 0 days old" and one a day old "About 1 days old" */
+      var days = Math.round((a.ageHours || 0) / 24), age = a.ageHours ? (days >= 1 ? "About " + (days === 1 ? "a day" : days + " days") + " old" : "Under a day old") : null;
       return { icon: a.icon || (a.kind === "application" ? "doc" : a.kind === "import" ? "pulse" : a.kind === "discipline" ? "gavel" : "inbox"), label: a.label, shapes: a.shape && a.display == null ? 1 : 0, shapeLabel: a.label, count: a.shape ? null : a.display,
         meta: [age, a.note].filter(Boolean).join(". "), href: a.href, tone: a.kind === "import" ? "warn" : null };
     });
@@ -493,9 +494,9 @@
               (check ? ' <span class="chip warn">Check</span>' : "") + '</span><span class="t-foot">Season ' + x[0] + ", " + esc(c.date.replace(/, \d{4}$/, "")) + ", " + esc(c.time) + " ET" + (c.source !== "seasons" ? ", your ruling" : "") + "</span></span>" +
               '<span class="cc-in num">' + inDays(daysUntil(c.at)) + "</span></li>"; }).join("") + "</ol></div></div>", first) +
       band("a", '<div class="cc-cols"><div>' + newsHtml() + "</div><div>" + flagsHtml() + "</div></div>", first) + band("w", awardsHtml(), first) +
-      band("a", about([["Needs your attention", "What only you decide is worked out from the season setup and the club seats; the Staff Desk rows are the desk's own queue (its cases, the applications waiting on your ballot, suspension requests and the games waiting on it), and a group of one is a single mark. Trade requests are left out: they go to the club's front office, not the staff (Rule 2.3)."],
-          ["The league today", "Discord members from s2_control() and job health from ops_job_health(), both commissioners only, read when this page opens; the sign-ups of the season taking them from the league's own sign-up list. A read that is refused is said, never filled in."],
-          ["Games and dates", finals + " games decided, forfeits included, and " + (regular.length - finals) + " still to play, from the schedule. Dates come from each season's row in seasons, in Eastern time; the owner decision window is your ruling."]]), first);
+      band("a", about([["Needs your attention", "What only you decide is worked out from the season setup and the club seats. The Staff Desk rows are the desk's own queue (its cases, the applications waiting on your ballot, suspension requests and the games waiting on it), and a group of one is a single mark. Trade requests are left out: they go to the club's front office, not the staff (Rule 2.3)."],
+          ["The league today", "Discord members from s2_control() and job health from ops_job_health(), both commissioners only, read when this page opens. The sign-ups of the season taking them come from the league's own sign-up list. A read that is refused is said, never filled in."],
+          ["Games and dates", S2.plural(finals, "game") + " decided, forfeits included, and " + (regular.length - finals) + " still to play, from the schedule. Dates come from each season's row in seasons, in Eastern time. The owner decision window is your ruling."]]), first);
   }
   /* the league today is one sentence, not a row of tiles (review 2026-10-19: four unrelated big numbers read as a
      dashboard, and open cases repeated the list above it). The bright words carry the numbers, the rest is quiet. Its own
@@ -583,7 +584,7 @@
     var said = [[counts.final, "final"], [counts.live, "live"], [counts.pending, counts.pending === 1 ? "result pending" : "results pending"], [counts.upcoming, "up next"], [counts.voided, "voided"]]
       .filter(function (x) { return x[0]; }).map(function (x) { return x[0] + " " + x[1]; });
     var line = N ? svAnd(said).replace(/^./, function (c) { return c.toUpperCase(); }) + ". Each game opens its Game desk, where its sittings, result and box score are worked."
-      : "No game is scheduled tonight." + (up ? " The next game night is " + esc(up.label) + ", " + up.games.length + " games." : "");
+      : "No game is scheduled tonight." + (up ? " The next game night is " + esc(up.label) + ", " + S2.plural(up.games.length, "game") + "." : "");
     var slots = N ? N.n.slots.map(function (s) {
       var rows = N.rows.filter(function (r) { return r.g.slot === s.slot; }), say = rows.every(done) ? "Final" : rows.some(function (r) { return r.g.state === "live" || r.g.state === "pending"; }) ? "In progress" : "Up next";
       return '<section class="cc-slot"><h4 class="cc-slot-h"><span class="d-3">' + esc(s.time) + ' ET</span><span class="cc-slot-s">' + say + ", " + rows.length + (rows.length === 1 ? " game" : " games") + "</span></h4>" +
@@ -607,7 +608,7 @@
       : "<b>Reading the job health</b> from ops_job_health().") + "</span></p></div>";
     var J = ctl().jobs, hb = J.heartbeats.filter(function (h) { return h.key === "ea-poll-vm" || h.key === "rl_ea-poll-vm"; })[0], lf = J.cron.filter(function (c) { return c.job === "live-flush"; })[0];
     return '<div class="cc-health" id="ccHealth"><p>' + dot(hb && hb.fresh ? "ok" : "warn") + "<span><b>EA poller on the VM.</b> Heartbeat " + esc(hb ? hb.ago : "missing") + ", reads tonight's games every minute.</span></p>" +
-      "<p>" + dot(cronOk(lf) ? "ok" : "warn") + "<span><b>Live refresh (live-flush).</b> " + (!lf ? "Not found" : J.live ? "Every 10 seconds; last ran " + esc(lf.ago) + ", " + esc(lf.last_status) :
+      "<p>" + dot(cronOk(lf) ? "ok" : "warn") + "<span><b>Live refresh (live-flush).</b> " + (!lf ? "Not found" : J.live ? "Every 10 seconds. Last ran " + esc(lf.ago) + ", " + esc(lf.last_status) :
         "Every 10 seconds, " + fmt(lf.runs_24h) + " runs in 24 hours, " + (lf.fails_24h ? lf.fails_24h + " failed" : "none failed")) + ".</span></p></div>";
   }
   function startClock(pane) {
@@ -632,18 +633,18 @@
      model's line. */
   var DETAIL = {
     settings: function (s2) { var x = s2.settings; return s2.name + ": " + x.weeks + " weeks, " + x.nights_per_week + " nights a week, " + x.roster_max + "-player roster all season, cap " + M().money(x.salary_cap); },
-    owners: function () { var a = when(cal2("owner_app_deadline")), b = when(cal2("owners_decided_by")); return a && b && "Applications close " + a + "; owners decided by " + b; },
-    clubs: function () { return "After owners are decided; a new franchise waits for your go-ahead"; },
-    signups: function () { var a = when(cal2("registration_deadline")), n = ctl().seasonReturn.signedUp; return a && (n == null ? "Sign-ups close " : n + " signed up so far; sign-ups close ") + a; },
+    owners: function () { var a = when(cal2("owner_app_deadline")), b = when(cal2("owners_decided_by")); return a && b && "Applications close " + a + ". Owners decided by " + b; },
+    clubs: function () { return "After owners are decided. A new franchise waits for your go-ahead"; },
+    signups: function () { var a = when(cal2("registration_deadline")), n = ctl().seasonReturn.signedUp; return a && (n == null ? "Sign-ups close " : n + " signed up so far. Sign-ups close ") + a; },
     draft: function () { var a = when(cal2("draft_at")), r = M().rulesFor(setupN()).draftRounds; return a && a + (r ? ", " + r + " rounds" : ", rounds still to be set"); },
     /* the pool, waivers and bid nights are live since v4.59 (#/camp, #/bidding, Team HQ's bid board) */
     /* gaps (2026-11-25): the pool forms at the draft and is requested one game at a time (Rule S2.5), as model.js says it */
-    pool: function () { var b = bidNightsHeld()[0]; return "The training camp pool forms at the draft, requested one game at a time; waivers after the draft; Saturday bidding" + (b ? " from " + b.short + ", 9 PM ET" : ""); },
+    pool: function () { var b = bidNightsHeld()[0]; return "The training camp pool forms at the draft, requested one game at a time. Waivers after the draft. Saturday bidding" + (b ? " from " + b.short + ", 9 PM ET" : ""); },
     playoffs: function () {
       var r = poRounds(), all = poFormat().rounds;   /* v5.11: the season's own rounds, never "of 3" */
-      return r >= all ? "Every round drawn" : (r ? "Round " + r + " of " + all + " drawn" : "Draws itself from the final table") + (poPaused() ? "; automatic draw paused" : "");
+      return r >= all ? "Every round drawn" : (r ? "Round " + r + " of " + all + " drawn" : "Draws itself from the final table") + (poPaused() ? ", automatic draw paused" : "");
     },
-    schedule: function () { var a = when(cal2("starts_at")); return a && "Generate once the clubs are seated; puck drop " + a; }
+    schedule: function () { var a = when(cal2("starts_at")); return a && "Generate once the clubs are seated. Puck drop " + a; }
   };
   function steps() {
     var s2 = ctl().season(setupN());
@@ -655,7 +656,7 @@
       if (s.key === "holidays") {
         var hr = seasonRow(setupN()), hs = holidaysSet(setupN());
         s.state = hs ? "done" : "next";
-        s.detail = !hr ? "No season row" : !hs ? "Not set yet; the schedule waits on them" : hr.skip_holidays.length ? hr.skip_holidays.length + (hr.skip_holidays.length === 1 ? " holiday" : " holidays") + " skipped; the step lists them" : "Set: no holiday is skipped";
+        s.detail = !hr ? "No season row" : !hs ? "Not set yet. The schedule waits on them" : hr.skip_holidays.length ? hr.skip_holidays.length + (hr.skip_holidays.length === 1 ? " holiday" : " holidays") + " skipped. The step lists them" : "Set: no holiday is skipped";
       }
       if (s.key === "schedule") {
         var sg = regularOf(setupN()), first = sg.slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); })[0];
@@ -698,8 +699,8 @@
         }).join("") + "</ol>", first) +
       band("w", stepperHtml(), first) + band("a", (svOn() ? svHtml() : "") + schedHtml() + about([["Dates", "From the " + esc(nm) + " row in seasons, in Eastern time. Edit settings in step 1 changes them. The owner decision window is your ruling."],
         ["Step states", "Worked out from the season and your recorded rulings. Basic format only: no full-format step appears. Step 8 shows the standing order at work: no schedule before the holidays are set."],
-        ["The schedule", "Built by the league's own schedule generator, the current site's, copied unchanged: one round per time slot, every club once in it, the circle rotation so no pair meets twice in a night, from the puck-drop week, and a week holding a skipped holiday stepped over. The regular season then ends that week's last night and the playoffs open the next game week. What it builds is shown before anything is written, and the games on show here are the league's own."]].concat(svOn() ? [
-        [S2.SURVEY_NAME, "Every finished survey, from season_survey_results(), commissioners only. Anonymous: a response holds its answers and whether it came from the daily pop-up or the sign-up, never who gave it. Counted from the survey's own questions and X-Factor list, so only a choice it offered is counted; percentages are of the members who answered that question. The survey closes when Season 2 sign-ups close."]] : [])),
+        ["The schedule", "Built by the league's own schedule generator: one round per time slot, every club once in it, the circle rotation so no pair meets twice in a night, from the puck-drop week, and a week holding a skipped holiday stepped over. The regular season then ends that week's last night and the playoffs open the next game week. What it builds is shown before anything is written, and the games on show here are the league's own."]].concat(svOn() ? [
+        [S2.SURVEY_NAME, "Every finished survey, from season_survey_results(), commissioners only. Anonymous: a response holds its answers and whether it came from the daily pop-up or the sign-up, never who gave it. Counted from the survey's own questions and X-Factor list, so only a choice it offered is counted. Percentages are of the members who answered that question. The survey closes when Season 2 sign-ups close."]] : [])),
         first, svOn() || regularOf(setupN()).length ? "" : "cc-tail");
   }
 
@@ -1052,7 +1053,7 @@
     var n = setupN(), row = seasonRow(n), games = regularOf(n), played = games.filter(function (g) { return g.isFinal; }).length;
     if (!row || !games.length) return;
     writeSheet({ title: "Clear the regular-season schedule?", label: "Clear schedule", danger: true, refocus: function () { return S2.$('[data-cc-step="8"]', root); },
-      why: [games.length + " games go, including their codes and server picks" + (played ? ", and " + played + " finals with their box scores" : "") + ". This can't be undone."],
+      why: [S2.plural(games.length, "game") + (games.length === 1 ? " goes, including its code and server picks" : " go, including their codes and server picks") + (played ? ", and " + (played === 1 ? "1 final with its box score" : played + " finals with their box scores") : "") + ". This can't be undone."],
       send: function () { return S2.write("games.delete", { match: { season_id: row.id, stage: "regular" } }, { sections: ["games"] }); },
       done: function (r) {
         delete st.written[row.id];
@@ -1070,12 +1071,12 @@
       for (var y = +a.slice(0, 4); y <= +b.slice(0, 4); y++) {
         var d = holidayDay(k, y);
         if (d == null) { if (undated.indexOf(name) < 0) undated.push(name); }
-        else if (d >= a && d < b) hits.push(name + ", " + M().etDate(d + "T17:00:00Z"));
+        else if (d >= a && d < b) hits.push(name + " (" + M().etDate(d + "T17:00:00Z") + ")");   /* v6.06: the date in parentheses, so the holidays read as a plain list below (they were "name, date; name, date") */
       }
     });
     var span = " between puck drop on " + start.date.replace(/, \d{4}$/, "") + " and the playoffs on " + end.date.replace(/, \d{4}$/, "");
     /* the generator steps over the whole game week a skipped holiday falls in, never just the day (review 2026-11-24) */
-    return '<p class="t-sub">' + esc(hits.length ? hits.join("; ") + (hits.length === 1 ? " falls" : " fall") + span + ", so the schedule skips " + (hits.length === 1 ? "that whole week" : "each of those weeks") + "."
+    return '<p class="t-sub">' + esc(hits.length ? (hits.length < 2 ? hits.join("") : hits.slice(0, -1).join(", ") + " and " + hits[hits.length - 1]) + (hits.length === 1 ? " falls" : " fall") + span + ", so the schedule skips " + (hits.length === 1 ? "that whole week" : "each of those weeks") + "."
       : (undated.length ? "Of the holidays this page can date, none falls" : "None of these falls") + span + ", so " + esc(setupName()) + " loses no game week to them.") +
       (undated.length ? " " + esc(undated.join(", ")) + " could not be dated here." : "") + "</p>";
   }
@@ -1143,7 +1144,7 @@
         '<p class="t-sub">Late sign-ups join the training camp pool (Rule S2.3). Clubs can request them for single games (Rule S2.5) or bid on them on a Saturday once they have played ' +
           S2.market.bidGames() + " (Rule S2.6), and you can assign one to a club (Rule S2.4)." + (s1s ? " Season 1 for scale: " + s1s.active_regs + " sign-ups stayed active, " + s1s.withdrawn_or_removed + " were withdrawn or removed." : "") + "</p>";
     }
-    else if (s.key === "draft") h += kv([["Draft", when(cal.draft_at)], ["Rounds", R.draftRounds], ["Seated before the draft", "Owner and GM; the AGM is named from the roster after it"], ["Roster", R.limit + " all season, the seats included"], ["Minimums from the draft", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"]]) +
+    else if (s.key === "draft") h += kv([["Draft", when(cal.draft_at)], ["Rounds", R.draftRounds], ["Seated before the draft", "Owner and GM. The AGM is named from the roster after it"], ["Roster", R.limit + " all season, the seats included"], ["Minimums from the draft", R.min.F + " F, " + R.min.D + " D, " + R.min.G + " G"]]) +
       '<p class="t-sub">The board, the order and the lottery live in the Draft room, which opens on draft night.' + (s1 ? " Season 1 drafted on " + esc((s1.calendar.filter(function (c) { return c.key === "draft_at"; })[0] || {}).date || "") + "." : "") +
         " The basic format draws every order at random (ruling 2026-09-28: \"Season 2 draft: fully random\").</p>" +
       '<div class="cc-sh-acts"><a class="btn" href="#/draft">Open the draft room</a></div>';
@@ -1163,7 +1164,7 @@
            hidden while bidding runs */
         '<div data-w="ccbids">' + (S2.bidding ? S2.bidding.ccBids() : "") + "</div>" +
         '<div class="cc-sh-acts"><a class="btn" href="#/bidding">Open the bid room</a><a class="btn secondary" href="#/camp">The training camp pool</a></div>' +
-        '<p class="t-foot">Source: ' + esc(R.source) + "; the November 2 rulings on waivers and bidding (Rules S2.5 and S2.6).</p>"; }
+        '<p class="t-foot">Source: ' + esc(R.source) + ", the November 2 rulings on waivers and bidding (Rules S2.5 and S2.6).</p>"; }
     else if (s.key === "schedule") {
       var row = seasonRow(setupN()), shp = S2.CG.seasonShape(row), sg = regularOf(setupN());
       h += kv([["Weeks", shp.weeks], ["Nights a week", shp.nights + " (" + S2.CG.NIGHT_NAMES(shp.nights) + ")"], ["Slots a night", s2.summary.filter(function (x) { return x.label === "Game slots (ET)"; })[0].value],
@@ -1179,7 +1180,7 @@
     }
     else if (s.key === "rollover") { var flip = C.jobs.cron.filter(function (c) { return c.job === "season-status-flip"; })[0];
       h += '<div class="list cc-flat"><div class="row">' + dot(cronOk(flip) ? "ok" : "warn") + '<span class="grow"><span class="title">season-status-flip</span><span class="sub">' + (flip ? "Every 10 minutes, last ran " + esc(flip.ago) + ", " + (flip.fails_7d ? flip.fails_7d + " failures" : "no failures") + " in 7 days" : "Not found") + "</span></span></div></div>" +
-        '<p class="t-sub">Season ' + setupN() + " becomes the current season by itself minutes after the Season " + (setupN() - 1) + " final. Run rollover stays here for parity, behind a confirmation; it is safe to run again and only fills gaps.</p>" +
+        '<p class="t-sub">Season ' + setupN() + " becomes the current season by itself minutes after the Season " + (setupN() - 1) + " final. Run rollover stays here for parity, behind a confirmation. It is safe to run again and only fills gaps.</p>" +
         '<div class="cc-sh-acts"><button class="btn secondary" data-cc-roll>Run rollover</button></div>';
     }
     return h;
@@ -1319,7 +1320,7 @@
     for (var r = 1; r <= n; r++) rows += poRoundHtml(r);
     return '<div class="cc-po" id="ccPoAuto">' +
       '<div class="list cc-flat"><label class="row cc-hol" for="ccPoSw"><span class="grow"><span class="title">Automatic draw</span><span class="sub">' +
-        (paused ? "Paused for Season " + setupN() + ". No round is drawn on its own until you resume it; Draw now still works." : "On for Season " + setupN() + ". Each round is drawn within five minutes of being ready.") + "</span></span>" +
+        (paused ? "Paused for Season " + setupN() + ". No round is drawn on its own until you resume it. Draw now still works." : "On for Season " + setupN() + ". Each round is drawn within five minutes of being ready.") + "</span></span>" +
         '<button class="switch" role="switch" id="ccPoSw" aria-checked="' + !paused + '" aria-label="Automatic draw"></button></label></div>' +
       '<p class="t-sub" id="ccPoWhy">' + esc(poWhy()) + "</p>" +
       (rows ? '<ol class="cc-po-rounds">' + rows + "</ol>" : "") +
@@ -1388,7 +1389,7 @@
   function poClear(root, n) {
     var row = seasonRow(setupN()), r = poRounds(), mine = poGames().filter(function (g) { return +g.week === r; }), played = mine.filter(function (g) { return g.isFinal || g.status === "final"; }).length;
     writeSheet({ title: "Clear round " + r + "?", label: "Clear round " + r, danger: true, refocus: function () { return S2.$('[data-cc-step="' + n + '"]', root); },
-      why: [mine.length + " games go" + (played ? ", including " + played + " finals with their box scores" : "") + ". This can't be undone." +
+      why: [S2.plural(mine.length, "game") + (mine.length === 1 ? " goes" : " go") + (played ? ", including " + (played === 1 ? "1 final with its box score" : played + " finals with their box scores") : "") + ". This can't be undone." +
         (poPaused() ? " Automatic draws are paused, so the round stays empty until you draw it." : " Unless you pause automatic draws first, the round is drawn again within five minutes from the " + (r === 1 ? "current table." : "current results."))],
       send: function () { return S2.write("clear_playoff_round", { p_season: row.id, p_round: r }, { sections: ["games", "config"] }).then(function (res) {
         var d = res.data || {};
@@ -1400,7 +1401,7 @@
   function runRollover(root) {
     var row = seasonRow(setupN()), s1 = ctl().season(setupN() - 1), live = s1 && s1.status !== "complete";
     writeSheet({ title: "Run the rollover into " + (row.name || "Season " + setupN()) + "?", label: "Run rollover", danger: true, refocus: function () { return S2.$('[data-cc-step="10"]', root); },
-      why: ["Contracts that ended with the previous season expire, and every player must sign up again (Rule 2.5). The basic format carries no player deal or extension between seasons. Safe to re-run; it only fills gaps."]
+      why: ["Contracts that ended with the previous season expire, and every player must sign up again (Rule 2.5). The basic format carries no player deal or extension between seasons. Safe to re-run. It only fills gaps."]
         .concat(live ? ["Season " + (setupN() - 1) + " is not complete yet, and the rollover runs by itself minutes after its final. Running it now ends that season's contracts mid-season."] : []),
       send: function () { return S2.write("start_next_season", { p_new_season: row.id }, { sections: ["rosters", "seasons", "league"] }); },
       done: function (res) {
@@ -1430,7 +1431,7 @@
       band("a", secHead("Membership", fmt(last.members) + " members",
           "The Discord server has " + fmt(last.members) + " members today, " + (d30 >= 0 ? "up " : "down ") + Math.abs(d30) + " in 30 days. The peak was " + fmt(peak.members) + " on " + esc(Mm.etMonthDay(peak.d + "T17:00:00Z")) + ".") +
         '<div class="cc-block">' + lead("Members over time", "Site accounts run alongside as the dashed line.", seg) + '<div class="cc-chart" data-cc-draw="members" style="min-height:250px"></div></div>' +
-        '<div class="cc-block">' + lead("Joins and departures", fmt(sum(jd.joins)) + " joins since the server opened, and " + fmt(left) + " departures since Aug 3, when they were first logged; " + fmt(sum(jd.registered)) + " of those who left had signed up for a season.") +
+        '<div class="cc-block">' + lead("Joins and departures", fmt(sum(jd.joins)) + " joins since the server opened, and " + fmt(left) + " departures since Aug 3, when they were first logged. " + fmt(sum(jd.registered)) + " of those who left had signed up for a season.") +
           '<div class="cc-chart" data-cc-draw="flow" style="min-height:270px"></div></div>', first) +
       band("w", secHead("Accounts", fmt(gap.withoutAccount) + " members have no account",
           "They can chat, but they cannot sign up, be placed on a club or appear in a box score until they sign in on the site once.") +
@@ -1469,7 +1470,7 @@
           "The Discord server has " + fmt(last.members) + " members today, " + (d30 >= 0 ? "up " : "down ") + Math.abs(d30) + " in 30 days. " + fmt(regulars) + " people played three or more weeks of Season 1.") +
         '<div class="cc-block">' + lead("Members over time", "The peak was " + fmt(peak.members) + " on " + esc(Mm.etMonthDay(peak.d)) + ". Site accounts run alongside as the dashed line.", seg) +
           '<div class="cc-chart" data-cc-draw="members" style="min-height:250px"></div></div>' +
-        '<div class="cc-block">' + lead("Joins and departures", fmt(sum(jd.joins)) + " joins since the server opened in July, and " + fmt(sum(jd.departs)) + " departures since Aug 3, when they were first logged; " + hadClub + " of the members who left were on a club.") +
+        '<div class="cc-block">' + lead("Joins and departures", fmt(sum(jd.joins)) + " joins since the server opened in July, and " + fmt(sum(jd.departs)) + " departures since Aug 3, when they were first logged. " + hadClub + " of the members who left were on a club.") +
           '<div class="cc-chart" data-cc-draw="flow" style="min-height:270px"></div></div>', first) +
       band("w", secHead("Accounts", fmt(gap.withoutAccount) + " members have no account",
           "They can chat, but they cannot sign up, be placed on a club or appear in a box score until they sign in on the site once.") +
@@ -1494,7 +1495,7 @@
           "The median stay was " + ten.median + " days. " + ten.left_within_1d + " left within a day, and " + ten.came_back + " later came back.") +
         '<div class="cc-cols"><div>' + lead("How long leavers stayed", "The largest group, " + big.n + ", left " + esc(/^under/i.test(big.label) ? "in " + big.label.toLowerCase() : "after " + big.label.toLowerCase()) + ".") +
           '<div class="cc-funnel">' + ten.hist.map(function (x) { return hbar(esc(x.label), x.n, hmax, { note: pctOf(x.n, ten.n) + "%" }); }).join("") + "</div></div>" +
-        "<div>" + lead("Departures by club", hadClub + " members left while on a club" + (churn[0] ? "; " + esc(churn[0].team ? churn[0].team.full : churn[0].code) + " lost the most, " + churn[0].n : "") + ".") +
+        "<div>" + lead("Departures by club", hadClub + " members left while on a club" + (churn[0] ? ". " + esc(churn[0].team ? churn[0].team.full : churn[0].code) + " lost the most, " + churn[0].n : "") + ".") +
           '<div class="cc-funnel cc-churn">' + churn.map(function (c) { return hbar(Mm.crest(c.code) + "<span>" + esc(c.team ? c.team.full : c.code) + "</span>", c.n, cmax); }).join("") +
           (former.length ? hbar('<span class="cc-crest-ph" aria-hidden="true"></span><span>Clubs no longer in the league (' + former.map(function (c) { return esc(c.code); }).join(", ") + ")</span>", formerN, cmax, { cls: "is-former" }) : "") + "</div></div></div>", first) +
       /* v5.25: the season taking sign-ups by name, and a returning player is one with a league game before (M.careerGames).
@@ -1509,12 +1510,12 @@
           '<div><span class="cc-key strong"></span><b class="num">' + sr.playedS1 + " of " + played + '</b><span class="t-foot">Season 1 players have signed up again (' + pctOf(sr.playedS1, played) + "%)</span></div></div></div></div>" +
         "<div>" + lead("Sign-ups by day", (sr.byDay[0] ? sr.byDay[0].n + " signed up on " + esc(sr.byDay[0].label) + ", the day sign-ups opened." : "No sign-ups yet.")) +
           '<div class="cc-funnel">' + sr.byDay.map(function (d) { return hbar(esc(d.label), d.n, sMax); }).join("") + "</div></div></div>" +
-        about([["Members over time", "Corrected: the count is re-anchored on the last day, so the line ends at today's " + fmt(C.members.present) + " members; member_pop_stats() anchors on its peak and read " + fmt(C.members.present - (C.members.anchor ? C.members.anchor.shift : 0)) + ". Before Aug 3 the line is an estimate and runs a little low: departures were not logged yet, and a member who rejoined counts from their latest join. Sources: member_pop_stats() with that correction, and profiles for site accounts."],
-          ["Joins and departures", "Weeks start Monday. Joins count each member's latest join only, so joins less departures is not the change in members (the member line above is); departures are logged from Aug 3, so July shows none. The darker part of a departure bar is members who had been on a club. Sources: guild_members and guild_departures."],
+        about([["Members over time", "Corrected: the count is re-anchored on the last day, so the line ends at today's " + fmt(C.members.present) + " members. On its own, member_pop_stats() anchors on its peak and read " + fmt(C.members.present - (C.members.anchor ? C.members.anchor.shift : 0)) + ". Before Aug 3 the line is an estimate and runs a little low: departures were not logged yet, and a member who rejoined counts from their latest join. Sources: member_pop_stats() with that correction, and profiles for site accounts."],
+          ["Joins and departures", "Weeks start Monday. Joins count each member's latest join only, so joins less departures is not the change in members (the member line above is). Departures are logged from Aug 3, so July shows none. The darker part of a departure bar is members who had been on a club. Sources: guild_members and guild_departures."],
           ["From account to regular", "Season 1, each step counted on its own, as a share of all " + fmt(top) + " site accounts. In the Discord counts accounts in the server today, so it sits below later steps that still count people who have since left. Sources: profiles, guild_members, season_registrations, roster_tenures, game_stats."],
           ["Members without an account", "guild_members matched to profiles by Discord account."],
-          ["Weekly players and cohorts", "League weeks in Eastern time. Retention is the share of one week's players who played again the next week; each cohort row is the players whose first game came that week, and each cell the share of them with a game in a later week. Source: game_stats."],
-          ["Departures", "Time from each member's join to their departure, " + fmt(ten.n) + " departures since Aug 3. By club counts members who left the server while on a club, by the club they were last on" + (former.length ? "; " + former.map(function (c) { return esc(c.code); }).join(", ") + " are clubs no longer in the league" : "") + ". Sources: guild_departures, guild_members and roster_tenures (_club_evidence)."],
+          ["Weekly players and cohorts", "League weeks in Eastern time. Retention is the share of one week's players who played again the next week. Each cohort row is the players whose first game came that week, and each cell the share of them with a game in a later week. Source: game_stats."],
+          ["Departures", "Time from each member's join to their departure, " + fmt(ten.n) + " departures since Aug 3. By club counts members who left the server while on a club, by the club they were last on" + (former.length ? ". " + former.map(function (c) { return esc(c.code); }).join(", ") + (former.length === 1 ? " is a club" : " are clubs") + " no longer in the league" : "") + ". Sources: guild_departures, guild_members and roster_tenures (_club_evidence)."],
           [regNm + " return", "A returning player has a league game in an earlier season. Sources: season_registrations and game_stats."]]), first);
   }
 
@@ -1565,19 +1566,19 @@
     /* qa (visual 27): one or two gaps are named; more read as a count of clubs, since each row below shows its own seats */
     var gapClubs = list.filter(function (c) { return c.vacant.length; }).length, pre = list.length && list[0].pre;
     var cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
-    var gapSay = gaps.length > 2 ? "Front office seats are open at " + (gapClubs === 1 ? "one club" : gapClubs + " clubs") + "; each row shows which." + (pre ? " The AGM is named after the draft." : "")
-      : gaps.length ? cap(gaps.join("; ")) + "." + (gaps.length === 1 ? " Every other front office seat is filled." : "") : "Every front office seat is filled.";
+    var gapSay = gaps.length > 2 ? "Front office seats are open at " + (gapClubs === 1 ? "one club" : gapClubs + " clubs") + ". Each row shows which." + (pre ? " The AGM is named after the draft." : "")
+      : gaps.length ? gaps.map(cap).join(". ") + "." + (gaps.length === 1 ? " Every other front office seat is filled." : "") : "Every front office seat is filled.";
     var CN = Mm.currentSeason, divs = Mm.divisionsIn(CN);   /* v5.11: the current season's divisions, none in Season 2 */
     return '<h2 class="sr" id="ccPaneTitle">Clubs</h2>' +
       band("a", secHead("Club editor", list.length + " clubs" + (pending || failed ? "" : ", " + (linked === list.length ? "all linked to EA" : linked + " linked to EA")),
           (pending ? "Reading each club's EA and Discord links. " : "") +   /* a failed read is said once, in the box below */
           esc(gapSay) + " Open a club to edit its name, colors, logo, EA club and seats.",
           arrowLink("#/clubs", "Public club pages")) +
-        (failed ? '<div class="list cc-list cc-tx-err">' + S2.empty("err", "The clubs’ EA and Discord links could not be read", "Each club’s EA and Discord cells say Not read until they load; that is not the same as unlinked.", '<button type="button" class="btn sm secondary" data-cc-txretry>Try again</button>') + "</div>" : "") +
+        (failed ? '<div class="list cc-list cc-tx-err">' + S2.empty("err", "The clubs’ EA and Discord links could not be read", "Each club’s EA and Discord cells say Not read until they load. That is not the same as unlinked.", '<button type="button" class="btn sm secondary" data-cc-txretry>Try again</button>') + "</div>" : "") +
         '<div class="cc-club-head" aria-hidden="true"><span>Club</span><span>Colors</span><span>EA club</span><span>Discord</span><span>Seats</span><span>Last box score</span></div>' +
         '<div class="list cc-list cc-clubs">' + list.map(function (c) {
           var t = c.t, s = c.s, rd0 = pending ? '<span class="t-foot">Reading</span>' : failed ? '<span class="t-foot">Not read</span>' : null;
-          return '<button class="row cc-club" data-cc-club="' + esc(t.code) + '"><span class="cc-club-n"><span class="cc-ring" style="--c:' + esc(t.color || "transparent") + '">' + Mm.crest(t.code) + '</span><span class="grow"><span class="title">' + esc(t.full) + '</span><span class="sub">' + (t.divs[CN] ? esc(t.divs[CN]) + ", " : "") + (s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + s.pts + " points" : "no games yet") + "</span></span></span>" +
+          return '<button class="row cc-club" data-cc-club="' + esc(t.code) + '"><span class="cc-club-n"><span class="cc-ring" style="--c:' + esc(t.color || "transparent") + '">' + Mm.crest(t.code) + '</span><span class="grow"><span class="title">' + esc(t.full) + '</span><span class="sub">' + (t.divs[CN] ? esc(t.divs[CN]) + ", " : "") + (s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + S2.plural(s.pts, "point") : "no games yet") + "</span></span></span>" +
             '<span class="cc-club-meta"><span class="cc-club-c"><span class="sr">Colors </span>' + swatch(t.color, "Primary") + swatch(t.color2, "Secondary") + '<span class="mono t-foot" aria-hidden="true">' + esc((t.color || "").toUpperCase()) + "</span></span>" +
             '<span class="cc-club-c' + (c.link.ea ? " is-ok" : "") + '">' + (rd0 || dot(c.link.ea ? "ok" : "warn") + '<span class="cc-ml">EA club </span>' + (c.link.ea ? "Linked" : '<span class="cc-warn">Not linked</span>')) + "</span>" +
             '<span class="cc-club-c' + (c.link.role && c.link.room ? " is-ok" : "") + '">' + (rd0 || dot(c.link.role && c.link.room ? "ok" : "warn") + '<span class="cc-ml">Discord </span>' + (c.link.role && c.link.room ? "Role and room" : '<span class="cc-warn">Missing</span>')) + "</span>" +
@@ -1588,8 +1589,8 @@
           : lead("One league, one table", clubsSay(list.length) + " in one table of the " + esc(Mm.league.name) + ", with no divisions this season. Tiers are not in use.")) +
           crestCols(CN, "cc-divs-lg", true) + "</div>" +
         "<div>" + lead("New clubs", "A franchise chosen in an approved owner application is added by your go-ahead on that application, which also seats its Owner (Staff Desk, Applications).") + "</div></div>", first) +
-        tail([["Colors", "Club colors mark crests and small swatches only, never chart fills. Every club carries two colors: a save with the same primary and secondary is refused, as on the current site."],
-          ["Sources", "teams for names, colors, logos, the EA link, the Discord role and room (as yes or no; the ids stay private) and the seats; team_seasons for each season's clubs and divisions; the schedule for the last box score."]]);
+        tail([["Colors", "Club colors mark crests and small swatches only, never chart fills. Every club carries two colors: a save with the same primary and secondary is refused."],
+          ["Sources", "The teams table for names, colors, logos, the EA link, the Discord role and room (as yes or no, since the ids stay private) and the seats. The team_seasons table for each season's clubs and divisions. The schedule for the last box score."]]);
   }
   /* the club sheet's EA row, from the club's row (the league's own reading) */
   function eaRow(c) {
@@ -1613,7 +1614,7 @@
         res = o.clubs || [];
         out.innerHTML = !res.length ? '<p class="t-sub">No EA club is called &ldquo;' + esc(name) + '&rdquo;. Check the exact spelling.</p>' :
           '<p class="t-cap cc-sub-h">Pick ' + esc(c.t.city || c.t.name) + '&rsquo;s club</p><div class="list cc-flat">' + res.map(function (x, i) {
-            return '<div class="row"><span class="grow"><span class="title">' + esc(x.name) + '</span><span class="sub">' + (x.memberCount ? x.memberCount + " members" : "EA club") + '</span></span><button type="button" class="btn secondary sm" data-cc-ea-link="' + i + '">This is us</button></div>';
+            return '<div class="row"><span class="grow"><span class="title">' + esc(x.name) + '</span><span class="sub">' + (x.memberCount ? S2.plural(x.memberCount, "member") : "EA club") + '</span></span><button type="button" class="btn secondary sm" data-cc-ea-link="' + i + '">This is us</button></div>';
           }).join("") + "</div>";
         var first = S2.$("[data-cc-ea-link]", out); if (first) first.focus({ preventScroll: true });
       }, function (e) { if (mine === seq && out.isConnected) out.innerHTML = '<p class="fl-err" role="alert">' + esc(e.message) + "</p>"; });
@@ -1670,7 +1671,7 @@
            so the editor says it and never writes teams.division */
         '<div class="field"><span class="cc-flabel">Division</span><p class="t-sub" id="ccEdDiv">' + (dv ? esc(dv) + " Division in " + esc(S2.seasonName(CN)) : "No divisions this season") + "</p></div>" +
         color("ccEdC1", "Primary color", t.color) + color("ccEdC2", "Secondary color", t.color2) +
-        '<div class="field"><label for="ccEdLogo">Logo</label><input class="input" type="file" id="ccEdLogo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"><span class="t-foot">PNG, JPEG, WebP, GIF or SVG; shrunk to 384 pixels and uploaded when you save. The Discord role icon follows within a few minutes.</span></div></div>' +
+        '<div class="field"><label for="ccEdLogo">Logo</label><input class="input" type="file" id="ccEdLogo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"><span class="t-foot">PNG, JPEG, WebP, GIF or SVG. Shrunk to 384 pixels and uploaded when you save. The Discord role icon follows within a few minutes.</span></div></div>' +
       '<h4 class="t-cap cc-sub-h">Links</h4><div class="list cc-flat">' +
         '<div class="row" id="ccEaRow">' + eaRow(c) + "</div>" +
         '<div class="row">' + dot(c.link.role ? "ok" : "warn") + '<span class="grow"><span class="title">Discord role</span><span class="sub">' + (c.link.role ? "Set" : "Missing") + "</span></span></div>" +
@@ -1684,8 +1685,8 @@
           var cur = c.seats[k];
           return '<div class="field" data-cc-seat-field="' + k + '"><label for="ccEdSeat' + k + '">' + k + "</label>" + seatField(k, cur, pool) + "</div>";
         }).join("") +
-        '<p class="t-foot">One seat, one holder (Rule 2.6). The league refuses a seat its rules forbid and says why; the club is saved first, then each seat in turn.</p>' +
-      '<h4 class="t-cap cc-sub-h">This season</h4>' + kv([["Record", s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + s.pts + " points" : "No games"], ["Last box score", c.lastBox || "None yet"],
+        '<p class="t-foot">One seat, one holder (Rule 2.6). The league refuses a seat its rules forbid and says why. The club is saved first, then each seat in turn.</p>' +
+      '<h4 class="t-cap cc-sub-h">This season</h4>' + kv([["Record", s.gp ? s.w + "-" + s.l + "-" + s.otl + ", " + S2.plural(s.pts, "point") : "No games"], ["Last box score", c.lastBox || "None yet"],
         ["Roster", c.counts ? c.counts.active.total + " active" : "None yet"]]) +
       '<p class="fl-err cc-ed-err" role="alert" hidden></p><div class="cc-sh-acts"><button class="btn" data-cc-save>Save changes</button><button class="btn secondary" data-cc-cancel>Cancel</button></div>' }, function () { return S2.$('[data-cc-club="' + code + '"]', root || document); });
     eaBind(sh, c, root);
@@ -1878,8 +1879,8 @@
   function awardsWhen(n) {
     var at = M().awardsCloseAt(n), shut = !!at && Date.now() >= Date.parse(at), w = at ? M().etTime(at) + " ET on " + M().etLong(at) : "";
     return { at: at, shut: shut, won: M().votedAwards(n),
-      say: (!at ? "The Season " + n + " vote closes when Season " + (n + 1) + " owner applications close, and that deadline is not set yet; each award is then decided by itself. "
-        : shut ? "The vote closed at " + w + ", when Season " + (n + 1) + " owner applications closed; each award with one leader is decided by itself at that minute. "
+      say: (!at ? "The Season " + n + " vote closes when Season " + (n + 1) + " owner applications close, and that deadline is not set yet. Each award is then decided by itself. "
+        : shut ? "The vote closed at " + w + ", when Season " + (n + 1) + " owner applications closed. Each award with one leader is decided by itself at that minute. "
         : "The vote closes at " + w + ", when Season " + (n + 1) + " owner applications close, and each award is then decided by itself. ") +
         "A tie at the top, or an award with no vote for a playoff-eligible player, comes to you" + (shut ? ": Finalize breaks a tie." : ".") };
   }
@@ -1890,14 +1891,16 @@
        finalists named on the Awards desk, and has no vote on an award before its finalists are named */
     var fin = M().officePicks(n) ? M().finalists(n) : null;
     if (!client()) return '<div class="cc-block" id="ccAwards">' + lead("Season awards", "The ballots are read from the league, which this page cannot reach here.") + "</div>";
-    return '<div class="cc-block" id="ccAwards">' + lead("Season awards", A0 ? (A0.err ? "The ballots could not be read: " + esc(A0.err) : esc(W.say)) : "Reading the ballots.") +
+    /* v6.06: the finalists and the picked awards are on the Staff Desk's Awards desk, which this block named and never
+       linked. The desk links back (js/pages/deskawards.js seasonHtml) */
+    return '<div class="cc-block" id="ccAwards">' + lead("Season awards", A0 ? (A0.err ? "The ballots could not be read: " + esc(A0.err) : esc(W.say)) : "Reading the ballots.", arrowLink("#/desk?tab=awards&aw=season", "Awards desk")) +
       (A0 && !A0.err ? '<div class="list cc-flat">' + AWARDS.map(function (a) {
         var votes = A0.rows.filter(function (x) { return x.category === a[0]; }), mine = votes.filter(function (x) { return x.voter_id === me; })[0], cnt = {}, won = W.won[a[0]];
         votes.forEach(function (v) { cnt[v.profile_id] = (cnt[v.profile_id] || 0) + 1; });
         var top = Object.keys(cnt).sort(function (x, y) { return cnt[y] - cnt[x]; }).slice(0, 3).map(function (pid) { return seatName(pid) + " (" + cnt[pid] + ")"; });
-        var tally = votes.length ? votes.length + (votes.length === 1 ? " vote" : " votes") + "; leading: " + top.join(", ") : "No votes yet", pl = fin ? fin[a[0]] || [] : pool;
-        if (fin && !pl.length && !won) tally = "Finalists to be named on the Awards desk; " + tally.charAt(0).toLowerCase() + tally.slice(1);
-        return '<div class="row cc-award" data-cc-award="' + a[0] + '"><span class="grow"><span class="title">' + esc(a[1]) + '</span><span class="sub">' + esc(won ? "Winner: " + (won.tag || seatName(won.id)) + "; " + tally : tally) + "</span></span>" +
+        var tally = votes.length ? votes.length + (votes.length === 1 ? " vote" : " votes") + ", leading: " + top.join(", ") : "No votes yet", pl = fin ? fin[a[0]] || [] : pool;
+        if (fin && !pl.length && !won) tally = "Finalists to be named on the Awards desk, " + tally.charAt(0).toLowerCase() + tally.slice(1);
+        return '<div class="row cc-award" data-cc-award="' + a[0] + '"><span class="grow"><span class="title">' + esc(a[1]) + '</span><span class="sub">' + esc(won ? "Winner: " + (won.tag || seatName(won.id)) + ". " + tally : tally) + "</span></span>" +
           (won || W.shut || !pl.length ? "" : '<select class="input cc-sel" aria-label="Your vote for ' + esc(a[1]) + '" data-cc-vote="' + a[0] + '"><option value="">Your vote</option>' + pl.map(function (p) { return '<option value="' + esc(p.id) + '"' + (mine && mine.profile_id === p.id ? " selected" : "") + ">" + esc(p.tag) + "</option>"; }).join("") + "</select>" +
             '<button class="btn secondary sm" data-cc-votesave="' + a[0] + '">Save vote</button>') +
           (!won && W.shut ? '<button class="btn sm" data-cc-final="' + a[0] + '">Finalize</button>' : "") + "</div>";
@@ -1935,7 +1938,7 @@
         writeSheet({ title: "Finalize " + label + "?", label: "Finalize award", refocus: function () { return S2.$('[data-cc-final="' + c2 + '"]', root); },
           html: '<div class="field"><label for="ccAwWin">If the vote is tied at the top</label><select class="input" id="ccAwWin"><option value="">No pick: the vote decides</option>' +
             voted.map(function (pid) { return '<option value="' + esc(pid) + '">' + esc(seatName(pid) + " (" + cnt2[pid] + (cnt2[pid] === 1 ? " vote)" : " votes)")) + "</option>"; }).join("") + "</select></div>",
-          why: ["Counts the votes for playoff-eligible players and publishes the winner to the Awards page and the newsroom. A tie at the top needs your pick of one of the tied players; with one leader, the leader wins and a pick is refused."],
+          why: ["Counts the votes for playoff-eligible players and publishes the winner to the Awards page and the newsroom. A tie at the top needs your pick of one of the tied players. With one leader, the leader wins and a pick is refused."],
           check: function (sh) { return S2.$("#ccAwWin", sh.el).value || null; },
           send: function (sh, pick) { var args = { p_season: viewSeasonId(), p_category: c2 }; if (pick) args.p_winner = pick; return S2.write("finalize_season_award", args, { sections: ["honors", "news"] }); },
           done: function (r) { S2.toast(String(r.data || "The winner") + " wins " + label, "ok"); st.ballots = null; loadBallots(root); } });
@@ -1988,7 +1991,7 @@
   function fixHtml() {
     var gs = M().games.filter(function (g) { return g.stage !== "preseason"; }).slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
     var lab = function (g) { return M().stageText(g) + ", " + M().etFull(g.at).replace(/, \d{4}$/, "") + " " + M().etTime(g.at) + ": " + g.away + " at " + g.home + (g.isFinal ? " (final)" : ""); };
-    return '<div class="cc-block" id="ccFix">' + lead("Move or re-open a game", gs.length ? "A moved game is played on top of the week it lands in (Rule 3.3); a re-opened final loses its result and box score so the right import can land." : "This season has no games yet.") +
+    return '<div class="cc-block" id="ccFix">' + lead("Move or re-open a game", gs.length ? "A moved game is played on top of the week it lands in (Rule 3.3). A re-opened final loses its result and box score so the right import can land." : "This season has no games yet.") +
       (gs.length ? '<div class="cc-form"><div class="field"><label for="ccFixG">Game</label><select class="input" id="ccFixG"><option value="">Pick a game</option>' + gs.map(function (g) { return '<option value="' + esc(g.id) + '">' + esc(lab(g)) + "</option>"; }).join("") + "</select></div>" +
         '<div class="field"><label for="ccFixAt">New date and time (Eastern)</label><input class="input" type="datetime-local" id="ccFixAt"></div></div>' +
         '<div class="cc-sh-acts"><button class="btn" data-cc-move>Move the game</button><button class="btn secondary" data-cc-reopen>Re-open the final</button></div><p class="fl-err" role="alert" data-cc-fixerr hidden></p>' : "") + "</div>";
@@ -2005,7 +2008,7 @@
       var m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(v), at = m && etAt(m[1], m[2]);
       if (!at) return say("Pick the new date and time.");
       writeSheet({ title: "Move " + g.away + " at " + g.home + "?", label: "Move the game", refocus: function () { return S2.$("[data-cc-move]", root); },
-        why: ["To " + M().etFull(at).replace(/, \d{4}$/, "") + ", " + M().etTime(at) + " ET. Both clubs see the new time at once; codes and server picks carry over. A game moved into another week counts toward the week it is played in, on top of that week's games (Rule 3.3)."],
+        why: ["To " + M().etFull(at).replace(/, \d{4}$/, "") + ", " + M().etTime(at) + " ET. Both clubs see the new time at once. Codes and server picks carry over. A game moved into another week counts toward the week it is played in, on top of that week's games (Rule 3.3)."],
         send: function () { return S2.write("ops_reschedule_game", { p_game: g.id, p_at: at }, { sections: ["games"], gameIds: [g.id] }); },
         done: function () { S2.toast("Game moved to " + M().etFull(at).replace(/, \d{4}$/, "") + ", " + M().etTime(at) + " ET", "ok"); } });
     });
@@ -2029,11 +2032,11 @@
      each, committees as topics, one manager each, and one seat with powers of its own */
   var RULINGS = [
     /* n: every voter, the staff and the commissioners (commissioner, 2026-11-23), from staff_voter_count() (the Staff Desk reads it, S2._desk.LV.voters); eleven on 2026-11-24, six to pass */
-    ["Every staffer votes, commissioners too", function (n) { return "On owner, staff, GM or AGM and committee manager applications. A staff, GM or AGM or committee manager application passes when more than half of them approve" + (n ? ": " + (Math.floor(n / 2) + 1) + " of " + n + " today" : "") + ". You vote like everyone, and may also decide one alone from its page on the Staff Desk. Only a commissioner decides an owner application, from the same page; the votes on it are advice (Rule 2.6)."; }],
+    ["Every staffer votes, commissioners too", function (n) { return "On owner, staff, GM or AGM and committee manager applications. A staff, GM or AGM or committee manager application passes when more than half of them approve" + (n ? ": " + (Math.floor(n / 2) + 1) + " of " + n + " today" : "") + ". You vote like everyone, and may also decide one alone from its page on the Staff Desk. Only a commissioner decides an owner application, from the same page. The votes on it are advice (Rule 2.6)."; }],
     ["Who suspends", function () { return "A committee manager or a commissioner suspends up to 14 days, or up to 18 games in steps of three. Anything longer, a suspension for the rest of a season, an extension past those limits and a ban go to a vote of the staff and the commissioners, with anyone involved left out: open at least 24 hours, at least three votes, a majority of the votes cast. You then enter the result. Other staff may request a suspension (Rule 7.2)."; }],
     ["How a manager is chosen", function () { return "Staff apply for an open manager seat, and the other staff and the commissioners vote, at more than half. You may also appoint a staff member to an open seat from the Staff Desk (Rule S2.8). Until a Draft and Bidding manager is seated, only a commissioner pauses and resumes Saturday bidding."; }]];
   var ADDS = [["The committee's priorities", "The manager decides what its topic takes on first."], ["The go-to person", "Questions and conversations about the topic go to them."],
-    ["No extra vote", "Every staffer's vote counts the same, the manager's included."], ["Suspensions and appeals", "Every manager may suspend within the limits of Rule 7.2 and decide appeals of sanctions not decided by vote; an appeal of a voted sanction goes to a new vote (Rule 7.6)."],
+    ["No extra vote", "Every staffer's vote counts the same, the manager's included."], ["Suspensions and appeals", "Every manager may suspend within the limits of Rule 7.2 and decide appeals of sanctions not decided by vote. An appeal of a voted sanction goes to a new vote (Rule 7.6)."],
     ["Draft and Bidding", "Its manager, or a commissioner, also pauses and resumes Saturday bidding and runs the draft room (Rule S2.8)."]];
   /* who holds each seat and who is on staff: the Staff Desk's own reads of public.committees and s2_desk() (js/pages/desk.js
      S2._desk.LV), one definition. The Control Center shows the holders and appoints nobody: a seat is filled by staff
@@ -2049,7 +2052,7 @@
   function managing(name) { var m = managers(); return COMMITTEES.filter(function (c) { return m[c[0]] === name; }); }
   function mgrHead() {
     if (!deskLV()) return deskState() === "error" ? "The seats could not be read" : "Reading the seats";
-    var m = managers(), n = COMMITTEES.filter(function (c) { return m[c[0]]; }).length; return n + " of " + COMMITTEES.length + " committees have a manager";
+    var m = managers(), n = COMMITTEES.filter(function (c) { return m[c[0]]; }).length; return n + " of " + COMMITTEES.length + " committees " + (n === 1 ? "has" : "have") + " a manager";
   }
   /* what waits in a committee's topic right now: the Staff Desk's own queue, each item tagged with its committee. Trade
      requests are never in it: Rule 2.3 sends them to the club's front office, not the staff. */
@@ -2091,8 +2094,8 @@
   function staffPane(first) {
     var L = deskLV();
     return '<h2 class="sr" id="ccPaneTitle">Staff</h2>' +
-      band("a", secHead("Season 2 staffing", staffHeadText(), "Departments are gone for Season 2. Every staffer can work the whole Staff Desk, and each committee has one manager who sets its priorities; anyone may still pick up its work.", arrowLink("#/desk", "Open the Staff Desk"), "ccStaffHead") +
-        lead(mgrHead(), "A seat is filled by staff applying and the other staff voting, or by a commissioner's appointment from the Staff Desk (Rule S2.8); the Control Center shows who holds each.", "", "ccMgrHead") + committeesHtml(), first) +
+      band("a", secHead("Season 2 staffing", staffHeadText(), "Departments are gone for Season 2. Every staffer can work the whole Staff Desk, and each committee has one manager who sets its priorities. Anyone may still pick up its work.", arrowLink("#/desk", "Open the Staff Desk"), "ccStaffHead") +
+        lead(mgrHead(), "A seat is filled by staff applying and the other staff voting, or by a commissioner's appointment from the Staff Desk (Rule S2.8). The Control Center shows who holds each.", "", "ccMgrHead") + committeesHtml(), first) +
       band("w", '<div class="cc-cols"><div>' + lead("What a manager adds", "Your ruling of November 23: priorities and questions, no extra vote, suspensions within the limits of Rule 7.2 and appeals of sanctions not decided by vote for every manager, and the bidding pause and the draft room for the Draft and Bidding seat.", "") +
           '<ul class="cc-adds">' + ADDS.map(function (a) { return "<li><b>" + a[0] + "</b><span>" + a[1] + "</span></li>"; }).join("") + "</ul></div>" +
         "<div>" + lead("The staff group", groupText(), arrowLink("#/desk?tab=applications", "Applications"), "ccGroupHead") + staffListHtml() + "</div></div>" + rolesHtml(), first) +
@@ -2231,14 +2234,16 @@
           return edgeRow(e); }).join("") + "</div>" : empty("No Edge Functions were read, so their health is unknown.")), first) +
       /* database jobs: what needs a look leads, and all of them wait behind Show all (review 2026-10-20: 27 identical green
          rows were the wall the heartbeats had already lost) */
-      band("w", lead(J.cron.length + " database jobs", !J.cron.length ? "" : cw.length ? (cw.length === 1 ? "One job needs" : cw.length + " jobs need") + " a look; every other one ran on schedule."
-          : "Every pg_cron job ran on schedule, with no failures in the last 7 days.") +
+      band("w", lead(J.cron.length + " database jobs", !J.cron.length ? "" : cw.length ? (cw.length === 1 ? "One job needs" : cw.length + " jobs need") + " a look. Every other one ran on schedule."
+          /* v6.06: the live read holds each job's last run, and cron history is kept three days, so the page says what it
+             knows. The 7 day sentence stays for the built-in sample data, which carries a 7 day count */
+          : J.live ? "Every database job ran on schedule and its last run succeeded." : "Every pg_cron job ran on schedule, with no failures in the last 7 days.") +
         (cw.length ? '<div class="list cc-list">' + cw.map(function (c) {
           var late = cronLate(c);
           return '<div class="row cc-auto">' + dot(c.healthy ? "warn" : "loss") + '<span class="grow"><span class="title mono">' + esc(c.job) + '</span><span class="sub">' +
             esc((c.fails_7d ? c.fails_7d + (c.fails_7d === 1 ? " failure" : " failures") + " in 7 days. " : !c.active ? "Switched off. " : "") + (late ? "Late: " : "") + every(c.schedule) + ", ran " + c.ago + ".") + "</span></span></div>"; }).join("") + "</div>" : "") +
-        (J.cron.length ? showAll("Show all " + J.cron.length + " database jobs", "Hide the database jobs", '<p class="t-foot cc-count-l">Sort by any column; times are Eastern.</p>' + cronTable()) : cronTable()), first) +
-      band("a", lead(fresh + " of " + beating.length + " heartbeats fresh", (!J.heartbeats.length ? "" : watch.length ? (watch.length === 1 ? "One worker needs" : watch.length + " workers need") + " a look; every other one checked in on time."
+        (J.cron.length ? showAll("Show all " + J.cron.length + " database jobs", "Hide the database jobs", '<p class="t-foot cc-count-l">Sort by any column. Times are Eastern.</p>' + cronTable()) : cronTable()), first) +
+      band("a", lead(fresh + " of " + beating.length + " heartbeats fresh", (!J.heartbeats.length ? "" : watch.length ? (watch.length === 1 ? "One worker needs" : watch.length + " workers need") + " a look. Every other one checked in on time."
           : "Every worker checked in on time, and none is close to going stale.") +
           (byJob || retired ? " Under Show all, too: " + [byJob ? (byJob === 1 ? "one key of a database job, judged by that job's run" : byJob + " keys of database jobs, judged by each job's run") : "",
             retired ? (retired === 1 ? "one retired key nothing schedules" : retired + " retired keys nothing schedules") : ""].filter(Boolean).join(", and ") + "." : "")) +
@@ -2248,10 +2253,10 @@
         (J.heartbeats.length ? showAll("Show all " + J.heartbeats.length + " heartbeats", "Hide the heartbeats", hbTable())
           : empty("No heartbeats were read, so no worker can be called fresh.")), first) +
       band("w", netHtml(), first) +
-        tail([["Automations", "Host from job_hosts; the Netlify stand-ins stay as the rollback path. Healthy means the last run succeeded with no drift and no lost runs. Read from ops_job_health(), commissioners only."],
-          ["Database jobs", "cron.job and each job's last run, through ops_job_health(); Run now exists for discord-sync only."],
-          ["Heartbeats", "A heartbeat counts as stale at twice its schedule and at least five minutes past it, or after an hour for a worker with no fixed schedule; close means inside the last quarter before that. Freshness is read from each heartbeat's own value, never the row's update time. Source: app_config heartbeats."],
-          ["League checks", "Read and saved through network_check_switch(), commissioners only; each change is written to admin_audit."],
+        tail([["Automations", "Host from job_hosts. The Netlify stand-ins stay as the rollback path. Healthy means the last run succeeded with no drift and no lost runs. Read from ops_job_health(), commissioners only."],
+          ["Database jobs", "cron.job and each job's last run, through ops_job_health(). Run now exists for discord-sync only."],
+          ["Heartbeats", "A heartbeat counts as stale at twice its schedule and at least five minutes past it, or after an hour for a worker with no fixed schedule. Close means inside the last quarter before that. Freshness is read from each heartbeat's own value, never the row's update time. Source: app_config heartbeats."],
+          ["League checks", "Read and saved through network_check_switch(), commissioners only. Each change is written to admin_audit."],
           ["Audit log", "admin_audit is not shown on this page."]]);
   }
   /* one Edge Function row; Run now is the live door (the scheduler's own run, part_live.js ~11920): no confirm, the button
@@ -2381,9 +2386,13 @@
       };
       (S2.ea && S2.ea.post ? S2.ea.post("/api/discord-ops?run=now", {}) : Promise.reject(new Error("The run door is not on this page."))).then(function (o) {
         if (!o || o.error) throw new Error((o && o.error) || "The server did not answer.");
-        finish("discord-sync ran: " + JSON.stringify(o).slice(0, 120), "ok");
+        /* v6.06: say what happened in plain words. On Edge the door answers started true, or false when a run is in
+           progress or one was asked for seconds ago. On the Netlify host it runs the sweep itself and answers with the
+           sweep's summary (no started field). The toast read "discord-sync ran:" and the raw answer, also when nothing started */
+        if (o.started === false) finish("A sync is already running. Try again in a moment.");
+        else finish(o.started === true ? "Discord sync started." : "Discord sync ran.", "ok");
         loadLive(S2.$("#page"), true);
-      }).catch(function (e) { finish("discord-sync did not run: " + e.message, "err"); });
+      }).catch(function (e) { finish("Discord sync did not run. " + e.message, "err"); });
     });
   }
   function bindSystem(pane) {
@@ -2456,7 +2465,7 @@
     catch (e) {
       if (window.console) console.error("Control Center: the " + tab + " tab could not be drawn", e);
       return '<h2 class="sr" id="ccPaneTitle">' + TABS.filter(function (t) { return t[0] === tab; })[0][1] + '</h2><section class="band cc-band cc-a" data-cc-failed><div class="cc-error" role="alert">' + WARN +
-        '<div><h3 class="d-3">This tab could not be drawn</h3><p class="t-sub">Part of its data is missing or malformed, so nothing here would be true. The other tabs still work; the snapshot needs a look.</p><p class="t-foot">' + esc(e && e.message || String(e)) + "</p></div></div></section>";
+        '<div><h3 class="d-3">This tab could not be drawn</h3><p class="t-sub">Part of its data is missing or malformed, so nothing here would be true. The other tabs still work. The snapshot needs a look.</p><p class="t-foot">' + esc(e && e.message || String(e)) + "</p></div></div></section>";
     }
   }
   /* the tab strip shows a count only where it means "look here": what waits on you, setup progress, open staffing
@@ -2675,7 +2684,7 @@
     return sh;
   }
   S2.page("control", {
-    title: "Control Center", tab: "control", views: TABS,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
+    title: "Control Center", views: TABS,   /* the header's Workspaces menu lists these (js/core.js navTabs) */
     render: function (r) {
       var Mm = M();
       if (!Mm || !ctl() || !ctl().setup) return '<header class="page-head cc-head"><span class="kicker">Commissioner</span><h1 class="d-1">Control Center</h1></header><section class="cc-error" role="alert">' + WARN +

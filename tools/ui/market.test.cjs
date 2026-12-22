@@ -66,12 +66,11 @@ async function realMarket(b) {
       "requests", "gamePlayers", "fillIns", "board", "boardAdd", "boardSet", "boardRemove", "boardMove", "onBoard", "clubState", "room", "onLot", "bid", "recap", "bidNights", "nextBidNight",
       "tonight", "gameNights", "pauseBidding", "resumeBidding", "bidPause", "lineupProblems", "waive", "waiveDoor", "voidLot", "clubGames", "ensure", "reload", "watchRoom", "status", "club", "setClub"].filter((n) => typeof K[n] !== "function"),
       gone: ["clock", "setClock", "skip", "available", "setAvailable", "setPoolMe", "discordFor", "live"].filter((n) => n in K), discord: "discord" in S2,
-      /* QA round 2 integration (2026-11-25): "same" compares every field the database sets on a waiver, never `left`,
+      /* v6.06: this note is about the check that ran the three inert stand-ins, which went with them. Kept for the trap:
+         QA round 2 integration (2026-11-25): "same" compares every field the database sets on a waiver, never `left`,
          the live countdown (expires_at minus Date.now()): the whole view raced the clock, and the commissioner persona's
          run failed once when the two reads straddled a millisecond with an open waiver in the world */
-      inert: (() => { const rows = () => JSON.stringify(K.waivers().map((w) => [w.id, w.pid, w.from, w.salary, w.at, w.until, w.claimedBy, w.voided]));
-        const el = document.createElement("div"), before = rows(); const out = [K.mountClock(el), K._due(), K._waived({ pid: "x", from: "DET", salary: 750000, at: 0, until: 1 })];
-        return { hidden: el.hidden, empty: el.childNodes.length === 0, none: out.every((x) => x === undefined), same: rows() === before }; })(),
+      stubs: ["mountClock", "_due", "_waived"].filter((n) => n in K),
       ladder: [K.MIN, K.STEP, K.SIX, K.LOT_MS, K.WAIVER_MS], clock: !!document.querySelector("#cpClock"), sample: document.querySelectorAll("#cpRoot .chip.sample").length,
       cards: document.querySelectorAll("#cpRoot .dc").length, h1: t("#cpHeroIn h1"), wv: t("#cpWvH"), tn: t("#cpTnH"), pool: K.pool().length, el: K.pool().filter((x) => x.eligible).length,
       mineRow: t('#cpWv li[data-row] .cp-act'), claims: document.querySelectorAll('#cpWv [data-cp="claim"]').length, deadline: K.deadline, next: (K.nextBidNight() || {}).key,
@@ -80,8 +79,8 @@ async function realMarket(b) {
   A("S2.market acts for the GM's own club", r.club === MINE, r);
   A("every name a page reads is there on the market, nothing missing", r.names.length === 0, r.names);
   A("the demo devices are gone: no sample clock, skip, availability mark, pool player stand-in, Discord preview or S2.discord", r.gone.length === 0 && !r.discord, r.gone);
-  /* shortcut: the three stubs go when s2/i3c (hq.js) and stream i3's FINAL step (js/demo.js) have merged; this check goes with them */
-  A("the three names other streams' files still call are inert: mountClock hides its host and draws nothing, _due and _waived change nothing", r.inert.hidden && r.inert.empty && r.inert.none && r.inert.same, r.inert);
+  /* v6.06: the three inert stand-ins went once nothing called them (hq.js's clock host and js/demo.js are gone) */
+  A("the three inert stand-ins are gone with their callers: no mountClock, _due or _waived on the market", r.stubs.length === 0, r.stubs);
   A("the price ladder and the clocks are the season's own (season_rules mk): $750K, $250K, six games, five minutes, 24 hours",
     r.ladder.join() === "750000,250000,6,300000,86400000" && X.reads.indexOf("season_rules") >= 0, r.ladder);
   A("no demo device on the page: no sample clock, no sample chip, no preview card, no word of one", !r.clock && r.sample === 0 && r.cards === 0 && r.demoWords === null, r);

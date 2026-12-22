@@ -124,7 +124,7 @@ A("the list: headings Member, Position, Sign-up, OVR and GP, hidden from screen 
   body.includes('<div class="dk-phead" aria-hidden="true"><span></span><span>Member</span><span class="dk-cpos">Position</span><span class="dk-csign">Sign-up</span><span class="dk-pc">OVR</span><span class="dk-pc">GP</span><span></span></div>'), body.slice(0, 400));
 A("...one row per pool player, in the pool's order", count(body, 'class="dk-prow dk-camprow"') === 5 && body.indexOf(id(501)) < body.indexOf(id(505)));
 A("...the count caption: how many, how many late, the cutoff in Eastern Time, what * and GP mean",
-  body.includes("5 of 5 in the training camp pool, 2 of them late sign-ups. Late: signed up after the sign-up cutoff, Fri, Dec 11, 11:59 PM ET. OVR with * is provisional (under 6 games at that position); GP counts this season's regular-season games."), body.slice(body.indexOf('id="dkPCount"')));
+  body.includes("5 of 5 in the training camp pool, 2 of them late sign-ups. Late: signed up after the sign-up cutoff, Fri, Dec 11, 11:59 PM ET. OVR with * is provisional (under 6 games at that position). GP counts this season's regular-season games."), body.slice(body.indexOf('id="dkPCount"')));
 A("...and for a commissioner what Assign does, at the league minimum", body.includes("Assign puts the player on a club at $750K, the league minimum, to the end of the season (Rule S2.4).") && body.includes('class="card pad-0 dk-camp dk-camp-cm"'));
 d.cm = false;
 const bodySt = F.campBody("");

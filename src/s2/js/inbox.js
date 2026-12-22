@@ -181,7 +181,7 @@
     if (!N.alertsErr) announced.alerts = null;
     if (!list.length) {
       if (err) return err;
-      if (uid() && ((mineToo && (N.cases == null || N.dms == null)) || (alertsToo && N.list == null))) return empty("Reading your inbox", "One moment.");
+      if (uid() && ((mineToo && (N.cases == null || N.dms == null)) || (alertsToo && N.list == null))) return empty("Reading your Inbox", "One moment.");
       /* QA visual 2026-11-25: the All filter read "No all right now." */
       return empty("Nothing here", f === "all" ? "No alerts, messages or case answers right now." : "No " + tabName(KIND, f).toLowerCase() + " right now.");
     }

@@ -618,13 +618,13 @@ CG.holidayWeekLabel = function(h){ return h.name+" (week of "+h.week+")"; };
 CG.generateSchedule = function(stage){
   stage = stage==="preseason" ? "preseason" : "regular";
   var s = CG.SEASON;
-  if (!s || !s.id){ CG.toast("Create a season first — the schedule hangs off it","err"); return; }
+  if (!s || !s.id){ CG.toast("Create a season first: the schedule hangs off it","err"); return; }
   var anchorIso = stage==="preseason" ? s.preseason_starts_at : s.starts_at;
   if (!anchorIso){ CG.toast("Set the "+(stage==="preseason"?"pre-season":"season")+" start date in Seasons first (Auto-space fills it)","err"); return; }
   var codes = (CG.TEAMS||[]).map(function(t){ return t.code; });
   if (codes.length<2){ CG.toast("You need at least two clubs to build a schedule","err"); return; }
   if ((CG.lg.schedule||[]).some(function(g){ return g.stage===stage; })){
-    CG.toast("A "+(stage==="preseason"?"pre-season":"regular-season")+" schedule already exists — clear it first","err"); return; }
+    CG.toast("A "+(stage==="preseason"?"pre-season":"regular-season")+" schedule already exists: clear it first","err"); return; }
 
   /* The ticks on screen are the commissioner's intent; the season row is what the generator builds
      from. They are kept in step by saving on every tick, but if a save was refused the two can
@@ -648,7 +648,7 @@ CG.generateSchedule = function(stage){
   var slots = stage==="preseason" ? CG.PRESEASON_WEEKS*shape.nights*perNight : shape.perClub;
   var weeks = Math.ceil(slots/perNight/shape.nights);
   var plan = CG.gameNights(CG.etYMD(anchorIso), weeks, shape.nights, savedKeys);
-  if (!plan.nights.length){ CG.toast("Every candidate week is a holiday week — turn some off in Holidays","err"); return; }
+  if (!plan.nights.length){ CG.toast("Every candidate week is a holiday week: turn some off in Holidays","err"); return; }
   var skipNote = plan.skipped.length ? " Skipping "+plan.skipped.map(CG.holidayWeekLabel).join(", ")+"." : "";
 
   CG.confirm("Generate the "+(stage==="preseason"?"pre-season":esc(s.name||"season")+" schedule")+"?",
@@ -698,7 +698,7 @@ CG.generateSchedule = function(stage){
           if (seenPairs[pk]){
             CG.toast("With " + codes.length + " clubs and " + perNight + " games a night, " +
               pk.replace("|", " and ") + " would meet twice on night " + (vn + 1) +
-              " — add clubs or reduce games per night. Nothing was generated.", "err");
+              ". Add clubs or reduce games per night. Nothing was generated.", "err");
             return;
           }
           seenPairs[pk] = 1;
@@ -726,7 +726,7 @@ CG.generateSchedule = function(stage){
     CG.assertCommissioner().then(function(){
       (function insertNext(idx){
         if (idx>=chunks.length){
-          var done = rows.length+" "+(stage==="preseason"?"pre-season ":"")+"games generated — "+slots+"/club over "+weeks+" weeks";
+          var done = rows.length+" "+(stage==="preseason"?"pre-season ":"")+"games generated: "+slots+"/club over "+weeks+" weeks";
           if (stage !== "regular"){ CG.toast(done,"ok"); CG.reloadLeague(); return; }
           /* Playoffs ALWAYS open the game week after the last regular-season week. Pinning them to a
              date picked before the schedule existed is how week 8 came to run Dec 9-11 against a
@@ -741,7 +741,7 @@ CG.generateSchedule = function(stage){
             playoffs_start_at: CG.etISO(poWed,"21:00")
           }).eq("id", s.id).select("id").then(function(u){
             if (u.error || !u.data || !u.data.length){
-              CG.toast(done+" — but the playoff date could NOT be updated"+(u.error?": "+u.error.message:"")+
+              CG.toast(done+", but the playoff date could NOT be updated"+(u.error?": "+u.error.message:"")+
                 ". Set Playoffs to "+poWed+" by hand in Seasons, or the season will run into them.","err");
             } else {
               CG.toast(done+". Season ends "+lastWk.fri+"; playoffs set to "+poWed+", the week after.","ok");
@@ -755,14 +755,14 @@ CG.generateSchedule = function(stage){
             var m = String(rz.error.message||"");
             CG.toast("Generation stopped after "+(idx*100)+" games: "+m+
               (/row-level security/i.test(m)
-                ? " — this means your sign-in expired mid-write, not that anything is misconfigured. Sign out and back in, then clear the stage and regenerate so you don’t keep a partial schedule."
+                ? ". This means your sign-in expired mid-write, not that anything is misconfigured. Sign out and back in, then clear the stage and regenerate so you don’t keep a partial schedule."
                 : ""),"err");
             CG.reloadLeague(); return;
           }
           insertNext(idx+1);
         });
       })(0);
-    }).catch(function(e){ CG.toast("Nothing was generated — "+e.message,"err"); });
+    }).catch(function(e){ CG.toast("Nothing was generated: "+e.message,"err"); });
   });
 };
 CG.shrinkImage = async function(file, cap){
@@ -785,14 +785,14 @@ CG.shrinkImage = async function(file, cap){
 };
 CG.UPLOAD_MIME = /^image\/(png|jpe?g|webp|gif|svg\+xml)$/i;
 CG.assertCommissioner = async function(){
-  if (!CG.sb || !CG.sb.auth) throw new Error("not connected — reload the page and retry");
+  if (!CG.sb || !CG.sb.auth) throw new Error("not connected. Reload the page and retry");
   var s = await CG.sb.auth.getSession();
   var session = s && s.data && s.data.session;
   if (!session){
     var rf = await CG.sb.auth.refreshSession();
     session = rf && rf.data && rf.data.session;
   }
-  if (!session) throw new Error("your sign-in expired — sign out and back in, then retry");
+  if (!session) throw new Error("your sign-in expired. Sign out and back in, then retry");
   var isComm = await CG.sb.rpc("is_commissioner");
   if (isComm && isComm.error) throw new Error(isComm.error.message);
   if (!isComm.data){
@@ -801,7 +801,7 @@ CG.assertCommissioner = async function(){
     var rf2 = await CG.sb.auth.refreshSession();
     if (rf2 && rf2.data && rf2.data.session) session = rf2.data.session;
     isComm = await CG.sb.rpc("is_commissioner");
-    if (!isComm.data) throw new Error("this session isn’t being recognized as commissioner — sign out and back in, then retry");
+    if (!isComm.data) throw new Error("this session isn’t being recognized as commissioner. Sign out and back in, then retry");
   }
   /* Returns the LIVE session, not just true: callers that go around supabase-js and hand-roll a
      fetch (the storage uploads) need this exact access token, and reaching for a `session` they

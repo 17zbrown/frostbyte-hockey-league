@@ -51,7 +51,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.fill(".sheet #dkDetEa", "CorrectedEA");
   A("a change without a reason: Save still waits, and says why", (await p.$eval('.sheet [data-det="save"]', (x) => x.disabled)) && /reason of at least five/.test(await T(p, ".sheet #dkDetSay")));
   await p.selectOption(".sheet #dkDetPf", "PS5");
-  A("the console name's label follows the console", (await T(p, '.sheet label[for="dkDetTag"]')) === "PSN name");
+  A("the console name's label follows the console", (await T(p, '.sheet label[for="dkDetTag"]')) === "PSN Name");
   /* Escape leaves the edit, never the record, and drops the draft */
   await p.keyboard.press("Escape"); await wait(320);
   st = await p.evaluate(() => ({ sheet: !!document.querySelector(".sheet #dkPsTabs"), editing: !!document.querySelector(".sheet .dk-det[data-editing]"), txt: document.querySelector(".sheet .dk-det").textContent }));

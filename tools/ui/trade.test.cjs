@@ -425,7 +425,7 @@ async function doorSuite(b, errs) {
     const cross = h.ar.some((x, i) => x[1] !== h.br[i][1] || x[2] !== h.br[i][2]);
     if (cross) {
       h2hKinds.cross++;
-      const want = "They rank in different position groups (" + h.ar[0][2] + " " + h.ar[0][3] + ", " + h.br[0][2] + " " + h.br[0][3] + "), so neither is marked higher; the radar shows where each stands in their own group.";
+      const want = "They rank in different position groups (" + h.ar[0][2] + " " + h.ar[0][3] + ", " + h.br[0][2] + " " + h.br[0][3] + "), so neither is marked higher. The radar shows where each stands in their own group.";
       A("head to head across position groups: no bold, the pool sentence, the pool size in the narrow cell (" + name + ")", h.say.indexOf(want) === 0 && h.rows.every((r) => !r[0][1] && !r[1][1] && r.every((c) => / of \d+$/.test(c[2]))), h.say);
       continue;
     }

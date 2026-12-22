@@ -499,9 +499,8 @@
     if (!ok) console.error("S2 survey: the live answer shape failed its self-check, so the real site would send answers the league refuses");
   })();
 
-  /* shortcut: the Control Center's "Sample answers" switch still asks for made-up answers (js/pages/control.js svTally);
-     none are made up any more, so it gets none. Drop this when control.js reads season_survey_results through fromLive */
-  function sample() { return []; }
-  S2.survey = { open: open, due: due, ready: ready, finished: finished, signupOpen: signupOpen, deadline: deadline, mine: mine, sample: sample, tally: tally,
+  /* v6.06: sample(), which answered the Control Center's old "Sample answers" switch with an empty list, is gone:
+     control.js reads the league's own answers through tally, and no answer is made up anywhere */
+  S2.survey = { open: open, due: due, ready: ready, finished: finished, signupOpen: signupOpen, deadline: deadline, mine: mine, tally: tally,
     payload: payload, fromLive: fromLive, KEY: KEY, TIERS: TIERS, bannedNow: bannedNow };
 })();

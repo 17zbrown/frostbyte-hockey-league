@@ -107,12 +107,12 @@
         });
         after[code] = { active: act, camp: r.camp.length, limit: lim, min: min, payroll: pay, cap: cap, room: cap == null ? null : cap - pay };
         var The = poss(code).replace(/^the/, "The");
-        if (c.inn.length && act.total > lim) problems.push(prob("over_limit", The + " active roster would hold " + act.total + " players, over the Season 2 limit of " + lim + " (Rule S2.4).", false, code));
+        if (c.inn.length && act.total > lim) problems.push(prob("over_limit", The + " active roster would hold " + act.total + " players, over the roster limit of " + lim + " (Rule S2.4).", false, code));
         if (c.inn.length && cap != null && pay > cap) problems.push(prob("over_cap", The + " payroll would be " + M.money(pay) + ", over the " + M.money(cap) + " salary cap (Rule S2.4).", false, code));
         /* the words waive() uses for the same lock */
         if (c.out.length) ["F", "D", "G"].forEach(function (u) {
           if (act[u] < min[u] && act[u] < was[u]) problems.push(prob("minimum", The + " active roster would fall to " + words(act[u]) + " " + unitWord(u, act[u]) +
-            ", under the Season 2 minimum of " + min[u] + " (Rule S2.4).", false, code));
+            ", under the roster minimum of " + min[u] + " (Rule S2.4).", false, code));
         });
       });
       moves.forEach(function (m) { if (!m.to) placements.push({ pid: m.pid, tag: tag(m.pid), club: null, squad: null }); });
@@ -294,7 +294,7 @@
         if (n < b) {
           if (n < min[u]) return;   /* the check's own "minimum" problem says it, below */
           if (u === "G" && n === 1) needs.push("Leaves " + cty + " one goaltender on the active roster.");
-          else if (n === min[u]) needs.push("Leaves " + cty + " at the Season 2 minimum of " + min[u] + " " + unitWord(u, min[u]) + ".");
+          else if (n === min[u]) needs.push("Leaves " + cty + " at the roster minimum of " + min[u] + " " + unitWord(u, min[u]) + ".");
           else needs.push(cty + " goes from " + b + " to " + n + " " + unitWord(u, n) + " on the active roster.");
         } else if (n > b) needs.push(cty + " adds depth: " + n + " " + unitWord(u, n) + " on the active roster, up from " + b + ".");
       });
@@ -583,7 +583,7 @@
       '<p class="tp-m-verdict"><span class="tr-tone" aria-hidden="true"></span><b>' + esc(e ? "Waiting for players" : S2.trade.verdict(ev, ST.club)) + "</b></p>" +
       '<div class="tr-bar' + (e ? " is-empty" : "") + '" role="img" aria-label="' + esc(e ? "No players on one side yet" : "You send " + ev.receives[ST.partner] + " in value, you get " + ev.receives[ST.club]) + '">' +
         '<i class="tr-bar-a" style="transform:scaleX(' + (e ? 0 : s).toFixed(4) + ')"></i><span class="tr-bar-mid" aria-hidden="true"></span></div>' +
-      '<p class="tp-m-s">' + esc(e ? "Pick players on both sides to read the trade. The bar splits the value each side sends; under 8% apart reads Even." : ev.headline.lead + ". " + ev.headline.rest) + "</p>" +
+      '<p class="tp-m-s">' + esc(e ? "Pick players on both sides to read the trade. The bar splits the value each side sends. Under 8% apart reads Even." : ev.headline.lead + ". " + ev.headline.rest) + "</p>" +
       checkLine(ev) + "</div>";
   }
   /* in place: the bar keeps its old split for one frame, then glides to the new one (an interruptible transition,
@@ -745,12 +745,12 @@
     var ev = evNow(), any = ST.send.length || ST.get.length, h;
     if (!ST.partner) h = "Your best six today";
     else if (!any) h = "Both clubs' best six today";
-    else h = luSay(ST.club, lineups(ST.club, ev)) + "; " + luSay(ST.partner, lineups(ST.partner, ev));
+    else h = luSay(ST.club, lineups(ST.club, ev)) + ", and " + luSay(ST.partner, lineups(ST.partner, ev));
     return h;
   }
   function linesHtml(ev) {
     return head("The lineup, before and after", '<span data-w="luh">' + esc(luHead()) + "</span>",
-        "Each club's six best players at their positions from the active roster, the six a club dresses in a game. A highlighted spot changes with the trade; the lineup rating is the six ratings averaged.",
+        "Each club's six best players at their positions from the active roster, the six a club dresses in a game. A highlighted spot changes with the trade. The lineup rating is the six ratings averaged.",
         '<div class="seg" data-seg="lu" aria-label="Show the lineup">' + [["after", "After the trade"], ["now", "Now"]].map(function (x) { return '<button type="button" data-v="' + x[0] + '" aria-pressed="' + ((ST.lu === "after") === (x[0] === "after")) + '">' + x[1] + "</button>"; }).join("") + "</div>") +
       '<div class="tp-lus" data-w="lus">' + lusInner(ev) + "</div>";
   }
@@ -773,7 +773,8 @@
     /* [label, a, b, a number to compare, b's number, lower is better] */
     var rows = [
       ["Record", rec(sa), rec(sb), sa.pts_pct, sb.pts_pct],
-      ["Points", sa.pts + " in " + sa.gp + " games", sb.pts + " in " + sb.gp + " games", sa.pts_pct, sb.pts_pct],
+      /* v6.06 (count-wording sweep): a club with no game says so, as Standing does (it read "0 in 0 games"), and one game is "1 game" */
+      ["Points", sa.gp ? sa.pts + " in " + plural(sa.gp, "game") : none, sb.gp ? sb.pts + " in " + plural(sb.gp, "game") : none, sa.pts_pct, sb.pts_pct],
       raced ? ["Standing", S2.ord(sa.div_rank) + " in " + M.inTable(sa.division), S2.ord(sb.div_rank) + " in " + M.inTable(sb.division)] : ["Standing", none, none],   /* v5.11: one table names the league */
       ["Goals for a game", perTxt(sa, "gf"), perTxt(sb, "gf"), per(sa, "gf"), per(sb, "gf")],
       ["Goals against a game", perTxt(sa, "ga"), perTxt(sb, "ga"), per(sa, "ga"), per(sb, "ga"), 1],
@@ -790,7 +791,7 @@
     ].filter(Boolean);
     var lead = function (r, i) { if (r[3] == null || r[4] == null || r[3] === r[4]) return false; var aw = r[5] ? r[3] < r[4] : r[3] > r[4]; return i === 0 ? aw : !aw; };
     var note = function (s, code) { return s.clinched ? " " + city(code) + " has clinched a playoff spot." : s.eliminated ? " " + city(code) + " is out of the playoffs." : ""; };
-    return head("The two clubs", esc(!raced ? "Neither club has played yet" : sa.pts === sb.pts ? "Level on " + sa.pts + " points" : city(sa.pts > sb.pts ? a : b) + " leads on points, " + Math.max(sa.pts, sb.pts) + " to " + Math.min(sa.pts, sb.pts)),
+    return head("The two clubs", esc(!raced ? "Neither club has played yet" : sa.pts === sb.pts ? "Level on " + plural(sa.pts, "point") : city(sa.pts > sb.pts ? a : b) + " leads on points, " + Math.max(sa.pts, sb.pts) + " to " + Math.min(sa.pts, sb.pts)),
         esc("Where each club stands before the trade: the season so far, how it plays, its cap and its roster. The better figure on each line is bold." + note(sa, a) + note(sb, b)), arrow("Standings", "#/standings?view=league")) +
       '<div class="tp-tw"><table class="tp-cmp"><caption class="sr">' + esc(team(a).full + " and " + team(b).full + " side by side") + "</caption>" +
       '<thead><tr><th scope="col"><span class="sr">Measure</span></th><th scope="col"><span class="tp-cmp-c">' + M.crest(a) + "<span>" + esc(city(a)) + '</span></span></th><th scope="col"><span class="tp-cmp-c">' + M.crest(b) + "<span>" + esc(city(b)) + "</span></span></th></tr></thead><tbody>" +
@@ -840,7 +841,7 @@
         esc(ST.busy ? "Sending" : ctr ? "Send the counter" : "Propose the trade") + "</button>" +
         /* nothing to clear is a resting button, not a live one (audit 2026-11-09) */
         '<button type="button" class="btn secondary" data-act="clear"' + ((ST.send.length || ST.get.length) && !ST.busy ? "" : ' aria-disabled="true"') + ">Clear the picks</button>" + arrow("Back to Trades", "#/hq?tab=trades") + "</div>" +
-      '<p class="t-foot tp-fine">' + esc("They can accept, counter or decline. Nothing moves until they accept, and the Season 2 roster and cap checks run again then (Rules 2.3 and S2.4). " +
+      '<p class="t-foot tp-fine">' + esc("They can accept, counter or decline. Nothing moves until they accept, and the roster and cap checks run again then (Rules 2.3 and S2.4). " +
         "Trades close at the movement deadline (Rule 2.4).") + "</p>";
   }
   function answerHtml(o) {
@@ -859,7 +860,7 @@
     if (ST.busy) acts = acts.replace(/<button /g, '<button aria-disabled="true" ');
     var kick = !open ? "This offer" : !ST.acting ? "An open offer" : dir === "in" ? "Your answer" : "Your offer";
     var h = !open ? STATUS[o.status] || o.status : !ST.acting ? "Waiting on the " + team(o.to).name : dir === "in" ? "Answer the " + them.name : "Waiting on the " + them.name;
-    var p = open ? (!ST.acting ? "The league office reads every offer; only the two clubs answer it, and nothing moves until the " + team(o.to).name + " accept (Rule 2.3)."
+    var p = open ? (!ST.acting ? "The league office reads every offer. Only the two clubs answer it, and nothing moves until the " + team(o.to).name + " accept (Rule 2.3)."
         : dir === "in" ? "Accepting completes the trade at once and posts it to the transaction log. Every player who arrives joins the active roster (Rule S2.4), and each player hears it in their inbox once the trade is done." : "They can accept, counter or decline. Change it to build a new offer from this one.")
       : o.why || (o.status === "accepted" ? "The trade is complete and on the transaction log, the only part of a trade that is public (Rule 2.3)."
         : o.status === "reversed" ? "The league office sent this trade back, and every player returned to the club that held them (Rule 2.3)." : "It is private to the two front offices and the league office (Rule 2.3).");
@@ -907,7 +908,7 @@
       '<section class="tp-sec tp-send" id="tpSend" data-w="send" data-k="' + esc(sendKey()) + '">' + sendHtml(ev) + "</section>" +
       '<div class="tp-sec tp-foot">' + S2.about(["Rosters, salaries, ratings, statistics, standings and the power rankings are the league's own, read live.",
         "The lineup is a reading, not a sheet: the best rating at each position from the active roster, which the club's own lineup on game night may differ from.",
-        "An offer is private to the two front offices and the league office until it is accepted; only a completed trade is public (Rule 2.3). Trades close at the movement deadline (Rule 2.4)."]) + "</div>" +
+        "An offer is private to the two front offices and the league office until it is accepted. Only a completed trade is public (Rule 2.3). Trades close at the movement deadline (Rule 2.4)."]) + "</div>" +
       '<div class="tp-tray" data-w="tray" aria-hidden="true">' + trayInner(ev) + "</div></div>";
   }
   function mKicker(o) {
@@ -1085,7 +1086,7 @@
     var T = S2.trade.door, owner = function (what) { return "Sent to the Owner for approval: " + what + ". Nothing changes until the Owner approves it."; };
     var after = function (msg) { return function (res) { S2.toast(res && res.queued ? owner(msg[1]) : msg[0], "ok"); ensure(o.id, true); }; };
     if (k === "accept") return ask({ title: "Accept this trade?", ok: "Accept the trade",
-      why: ["The players change hands at once and the trade is posted to the league's transaction log, the only part of a trade that is public. The Season 2 roster and cap checks run again now, and the league refuses the trade if a club would end over the cap or under a minimum (Rules 2.3 and S2.4)."],
+      why: ["The players change hands at once and the trade is posted to the league's transaction log, the only part of a trade that is public. The roster and cap checks run again now, and the league refuses the trade if a club would end over the cap or under a minimum (Rules 2.3 and S2.4)."],
       run: function () { return T.accept(o.id); }, done: after(["Trade completed. Both rosters are updated, and the trade is on the transaction log.", "accepting the offer from the " + them]) });
     if (k === "decline" || k === "withdraw") {
       var dec = k === "decline";
@@ -1248,7 +1249,6 @@
 
   S2.page("trade", {
     title: function (r) { if (!canSee(r)) return "Team HQ"; init(r); return (wantId() && !(LV[wantId()] || {}).at ? (r.q.offer ? "Offer" : "Counter") : titleText()) + " · Team HQ"; },
-    tab: "hq",
     /* a workspace page on the gray app canvas; anyone without a front-office seat (or, for an offer, a staff seat) meets
        Team HQ's lock (S2.pages.locked) */
     get mode() { return canSee(S2.parse()) ? "app" : "site"; },
@@ -1264,7 +1264,7 @@
            room was the model's and left out the bids a club leads), and its answer repaints the page in place (below) */
         if (S2.market && S2.market.ensure) S2.market.ensure();
         return pageHtml();
-      } catch (e) { console.error("[tradebuild] the trade page failed to render", e); return headless("This page could not be drawn", "Something in the data was not what the page expected. The details are in the console."); }
+      } catch (e) { console.error("[tradebuild] the trade page failed to render", e); return headless("This page could not be drawn", "Something in the data was not what the page expected. Reload the page."); }
     },
     after: function (root, r) {
       if (!canSee(r)) { if (S2.pages.locked && S2.pages.locked.after) S2.pages.locked.after(root, r); return; }

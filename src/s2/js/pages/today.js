@@ -213,7 +213,7 @@
          tip on PIT, at 74%, ran 1.4 px off the page and gave a desktop window a sideways scroll) */
       var side = (px / W < 0.2 ? " left" : px / W > 0.7 ? " right" : "") + (nd[1] < 0 && Math.abs(nd[1]) > Math.abs(nd[0]) ? " up" : "");
       pins += '<a class="td-pin' + side + '" href="' + esc(t.href) + '" style="left:' + (px / W * 100).toFixed(2) + "%;top:" + (py / H * 100).toFixed(2) + "%;--d:" + (i * 30) + 'ms" ' +
-        'aria-label="' + esc(t.full + (r ? ", " + ord(r.rank) + " in " + M.inTable(r.division) + ", " + r.pts + " points" : "")) + '">' +
+        'aria-label="' + esc(t.full + (r ? ", " + ord(r.rank) + " in " + M.inTable(r.division) + ", " + S2.plural(r.pts, "point") : "")) + '">' +   /* v6.06: "1 point", never "1 points" (count-wording sweep) */
         '<span class="td-pin-disc">' + M.crest(t.code) + '</span><span class="td-pin-code" aria-hidden="true">' + esc(t.code) + "</span>" +
         (r ? '<span class="td-pin-tip" aria-hidden="true"><b>' + esc(t.full) + "</b><span>" + esc(rec(t.code)) + " · " + r.pts + " pts · " + esc(ord(r.rank)) + " " + esc(r.division || "overall") + "</span></span>" : "") + "</a>";
     });
@@ -304,14 +304,16 @@
   function heroQuiet() {
     var nn = nextNight(), po = viewDate("playoffs_start_at"), h, lede, btns;
     if (nn) {
-      var g0 = nn.games[0], at = g0.at, d = daysUntil(at), when = d === 1 ? "tomorrow" : weekday(at);
+      /* v6.06: a weekday names a night in the next six days only. Past that it reads as this week's (over the holiday
+         break "Week 2 starts Wednesday" stood 15 days before the night), so the date is said */
+      var g0 = nn.games[0], at = g0.at, d = daysUntil(at), when = d === 1 ? "tomorrow" : d > 6 ? M.etLong(at).replace(/^[^,]*, /, "") : weekday(at);
       /* the playoffs resume once any playoff game is final; a regular-season week once one of its own games is (crawl 3) */
       var verb = M.games.some(function (g) { return sameWeek(g, g0) && g.isFinal; }) ? "resume" : "start";
       h = d === 0 ? "Game night tonight" : g0.stage === "playoff" ? "The playoffs " + verb + " " + when : cap(weekWord(g0)) + " " + verb + "s " + when;
       var wk = M.nights({ when: "upcoming" }).filter(function (n) { return n.week === nn.week && sameWeek(n.games[0], g0); }).reverse();   /* oldest first */
       var n = wk.reduce(function (a, x) { return a + x.games.length; }, 0), days = wk.map(function (x) { return weekday(x.games[0].at); }), after = maxWeek() - nn.week;
       /* the weeks left before the playoffs are counted from a regular-season week only */
-      lede = n + " games " + (days.length > 1 ? "across " + list(days) : "on " + days[0]) + " from " + nb(g0.time + " ET") +
+      lede = S2.plural(n, "game") + " " + (days.length > 1 ? "across " + list(days) : "on " + days[0]) + " from " + nb(g0.time + " ET") +
         (po && g0.stage === "regular" ? (after > 0 ? ", then " + words(after) + " more " + (after === 1 ? "week" : "weeks") + " before the playoffs begin " : ". The playoffs begin ") + M.etLong(po.at) : "") + ".";
       /* commissioner, 2026-11-14: a shortcut to the reader's own Your week here, in place of the week's schedule (see YOUR
          WEEK below); then "The 'Your week' button on the front page should also show for managers, staff, and
@@ -374,7 +376,10 @@
        Register closes on a link to Your season) */
     if (!S2.has("member")) return '<a class="btn site discord" href="#/you" id="tdCta" data-cta>Join with Discord</a>';
     if (signedUp()) return '<a class="btn site" href="#/you?tab=season" id="tdCta" data-cta>See Your season</a>';
-    return '<button type="button" class="btn site" data-flow="register" id="tdCta" data-cta>Register for Season 2</button>';
+    /* v6.06: the season by name, as the sheet this opens titles itself (S2.forms regName): the one taking sign-ups, else
+       the next to be played, as the guest page reads it (you.js joinN). It was Season 2 written in, which names the wrong
+       season once Season 3's sign-ups open */
+    return '<button type="button" class="btn site" data-flow="register" id="tdCta" data-cta>Register for ' + esc(S2.seasonName(M.regSeason || M.setupSeason)) + "</button>";
   }
   /* a sign-up the database confirmed anywhere (the hero, the band, the strip; js/flows.js fires s2:filed only then)
      turns the hero's button into the next step, in place */
@@ -435,7 +440,7 @@
   function nightNews(n) {
     var fin = n.games.filter(function (g) { return g.isFinal; }), parts = [];
     var hi = fin.filter(function (g) { return !g.forfeit; }).sort(function (a, b) { return Math.max(b.hs, b.as) - Math.max(a.hs, a.as); })[0];
-    if (hi) parts.push(city(hi.winner) + "'s " + Math.max(hi.hs, hi.as) + " goals against " + city(hi.loser) + " led the night");
+    if (hi) parts.push(city(hi.winner) + "'s " + S2.plural(Math.max(hi.hs, hi.as), "goal") + " against " + city(hi.loser) + " led the night");
     var ot = fin.filter(function (g) { return g.decision === "ot"; });
     if (ot.length === 1) parts.push(city(ot[0].winner) + " beat " + city(ot[0].loser) + " in overtime");
     else if (ot.length > 1) parts.push(words(ot.length) + " games went to overtime");
@@ -450,15 +455,15 @@
     var side = function (code) {
       return '<span class="td-nx-side">' + M.crest(code, "xl") + '<span class="c">' + esc(city(code)) + '</span><span class="d-3">' + esc(teamName(code)) + "</span></span>";
     };
-    var why = A && H ? city(g.away) + " is " + S2.ord(A.rank) + " in " + M.inTable(A.division) + " with " + A.pts + " points; " + city(g.home) + " is " + S2.ord(H.rank) + " in " + M.inTable(H.division) + " with " + H.pts + "." : "";
+    var why = A && H ? city(g.away) + " is " + S2.ord(A.rank) + " in " + M.inTable(A.division) + " with " + S2.plural(A.pts, "point") + ". " + city(g.home) + " is " + S2.ord(H.rank) + " in " + M.inTable(H.division) + " with " + H.pts + "." : "";
     /* one label, one voice (audit 2026-11-09): the kicker says both what it is and why this game */
-    return '<section class="td-next" aria-labelledby="tdNextH"><div class="td-next-h"><h3 class="kicker" id="tdNextH">Next match · Game of the night</h3></div>' +
+    return '<section class="td-next" aria-labelledby="tdNextH"><div class="td-next-h"><h3 class="kicker" id="tdNextH">Up next · Game of the night</h3></div>' +
       '<div class="td-next-grid">' + dateBlock(g.at) +
         '<a class="td-nx-mu" href="' + esc(g.href) + '" aria-label="' + esc(full(g.away) + " at " + full(g.home) + ", " + M.etDateTime(g.at)) + '">' + side(g.away) + '<span class="at" aria-hidden="true">at</span>' + side(g.home) + "</a>" +
         '<div class="td-nx-info"><span class="td-nx-when">' + esc(nb(g.time + " ET") + " · " + nb(M.stageText(g))) + "</span>" +
           '<span class="td-cd" data-until="' + esc(g.at) + '" data-fmt="big" role="timer" aria-label="' + esc("Starts " + M.etDateTime(g.at)) + '">' + untilBig(Date.parse(g.at) - now()) + "</span>" +
           "<p>" + esc(seriesText(s) + " " + why) + "</p>" +
-          '<div class="td-btns"><a class="btn site" href="' + esc(g.href) + '">Match preview</a><a class="btn site outline" href="' + esc(M.stageHref(g)) + '">' + esc(schedText(g)) + "</a></div></div>" +
+          '<div class="td-btns"><a class="btn site" href="' + esc(g.href) + '">Game preview</a><a class="btn site outline" href="' + esc(M.stageHref(g)) + '">' + esc(schedText(g)) + "</a></div></div>" +
       "</div></section>";
   }
   function matchCenter() {
@@ -471,11 +476,13 @@
          five minutes and longer while a draw is paused or flagged, and "no open playoff game" read the playoffs as over
          (health crawl 3 review, 2026-11-25) */
       var l0 = ln.games[0], done = l0.stage === "playoff" ? M.view.status === "complete" : !M.games.some(function (g) { return sameWeek(g, l0) && open(g); });
-      html += S2.secHead({ kicker: "Match center", id: "tdMcH", h: done ? (l0.stage === "playoff" ? "The playoffs are in the books" : cap(weekWord(l0)) + " is in the books") : weekday(l0.at) + "'s results", p: esc(nightNews(ln)),
+      /* v6.06: the site says game, never match. The section is named for what it holds: "Results" over the last
+         night's finals, "Next game" (read aloud only) when there is no final yet and only the next game shows */
+      html += S2.secHead({ kicker: "Results", id: "tdMcH", h: done ? (l0.stage === "playoff" ? "The playoffs are in the books" : cap(weekWord(l0)) + " is in the books") : weekday(l0.at) + "'s results", p: esc(nightNews(ln)),
           aside: '<div class="td-rail-ctl">' + railBtn(-1) + railBtn(1) + "</div>" }) +
         '<div class="td-rail" id="tdRail" tabindex="0" role="region" aria-label="' + esc("Results, " + ln.label) + '">' + ln.games.map(function (g) { return tile(g); }).join("") + "</div>" +
         '<div class="td-mc-more">' + arrow(M.stageHref(l0), "All " + weekWord(l0) + " results") + "</div>";
-    } else html += '<h2 class="sr" id="tdMcH">Match center</h2>';
+    } else html += '<h2 class="sr" id="tdMcH">Next game</h2>';
     return html + (nn ? nextMatch(nn) : "") + "</section>";
   }
 
@@ -530,16 +537,16 @@
       else x.h = city(top.code) + " leads " + M.inTable(d.division);
       if (clin.length) {
         var hunt = inn.filter(function (r) { return !r.clinched && r.magic > 0 && r.magic <= 6; })[0];
-        x.s = city(clin[0].code) + " has clinched a playoff spot with " + clin[0].pts + " points" + (hunt ? ", and " + city(hunt.code) + "'s magic number is " + hunt.magic : "") + ".";
+        x.s = city(clin[0].code) + " has clinched a playoff spot with " + S2.plural(clin[0].pts, "point") + (hunt ? ", and " + city(hunt.code) + "'s magic number is " + hunt.magic : "") + ".";
       } else {
         var behind = inn.slice(1).map(function (r) { var gap = top.pts - r.pts; return gap ? words(gap) + " ahead of " + city(r.code) : "level with " + city(r.code); });
-        x.s = city(top.code) + " leads " + M.inTable(d.division) + " on " + top.pts + " points" + (behind.length ? ", " + list(behind) : "") + ".";
+        x.s = city(top.code) + " leads " + M.inTable(d.division) + " on " + S2.plural(top.pts, "point") + (behind.length ? ", " + list(behind) : "") + ".";
       }
       out.push(x);
     });
     out.sort(function (a, b) { return b.w - a.w; });
     var gl = M.standings("league").map(function (r) { return r.games_left; }), same = gl.every(function (n) { return n === gl[0]; });
-    return { h: out.slice(0, 2).map(function (x) { return x.h; }).join(". ") + ".", p: out.map(function (x) { return x.s; }).join(" ") + (same && gl[0] ? " Every club has " + gl[0] + " games left." : "") };
+    return { h: out.slice(0, 2).map(function (x) { return x.h; }).join(". ") + ".", p: out.map(function (x) { return x.s; }).join(" ") + (same && gl[0] ? " Every club has " + S2.plural(gl[0], "game") + " left." : "") };
   }
   /* the snapshot reads like the Standings page its arrow opens (review 2026-10-19): CLUB, PTS, GP, W, L, OTL, LAST 5, its
      header weight and rule, and the clinch letter in Standings' ink box (.lg-mk).
@@ -617,7 +624,7 @@
         Object.keys(MARKS).filter(function (k) { return seen[k]; }).map(function (k) { return '<span><abbr class="lg-mk" aria-hidden="true">' + k + "</abbr>" + esc(cap(marksNow()[k])) + "</span>"; }).join("") +
         '<span><span class="lg-form" aria-hidden="true"><i class="lg-f-w"></i><i class="lg-f-o"></i><i class="lg-f-l"></i></span>Last five, oldest first: win, overtime loss, loss</span>' +
         /* v6.00: what each number counts, said once */
-        "<span>Goals and special teams count every final; shots, saves and faceoffs count the games with a box score</span>" +
+        "<span>Goals and special teams count every final. Shots, saves and faceoffs count the games with a box score</span>" +
         "<span>Through " + esc(M.etDate(lastFinal().at)) + "</span></p></section>";
   }
 
@@ -786,8 +793,8 @@
         /* sign-ups first, as in the announcement strip (commissioner, 2026-10-19) */
         /* the sign-up close comes from the seasons row; since v4.23 it agrees with Rule S2.1 (11:59 PM the day before the draft,
            Friday, December 11 since v4.31), so no hedge */
-        door(c.signupsClose, "Sign up", (c.signupsClose ? "Sign-ups close " + M.etLong(c.signupsClose) + " at " + nb(M.etTime(c.signupsClose) + " ET") : "Sign-ups are open; the closing date is still to be set") + (c.draft ? ". The draft is " + M.etLong(c.draft) : "") + ".", "register") +
-        (own ? door(c.ownersClose, "Own a club", (c.ownersClose ? "Owner applications close " + M.etLong(c.ownersClose) + " at " + nb(M.etTime(c.ownersClose) + " ET") : "Owner applications are open; the closing date is still to be set") + (c.ownersDecided ? ". Owners are decided by " + M.etMonthDay(c.ownersDecided) : "") + ".", "owner") : "") +
+        door(c.signupsClose, "Sign up", (c.signupsClose ? "Sign-ups close " + M.etLong(c.signupsClose) + " at " + nb(M.etTime(c.signupsClose) + " ET") : "Sign-ups are open. The closing date is still to be set") + (c.draft ? ". The draft is " + M.etLong(c.draft) : "") + ".", "register") +
+        (own ? door(c.ownersClose, "Own a club", (c.ownersClose ? "Owner applications close " + M.etLong(c.ownersClose) + " at " + nb(M.etTime(c.ownersClose) + " ET") : "Owner applications are open. The closing date is still to be set") + (c.ownersDecided ? ". Owners are decided by " + M.etMonthDay(c.ownersDecided) : "") + ".", "owner") : "") +
         (staffer ? "" : door(null, "Join the staff", "One staff, with six committees by topic: officiating, statistics, applications, community, transactions, and draft and bidding.", "staff")) +
       "</ol></div></section>";
   }
@@ -949,7 +956,7 @@
     ro.observe(rail); sync();
   }
   S2.page("today", {
-    title: "Today", tab: "today",
+    title: "Today",
     render: function () {
       var state = autoState();
       return '<div class="td" data-state="' + state + '"><div class="td-body" id="tdBody">' + todayBody(state) + "</div></div>";
@@ -1045,7 +1052,7 @@
         '<p class="td-gsum" id="tdGSum" aria-live="polite">' + esc(gamesSum(f)) + "</p></div>";
   }
   S2.page("games", {
-    title: "Games", tab: "games",
+    title: "Games",
     render: function (r) {
       var f = gamesFilter(r.q), left = M.games.filter(open).length, nn = nextNight(), po = viewDate("playoffs_start_at"), end = viewDate("ends_at"), none = M.view.empty.games;
       /* a season with no schedule yet says when its first game night is (its M.cal), never "All 0 games played" */
@@ -1056,8 +1063,8 @@
            "The regular season ends Friday, October 30" weeks after it did) */
         (end && !none ? "The regular season " + (Date.parse(end.at) > M.now.getTime() ? "ends " : "ended ") + M.etLong(end.at) + (po ? " and the playoffs " + (Date.parse(po.at) > M.now.getTime() ? "begin " : "began ") + M.etLong(po.at) : "") + ". " : "") + "All times Eastern.";
       /* a top-level destination wears the same .d-hero as Standings, Stats and Clubs (review 2026-10-19: .d-1 read a level down) */
-      return '<div class="td-games"><section class="hero td-ghero reveal" aria-labelledby="tdGH"><span class="kicker">' + esc(M.view.name) + ' · Schedule and results</span>' +
-        '<h1 class="d-hero lg-h1" id="tdGH">' + esc(none ? "No games scheduled yet" : left ? left + " games to play" : "All " + M.games.length + " games played") + '</h1><p class="lede-l">' + esc(lede) + "</p></section>" +
+      return '<div class="td-games"><section class="hero td-ghero reveal" aria-labelledby="tdGH"><span class="kicker">Games, ' + esc(M.view.name) + "</span>" +   /* v6.06: "Page, Season", as Standings, Stats and Clubs write theirs */
+        '<h1 class="d-hero lg-h1" id="tdGH">' + esc(none ? "No games scheduled yet" : left ? S2.plural(left, "game") + " to play" : "All " + M.games.length + " games played") + '</h1><p class="lede-l">' + esc(lede) + "</p></section>" +
         gamesFilters(f) + '<div class="td-glist reveal" id="tdGList">' + gamesList(f) + "</div></div>";
     },
     after: function (root, r) {
@@ -1273,15 +1280,15 @@
     };
     var cols = col(g.away) + col(g.home);
     return '<section class="td-sec td-watchsec reveal" aria-labelledby="tdPwH">' +
-      S2.secHead({ kicker: "Players to watch", id: "tdPwH", h: lead ? lead.tag + " has " + lead.p + " points for " + city(lead.club) : "Players to watch",
-        p: other ? esc(other.tag + " leads " + city(other.club) + " with " + other.p + " points.") : "" }) +
+      S2.secHead({ kicker: "Players to watch", id: "tdPwH", h: lead ? lead.tag + " has " + S2.plural(lead.p, "point") + " for " + city(lead.club) : "Players to watch",
+        p: other ? esc(other.tag + " leads " + city(other.club) + " with " + S2.plural(other.p, "point") + ".") : "" }) +
       '<div class="td-lu-grid">' + cols + "</div></section>";
   }
   function starLine(s) {
     return s.lines.map(function (o) {
       return o.role === "G" ? o.sv + " saves on " + o.sa + " shots" + (o.sa ? ", " + M.display("sv_pct", o.svpct) : "")
         : o.g + (o.g === 1 ? " goal" : " goals") + ", " + o.a + (o.a === 1 ? " assist" : " assists") + ", " + o.sog + (o.sog === 1 ? " shot" : " shots");
-    }).join("; in goal, ");
+    }).join(", and in goal ");
   }
   function starsSection(g) {
     if (!g.stars.length) return "";
@@ -1350,7 +1357,7 @@
       h: !best || !best.p ? "The box score" : best.g >= 2 && level.filter(function (x) { return x.o.g === best.g; }).length === 1 ? best.tag + " scored " + words(best.g) + " goals for " + city(bestClub)
         : level.length > 1 ? tied + " shared the lead with " + pts + (oneClub ? " for " + city(level[0].club) : "")
         : best.tag + " led with " + pts + " for " + city(bestClub),
-      p: a && h ? cap(who(a)) + " scored for " + city(g.away) + " and " + words(h) + " for " + city(g.home) + "." : a || h ? cap(who(a || h)) + " scored for " + city(a ? g.away : g.home) + "; " + city(a ? g.home : g.away) + " did not score." : ""
+      p: a && h ? cap(who(a)) + " scored for " + city(g.away) + " and " + words(h) + " for " + city(g.home) + "." : a || h ? cap(who(a || h)) + " scored for " + city(a ? g.away : g.home) + ". " + city(a ? g.home : g.away) + " did not score." : ""
     };
   }
   function boxSection(g) {
@@ -1365,13 +1372,13 @@
      under each section (the star formula, the giveaway note, EA's D without a side, the chips, the tape) live here */
   function aboutGame(g, v, boxed) {
     var ps = [];
-    if (boxed && g.stars.length) ps.push("Three Stars use the league formula: goals, assists, shots and plus-minus for skaters; saves, save percentage, a win and a shutout for goaltenders.");
-    if (boxed && g.totals[g.away] && g.totals[g.home]) ps.push("Club stats come from the EA box score. Shots, time on attack and passing are EA's own club figures, every sitting of a game added together; the rest add up the player lines. Giveaways count every lost puck, and for giveaways and penalty minutes fewer is better. In each row the side that did better is drawn at full strength in its club color.");
+    if (boxed && g.stars.length) ps.push("Three Stars use the league formula. Skaters are scored on goals, assists, shots and plus-minus. Goaltenders are scored on saves, save percentage, a win and a shutout.");
+    if (boxed && g.totals[g.away] && g.totals[g.home]) ps.push("Club stats come from the EA box score. Shots, time on attack and passing are EA's own club figures, every sitting of a game added together. The rest add up the player lines. Giveaways count every lost puck, and for giveaways and penalty minutes fewer is better. In each row the side that did better is drawn at full strength in its club color.");
     if (boxed) {
       var box = "The box score has one line per player per role, at the position EA recorded. EA records defense as D, without a side. A club's shots in the Totals row are EA's club count, which can run above what its players' shots add up to and usually matches what the other goaltender faced, within a shot or two. For a goaltender, DS is desperation saves, SOP is shutout periods (periods with no goal against) and PS is penalty shots stopped.";
-      if (g.offRoleCount) box += " A chip marks a player in the role they play less this season; their line counts in that role.";
-      if (g.formerCount) box += " Former marks a player no longer on a roster; the line still counts.";
-      if (g.unidentified) box += " An unidentified line is one EA recorded for a gamertag not linked to a member; staff link it in the Game desk.";
+      if (g.offRoleCount) box += " A chip marks a player in the role they play less this season. Their line counts in that role.";
+      if (g.formerCount) box += " Former marks a player no longer on a roster. The line still counts.";
+      if (g.unidentified) box += " An unidentified line is one EA recorded for a gamertag not linked to a member. Staff link it in the Game desk.";
       ps.push(box);
     }
     if (v.state !== "voided") ps.push("The stats comparison covers the two clubs' " + M.view.name + " regular seasons to date. For goals against, lower is better.");
@@ -1488,7 +1495,6 @@
   }
   S2.page("game", {
     title: function (r) { var g = M.game(r.arg); return g ? g.away + " at " + g.home : "Game"; },
-    tab: "games",
     render: function (r) {
       var g = M.game(r.arg);
       if (!g) return gameMissing(r.arg);

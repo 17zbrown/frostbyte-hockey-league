@@ -215,7 +215,7 @@ console.log("## nothing made up: the demo devices are gone from the model (i3a, 
 A("no sample game night, no result writer, no stand-in Season 2 rosters", M4.gameNightDemo === undefined && M4.setResult === undefined && M4.restand === undefined && M4.s2Standins === undefined && M4.s2StandinNote === undefined);
 A("Season 1 keeps its rosters as they were (the stand-in trimmed every club to twelve): no player is marked a stand-in", M1.players.every((p) => !p.s2Standin) && M1.teams.some((t) => M1.roster(t.code).active.length > 12),
   M1.teams.map((t) => M1.roster(t.code).active.length));
-A("no placeholder staff, commissioners or staff activity", M4.desk.staff.length === 0 && M4.desk.commissioners.length === 0 && M4.desk.activity.length === 0);
+A("no placeholder staff, commissioners or staff activity", M4.desk.staff === undefined && M4.desk.commissioners === undefined && M4.desk.activity === undefined);   /* v6.06: the three empty lists are gone from M.desk */
 A("every club carries its teams.id, which every door names", M4.teams.length > 0 && M4.teams.every((t) => /^[0-9a-f-]{36}$/.test(t.id || "")) && M1.teams.every((t) => !!t.id));
 /* gaps (2026-11-25): this check pinned "The training camp pool from puck drop", wording the review found wrong (the pool
    forms at the draft; Rules S2.3 and S2.5) */

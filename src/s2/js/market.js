@@ -194,13 +194,15 @@
 
   /* one read: an RPC (body given) or a table (a PostgREST query). Rejects an Error carrying the database's code and hint */
   function rest(path, body) {
-    if (!S2.SB_URL || !S2.SB_KEY) return Promise.reject(new Error("js/live.js did not load, so the market cannot be read."));
+    /* v6.06: the reader gets plain words and the console keeps the technical line (which script, which read, which
+       status): these read "js/live.js did not load" and "The league answered 503 for rpc/market_pool." on the page */
+    if (!S2.SB_URL || !S2.SB_KEY) { console.error("S2.market: js/live.js did not load (no S2.SB_URL or S2.SB_KEY), so " + path.split("?")[0] + " cannot be read"); return Promise.reject(new Error("The market did not load.")); }
     var h = { apikey: S2.SB_KEY, "Content-Type": "application/json" }, tok = S2.session && S2.session.accessToken;
     if (tok) h.Authorization = "Bearer " + tok;
     return fetch(S2.SB_URL + "/rest/v1/" + path, body ? { method: "POST", headers: h, body: JSON.stringify(body) } : { headers: h }).then(function (r) {
       return r.text().then(function (t) {
         var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* a non-JSON answer is reported with its status below */ }
-        if (!r.ok) { var e = new Error((j && j.message) || "The league answered " + r.status + " for " + path.split("?")[0] + "."); e.code = j && j.code; e.hint = j && j.hint; e.status = r.status; throw e; }
+        if (!r.ok) { if (!(j && j.message)) console.error("S2.market: the league answered " + r.status + " for " + path.split("?")[0]); var e = new Error((j && j.message) || "The league answered with an error (" + r.status + ")."); e.code = j && j.code; e.hint = j && j.hint; e.status = r.status; throw e; }
         return j;
       });
     });
@@ -703,15 +705,9 @@
     /* a commissioner chooses the club they act for, or none ("" or null: back to watching) */
     club: liveClub, setClub: function (code) { if (!(S2.session && S2.session.isCommissioner) || (code && !team(code))) return false; ACT = code ? up(code) : null; reload(); return true; },
     clubGames: lClubGames, ensure: ensure, reload: reload, watchRoom: watchRoom,
-    status: function () { var c = cal(); return { loaded: !!LV.at, error: LV.err ? LV.err.message : null, draftDone: !!c.draft_done, schedule: !!(c.game_nights && c.game_nights.length), movesLocked: !!c.moves_locked }; },
-    /* three names other streams' files still call (review 2026-11-25): hq.js's Bidding tab hands its clock host to
-       mountClock, and js/demo.js runs _due before a gated door and tells _waived of a waiver. The league's market has no
-       clock control and keeps nothing for them, so they do nothing, never throw: a missing one threw a TypeError in Team
-       HQ and in every gated door of the fixture (propose, accept, counter, reverse, waive, sign).
-       shortcut: inert stubs, delete them when s2/i3c (hq.js without the clock host) and stream i3's FINAL step (js/demo.js
-       gone) have both merged; tools/ui/market.test.cjs pins them inert until then */
-    mountClock: function (el) { if (el) el.hidden = true; },
-    _due: function () {},
-    _waived: function () {}
+    status: function () { var c = cal(); return { loaded: !!LV.at, error: LV.err ? LV.err.message : null, draftDone: !!c.draft_done, schedule: !!(c.game_nights && c.game_nights.length), movesLocked: !!c.moves_locked }; }
+    /* review 2026-11-25: a name another file still calls must stay on this object, since a missing one threw a TypeError
+       in Team HQ and in every gated door. v6.06: the three inert stand-ins kept for that reason (mountClock, _due,
+       _waived) are gone with their last callers (hq.js's clock host and js/demo.js) */
   };
 })();

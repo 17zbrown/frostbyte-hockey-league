@@ -147,7 +147,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     A("live: the tool is Suspend until a date (the live split: games for a rostered member, a date otherwise)", !!(await p.$('.sheet [data-lv-tool="date"]')) && !(await p.$('.sheet [data-lv-tool="games"]')));
     await p.click('.sheet [data-lv-tool="date"]'); await p.waitForSelector(".sheet #dkLvDate");
     /* v5.13 (commissioner, 2026-12-05: "Add suspension announcements to be sent to the #league-moves channel") */
-    A("v5.13: the suspension sheet says it is announced in #league-moves (Rule 7.2)", /A suspension is announced in #league-moves \(Rule 7\.2\); a formal warning is not\./.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
+    A("v5.13: the suspension sheet says it is announced in #league-moves (Rule 7.2)", /A suspension is announced in #league-moves \(Rule 7\.2\)\. A formal warning is not\./.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
     await ok(p);
     A("v4.75: no choice of where is said first, nothing sent", /Choose where the conduct took place/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "suspend_player")));
     await where(p, "discord"); await ok(p);
@@ -334,7 +334,7 @@ const ROLE = { guest: ["anon"], player: ["member"], staff: ["staff"], manager: [
     sid = await record(L);
     A("v5.20: a commissioner meets Change length on a suspension in force", !!(await p.$('.sheet [data-lv-tool="edit"][data-id="sr-run"]')));
     await p.click('.sheet [data-lv-tool="edit"][data-id="sr-run"]'); await p.waitForSelector(".sheet #dkLvGames");
-    A("v5.20: the length is asked in its own terms, from the record, and the sheet says it is not announced", (await p.inputValue(".sheet #dkLvGames")) === "6" && /it is not announced/.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
+    A("v5.20: the length is asked in its own terms, from the record, and the sheet says it is not announced", (await p.inputValue(".sheet #dkLvGames")) === "6" && /It is not announced\./.test(await T(p, ".sheet .cf")), await T(p, ".sheet .cf"));
     await p.fill(".sheet #dkLvGames", "3"); await ok(p);
     A("v5.20: a length change needs its reason", /Say why the length is changing/.test(await T(p, ".sheet [data-lv-err]")) && !(await lastCall(L, "edit_suspension")));
     await p.fill(".sheet #dkLvWhy", "Placeholder: reduced on appeal."); await ok(p); await closed(p);
