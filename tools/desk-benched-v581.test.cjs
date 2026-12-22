@@ -12,8 +12,8 @@
       it with Team HQ's answer words (no second list of them), every name escaped, the mark the callout replaced gone, still
       read-only.
    3. The style: the callout the request's whole width, above its lines, on Team HQ's own callout.
-   4. Rule S2.5's Staff Desk sentence still true and unchanged (the rulebook session carries that rule's text to the
-      commissioner now), and the changelog entry, found by its version. */
+   4. Rule S2.5's Staff Desk sentence as changed with v5.85 (the rulebook session's OK, 2026-12-17), in the rendered book,
+      and the changelog entry, found by its version. */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const root = path.join(__dirname, "..");
 const R = (f) => fs.readFileSync(path.join(root, f), "utf8");
@@ -123,8 +123,10 @@ const pub2 = R("src/live/part5b_public2.js"), c0 = pub2.indexOf("CG.rulebookForF
 vm.runInContext(pub2.slice(c0, pub2.indexOf("\nCG.ROUTES.rulebook", c0)), ctx);
 const rb = ctx.CG.CONTENT.rulebook;
 const s25 = (ctx.CG.rulebookForFormat(rb, "basic").chapters.filter((ch) => !ch.shelved).flatMap((ch) => ch.sections).find((x) => x.id === "S2.5") || { paragraphs: [] }).paragraphs;
-const S25_2 = "On the Staff Desk, each request also shows the number of the club's rostered players who have said they are available for that game and, where the pool player is on the club's filed lineup for it, any of those rostered players who are not.";
-A("Rule S2.5's Staff Desk sentence still says what the page shows, unchanged (rendered)", count(s25[2] || "", S25_2) === 1, s25[2]);
+/* v5.85 (the rulebook session's OK, 2026-12-17, following the approved Q3 (a)): the Staff Desk sentence says the count is the one
+   taken when the request was made, and names every eligible rostered player who said Available and is not on the filed lineup */
+const S25_2 = "On the Staff Desk, each request also shows how many of the club's eligible rostered players had said they were available for that game when the request was made and, where the pool player is on the club's filed lineup for that game, every eligible rostered player who has said they are available for it and is not on that lineup.";
+A("Rule S2.5's Staff Desk sentence says what the page shows: the count taken when the request was made, and who said Available and is not on the lineup (v5.85; rendered)", count(s25[2] || "", S25_2) === 1, s25[2]);
 const log = (rb.changelog || []).find((x) => x.version === "5.81"), logT = log ? [log.summary].concat(log.items || []).join(" ") : "";
 A("the changelog has a 5.81 entry dated 2026-12-17, its keys in the order the build reads", !!log && log.dateIso === "2026-12-17" && same(Object.keys(log), ["version", "dateIso", "summary", "items"]), JSON.stringify(log && Object.keys(log)));
 A("...it says what changed: the callout's words, every rostered player not dressed with their answer and in what order, the mark it replaced, and why",
