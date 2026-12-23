@@ -3710,10 +3710,10 @@ CG._smBar = function(st, groups, sel){
   }
   var G = gr.game ? CG._smFx(gr.game) : "this game";
   if (sel.reFile && !f.restart) return { mode:"league", title:"File "+G+" from its "+n+" sitting"+(n === 1 ? "" : "s"),
-    caption:"Its sittings are on file, but no result is published. Filing them publishes the game on a decided score, even short of sixty minutes (Rule 4.3.3); a level score stays held (Rule 4.1).",
+    caption:"Its sittings are on file, but no result is published. Filing them publishes the game on a decided score, even short of sixty minutes (Rule 4.3.3). A level score stays held (Rule 4.1).",
     btn:"File the game", busy:"Checking…" };
   if (f.restart) return { mode:"league", restart:true, title:"Re-file "+G+" from "+n+" sitting"+(n === 1 ? "" : "s"), caption:"Every other sitting on this game is struck, with its stats, for good."+max, btn:"Re-file the game", busy:"Checking…" };
-  if (n === 1 && !sel.locked.length) return { mode:"league", title:"File 1 sitting into "+G, caption:"A decided score publishes, even short of sixty minutes (Rule 4.3.3); a level score stays held (Rule 4.1)."+max, btn:"File the sitting", busy:"Checking…" };
+  if (n === 1 && !sel.locked.length) return { mode:"league", title:"File 1 sitting into "+G, caption:"A decided score publishes, even short of sixty minutes (Rule 4.3.3). A level score stays held (Rule 4.1)."+max, btn:"File the sitting", busy:"Checking…" };
   var k = sel.locked.length, m = n - k;
   return { mode:"league", title:"Merge "+n+" sittings into "+G,
     caption:(k ? k+" already on the game, "+m+" you ticked. " : "")+"Stats are added up into one game (Rule 4.3)."+max,
@@ -8636,7 +8636,7 @@ CG.generateSchedule = function(stage){
               CG.toast(done+", but the playoff date could NOT be updated"+(u.error?": "+u.error.message:"")+
                 ". Set Playoffs to "+poWed+" by hand in Seasons, or the season will run into them.","err");
             } else {
-              CG.toast(done+". Season ends "+lastWk.fri+"; playoffs set to "+poWed+", the week after.","ok");
+              CG.toast(done+". Season ends "+lastWk.fri+". Playoffs start "+poWed+", the week after.","ok");   /* v6.18: two sentences, no semicolon */
             }
             CG.reloadLeague();
           });

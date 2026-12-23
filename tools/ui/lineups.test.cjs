@@ -283,7 +283,7 @@ function tablesFor(X, staff) {
   A("past the night's lock, a later game with five on file reads as forfeited before its own lock (v5.30)", /Forfeit: no lineup/.test(r.rows[X.g2]) && /No lineup by the .{4,14} deadline, so the game is forfeited \(Rule 3\.2\)/.test(r.text), r.rows[X.g2] + " | " + r.text.slice(0, 300));
   await sheetOpen(p, X.g1);
   s = await sheet(p);
-  A("past its lock a set sheet is published, with the price of a swap said (Rule 5.3)", /Published to/.test(s.text) && /A swap now is reported to/.test(s.text), s.text.slice(0, 200));
+  A("past its lock a set sheet is published, with the price of a swap said (Rule 5.3)", /Published to/.test(s.text) && /A change of players is reported to .+ the moment it is on file \(Rule 5\.3\)\. Changes close in/.test(s.text) && !/A swap now/.test(s.text), s.text.slice(0, 200));
   await p.click('.sheet .hqx-slot[data-slot="RW"]'); await wait(150);
   A("a published sheet offers no Move to bench", !(await sheet(p)).acts.some((x) => /^bench/.test(x)));
   await p.click('.sheet [data-bench] h4'); await wait(300);
@@ -303,7 +303,11 @@ function tablesFor(X, staff) {
     answer("set_game_lineup", (a) => ok({ game_id: a.p_game, team_id: a.p_team, center: a.p_center, lw: a.p_lw, rw: a.p_rw, ld: a.p_ld, rd: a.p_rd, goalie: a.p_goalie, updated_at: late, post_lock: true, post_lock_at: late, post_lock_count: 1 }));
     await p.click('.sheet [data-x="file"]'); await wait(400);
     c = calls().filter((x) => x.rpc === "set_game_lineup").pop(); s = await sheet(p);
-    A("a swap after the lock is filed with p_emergency, and the history says it was reported", c && c.args.p_emergency === true && c.args.p_rw === spare && /Changed after the lock, reported to the opponent/.test(s.text), c && c.args);
+    /* v6.18: the history and the toast say what the row holds, a save after the lock. The opponent is told only when players
+       change, and the answer does not say whether it was (sql/2026-09-17-audit-fixes-b.sql), so neither claims a report */
+    const lateToasts = await toasts(p);
+    A("a swap after the lock is filed with p_emergency, and the history says it was saved after the lock", c && c.args.p_emergency === true && c.args.p_rw === spare && /Saved after the lock \(Rule 5\.3\)/.test(s.text) && !/reported to the opponent/.test(s.text), c && c.args);
+    A("...and the toast says Lineup saved, never that it was reported", lateToasts.some((x) => /^Lineup saved$/.test(x)) && !lateToasts.some((x) => /reported to/.test(x)), lateToasts);
   }
   await close(p);
   await p.evaluate(() => { window.__now = window.__fx.at2 - 20 * 60000; });

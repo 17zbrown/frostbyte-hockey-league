@@ -4,7 +4,8 @@
    source, runs it with that page's own plural helper, and checks what it says at 0, 1 and 2. A count that cannot be
    zero where its sentence is drawn is checked at 1 and 2 only, and the guard is named.
    The sentences run here are this repository's own source text, the same code the browser runs.
-   Not here: the lineup sheet's "1 camp players in a lineup of 1" (pages/lineups.js), which another release holds.
+   Not here: the lineup sheet's "1 camp players in a lineup of 1" (pages/lineups.js), which another release held. v6.18
+   took it, and tools/site-copy-v618.test.cjs runs that sentence at 1 and 2.
    Run: node tools/count-wording-v606.test.cjs */
 const fs = require("fs"), path = require("path");
 let fail = 0, n = 0;

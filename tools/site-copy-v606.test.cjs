@@ -5,7 +5,8 @@
    page, clubs in search, the footer, the League moves view, the Run now toast, the date under Privacy and Terms, and
    the dead code that went. The code run here is this repository's own source text, the same code the browser runs.
    Not here, held for another release: js/pages/lineups.js and js/pages/deskav.js (their sentences still join with a
-   semicolon), and the About text of js/pages/camp.js.
+   semicolon), and the About text of js/pages/camp.js. v6.18 took them, and tools/site-copy-v618.test.cjs reads every
+   Season 2 script's strings for a semicolon or a dash in a sentence.
    Run: node tools/site-copy-v606.test.cjs */
 const fs = require("fs"), path = require("path");
 let fail = 0, n = 0;

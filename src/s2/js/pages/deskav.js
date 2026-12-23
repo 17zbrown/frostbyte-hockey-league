@@ -206,7 +206,9 @@
     var owed = own.filter(function (p) { return x.w.games.some(function (g) { return av(p, g) === null; }); }).length;
     return secHead({ id: "dkAvailH", k: esc(weekLabel(x.w)),
       h: !own.length ? "No players on the club this week" : owed ? plural(owed, "One player", "players") + (live ? " still to answer" : " left a game unanswered") : live ? "Everyone has answered" : "Everyone answered",
-      p: "Every player on the " + esc(x.team.full) + " answers each game by " + esc(HQ.stamp(HQ.dueOf(x.w.games))) + " (Rule 5.1). Read-only: the answers as the club sees them on Team HQ. No camp player may play while one of the club's rostered players who said Available sits, whatever their position (Rule S2.5)." });
+      /* v6.18: "eligible", as Rule S2.5 and the request counts say it: a suspended player who said Available sits lawfully
+         (Rule 7.2), and the grid draws them apart */
+      p: "Every player on the " + esc(x.team.full) + " answers each game by " + esc(HQ.stamp(HQ.dueOf(x.w.games))) + " (Rule 5.1). Read-only: the answers as the club sees them on Team HQ. No camp player may play while one of the club's eligible rostered players who said Available sits, whatever their position (Rule S2.5)." });
   }
   /* one night's grid, Team HQ's own: the club's players at that night's games, then the camp players who accepted one */
   function gridHtml(x, R) {
@@ -263,7 +265,7 @@
     var h = up.length ? (open ? plural(open, "One lineup ahead", "lineups ahead") + " not set yet" : up.length === 1 ? "The lineup for the game ahead is set" : "Every lineup ahead is set") :
       short ? plural(short, "One game", "games") + " without a full lineup on file" : "A full lineup on file for every game";
     return secHead({ id: "dkAvailLuH", k: "Lineups", h: h, sm: true,
-      p: "The six the " + esc(x.team.full) + " filed for each of the week's games, by night. A game still to come shows the lineup on file now, which its opponent sees from the game's lock; a game under way or over shows the lineup on file for it, and its box score, a click away on its game page, says who played (Rule 5.3). A player is marked when they were a camp player for that game alone (Rule S2.5) or had said they were not available (Rule 5.1)." }) +
+      p: "The six the " + esc(x.team.full) + " filed for each of the week's games, by night. A game still to come shows the lineup on file now, which its opponent sees from the game's lock. A game under way or over shows the lineup on file for it, and its box score, a click away on its game page, says who played (Rule 5.3). A player is marked when they were a camp player for that game alone (Rule S2.5) or had said they were not available (Rule 5.1)." }) +
       x.nights.map(function (n) { return luNight(x, R, n); }).join("");
   }
   /* v5.78: a sheet's word turns with the clock and nothing written: at the night's deadline (Forfeit: no lineup), at the

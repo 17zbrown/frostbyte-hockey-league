@@ -64,7 +64,7 @@ A("Lineup readiness says any six at any position, and when a camp player may be 
   hq.includes("p: \"From the eligible rostered players who said Available (a suspended player is not one): any six for each game, at any position, goal included (Rule 5.2). A camp player may be requested only for a game with fewer than six of them (Rule S2.5).\" })")
   && !/"[^"\n]*three forwards, two defense and a goaltender/.test(hq));
 A("Team HQ's availability heading says no camp player plays while a player who said Available sits",
-  hq.includes("(Rule 5.1). Availability informs the lineup, and no camp player plays while a player who said Available sits, whatever their position (Rule S2.5).\" });") && !hq.includes("it does not bind it"));
+  hq.includes("(Rule 5.1). Availability informs the lineup, and no camp player plays while an eligible rostered player who said Available sits, whatever their position (Rule S2.5).\" });") && !hq.includes("it does not bind it"));
 A("the grid's foot shows canIce's own count out of the list it counts, one definition, on both pages",
   hq.includes("var d = o.dress(g), c = canIce(code, g, av, d);") && hq.includes("<span class=\"t-foot num\">' + c.n + \" of \" + d.length") && !hq.includes("yes[i]") && !hq.includes("var yes = n.games.map(")
   && !hq.includes("o.of(g).length") && !/\bof: (on|function)/.test(hq + av));
@@ -116,7 +116,7 @@ A("the section's head counts camp players, not requests: those used and those dr
 A("the section and the page's head state the rule (Rule S2.5)",
   /* v5.85 (tenth review): an eligible rostered player, the rule's own word */
   av.includes("A club may ask for a camp player only for a game in which fewer than six had, so a request made with six or more is marked, and no camp player may play while an eligible rostered player who said Available sits, whatever their position (Rule S2.5).")
-  && av.includes("No camp player may play while one of the club's rostered players who said Available sits, whatever their position (Rule S2.5).") && !av.includes("it does not bind it"));
+  && av.includes("No camp player may play while one of the club's eligible rostered players who said Available sits, whatever their position (Rule S2.5).") && !av.includes("it does not bind it"));
 A("the header quotes both rulings once, the spot line's comment the first again", count(flat(av), Q2) === 1 && count(flat(av), "there is no position lock, so any player can play any position") === 2);
 /* v5.85: one more read, the counts the database took at each request, through its staff door (a STABLE function gated on league
    staff, sql/2026-12-17-tc-request-asked-count-v585.sql): the one RPC the page calls, so it still writes nothing */

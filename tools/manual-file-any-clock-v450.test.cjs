@@ -81,8 +81,8 @@ A("Rule 8.3: a split playoff game follows Rule 4.3.3", r83.paragraphs[1].indexOf
 A("the forfeit desk says a kept result on a final posts a Forfeit line", live.indexOf("A Forfeit line posts in #games with the score unchanged. Neither club is notified in its room.") >= 0 && live.indexOf("backend gap G1)") < 0);
 A("the desk's confirm says a short filing stands", live.indexOf("Filed here, the game stands as final anyway (Rule 4.3.3), and the import won’t add a later sitting to it on its own: merge one here if it turns up.") >= 0
   && /if \(r\.short\) ps\.push\("These sittings add up to "\+r\.minutes\+" of 60 minutes\./.test(live));
-A("the desk's two captions say it before the confirm does", live.indexOf("Filing them publishes the game on a decided score, even short of sixty minutes (Rule 4.3.3); a level score stays held (Rule 4.1).") >= 0
-  && live.indexOf("A decided score publishes, even short of sixty minutes (Rule 4.3.3); a level score stays held (Rule 4.1).") >= 0
+A("the desk's two captions say it before the confirm does", live.indexOf("Filing them publishes the game on a decided score, even short of sixty minutes (Rule 4.3.3). A level score stays held (Rule 4.1).") >= 0
+  && live.indexOf("A decided score publishes, even short of sixty minutes (Rule 4.3.3). A level score stays held (Rule 4.1).") >= 0
   && live.indexOf("publishes the game if they make a full game with a decided score") < 0 && live.indexOf("It publishes only as a full game with a decided score") < 0);
 A("the result note says it too", /\(r\.short \? " \("\+r\.minutes\+" of 60 minutes, filed as entered here\)" : ""\)/.test(live));
 console.log("\n— the database record (forfeit_game)");

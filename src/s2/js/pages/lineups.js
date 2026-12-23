@@ -61,7 +61,9 @@
   function histOf(row) {
     if (!row) return [];
     var n = SLOTS.filter(function (s) { return row[COL[s]]; }).length, h = [{ at: Date.parse(row.updated_at), text: n === 6 ? "On file: all six named" : "On file with " + n + " of 6 named, not set" }];
-    if (row.post_lock && row.post_lock_at) h.unshift({ at: Date.parse(row.post_lock_at), text: "Changed after the lock" + (row.post_lock_count > 1 ? " (" + row.post_lock_count + " times)" : "") + ", reported to the opponent (Rule 5.3)" });
+    /* v6.18: the entry says what the column counts. set_game_lineup tells the opposing club only when players change (sql/2026-09-17-audit-fixes-b.sql: "if v_locked and v_diff > 0"), and every save after the lock still counts in post_lock_count,
+       a reshuffle of the same six and a first sheet filed after the lock included, so the history never claims a report */
+    if (row.post_lock && row.post_lock_at) h.unshift({ at: Date.parse(row.post_lock_at), text: (row.post_lock_count > 1 ? "Saved " + row.post_lock_count + " times after the lock" : "Saved after the lock") + " (Rule 5.3)" });
     return h;
   }
   /* the database's row becomes the sheet; work in progress on screen is kept unless it already matches what was on file */
@@ -308,7 +310,7 @@
   function halfProblem(code, g, L) {
     if (g.stage === "playoff") return null;
     var named = SLOTS.filter(function (s) { return L.slots[s]; }), camp = named.filter(function (s) { return isGuest(g, L.slots[s]); }).length;
-    return 2 * camp > named.length ? { text: "At least half of a lineup must be the club's own players: " + camp + " camp players in a lineup of " + named.length + " is too many (Rule S2.5)." } : null;
+    return 2 * camp > named.length ? { text: "At least half of a lineup must be the club's own players: " + plural(camp, "camp player") + " in a lineup of " + named.length + " is too many (Rule S2.5)." } : null;   /* v6.18: "1 camp player", held from the v6.06 count sweep */
   }
   function paneLineups(code) {
     var nights = byNight(weekGames(code)); if (!nights.length) return empty("No games ahead", "Lineups open when the schedule has a night for this club.");
@@ -326,10 +328,11 @@
       return head({ k: "Week " + n.games[0].week + " · " + filed + " of " + n.games.length + " set", h: esc(n.label),
           /* v5.84 (edits 19 and 20 to Rule 5.3, commissioner, 2026-12-17: "Approve 19 and 20"): a late swap is free only while the
              lineup stays eligible and no eligible rostered player who said Available sits for a camp player. set_game_lineup takes
-             the swap either way and Rule S2.5 sends a breach to the league office, so the heading states the condition */
-          p: "Every lineup of the night is due by " + esc(clock(lockOf(n.games[0]).due)) + ", 30 minutes before the night's first puck drop: a club that has not set a full lineup of six for a game by then forfeits that game (Rule 3.2). Each lineup locks 30 minutes before its own puck drop and is published to the opponent; until 10 minutes after puck drop a club may still swap players, as long as the lineup stays eligible (Rule 5.2) and no eligible rostered player who said Available for the game sits for a camp player (Rule S2.5); the opponent is told at once (Rule 5.3)." +
+             the swap either way and Rule S2.5 sends a breach to the league office, so the heading states the condition.
+             v6.18: two sentences, and its last says what is reported: set_game_lineup tells the opposing club only when players change (sql/2026-09-17-audit-fixes-b.sql: "if v_locked and v_diff > 0") */
+          p: "Every lineup of the night is due by " + esc(clock(lockOf(n.games[0]).due)) + ", 30 minutes before the night's first puck drop: a club that has not set a full lineup of six for a game by then forfeits that game (Rule 3.2). Each lineup locks 30 minutes before its own puck drop and is published to the opponent. Until 10 minutes after puck drop a club may still swap players, as long as the lineup stays eligible (Rule 5.2) and no eligible rostered player who said Available for the game sits for a camp player (Rule S2.5). A change of players is reported to the opponent the moment it is on file (Rule 5.3)." +
             (n.games[0].stage === "playoff" ? " In the playoffs a player may play four games of a series and two of its first four, goaltenders included (Rule S2.7)." :
-              " Camp players tonight: " + gn + " of " + CAMP_NIGHT + "; at least three of each six must be the club's own players (Rule S2.5)."),
+              " Camp players tonight: " + gn + " of " + CAMP_NIGHT + ". At least three of each six must be the club's own players (Rule S2.5)."),
           /* an archive (or a later season typed by hand) draws no write control, as hq.js does with ro(); the doors refuse
              with S2_ARCHIVE too (QA round 2 nit, 2026-11-25: Season 1 has no nights, so only a later season drew these) */
           side: archErr() ? "" : '<div class="hqx-plan-acts"><button class="btn secondary sm" data-lux="fill-night">Fill empty spots from ratings</button>' +
@@ -359,6 +362,11 @@
   /* live: File all lineups sends each ready sheet of the night, one at a time (a club's filings take one lock in the
      database, set_game_lineup), and names every sheet it held back and every refusal in the database's words */
   var NIGHT_BUSY = false;
+  /* v6.18: a refusal is its own sentence, in the database's words, and the sheets held back are a list joined with
+     commas: no list is joined with a semicolon (commissioner, 2026-12-22: "I dont like "-" or ";" in my sentences").
+     A game's label is "Game 3" or HQ's "vs Boston Bruins" and "at Dallas Stars" (no Season 2 game carries a number today), so
+     a lowercase label gets a subject: "The lineup at Dallas Stars was not filed", never a sentence that opens in lowercase */
+  function notFiled(what, e) { var m = String((e && e.message) || "The league did not answer").trim(); return (/^[a-z]/.test(what) ? "The lineup " + what : what) + " was not filed: " + (/[.!?]$/.test(m) ? m : m + "."); }
   function fileNightLive(code, n) {
     if (NIGHT_BUSY) return;
     /* v5.59: each sheet after the first goes out once the one before it lands, so every sheet names the member who pressed
@@ -368,16 +376,16 @@
     n.games.forEach(function (g) {
       var L = luOf(code, g), st = ls(g), what = g.gameNo ? "Game " + g.gameNo : vs(g, code); if ((L.filed && !dirty(L)) || st === "underway") return;
       var gap = fileGap(code, g, L); if (gap) { held.push(what + " (" + gap + ")"); return; }
-      jobs.push(function () { return sendSheet(code, g, L, by).then(function (r) { (r.queued ? sent : done).push(what); }, function (e) { failed.push(what + ": " + e.message); }); });
+      jobs.push(function () { return sendSheet(code, g, L, by).then(function (r) { (r.queued ? sent : done).push(what); }, function (e) { failed.push(notFiled(what, e)); }); });
     });
-    if (!jobs.length) return S2.toast("Nothing filed. " + (held.length ? "Not ready: " + held.join("; ") + "." : "Every lineup tonight is already set."), held.length ? "err" : undefined);
+    if (!jobs.length) return S2.toast("Nothing filed. " + (held.length ? "Not ready: " + held.join(", ") + "." : "Every lineup tonight is already set."), held.length ? "err" : undefined);
     NIGHT_BUSY = true;
     var b0 = S2.$('[data-act="file-night"]'); if (b0) { b0.disabled = true; b0.setAttribute("aria-busy", "true"); }
     jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () {
       NIGHT_BUSY = false; afterLineupChange(); if (OPEN) paintSheet();
       var b = S2.$('[data-act="file-night"]') || S2.$('[data-lux="fill-night"]'); if (b) b.focus();
       var msg = (done.length ? "Filed " + plural(done.length, "lineup") + ". " : "") + (sent.length ? "Sent to your Owner for approval: " + sent.join(", ") + ". " : "") +
-        (failed.length ? "Refused: " + failed.join("; ") + ". " : "") + (held.length ? "Not ready: " + held.join("; ") + "." : "");
+        (failed.length ? failed.join(" ") + " " : "") + (held.length ? "Not ready: " + held.join(", ") + "." : "");
       S2.toast(msg.trim(), failed.length || held.length ? "err" : "ok");
     });
   }
@@ -442,11 +450,13 @@
       st === "open" ? line("", "clock", past ? "Set by the " + esc(clock(k.due)) + " deadline. You can still change players." : L.filed ? "Set: all six are on file. You can still change it or withdraw it." : L.saved ? "On file with " + filledN({ slots: L.saved }) + " of 6 named: not set yet." : "Not set yet.",
         (past ? "Locks in " + cd(k.lock) + " at " : "Due in " + cd(k.due) + " at " + esc(clock(k.due)) + ", 30 minutes before the night's first puck drop: a club that has not set a full lineup of six by then forfeits this game (Rule 3.2). Locks at ") +
           esc(clock(k.lock)) + ", then " + esc(opc) + " can see it.") :
-      st === "locked" ? line("warn", "lock", "Published to " + esc(opc) + " at " + esc(clock(k.lock)) + ".", "A swap now is reported to " + esc(opc) + " at once (Rule 5.3). Changes close in " + cd(k.close) + ".") :
+      /* v6.18: a change of players is what reaches the opponent, and "the moment it is on file" stays true for a GM whose change
+         waits for the Owner's approval (set_game_lineup tells the opposing club only when players change (sql/2026-09-17-audit-fixes-b.sql: "if v_locked and v_diff > 0")) */
+      st === "locked" ? line("warn", "lock", "Published to " + esc(opc) + " at " + esc(clock(k.lock)) + ".", "A change of players is reported to " + esc(opc) + " the moment it is on file (Rule 5.3). Changes close in " + cd(k.close) + ".") :
       line("", "lock", "Under way.", "Who played is read from the box score (Rule 5.3)." + (ro ? "" : " The league office may still change the sheet while the game is scheduled."));
-    if (dirty(L)) banner += '<p class="t-foot hqx-lu-note" role="status">' + (L.saved ? "Your changes are not saved yet; what is on file is what " + esc(opc) + " will see." : "Nothing here is on file until you file it.") + "</p>";
-    if (q) banner += '<p class="t-foot hqx-lu-note" role="status">Sent to your Owner for approval at ' + esc(clock(q)) + ". It is not on file until they approve it; a game without a full six at the night's deadline, " + esc(clock(k.due)) + ", is forfeited (Rule 3.2).</p>";
-    if (po) banner += '<p class="t-foot hqx-po-note">A player may play four games of a series and two of its first four, goaltenders included, counted from the box scores; the league refuses a sheet past either limit (Rule S2.7). A player short of the playoff floor at their signed-up position group stays on the bench (Rule 8.3).</p>';
+    if (dirty(L)) banner += '<p class="t-foot hqx-lu-note" role="status">' + (L.saved ? "Your changes are not saved yet. What is on file is what " + esc(opc) + " will see." : "Nothing here is on file until you file it.") + "</p>";
+    if (q) banner += '<p class="t-foot hqx-lu-note" role="status">Sent to your Owner for approval at ' + esc(clock(q)) + ". It is not on file until they approve it. A game without a full six at the night's deadline, " + esc(clock(k.due)) + ", is forfeited (Rule 3.2).</p>";
+    if (po) banner += '<p class="t-foot hqx-po-note">A player may play four games of a series and two of its first four, goaltenders included, counted from the box scores. The league refuses a sheet past either limit (Rule S2.7). A player short of the playoff floor at their signed-up position group stays on the bench (Rule 8.3).</p>';
     var units = [["F", "Forwards"], ["D", "Defense"], ["G", "Goaltenders"]], lines = [1, 2, 3].filter(function (x) { return LV.lines[x]; });
     var own = ownCount(code, L), counter = po ? "" : '<p class="hqx-own' + (own < 3 && n >= 4 ? " is-short" : "") + '" aria-live="polite"><b class="num">' + own + "</b> of 6 from your club (minimum 3)</p>";
     var tag = function (id) { return esc((M.player(id) || {}).tag || "a camp player"); };
@@ -621,7 +631,9 @@
     sendSheet(code, g, L).then(function (res) {
       if (!OPEN || OPEN.g !== g) return afterLineupChange();
       OPEN.busy = false; OPEN.sel = null; paintSheet(); afterLineupChange();
-      S2.toast(res.queued ? "Sent to your Owner for approval. It is not on file until they approve it." : ls(g) === "open" ? "Lineup filed" : "Saved and reported to " + opp(g, code), "ok");
+      /* v6.18: "Lineup saved", never "reported": the answer is the game_lineups row, which does not say whether the opponent was told,
+         and the page reads the lock by the browser's clock. set_game_lineup tells the opposing club only when players change (sql/2026-09-17-audit-fixes-b.sql: "if v_locked and v_diff > 0") */
+      S2.toast(res.queued ? "Sent to your Owner for approval. It is not on file until they approve it." : ls(g) === "open" ? "Lineup filed" : "Lineup saved", "ok");
     }, function (e) { if (OPEN && OPEN.g === g) { busy(false); err(e.message); } else S2.toast(e.message, "err"); });
   }
   /* Withdraw sheet: clear_game_lineup, before the night's deadline only (v5.30: the night's lock, lockOf(g).due; the
@@ -694,7 +706,7 @@
     var nk = nightOf(n.games[0]), cur = LV.plan[nk] || "", saved = [1, 2, 3].filter(function (x) { return LV.lines[x]; });
     var who = function (l) { return SLOTS.map(function (s) { var p = M.player(l[COL[s]]); return p ? s + " " + p.tag : null; }).filter(Boolean).join(" · ") || "Empty"; };
     return head({ k: "Lines", size: "d-2 sec-h-sm", h: saved.length ? plural(saved.length, "line") + " saved" : "No lines saved yet",
-        p: "A line is a saved six, private to the club's front office. Save one from a lineup sheet; Fill empty spots for a night starts from that night's line, then fills the rest from ratings." }) +
+        p: "A line is a saved six, private to the club's front office. Save one from a lineup sheet. Fill empty spots for a night starts from that night's line, then fills the rest from ratings." }) +
       (saved.length ? '<div class="list hqx-list">' + saved.map(function (x) { var l = LV.lines[x]; return '<div class="row"><span class="grow"><span class="title">' + esc(l.name || "Line " + x) + '</span><span class="sub">' + esc(who(l)) + "</span></span></div>"; }).join("") + "</div>" +
         (archErr() ? "" : '<label class="hqx-srv-f hqx-lu-night"><span class="t-foot">Line for ' + esc(n.label.split(",")[0]) + '</span><select class="input" data-lux="night-line" data-night="' + nk + '">' +
           [["", "No line"]].concat(saved.map(function (x) { return [String(x), LV.lines[x].name || "Line " + x]; })).map(function (o) { return '<option value="' + o[0] + '"' + (String(cur) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>") : "");

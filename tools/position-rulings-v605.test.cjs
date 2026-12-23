@@ -291,7 +291,7 @@ A("...and Rule 6.1's restart sentence", count(s2rb, JSON.stringify(R61).slice(1,
     && count(sched, "until 10 minutes after puck drop") >= 3);
   /* ...and the lineup page's night heading, which allowed a late swap with no condition (same check, finding LC4) */
   A("the lineup page's night heading puts a late swap inside Rule 5.2 and S2.5's order (lineups.js)",
-    count(R("src/s2/js/pages/lineups.js"), "until 10 minutes after puck drop a club may still swap players, as long as the lineup stays eligible (Rule 5.2) and no eligible rostered player who said Available for the game sits for a camp player (Rule S2.5); the opponent is told at once (Rule 5.3).") === 1
+    count(R("src/s2/js/pages/lineups.js"), "Until 10 minutes after puck drop a club may still swap players, as long as the lineup stays eligible (Rule 5.2) and no eligible rostered player who said Available for the game sits for a camp player (Rule S2.5). A change of players is reported to the opponent the moment it is on file (Rule 5.3).") === 1
     && !R("src/s2/js/pages/lineups.js").includes("a club may still swap players, and the opponent is told at once"));
   A("the staff line names the window and both conditions; the dressed player's bell names the window",
     code.includes("'. Allowed until 10 minutes after puck drop, nothing owed, if the lineup stays eligible (Rule 5.3) '")

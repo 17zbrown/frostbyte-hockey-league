@@ -1975,8 +1975,9 @@
   function gridHead(code) {
     var wk = weekGames(code), rv = rosterView(code), ready = availRead(code), missing = rv && ready ? rv.pro.filter(function (p) { return wk.some(function (g) { return !availOf(p, g); }); }).length : 0;
     return head({ k: "Availability · Week " + (wk[0] ? wk[0].week : ""), h: !ready ? "Reading the club's answers" : missing ? plural(missing, "player") + " still to answer" : "Everyone has answered",
-      /* v5.80: the rule of the commissioner's 2026-12-17 ruling quoted at canIce */
-      p: "Every rostered player answers each game by " + esc(stamp(dueOf(wk))) + " (Rule 5.1). Availability informs the lineup, and no camp player plays while a player who said Available sits, whatever their position (Rule S2.5)." });
+      /* v5.80: the rule of the commissioner's 2026-12-17 ruling quoted at canIce. v6.18: "an eligible rostered player", as
+         Rule S2.5 says it: a suspended player who said Available sits lawfully (Rule 7.2) */
+      p: "Every rostered player answers each game by " + esc(stamp(dueOf(wk))) + " (Rule 5.1). Availability informs the lineup, and no camp player plays while an eligible rostered player who said Available sits, whatever their position (Rule S2.5)." });
   }
   function gridInner() {
     var code = club(), n = curNight(byNight(weekGames(code))), rv = rosterView(code); if (!n || !rv) return "";

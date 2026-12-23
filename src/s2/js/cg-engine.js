@@ -744,7 +744,7 @@ CG.generateSchedule = function(stage){
               CG.toast(done+", but the playoff date could NOT be updated"+(u.error?": "+u.error.message:"")+
                 ". Set Playoffs to "+poWed+" by hand in Seasons, or the season will run into them.","err");
             } else {
-              CG.toast(done+". Season ends "+lastWk.fri+"; playoffs set to "+poWed+", the week after.","ok");
+              CG.toast(done+". Season ends "+lastWk.fri+". Playoffs start "+poWed+", the week after.","ok");   /* v6.18: two sentences, no semicolon */
             }
             CG.reloadLeague();
           });
