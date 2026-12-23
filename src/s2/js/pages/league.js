@@ -2166,12 +2166,15 @@
           '</div><nav class="lg-toc" aria-label="Contents">' + rbToc() + "</nav></aside>" +
           '<article class="lg-rb-body reveal" id="rbBody">' + rbBody() + "</article></div>" +
         about(paras(["This is the published rulebook, version " + esc(RB.version) + ", word for word: " + word(inForce.length) + " chapters and " + n + " sections in force, and Appendix A, which keeps the " + (full ? "basic" : "full") +
-            " format&rsquo;s text and is not in force. It has had " + RB.changelog.length + " releases since " + esc(day(first.dateIso)) + ".",
+            " format&rsquo;s text and is not in force. It has had " + RB.changelog.length + " releases since " + esc(day(first.dateIso)) + ". The changelog below lists each one, newest first.",
           "Search marks every match in the book. Enter moves to the next match and Shift+Enter to the previous one. Rule numbers in the text link to the section they name."]) +
           /* the version history, newest first, as the live site lists it; the few releases whose summary names a member, or
              describes the application waitlist Season 2 removes entirely, carry none in S2.RB (tools/s2-rulebook-js-build.cjs
              NO_SUMMARY and WAITLIST_SUMMARY) and show their version and date only */
-          '<ol class="lg-rb-hist" aria-label="Version history">' + RB.changelog.map(function (c) {
+          /* v6.17 (the full audit): Rules 4.5 and 5.1 say a ban change and an unusual week's minimum are announced "in the
+             changelog", and the page never used the word. The line above and this label name the list. Only a release's
+             summary is shown here (the build drops the items), so an announcement belongs in the summary. */
+          '<ol class="lg-rb-hist" aria-label="Changelog">' + RB.changelog.map(function (c) {
             return '<li><span class="num">v' + esc(c.version) + '</span><span class="lg-rb-hd">' + esc(day(c.dateIso)) + "</span>" + (c.summary ? "<p>" + esc(c.summary) + "</p>" : "") + "</li>";
           }).join("") + "</ol>", "About the rulebook");
     },

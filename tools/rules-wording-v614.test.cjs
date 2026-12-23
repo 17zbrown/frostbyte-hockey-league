@@ -320,7 +320,7 @@ const ROWS = [
   "5.1",
   "paragraphs[3]",
   "as they can play. A club whose availability is insufficient to ice an eligible lineup must notify the league office at once; a reschedule is approved only in special circumstances (Rule 3.3). At 9:00 PM",
-  "as they can play. For an unusual week, the commissioner may set a minimum number of games for which each player must mark themselves available, by announcing that minimum with the week's schedule. At 9:00 PM"
+  "as they can play. For an unusual week, the commissioner may set a minimum number of games for which each player must mark themselves available, by announcing that minimum in the changelog. At 9:00 PM"
  ],
  [
   "rulesB-11",
@@ -491,7 +491,9 @@ A("no row added a dash or a semicolon", ROWS.every((r) => !/[\u2014\u2013]| - /.
    with the six of v6.08 and answered "Ship the ten". They are in the book now, so this block pins the new text once
    and the old text gone. Two took a narrower wording on the way: Rule 5.3 says "their own page on the league's
    website" (the book has no second person) and stops at what a player sees about themselves, and Rule 6.1 says "the
-   number of regular-season games", which is what the profile's Clubs section prints. */
+   number of regular-season games", which is what the profile's Clubs section prints.
+   v6.17 (2026-12-22, "Ship both"): the rulesB-11 row above for Rule 5.1 paragraphs[3] now ends "by announcing that
+   minimum in the changelog." The pin moved with the wording (tools/rules-followups-v617.test.cjs). */
 console.log("## the four rows held at v6.14 are in the book since v6.16 (the commissioner: \"Ship the ten\")");
 A("four rows were held (Rules 2.4, 4.5, 5.3 and 6.1)", HELD.length === 4 && HELD.every((r) => ["2.4", "4.5", "5.3", "6.1"].includes(r[1])), HELD.map((r) => r[0] + " " + r[1]));
 HELD.forEach((r) => { const p = para(r[1], r[2]); A(r[0] + ", Rule " + r[1] + " " + r[2] + " reads the approved text once and the old text is gone", count(p, r[4]) === 1 && !p.includes(r[3]), [count(p, r[4]), p.includes(r[3])]); });

@@ -9,6 +9,7 @@
    prove it wrong. Three things changed on the way, each to the narrower wording:
    - Rule 5.3 says "their own page on the league's website" (the book has no second person) and stops at what a
      player sees about themselves. A sentence about the Game Center was cut: the commissioner did not read it.
+     v6.17: he read it later the same day and answered "Ship both", so Rule 5.3 carries it now (tools/rules-followups-v617.test.cjs).
    - Rule 6.1 says "the number of regular-season games played in that stint", which is what the profile prints.
    - Rules 0.1 and 10.1 list the movement deadline week with the season settings, as decision 30 said they would.
    Four places in the shelved full format drop old page names in the same release (Rule 0.3 once, Rule 2.6 three times).
@@ -167,7 +168,7 @@ A("the duty to play in the league's private lobby stays in Rule 4.2", /League ga
 A("Rule 4.6 still points at Rule 6.2 for play outside the assigned lobby", /playing outside the assigned lobby under Rule 6\.2/.test(basicOf("4.6")) && /Repeated play outside the assigned lobby \(Rule 4\.2\) is subject to discipline under Chapter 7\./.test(basicOf("6.2")));
 A("Rule 6.3 is still the correction rule Rule 6.1 cites", !!SEC["6.3"] && /orrection/.test(SEC["6.3"].title || SEC["6.3"].heading || JSON.stringify(SEC["6.3"]).slice(0, 200)));
 A("Rule 2.5 still bars a trade, a claim and a bid over the cap", /A club shall not complete a trade, claim a waived player or make a bid if the move would place its payroll above the cap\./.test(basicOf("2.5")));
-A("Rule 5.3 makes no promise about the Game Center that the commissioner did not read", !/Game Center shows the lineup each club has filed/.test(basicOf("5.3")));
+A("Rule 5.3 carries the Game Center sentence once, since the commissioner read it (2026-12-22, \"Ship both\")", count(basicOf("5.3"), "From a game's own lock until the game is final or voided, that game's Game Center shows the lineup each club has filed.") === 1);
 
 console.log("## the house rules for rule text");
 const basic = Object.keys(SEC).map((k) => SEC[k].paragraphs.join("\n")).join("\n");

@@ -99,7 +99,8 @@ const secOf = (sid) => ctx.CG.rulebookForFormat(rb, "basic").chapters.filter((ch
 const R53 = "League staff may view every lineup each club has filed for the week, read-only, on the Staff Desk, night by night beside the club's availability (Rule 5.1), including a lineup not yet published by its lock.";
 /* v6.16 (commissioner 2026-12-22, "Ship the ten"): the sentence before it now says what the Season 2 site shows a
    rostered player, their own line for each upcoming game of the week, on their own page (there is no My Hub) */
-const AFTER = "upcoming games in the current game-week. ";
+/* v6.17 (commissioner 2026-12-22, "Ship both"): the Game Center sentence now sits between that one and the staff sentence */
+const AFTER = "that game's Game Center shows the lineup each club has filed. ";
 const p53 = secOf("5.3").paragraphs;
 A("Rule 5.3 (rendered, basic format): league staff may view every club's lineups, read-only, on the Staff Desk, right after who else sees them",
   p53.length === 4 && count(p53[2], R53) === 1 && p53[2].indexOf(R53) === p53[2].indexOf(AFTER) + AFTER.length, p53[2]);
