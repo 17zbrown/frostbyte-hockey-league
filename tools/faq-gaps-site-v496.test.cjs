@@ -15,7 +15,7 @@ const at = you.indexOf("function s2RegInner(p)"), body = you.slice(at, you.index
 A("the pair is still a two-row subgrid, so the section may hold two children", css.includes(".hqx-pair > .hqx-block { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-content: start; }"));
 A("the checklist opens inside a wrapper", body.includes("'<div><div class=\"list hqx-list hqx-checklist\">' + check.map("));
 A("the Withdraw door closes the same wrapper", body.includes("data-ya=\"su-withdraw\">Withdraw my sign-up</button></div>' : \"\") + \"</div>\";"));
-A("the section is head plus one element: two children", (body.match(/return head\(/g) || []).length === 1 && body.includes('size: "d-2 sec-h-sm", p: "Sign-ups close'));
+A("the section is head plus one element: two children", (body.match(/return head\(/g) || []).length === 1 && body.includes('size: "d-2 sec-h-sm", p: when })'));   /* v6.20: the paragraph follows the sign-up window (tools/signup-wording-v620.test.cjs reads its words) */
 
 console.log("\n2. The permission row is one plain line");
 A("Waivers and bidding: claims and bids, and who makes them under Owner approves", hq.includes('["freeagents", "Waivers and bidding", "Waiver claims and Saturday bids. Under Owner approves, only the Owner makes them", true],'));

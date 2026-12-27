@@ -670,8 +670,25 @@ const AS = { guest: "anon", player: "member", office: "gm", staff: "staff", comm
   await done(p);
   p = await open("#/season", { phase: "schedule", persona: "member" });
   r = await p.evaluate(seasonRead);
-  A("Season page, Dec 14: sign-ups closed, nobody is offered Register, and the draft is done", /Sign-ups closed Friday, December 11/.test(r.lede) && !/are open until/.test(r.lede) && door(r, "Register")[1] === "Closed Fri, Dec 11" &&
-    door(r, "Register")[2] === "Details" && r.cta.join() === "See the dates" && door(r, "Draft room")[1] === "Done" && !/draft room opens/.test(r.text), r);
+  /* v6.20 (commissioner, 2026-12-27: "Fix the wording"): this pinned "Sign-ups closed Friday, December 11" and a shut
+     Register door. Dec 11 was the draft cutoff, "not a closure of registration" (Rule 0.3): the season takes sign-ups until
+     its movement deadline, and a new player joins the training camp pool (Rules 1.1 and S2.5) */
+  A("Season page, Dec 14: past the draft cutoff sign-ups are open until the movement deadline, for the training camp pool, and the draft is done",
+    /Sign-ups are open until the end of Friday, January 22, and a new player joins the training camp pool\./.test(r.lede) && !/Sign-ups closed/.test(r.lede) && door(r, "Register")[1] === "Open now" &&
+    (r.signed ? r.cta[0] === "You are signed up" : r.cta[0] === "Register for Season 2" && door(r, "Register")[2] === "Register") && door(r, "Draft room")[1] === "Done" && !/draft room opens/.test(r.text), r);
+  r = await p.evaluate(() => [...document.querySelectorAll(".lg-date")].map((x) => [x.querySelector(".lg-date-d .d-num").textContent, x.querySelector(".lg-date-l").textContent, x.className.replace("lg-date", "").trim()]));
+  A("...and its calendar names Dec 11 for the draft and lists the day sign-ups end", JSON.stringify(r.filter((x) => /ign-ups/.test(x[1]))) === JSON.stringify([["Dec 11", "Draft sign-ups close", "done"], ["Jan 22", "Sign-ups close", ""]]), r);
+  await done(p);
+  /* v6.20: the join page and its box, the same day. They sent a visitor to a draft already held ("before Friday, December 11") */
+  p = await open("#/you", { phase: "schedule" });
+  r = await p.evaluate(() => { const t = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent.replace(/\s+/g, " ").trim()).join(" | ");
+    return { lede: t(".hqx-jhero .lede-l"), h: t(".hqx-jsec .sec-head h2"), steps: t(".hqx-steps3"), band: t(".hqx-jcal h2"), dates: [...document.querySelectorAll(".hqx-cal li")].map((x) => x.querySelector("b").textContent + " " + x.querySelector(".hqx-cal-l").textContent), office: t(".hqx-office") }; });
+  A("the join page, Dec 14: sign-ups are open, the second step is the pool, and only dates still ahead are listed",
+    /Sign-ups are open until the end of Friday, January 22, and a new player joins the training camp pool\.$/.test(r.lede) && /^Sign up\. Join the pool\. Play\./.test(r.h) && !/Get drafted/.test(r.steps) && r.band === "2 days to puck drop" &&
+    r.dates.join() === "Dec 16 Puck drop,Jan 22 Sign-ups close,Feb 5 Regular season ends,Feb 10 Playoffs begin" && /Owner applications closed Nov 28/.test(r.office), r);
+  await p.click('[data-act="join"]'); await p.waitForTimeout(400);
+  r = await p.evaluate(() => (document.querySelector(".sheet") || { textContent: "" }).textContent.replace(/\s+/g, " "));
+  A("...and the Join with Discord box says the same, with no date gone by", /Sign up for Season 2 with your EA ID, console and position\. Sign-ups are open until the end of Friday, January 22, and a new player joins the training camp pool\./.test(r) && !/before|December/.test(r), r);
   await done(p);
   p = await open("#/season", { phase: "offseason", persona: "staff" });
   r = await p.evaluate(seasonRead);

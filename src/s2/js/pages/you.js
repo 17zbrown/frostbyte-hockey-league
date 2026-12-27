@@ -349,12 +349,17 @@
     var n = M.view.season, su = p.signup && p.signup.status !== "declined" ? p.signup : null, a = (S2.auth && S2.auth.profile) || {};
     var pos = su ? su.pos : p.pos, posName = pos ? (M.posName(pos) || pos) + " (" + pos + ")" : "Not set yet";
     var check = [
-      [!!su, su ? "Signed up for " + sn() : "Not signed up for " + sn(), su ? stamp(Date.parse(su.at)) + " · update your details" : "Sign up with your EA ID, console and position", ' data-flow="register"'],
+      [!!su, su ? "Signed up for " + sn() : "Not signed up for " + sn(), su ? stamp(Date.parse(su.at)) + " · update your details" : "Sign up " + (M.regSeason && M.regSeason !== n ? "for " + S2.seasonName(M.regSeason) + " " : "") + "with your EA ID, console and position", ' data-flow="register"'],
       [!!a.in_guild, a.in_guild ? "In the CGHL Discord" : "Not in the CGHL Discord yet", a.in_guild ? "Your club talks there" : "Join it with the account the league follows (Rule 1.1)", ' href="#/you?tab=settings"'],
       [!!su, "EA ID and console", "On your league profile. Change them in Settings", ' href="#/you?tab=settings"'],
       /* v4.95 (FAQ rewrite audit, item 9): after the movement deadline a position is fixed for the season (Rule 2.9 p2) */
       [!!pos, "Position", posName + (posFixed() ? " · fixed for the season (Rule 2.9)" : " · ask for a change"), posFixed() ? ' href="#/you?tab=settings"' : ' data-flow="case" data-type="position_change"']];
-    return head({ k: esc(sn()), h: su ? "You are signed up" : "You have not signed up", size: "d-2 sec-h-sm", p: "Sign-ups close " + esc(calText(n, "registration_deadline")) + ". The draft is " + esc(calText(n, "draft_at")) + "." }) +
+    /* v6.20 (commissioner, 2026-12-27: "Fix the wording"): past the draft cutoff the line says how long sign-ups run and
+       where one goes now (M.signupWindow). A member already signed up needs neither: the page above says where they stand.
+       It gave both the sign-up day and the draft night as still to come, two weeks after them */
+    var w = M.signupWindow(n), when = !w.late ? "Sign-ups close " + esc(calText(n, "registration_deadline")) + ". The draft is " + esc(calText(n, "draft_at")) + "." :
+      su ? "" : esc(w.say || "Sign-ups for " + sn() + " are closed") + ".";
+    return head({ k: esc(sn()), h: su ? "You are signed up" : "You have not signed up", size: "d-2 sec-h-sm", p: when }) +
       /* v4.96: the checklist and its Withdraw door are ONE child of the section. Beside Last three games the section is a
          two-row subgrid (head, card; hq.css .hqx-pair), so a third child was laid over the card (v4.95's button sat on the
          first row in the signup guide's capture) */
@@ -368,7 +373,7 @@
   function withdrawSignupSheet() {
     S2.confirm({ open: function (o) { o.back = ['[data-ya="su-withdraw"]']; return sheet(o); },
       title: "Withdraw your " + sn() + " sign-up?", danger: true, ok: "Withdraw", cancel: "Keep it",
-      why: ["You come off the sign-up board and out of the draft pool. You may sign up again while sign-ups are open. A sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).",
+      why: ["You come off the sign-up board and out of the " + (M.draftDone() ? "training camp pool" : "draft pool") + ". You may sign up again while sign-ups are open. A sign-up after the draft cutoff joins the training camp pool instead of the draft (Rules 1.1 and 0.3).",
         "A pending owner application for this season is withdrawn with it."],
       html: '<p class="hqx-err" role="alert"></p>',
       onOk: function (sh) {
@@ -779,45 +784,56 @@
     var ctl = !!M.control && !M.partial.control, mem = ctl ? M.control.members.present : null, rv = soft("you-guest") ? "" : " reveal";
     var su = M.control && (ctl || M.view.season === M.regSeason) ? M.control.seasonReturn.signedUp : null, jn = S2.seasonName(joinN()), jp = S2.seasonName(joinN() - 1);
     var lines = M.games.reduce(function (a, g) { return a + (g.lines || 0); }, 0), s2 = M.RULES.s2, slots = s2val("Game slots (ET)");
-    var dr = cal(joinN(), "draft_at"), go = cal(joinN(), "starts_at"), reg = cal(joinN(), "registration_deadline"), days = go ? daysTo(go.at) : null;
+    /* v6.20 (commissioner, 2026-12-27: "Fix the wording"): past the draft cutoff the page describes the season a new player
+       would join now, read from M.signupWindow: sign-ups run to the movement deadline, a sign-up joins the training camp
+       pool, the next night still to play stands for puck drop, and only dates still ahead are listed (no dates, no band).
+       It sent every visitor to a draft two weeks gone, under "-11 days to puck drop" */
+    var w = M.signupWindow(joinN()), ahead = function (c) { return !!c && Date.parse(c.at) > M.now.getTime(); };
+    var dr = cal(joinN(), "draft_at"), go = cal(joinN(), "starts_at"), own = cal(joinN(), "owner_app_deadline"), left = w.say && w.last ? daysTo(w.last) : null;
+    var next = go && !ahead(go) && joinN() === M.view.season ? M.nights({ when: "upcoming" }).slice(-1)[0] : null, nextAt = next ? next.games[0].at : null;   /* nights come newest first */
+    var bid = (M.cal(joinN()) || { bidNights: [] }).bidNights.filter(function (b) { return !b.skipped && Date.parse(b.opens) > M.now.getTime(); })[0];
     var md = function (c) { return c ? noYear(c.date).replace(/^[A-Za-z]+, /, "") : "–"; };
     /* "9:00 PM, 9:35 PM, 10:10 PM" reads "9:00, 9:35 and 10:10 PM ET" */
     var slotWords = slots ? slots.replace(/ PM/g, "").replace(/, (?=[^,]*$)/, " and ") + " PM ET" : "";
     var steps = [
-      ["Sign up", "One form a season", "Your EA ID, console and position. Everyone signs up again for " + jn + ", " + jp + " players included.", [["Signed up so far", su == null ? "–" : String(su)], ["Sign-ups close", md(reg) + (reg ? tbc(joinN(), reg.key) : "")]], [jn, "#/season"]],
+      ["Sign up", "One form a season", "Your EA ID, console and position. Everyone signs up again for " + jn + ", " + jp + " players included.", [["Signed up so far", su == null ? "–" : String(su)], ["Sign-ups close", w.last ? M.etMonthDay(w.last) : "–"]], [jn, "#/season"]],
+      w.late ? ["Join the pool", "One game at a time", "Clubs ask for training camp players on the day of a game, and you accept or decline each game on the site." + (bid ? " After " + S2.market.bidGames() + ", a club may bid to sign you on a Saturday." : ""),
+        [["Clubs ask", "Day of the game"], bid ? ["Next bidding", M.etMonthDay(bid.opens)] : ["Your answer", "On the site"]], ["The training camp pool", "#/camp"]] :
       ["Get drafted", "Built on draft night", "Each club's front office builds its roster live at the draft, then runs it all season.", [["Draft", md(dr) + (dr ? ", " + dr.time : "")], ["Rounds", String(s2.draftRounds || "–")]], ["The clubs", "#/clubs"]],
       ["Play", "Every line counts", "Three nights a week" + (slotWords ? ", at " + slotWords : "") + ". Every game you play, at every position, goes on your profile from the EA box score.",
-        [["Puck drop", md(go)], ["Box-score lines", S2.fmt(lines)]], ["The stats", "#/stats"]]
+        [nextAt ? ["Next game night", M.etMonthDay(nextAt)] : ["Puck drop", md(go)], ["Box-score lines", S2.fmt(lines)]], ["The stats", "#/stats"]]
     ];
-    var dates = ["owner_app_deadline", "registration_deadline", "draft_at", "starts_at"].map(function (k) { return cal(joinN(), k); }).filter(Boolean);
-    var office = [["Rulebook", "Every rule, searchable", "#/rulebook"], [S2.seasonName(M.siteSeason), "Calendar, settings and sign-ups", "#/season"], ["Own a club", "Owner applications close " + md(cal(joinN(), "owner_app_deadline")), "#/season"],
+    var dates = (nextAt ? [{ key: "next_night", label: "Next game night", at: nextAt, date: M.etFull(nextAt), time: M.etTime(nextAt) }] : [])
+      .concat(["owner_app_deadline", "registration_deadline", "draft_at", "starts_at", "registration_ends", "ends_at", "playoffs_start_at"].map(function (k) { return cal(joinN(), k); }).filter(ahead)).slice(0, 4);
+    var office = [["Rulebook", "Every rule, searchable", "#/rulebook"], [S2.seasonName(M.siteSeason), "Calendar, settings and sign-ups", "#/season"], ["Own a club", own ? "Owner applications " + (ahead(own) ? "close " : "closed ") + md(own) : "Apply for any of the thirty-two NHL franchises", "#/season"],
       ["Join the staff", "One staff group, with six committees from officiating to draft and bidding", "#/season"], ["Standings", M.view.name + (M.divided ? ", division by division" : ", one table"), "#/standings"]];   /* v5.11: the season on screen, from data */
     return '<div class="hqx-guest" data-ws="you-guest">' +
       /* QA round 2 (2026-11-25): "Sign-ups open" only while Season 2 takes them (S2.forms.regSeason: its seasons row has
          registration_open), as the strip reads it; the kicker said it in every week of the year */
       '<section class="hero hqx-jhero' + rv + '"><span class="kicker">' + esc(jn) + (regOpen() ? " · Sign-ups open" : "") + '</span><h1 class="d-hero">Join the league</h1>' +
         '<p class="lede-l">Competitive 6v6 EASHL on Wednesday, Thursday and Friday nights.' + (mem != null ? ' <b class="hqx-ink">' + S2.fmt(mem) + "</b> members are already in the league Discord" + (su != null ? ', and <b class="hqx-ink">' + su + "</b> have signed up for " + esc(jn) + "." : ".") :
-          su != null ? ' <b class="hqx-ink">' + S2.fmt(su) + "</b> " + (su === 1 ? "member has" : "members have") + " signed up for " + esc(jn) + "." : "") + "</p>" +
+          su != null ? ' <b class="hqx-ink">' + S2.fmt(su) + "</b> " + (su === 1 ? "member has" : "members have") + " signed up for " + esc(jn) + "." : "") + (w.say ? " " + esc(w.say) + "." : "") + "</p>" +
         '<div class="hqx-jcta"><button class="btn site discord" data-act="join">Join with Discord</button><a class="btn site outline" href="#/season">See ' + esc(jn) + "</a></div>" +
         /* auto-join is retired (sign-in asks Discord for identify only): the invite, not the sign-in, puts a member in the server */
         '<p class="hqx-fine">One Discord sign-in makes your account. The league invite takes you into the server, where your club talks.</p></section>' +
       /* v5.11: the clubs a guest would join, the current season's (M.clubsNow), named from data */
       '<nav class="hqx-clubbar' + rv + '" aria-label="' + esc("The " + S2.seasonName(M.currentSeason) + " clubs") + '">' + M.clubsNow.map(function (t) { return '<a href="' + esc(t.href) + '">' + M.crest(t.code, "lg") + "</a>"; }).join("") + "</nav>" +
-      '<section class="hqx-jsec' + rv + '">' + head({ lv: 2, size: "d-1", k: "How a season works", h: "Sign up. Get drafted. Play.", p: "Three steps from the Discord to the ice, on the league office's own dates." }) +
+      '<section class="hqx-jsec' + rv + '">' + head({ lv: 2, size: "d-1", k: "How a season works", h: w.late ? "Sign up. Join the pool. Play." : "Sign up. Get drafted. Play.", p: "Three steps from the Discord to the ice, on the league office's own dates." }) +
         '<div class="lineup hqx-steps3">' + steps.map(function (x) {
           return '<a class="hqx-lu" href="' + x[4][1] + '"><span class="kicker">' + esc(x[0]) + '</span><span class="d-2 hqx-lu-t">' + esc(x[1]) + '</span><span class="t-sub">' + esc(x[2]) + "</span>" +
             '<dl class="spec">' + x[3].map(function (c) { return "<div><dt>" + esc(c[0]) + '</dt><dd class="num">' + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" +
             '<span class="arrow"><span>' + esc(x[4][0]) + "</span>" + S2.ic("chev") + "</span></a>";
         }).join("") + "</div></section>" +
-      '<section class="band ink hqx-jcal' + rv + '"' + inkAttrs() + ">" + head({ lv: 2, size: "d-1", k: esc(jn), h: days != null ? plural(days, "day") + " to puck drop" : esc(jn) + " dates", p: "Every date from the league office, in Eastern time.", go: [jn, "#/season"] }) +   /* v6.06: the season a guest would join, by name (jn), here and on the button above. It was Season 2 written in */
-        '<ol class="hqx-cal">' + dates.map(function (c) { return '<li><b class="d-num">' + esc(md(c)) + '</b><span class="hqx-cal-l">' + esc(c.label) + '</span><span class="t-foot">' + esc(c.date.split(",")[0] + ", " + c.time + " ET" + tbc(joinN(), c.key)) + "</span></li>"; }).join("") + "</ol></section>" +
+      (!dates.length ? "" : '<section class="band ink hqx-jcal' + rv + '"' + inkAttrs() + ">" + head({ lv: 2, size: "d-1", k: esc(jn), h: ahead(go) ? plural(daysTo(go.at), "day") + " to puck drop" : left > 0 ? plural(left, "day") + " to sign up" : left === 0 ? "Last day to sign up" : esc(jn) + " dates", p: "Every date from the league office, in Eastern time.", go: [jn, "#/season"] }) +   /* v6.06: the season a guest would join, by name (jn), here and on the button above. It was Season 2 written in */
+        '<ol class="hqx-cal">' + dates.map(function (c) { return '<li><b class="d-num">' + esc(md(c)) + '</b><span class="hqx-cal-l">' + esc(c.label) + '</span><span class="t-foot">' + esc(c.date.split(",")[0] + ", " + c.time + " ET" + tbc(joinN(), c.key)) + "</span></li>"; }).join("") + "</ol></section>") +
       '<section class="hqx-jsec hqx-office' + rv + '">' + head({ lv: 2, size: "d-1", k: "League office", h: "Everything is written down", p: "The rulebook, the calendar and the doors to run a club or join the staff." }) +
         '<div class="hqx-links">' + office.map(function (x) { return '<a class="hqx-link" href="' + x[2] + '"><span class="grow"><span class="d-3">' + esc(x[0]) + '</span><span class="t-sub">' + esc(x[1]) + "</span></span>" + S2.ic("chev") + "</a>"; }).join("") + "</div></section></div>";
   }
   function joinSheet() {
-    var inv = S2.siteConfig("discord_invite");
+    /* v6.20: the day to sign up by is the draft cutoff until it passes, then the window's own words (M.signupWindow) */
+    var inv = S2.siteConfig("discord_invite"), w = M.signupWindow(joinN());
     var sh = sheet({ title: "Join with Discord", html: '<ol class="hqx-joinsteps"><li><b>Sign in with Discord.</b> The league reads your Discord name to make your account.</li><li><b>Join the CGHL server</b>' + (/^https:\/\//.test(inv || "") ? ' with <a href="' + esc(inv) + '" target="_blank" rel="noopener">the league invite</a>' : " with the league invite") + ", where your club, the schedule and the league office live.</li>" +
-      '<li><b>Sign up for ' + esc(S2.seasonName(joinN())) + "</b> before " + esc(calText(joinN(), "registration_deadline")) + ", with your EA ID, console and position.</li></ol>" +
+      '<li><b>Sign up for ' + esc(S2.seasonName(joinN())) + "</b>" + (!w.late && w.last ? " before " + esc(calText(joinN(), "registration_deadline")) + "," : "") + " with your EA ID, console and position." + (w.say ? " " + esc(w.say) + "." : "") + "</li></ol>" +
       '<button class="btn site discord hqx-join-b" data-x="go" data-autofocus>Continue with Discord</button><p class="hqx-fine">Discord asks you to approve the sign-in, then brings you back here.</p>' });
     sh.el.addEventListener("click", function (e) {
       if (!e.target.closest("[data-x]")) return;

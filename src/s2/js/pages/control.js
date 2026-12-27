@@ -633,7 +633,7 @@
     settings: function (s2) { var x = s2.settings; return s2.name + ": " + x.weeks + " weeks, " + x.nights_per_week + " nights a week, " + x.roster_max + "-player roster all season, cap " + M().money(x.salary_cap); },
     owners: function () { var a = when(cal2("owner_app_deadline")), b = when(cal2("owners_decided_by")); return a && b && "Applications close " + a + ". Owners decided by " + b; },
     clubs: function () { return "After owners are decided. A new franchise waits for your go-ahead"; },
-    signups: function () { var a = when(cal2("registration_deadline")), n = ctl().seasonReturn.signedUp; return a && (n == null ? "Sign-ups close " : n + " signed up so far. Sign-ups close ") + a; },
+    signups: function () { var a = when(cal2("registration_deadline")), n = ctl().seasonReturn.signedUp, w = M().signupWindow(setupN()); return a && (n == null ? "" : n + " signed up so far. ") + (w.say || "Sign-ups close " + a); },   /* v6.20: past the draft cutoff, what every page says (M.signupWindow) */
     draft: function () { var a = when(cal2("draft_at")), r = M().rulesFor(setupN()).draftRounds; return a && a + (r ? ", " + r + " rounds" : ", rounds still to be set"); },
     /* the pool, waivers and bid nights are live since v4.59 (#/camp, #/bidding, Team HQ's bid board) */
     /* gaps (2026-11-25): the pool forms at the draft and is requested one game at a time (Rule S2.5), as model.js says it */

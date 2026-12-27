@@ -1717,9 +1717,12 @@
     var eve = new Date(Date.parse(M.etDay(dr.at)) - 864e5).toISOString().slice(0, 10);
     return M.etDay(reg.at) === eve ? null : eve;
   }
+  /* v6.20 (commissioner, 2026-12-27: "Fix the wording"): the last day of the window a new sign-up is in (M.signupWindow):
+     the draft cutoff until it passes, then the last day before the movement deadline. From Dec 12 this page said sign-ups
+     had closed on Dec 11 and shut the Register door, while the league took sign-ups for the training camp pool */
   function regWhen(long, time) {
-    var reg = cal(M.regSeason, "registration_deadline"); if (!reg) return "a date still to be set";
-    return (long ? M.etLong(reg.at) : md(reg)) + (time ? ", " + reg.time + " ET" : "") + (regEve() ? " (date to be confirmed)" : "");
+    var w = M.signupWindow(M.regSeason); if (!w.last) return "a date still to be set";
+    return (long ? M.etLong(w.last) : M.etDate(w.last)) + (time ? ", " + M.etTime(w.last) + " ET" : "") + (!w.late && regEve() ? " (date to be confirmed)" : "");
   }
   /* the calendar as a big date list: the date is the headline of each row */
   function timeline(n) {
@@ -1832,8 +1835,10 @@
        as the database's guard does); with no season taking sign-ups both say when they open. The draft and bidding doors
        are the season on screen's */
     var RS = M.regSeason, regNm = RS ? S2.seasonName(RS) : "the next season", prevNm = S2.seasonName((RS || M.view.season + 1) - 1);
-    var draft = cal(M.view.season, "draft_at"), own = cal(RS, "owner_app_deadline"), dec = cal(RS, "owners_decided_by"), reg = cal(RS, "registration_deadline"), sr = signups(), R = M.rulesFor(M.view.season);
-    var regOpen = !!RS && ahead(reg), ownOpen = !!RS && ahead(own), shutSay = "Opens at the movement deadline";
+    var draft = cal(M.view.season, "draft_at"), own = cal(RS, "owner_app_deadline"), dec = cal(RS, "owners_decided_by"), sr = signups(), R = M.rulesFor(M.view.season);
+    /* v6.20: Register is open for as long as a season takes sign-ups. The draft cutoff changes where a sign-up goes, not
+       whether it is taken (Rules 0.3 and 1.1), and the draft named here is the season's a sign-up is for */
+    var regOpen = !!RS, late = M.signupWindow(RS).late, ownOpen = !!RS && ahead(own), shutSay = "Opens at the movement deadline";
     /* the draft room's state is the draft's own (draft_state) when Season 2 is on screen, else its date */
     var dst = M.draft.state ? M.draft.state.status : null, drLive = dst === "live" || dst === "paused";   /* the draft section is the season on screen's */
     /* QA round 2 (A6, 2026-11-25): done is the model's one definition (M.draftDone: draft_state, or the market's draft_done) */
@@ -1842,8 +1847,8 @@
     /* Rule 2.7 (the menu's not: "staff", core.js): a staffer or commissioner applies to neither, so those doors are not theirs */
     var staffer = S2.has("staff");
     return [
-      { k: "register", state: regOpen ? "Open now" : RS ? "Closed " + md(reg) : shutSay, open: regOpen, t: "Register", line: "Sign up to play in " + regNm + ". Everyone signs up again, including every " + prevNm + " player.",
-        spec: [[regOpen ? "Closes" : "Closed", regWhen(false, true)], ["Signed up", sr ? cap(members(sr.signedUp)) + " " + (regOpen ? "so far" : "in all") : regOpen ? "Open" : "Closed"], ["Draft", md(draft)], ["Format", "Basic"]] },
+      { k: "register", state: regOpen ? "Open now" : shutSay, open: regOpen, t: "Register", line: "Sign up to play in " + regNm + ". Everyone signs up again, including every " + prevNm + " player.",
+        spec: [[regOpen ? "Closes" : "Closed", regWhen(false, true)], ["Signed up", sr ? cap(members(sr.signedUp)) + " " + (regOpen ? "so far" : "in all") : regOpen ? "Open" : "Closed"], late ? ["New sign-ups", "Join the camp pool"] : ["Draft", md(cal(RS || M.view.season, "draft_at"))], ["Format", "Basic"]] },
       staffer ? null : { k: "owner", state: !RS ? shutSay : ownOpen ? (own ? "Closes " + md(own) : "Open now") : "Closed " + md(own), open: ownOpen, t: "Own a club", line: "Apply to own any of the thirty-two NHL franchises for " + regNm + ".",
         spec: [["Decided by", md(dec)], ["Who may apply", "Members signed up for " + regNm], ["Franchises", "Name up to three"], ["Sitting owners", "Apply again"]] },
       staffer ? null : { k: "staff", state: "Open now", open: true, t: "Join the staff", line: "Help run the league as one staff group, with committees by topic, each led by a committee manager.",
@@ -1895,7 +1900,10 @@
     var guest = S2.state.role === "guest", draft = cal(M.view.season, "draft_at"), own = cal(M.regSeason, "owner_app_deadline");
     var regNm = M.regSeason ? S2.seasonName(M.regSeason) : "the next season", prevNm = S2.seasonName((M.regSeason || M.view.season + 1) - 1), Rv = M.rulesFor(M.view.season);
     var door = (DOORS || doorList()).filter(function (d) { return d.k === k; })[0], shut = !!door && !door.open && (k === "register" || k === "owner");
-    var T = { register: ["Register for " + regNm, ["Every player signs up again for " + regNm + ", including everyone who played in " + prevNm + ". Signing up changes nothing about a " + prevNm + " club (Rule S2.2).", "Sign-ups " + (shut ? "closed " : "close ") + regWhen(false, true) + ", before the draft on " + md(draft) + "."]],
+    /* v6.20: the sheet's sentence on when, for each state of the window (regWhen) */
+    var w = M.signupWindow(M.regSeason), regSay = !M.regSeason ? "Sign-ups for the next season open at the movement deadline." : !w.last ? "The dates are still to be set." :
+      "Sign-ups close " + regWhen(false, true) + (w.late ? ". A new player joins the training camp pool (Rule S2.5)." : ", before the draft on " + md(cal(M.regSeason, "draft_at")) + ".");
+    var T = { register: ["Register for " + regNm, ["Every player signs up again for " + regNm + ", including everyone who played in " + prevNm + ". Signing up changes nothing about a " + prevNm + " club (Rule S2.2).", regSay]],
       /* AGM after the draft: commissioner, 2026-11-23; the minimums are M.RULES.s2.min (6 F / 4 D / 1 G since v5.43; 2 G under v5.34),
          read when the sheet draws since v5.45 (the season row's quota_min, from public.season_rules), where the draft room
          reads them too (draft.js drMin); it was DR_MIN, a copy taken when this file loaded */
@@ -1982,15 +1990,15 @@
       /* v5.25: the season on screen (the router keeps this page on the site season), its calendar switch on any season */
       SN.n = r.q.season && M.control.season(+r.q.season) ? +r.q.season : M.view.season;
       var s2 = M.control.season(M.view.season), now = M.now.toISOString(), next = s2 ? s2.calendar.filter(function (c) { return c.at > now; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); })[0] : null;
-      var drop = cal(M.view.season, "starts_at"), reg = cal(M.regSeason, "registration_deadline"), sr = signups(), other = M.regSeason && M.regSeason !== M.view.season ? " for " + S2.seasonName(M.regSeason) : "";
+      var drop = cal(M.view.season, "starts_at"), w = M.signupWindow(M.regSeason), sr = signups(), other = M.regSeason && M.regSeason !== M.view.season ? " for " + S2.seasonName(M.regSeason) : "";
       var rows = settingRows(), changed = rows.filter(function (x) { return x[1] !== x[2] && x[0] !== "Sign-ups"; }).length, dl = doorList(), open = dl.filter(function (d) { return d.open; }).length;
       var regDoor = dl.filter(function (d) { return d.k === "register"; })[0], soon = dl.filter(function (d) { return !d.open && d.opens; });
       return hero({ kicker: "Chel Gaming Hockey League", title: esc(M.view.name), cls: "lg-h1-xl",
           lede: esc((drop ? "Puck drop " + (ahead(drop) ? "is " : "was ") + M.etLong(drop.at) + ", " + (drop.date.match(/\d{4}$/) || [""])[0] + ". " : "") +
-            (regDoor.open ? "Sign-ups" + other + " are open" + (reg ? " until " + regWhen(true) : "") + (sr ? ", and " + members(sr.signedUp) + (sr.signedUp === 1 ? " is" : " are") + " in so far." : ".")
-              : !M.regSeason ? "Sign-ups for the next season open at the movement deadline." : "Sign-ups" + other + " closed " + (reg ? regWhen(true) : "") + (sr ? ", with " + members(sr.signedUp) + " signed up." : "."))),
+            (w.say ? w.say + "." : regDoor.open ? "Sign-ups" + other + " are open" + (w.last ? " until " + regWhen(true) : "") + (sr ? ", and " + members(sr.signedUp) + (sr.signedUp === 1 ? " is" : " are") + " in so far." : ".")
+              : "Sign-ups for the next season open at the movement deadline.")),
           cta: registerBtn(regDoor, true) + '<button type="button" class="btn site outline" id="snDates">See the dates</button>',
-          side: next ? '<div class="lg-cd"><span class="d-num lg-cd-n" data-count="' + daysTo(next.at) + '">' + daysTo(next.at) + '</span><span class="lg-cd-l">' + (daysTo(next.at) === 1 ? "day" : "days") + " until " + esc(next.label.toLowerCase()) + ", " + esc(md(next)) + "</span></div>" : "" }) +
+          side: next ? '<div class="lg-cd"><span class="d-num lg-cd-n" data-count="' + daysTo(next.at) + '">' + daysTo(next.at) + '</span><span class="lg-cd-l">' + (daysTo(next.at) === 1 ? "day" : "days") + " until " + esc(next.label.toLowerCase()) + ", " + esc(md(next)).replace(/ /g, "\u00a0") + "</span></div>" : "" }) +
         seasonNow() +
         '<section class="lg-sec reveal" aria-labelledby="hdoors">' + secHead({ kicker: "Take part", id: "hdoors", title: cap(word(dl.length)) + " ways into " + esc(M.view.name),
           text: [open ? cap(word(open)) + (open === 1 ? " is" : " are") + " open today." : "None is open today."].concat(soon.map(function (d) { return d.opens + "."; })).join(" ") }) + doors() + "</section>" +

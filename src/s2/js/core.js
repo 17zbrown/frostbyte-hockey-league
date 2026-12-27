@@ -943,6 +943,8 @@
      - signed up for it: "You are signed up" and the next date (the draft, then puck drop), to their sign-up, never the form;
      - not signed up (or a guest): before signup_deadline_at the day sign-ups close; after it, late sign-ups join the
        training camp pool (the rulebook's cutoff is for the draft, not a close); the strip opens the sign-up form;
+       v6.20: read from M.signupWindow, and a season with no cutoff yet says sign-ups are open. With no date it called every
+       sign-up late, which Season 3's first day would have said (its row opens at the movement deadline with no dates);
      - on another season's page the member's sign-up is not in the read, so the strip links the season without the form;
      - no season taking sign-ups: the next date of the current season, or no strip.
      S2.paintChrome repaints it in place on every route and soft repaint, and after a filed sign-up; never the router */
@@ -956,8 +958,8 @@
     };
     var s = F.regSeason();
     if (s) {
-      var mine = S2.has("member") ? F.signedUp() : false, close = fut(s.signup_deadline_at || s.registration_deadline);
-      var line = close ? "Sign-ups close " + M.etDate(close) : "Late sign-ups join the training camp pool";
+      var mine = S2.has("member") ? F.signedUp() : false, w = M.signupWindow(s.number);
+      var line = w.late ? "Late sign-ups join the training camp pool" : w.last ? "Sign-ups close " + M.etDate(w.last) : "Sign-ups are open";
       if (mine) return strip(s, "You are signed up", nextOf(s) || "Your sign-up", "#/you?tab=season");
       if (mine == null) return strip(s, line, "See the season", S2.seasonHref(null, "#/season"));
       return strip(s, line, "Sign up", seasonNow(), "register");

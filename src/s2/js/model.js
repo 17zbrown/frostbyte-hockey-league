@@ -193,6 +193,19 @@ window.S2.fillModel = function (D) {
     const row = rowOf(num(n)), t = S2.us(at), cut = row ? S2.us(row.signup_deadline_at || row.registration_deadline) : 0;
     return t && cut ? t > cut : null;
   };
+  /* v6.20 (commissioner, 2026-12-27: "Fix the wording"): how long season n takes sign-ups and where one filed now goes, the
+     one reading for every page that invites or describes a sign-up. The cutoff ends entry to the draft, never registration
+     (Rule 0.3): a season takes sign-ups until its movement deadline passes and the next season's open (Rules 1.1 and 2.4),
+     and one filed after the cutoff joins the training camp pool (Rule S2.5). The join page, its box, Your season and the
+     Season page read the cutoff as a close, so from Dec 12 they said sign-ups had ended while the bar above them took one.
+     -> { open: season n takes sign-ups now, late: its draft cutoff has passed, last: the last minute of the window a new
+     sign-up is in (the cutoff, then the minute before the movement deadline), until: that deadline in words (both null while
+     the date is not set), say: the late window as a sentence with no period, "" outside it } */
+  M.signupWindow = (n) => {
+    const c = M.cal(n), open = num(n) === M.regSeason, late = !!(c && c.signupsClose) && M.now.getTime() > Date.parse(c.signupsClose), dl = c && c.deadline, until = dl ? M.deadlineWords(dl) : null;
+    return { open: open, late: late, last: !c ? null : !late ? c.signupsClose : dl ? iso(Date.parse(dl) - 60000) : null, until: until,
+      say: open && late ? "Sign-ups" + (num(n) === VIEW_N ? "" : " for " + seasonNm(num(n))) + " are open" + (until ? " until " + until : "") + ", and a new player joins the training camp pool" : "" };
+  };
   /* v465 (commissioner, 2026-11-25: "set the award announcement date to be the same date as the owner application
      deadline"): season n's vote closes, and its voted awards are decided and announced (Rule 9.2), at the owner application
      deadline of season n + 1, read from that season's row. The authority is the database's public.awards_close_at, which
@@ -1355,6 +1368,12 @@ window.S2.fillModel = function (D) {
       .map((c) => [c[0], c[1], c[0] === "registration_deadline" ? s.signup_deadline_at || s.registration_deadline : s[c[0]]])
       .filter((c) => c[2]).map((c) => ({ key: c[0], label: c[1], at: c[2], date: M.etFull(c[2]), time: M.etTime(c[2]), source: "seasons" }));
     if (M.cal(s.number).ownersDecided) cal.push({ key: "owners_decided_by", label: "Owners decided by", at: M.cal(s.number).ownersDecided, date: M.etFull(M.cal(s.number).ownersDecided), time: M.etTime(M.cal(s.number).ownersDecided), source: "ruling v3.95, moved by v4.31 (app_config owner_decision_by_2)" });   /* v5.25: a season's own ruled date, Season 2's only so far */
+    /* v6.20: once the draft cutoff has passed the calendar names it for what it closed ("registration for the draft", Rule
+       S2.1), and the day sign-ups themselves end has its own row while they are open: the Season page, the menu's key dates
+       and the Control Center all read this list */
+    const sw = M.signupWindow(s.number);
+    if (sw.late) cal.forEach((c) => { if (c.key === "registration_deadline") c.label = "Draft sign-ups close"; });
+    if (sw.open && sw.late && sw.last) cal.push({ key: "registration_ends", label: "Sign-ups close", at: sw.last, date: M.etFull(sw.last), time: M.etTime(sw.last), source: "seasons" });
     cal.sort(by("at", "asc"));
     return { number: s.number, name: s.name, status: s.status, format: s.format, settings: s, calendar: cal,
       summary: [["Weeks", s.weeks], ["Nights per week", s.nights_per_week], ["Game slots (ET)", String(s.night_slots || "").split(",").map((t) => { const [h, m] = t.split(":"); return (h % 12 || 12) + ":" + m + " PM"; }).join(", ")],
