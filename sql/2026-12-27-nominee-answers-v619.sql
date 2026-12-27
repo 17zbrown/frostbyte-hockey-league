@@ -54,6 +54,7 @@
 --   T12 a commissioner's appointment was approved as it was filed, with no answer time, and seated.
 --   The seat check's other two refusals (a nominee off the club's active roster, a nominee who is now league staff) were
 --   read on production with a plain select.
+-- APPLIED 2026-12-27 as migration v619_nominee_answers (about 4:29 PM ET). The closing self-checks passed.
 
 set local lock_timeout = '2s';
 
