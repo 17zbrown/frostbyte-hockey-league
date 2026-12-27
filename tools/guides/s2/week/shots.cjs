@@ -1,24 +1,28 @@
-/* v4.94: the captures for "Your game week" (#player-faq): a rostered member on club 0 in Season 2's Week 1, from the real
-   Season 2 site. Three clocks, one world: Wed Dec 16 at noon ET (answering the week), the same afternoon with the club's
+/* v4.94: the captures for "Your game week" (#player-faq): a rostered member on club 0 in Season 2's Week 3, from the real
+   Season 2 site. Three clocks, one world: Wed Jan 13 at noon ET (answering the week), the same afternoon with the club's
    first sheets filed (dressed or not), and 8:40 PM ET, after the night's codes are out (Rule 4.2: 30 minutes before the
    night's first puck drop). The kit pins ONE clock per topic, so at() moves Node's clock (which the kit reads when it pins
-   the page and dates the league read) for the open that follows, and puts it back after. */
-const WED = ["2026-12-17T02:00:00+00:00", "2026-12-17T02:35:00+00:00", "2026-12-17T03:10:00+00:00"];
-/* Week 1's Thursday and Friday (9:00, 9:35, 10:10 PM ET), so Your week holds the club's nine games, home and away */
+   the page and dates the league read) for the open that follows, and puts it back after.
+   2026-12-27 (commissioner: "Replace all three"): it was Week 1. Week 3 is the next week whose three nights all start at
+   9:00 PM ET, so the pictures show the times most nights have (Wed, Jan 6 starts at 8:35, and the words say so). */
+/* the kit's night (Wed, Dec 16, 9:00, 9:35 and 10:10 PM ET) moved 28 days on, to Wed, Jan 13 */
+const LATER = 28 * 864e5;
+/* Week 3's Thursday and Friday (9:00, 9:35, 10:10 PM ET), so Your week holds the club's nine games, home and away */
 const MORE = [
-  ["2", ["2026-12-18T02:00:00+00:00", "2026-12-18T02:35:00+00:00", "2026-12-18T03:10:00+00:00"], [[[4, 0], [5, 1], [6, 2], [7, 3]], [[0, 5], [1, 4], [2, 7], [3, 6]], [[6, 0], [7, 1], [4, 2], [5, 3]]]],
-  ["3", ["2026-12-19T02:00:00+00:00", "2026-12-19T02:35:00+00:00", "2026-12-19T03:10:00+00:00"], [[[0, 7], [1, 6], [2, 5], [3, 4]], [[1, 0], [3, 2], [5, 4], [7, 6]], [[0, 4], [1, 5], [2, 6], [3, 7]]]]
+  ["2", ["2027-01-15T02:00:00+00:00", "2027-01-15T02:35:00+00:00", "2027-01-15T03:10:00+00:00"], [[[4, 0], [5, 1], [6, 2], [7, 3]], [[0, 5], [1, 4], [2, 7], [3, 6]], [[6, 0], [7, 1], [4, 2], [5, 3]]]],
+  ["3", ["2027-01-16T02:00:00+00:00", "2027-01-16T02:35:00+00:00", "2027-01-16T03:10:00+00:00"], [[[0, 7], [1, 6], [2, 5], [3, 4]], [[1, 0], [3, 2], [5, 4], [7, 6]], [[0, 4], [1, 5], [2, 6], [3, 7]]]]
 ];
 const gid = (night, n) => "00000000-0000-4000-8000-000000000" + night + String(n).padStart(2, "0");
 /* club 0's three Wednesday games, as the kit numbers the tonight world (9:00 is game 00, 9:35 game 04, 10:10 game 08) */
 const G1 = gid("1", 0), G2 = gid("1", 4), G3 = gid("1", 8);
 function week(b) {
   const T = b.teams;
+  b.games.forEach((g) => { g.scheduled_at = new Date(Date.parse(g.scheduled_at) + LATER).toISOString(); g.week = 3; });
   MORE.forEach(([night, at, pairs]) => { let n = 0; at.forEach((t, k) => pairs[k].forEach((pr) => { const h = T[pr[0]], a = T[pr[1]];
-    b.games.push({ id: gid(night, n++), week: 1, stage: "regular", status: "scheduled", voided: false, forfeit: null, went_ot: false,
+    b.games.push({ id: gid(night, n++), week: 3, stage: "regular", status: "scheduled", voided: false, forfeit: null, went_ot: false,
       home: h.code, away: a.code, home_team_id: h.id, away_team_id: a.id, home_score: null, away_score: null, scheduled_at: t, rescheduled_from: null }); })); });
-  /* one Week 6 game (Wed Feb 3, 9:00 PM ET, two other clubs), so Today counts the weeks left as the live site will in Week 1
-     ("then five more weeks before the playoffs begin", today.js maxWeek); without it the hero read as a one-week season
+  /* one Week 6 game (Wed Feb 3, 9:00 PM ET, two other clubs), so Today counts the weeks left as the live site will in Week 3
+     ("then three more weeks before the playoffs begin", today.js maxWeek); without it the hero read as a one-week season
      (review 2026-12-01) */
   const h = T[4], a = T[5];
   b.games.push({ id: gid("6", 0), week: 6, stage: "regular", status: "scheduled", voided: false, forfeit: null, went_ot: false,
@@ -33,7 +37,7 @@ async function at(iso, fn) {
 }
 
 module.exports = {
-  clock: "2026-12-16T17:00:00Z",   /* Wed Dec 16, 12:00 PM ET: Week 1's first game day, availability due at 7:30 PM ET */
+  clock: "2027-01-13T17:00:00Z",   /* Wed Jan 13, 12:00 PM ET: Week 3's first game day, availability due at 7:30 PM ET */
   async shots(kit) {
     const team = kit.CUR.teams[0].id, session = { teamId: team };
     const me = kit.mock.liveSessionOf("member", session).profileId;
@@ -41,8 +45,8 @@ module.exports = {
     const mates = kit.body("tonight", "member", session).rosters.spots.filter((x) => x.team_id === team && x.profile_id !== me);
     const goalie = mates.find((x) => x.position === "G") || mates[mates.length - 1], sk = mates.filter((x) => x !== goalie).map((x) => x.profile_id);
     const sheet = (g, ids) => ({ game_id: g, team_id: team, lw: ids[0], center: ids[1], rw: ids[2], ld: ids[3], rd: ids[4], goalie: goalie.profile_id,
-      updated_at: "2026-12-16T16:30:00Z", post_lock: false, post_lock_at: null, post_lock_count: 0 });
-    const avail = (games) => [{ profile_id: me, season_id: sid, week_key: "w1", nights: { n1: { games, st: Object.values(games).every((v) => v === "yes") ? "yes" : "part" } }, submitted_at: null, late: false }];
+      updated_at: "2027-01-13T16:30:00Z", post_lock: false, post_lock_at: null, post_lock_count: 0 });
+    const avail = (games) => [{ profile_id: me, season_id: sid, week_key: "w3", nights: { n1: { games, st: Object.values(games).every((v) => v === "yes") ? "yes" : "part" } }, submitted_at: null, late: false }];
     const base = { persona: "member", session, world: "tonight", edit: week };
 
     /* 1. Today on game day: the hero's Your week button */
@@ -80,7 +84,7 @@ module.exports = {
 
     /* 4. the Game Center at 8:40 PM ET: the Lobby section with the code and the server */
     const codes = [G1, G2, G3].map((g, i) => ({ id: g, game_code: ["482713", "915306", "270548"][i], server: ["NA Central", "NA Northeast", "NA Central"][i], can_view: true }));
-    await at("2026-12-17T01:40:00Z", async () => {
+    await at("2027-01-14T01:40:00Z", async () => {
       ({ p } = await kit.open(Object.assign({}, base, { hash: "#/game/" + G1, tables: { games_public: codes, availability: avail({ [G1]: "yes", [G2]: "yes", [G3]: "no" }) } })));
     });
     /* v4.96: the section now ends with the Lobby settings box (v4.95, Rule 4.1 p1), so the code's crop stops above its
@@ -88,7 +92,7 @@ module.exports = {
     const lb = await p.evaluate(() => { const s = document.querySelector(".lb-sec"); s.scrollIntoView({ block: "start" }); scrollBy(0, -40);
       const r = s.getBoundingClientRect(), rel = s.querySelector(".lb-spec:not(.lb-set)").getBoundingClientRect(), h = s.querySelector(".lb-set-h").getBoundingClientRect();
       if (!(h.top > rel.bottom)) throw new Error("code: the Lobby settings heading is not below the Released row");
-      return { x: r.left - 24, y: r.top - 24, width: 640, height: Math.round((rel.bottom + h.top) / 2) - (r.top - 24) }; });
+      return { x: r.left - 24, y: r.top - 24, width: 640, height: Math.floor(h.top) - (r.top - 24) }; });
     await kit.snap(p, "code", { box: lb, marks: { "4": ".lb-code" } });
 
     /* 5. the same section's Lobby settings box: the heading and the six rows (the line under them runs the section's full
@@ -129,7 +133,7 @@ module.exports = {
       let pan = nm; const all = el("All your cases"); while (pan && !pan.contains(all)) pan = pan.parentElement;
       const pr = [...pan.querySelectorAll("a, button, p, span, h3, h4")].reduce((x, e) => Math.max(x, e.getBoundingClientRect().right), 0);
       const av = document.querySelector(".nav-avatar").getBoundingClientRect(), left = rb.left - 6, right = Math.max(t.right, pr, av.right) + 6;
-      const bottom = Math.floor((types[types.length - 1].bottom + nm.getBoundingClientRect().top) / 2);
+      const bottom = Math.floor(nm.getBoundingClientRect().top);
       return { x: left, y: t.top - 6, width: right - left, height: bottom - (t.top - 6) }; });
     await kit.snap(p, "help", { box: menu, marks: { "1": "#guide-mark-help" } });
   }

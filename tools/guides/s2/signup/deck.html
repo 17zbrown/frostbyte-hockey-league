@@ -25,8 +25,10 @@
     <h2>Open the sign-up form</h2>
     <!-- recheck 2026-12-02: until a member finishes it, the Season 1 survey opens before the form on every register door
          (src/s2/js/survey.js S2.flow wrapper); only Skip to sign-up or finishing goes on, the X leaves the sign-up.
+         2026-12-27 (commissioner: "Replace all three"): the survey closed with the draft's sign-up cutoff (survey.js due(),
+         Dec 11), so the form opens at once and the survey's sentence is gone; it comes back with the next survey.
          One paragraph, not a note or a second line: either pushed the menu capture under the footer -->
-    <p>Press <b>Sign up</b> on the strip at the top, or open <b>Season</b>, then <b>Register</b>. If the <b>Season 1 survey</b> opens first, answer it or press <b>Skip to sign-up</b>: closing it with the X closes the sign-up too.</p>
+    <p>Press <b>Sign up</b> on the strip at the top, or open <b>Season</b>, then <b>Register</b>. Season 2 takes <span style="white-space:nowrap">sign-ups</span> until the end of <span style="white-space:nowrap">Fri, Jan 22</span>.</p>
   </div>
   <figure class="shot" data-shot="season-menu"><i class="mark" data-mark="3" data-pos="left"></i></figure>
 </section>
@@ -38,9 +40,10 @@
     <ul>
       <li><b>EA ID</b>, exactly as on your box score. It is public, so members can find you.</li>
       <li><b>Console</b>: Xbox or PlayStation.</li>
-      <li><b>Xbox Gamertag</b> or <b>PSN Name</b>: your club's management and league staff see it, and while you are in the draft pool, so does every club's management.</li>
+      <!-- 2026-12-27: the draft is done, so no sign-up is in a draft pool and no other club sees the name (Rule 1.1) -->
+      <li><b>Xbox Gamertag</b> or <b>PSN Name</b>: league staff and your club's management see it, never the public.</li>
     </ul>
-    <p>Then press <b>Continue</b>.</p>
+    <p>Check all three, then press <b>Continue</b>: they lock once you sign up.</p>
     <span class="rule">Rule 1.1</span>
   </div>
   <figure class="shot" data-shot="form-details"><!-- below the field, no ring: a ring would cut the help line under it --><i class="mark" data-mark="4" data-pos="bottom"></i></figure>
@@ -54,9 +57,11 @@
     <!-- v4.90: Rules 0.3 p4 and 2.9 p2 keep position changes open to the movement deadline (it was the Dec 11 cutoff);
          v5.99: Rule 2.9 p3 starts the count over at a change of group (commissioner, 2026-12-21).
          nowrap: the column broke the compound at the hyphen -->
-    <p>Clubs draft you at this position. Your <span style="white-space:nowrap">12-game</span> playoff floor counts only games in its group: forward, defense or goaltender.</p>
+    <!-- 2026-12-27: no "drafted at this position" and no "12-game" floor: a sign-up joins the pool now, and a player first
+         placed on a club after opening night needs fewer than twelve (Rule 8.3 p4) -->
+    <p>Clubs see it in the pool. For the playoff floor, only games in its group count: forward, defense or goaltender.</p>
     <p>A change (<b>Position change</b>, <b>Action Center</b>) must be approved by the end of <span style="white-space:nowrap">Fri, Jan 22</span>. Ask early. After a group change, the count starts over.</p>
-    <span class="rule">Rule 0.3</span><span class="rule">Rule 2.9</span><span class="rule">Rule S2.7</span>
+    <span class="rule">Rule 0.3</span><span class="rule">Rule 2.9</span><span class="rule">Rule 8.3</span>
   </div>
   <figure class="shot" data-shot="form-position"><i class="mark" data-mark="5" data-pos="bottom"></i></figure>
 </section>
@@ -66,7 +71,7 @@
     <div class="kicker">Step 6</div>
     <h2>Check you are signed up</h2>
     <p>The strip at the top now says <b>You are signed up</b>.</p>
-    <p>Open <b>You</b> (your initials, top right), then <b>Your season</b>. Every row should show a check.</p>
+    <p>Open <b>You</b> (your initials, top right), then <b>Your season</b>. It says you are in the training camp pool, and every row should show a check.</p>
     <!-- v4.95: Your season offers Withdraw my sign-up while the sign-up is pending, registration is open and the member
          holds no roster spot (you.js s2RegInner; Rule 1.1 p3). Puck 6 sits on the list, not above it: since v4.96 drew the
          button under the list, "top" covered the sub line's 11:59 PM ET -->
@@ -78,15 +83,17 @@
 
 <section class="slide facts">
   <div class="copy">
+    <!-- 2026-12-27: the slide listed the cutoff, the draft and puck drop, all past. What a sign-up meets now is the pool, in
+         the words of the guide The training camp pool -->
     <div class="kicker">What happens next</div>
-    <h2>Key dates</h2>
+    <h2>From pool to club</h2>
     <div class="facts-grid" style="--cols:3">
-      <div class="fact"><b style="font-size:84px">Fri, Dec 11</b><span>11:59 PM ET: draft sign-ups close</span></div>
-      <div class="fact"><b style="font-size:84px">Sat, Dec 12</b><span>9:00 PM ET: the draft</span></div>
-      <div class="fact"><b style="font-size:84px">Wed, Dec 16</b><span>Puck drop</span></div>
+      <div class="fact"><b style="font-size:84px">Game day</b><span>a club may request you: answer on the site</span></div>
+      <div class="fact"><b style="font-size:84px">3 games</b><span>played: clubs may bid on you, Jan 9 and Jan 16</span></div>
+      <div class="fact"><b style="font-size:84px">Fri, Jan 22</b><span>playoffs need a roster spot at its end</span></div>
     </div>
-    <p class="note ok">Not drafted? You join the training camp pool, unless, when the draft ends, you are drawn for a skipped pick ($750,000). Late sign-ups: the pool, until the end of Fri, Jan 22.</p>
-    <span class="rule">Rule S2.1</span><span class="rule">Rule S2.3</span><span class="rule">Rule S2.5</span><span class="rule">Rule 0.3</span>
+    <p class="note ok">See the guide The training camp pool. Sign-ups after Fri, Jan 22 are for next season's draft.</p>
+    <span class="rule">Rule S2.5</span><span class="rule">Rule S2.6</span><span class="rule">Rule 8.3</span><span class="rule">Rule 0.3</span>
   </div>
 </section>
 
@@ -94,7 +101,7 @@
   <div class="copy">
     <div class="kicker">Need help?</div>
     <h2>The Action Center</h2>
-    <p>Questions? Reply in this thread. Complaints, appeals and requests: <b>Action Center</b>, then <b>File a case</b>. A rostered player without a front office seat may file one <b>Trade request</b> at a time, until the end of Fri, Jan 22; their front office and the commissioners read it.</p>
+    <p>Questions? Reply in this thread. Complaints, appeals and requests: <b>Action Center</b>, then <b>File a case</b>. A rostered player without a front office seat may file one <b>Trade request</b> at a time, until the end of Fri, Jan 22. Their front office and the commissioners read it.</p>
     <span class="rule">Rule 1.4</span><span class="rule">Rule 2.3</span><span class="rule">Every rule: Rulebook on chelgamingleague.com</span>
   </div>
   <figure class="shot" data-shot="action-center"><!-- a ring on the menu, no numbered puck: this slide has no step --><i class="mark" data-mark="1" data-pos="none" data-ring></i></figure>

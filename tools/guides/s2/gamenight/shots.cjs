@@ -1,9 +1,13 @@
 /* v4.94: the captures for the "Game night: lineups and servers" guide (#front-office-faq since v5.04). Run:
      GUIDE_TOPIC=gamenight node tools/ui/run.cjs --suite guides/shots
-   Pittsburgh's front office on Week 1's first night (Wed, Dec 16, 2026, 5:00 PM ET): the night's plan, one game's sheet,
+   Pittsburgh's front office on Week 2's second night (Thu, Jan 7, 2027, 5:00 PM ET): the night's plan, one game's sheet,
    a pool player dressed for one game, the server picks and the Action Center. Every club carries twelve (Rule S2.4: two
    goaltenders, four defense, six forwards, from the Season 1 rosters, names made fictional by the kit) and everyone has
    said Available, so Fill from ratings has players to use (lineups.js fill reads only "yes" answers).
+   2026-12-27 (commissioner: "Replace all three"): it was Week 1's first night. Thursday is the day the pool and bidding
+   guides show, a normal 9:00 PM start with the 8:30 PM ET lock (Wed, Jan 6 locks at 8:05). The pool player's picture has
+   five of Pittsburgh's own Available for that game and all five dressed, because a club may ask only while fewer than six
+   said Available, on the day of the game, and each of them dresses first (Rule S2.5).
    DECISIONS 13 (2026-12-01): every front-office deck shows the same club, Pittsburgh, with the same seats: Owner
    NorthDeke85 (the signed-in persona), GM SteelPost88, AGM HighDeke69 (named after the draft). None of the three may show
    in another role, so they are kept out of the sample six and out of the pool. The world puts Pittsburgh away in all three
@@ -11,7 +15,7 @@
 const CLUB = "PIT";
 const SEATS = { owner: "NorthDeke85", gm: "SteelPost88", agm: "HighDeke69" };
 module.exports = {
-  clock: "2026-12-16T22:00:00Z",
+  clock: "2027-01-07T22:00:00Z",
   async shots(kit) {
     const T = kit.CUR.teams.find((t) => t.code === CLUB);
     const SESS = { teamId: T.id, seat: "owner" };
@@ -39,6 +43,8 @@ module.exports = {
       b.rosters.spots = spots.concat([mine]);
       b.games.forEach((g) => { if (g.scheduled_at === kit.NIGHT[0] && g.away === CLUB) {
         Object.assign(g, { home: g.away, away: g.home, home_team_id: g.away_team_id, away_team_id: g.home_team_id }); } });
+      /* the kit's night (Wed, Dec 16) moved 22 days on, to Thu, Jan 7 in Week 2: the same three starts in Eastern time */
+      b.games.forEach((g) => { g.scheduled_at = kit.iso(Date.parse(g.scheduled_at) + 22 * 864e5); g.week = 2; });
       b.generated = kit.iso(Date.now());
       return b;
     };
@@ -58,7 +64,10 @@ module.exports = {
     /* a training camp pool player: a Season 2 sign-up on no roster, a Center, none of Pittsburgh's seats */
     const guest = b0.signups.find((s) => !on.has(s.profile_id) && !seatIds.has(s.profile_id) && s.position === "C" && b0.people.some((x) => x.id === s.profile_id));
     if (!guest) throw new Error("no pool Center in the recording");
-    const avail = b0.rosters.spots.map((x) => ({ profile_id: x.profile_id, season_id: cur.id, week_key: "w1", nights: { n1: { games: {}, st: "yes" } }, submitted_at: null, late: false }));
+    const avail = b0.rosters.spots.map((x) => ({ profile_id: x.profile_id, season_id: cur.id, week_key: "w2", nights: { n1: { games: {}, st: "yes" } }, submitted_at: null, late: false }));
+    /* the 9:00 game with five of Pittsburgh's own Available, the five dressed beside the pool player below */
+    const five = new Set(["G", "LW", "RW", "LD", "RD"].map((k) => six[k].profile_id));
+    const short = avail.map((x) => Object.assign({}, x, { nights: { n1: { st: "part", games: Object.fromEntries(games.map((g, i) => [g.id, i > 0 || five.has(x.profile_id) ? "yes" : "no"])) } } }));
     const vetoes = [{ game_id: games[0].id, team_id: T.id, pref1: "NA Central", pref2: "NA Northeast", veto: null, preferred: null },
       { game_id: games[1].id, team_id: T.id, veto: "NA West", preferred: "NA Central", pref1: null, pref2: null }];
     const base = (hash, o) => Object.assign({ persona: "gm", session: SESS, world: "tonight", edit, hash }, o, { tables: Object.assign({ availability: avail }, (o || {}).tables) });
@@ -96,12 +105,13 @@ module.exports = {
 
     /* 3. a pool player who accepted the 9:00 game, dressed at Center */
     ({ p } = await kit.open(base("#/hq?tab=lineups", { width: 1180, height: 1000,
-      tables: { market_pool_requests: [{ id: "q1", game_id: games[0].id, team_id: T.id, profile_id: guest.profile_id, status: "accepted" }] } })));
+      tables: { availability: short, market_pool_requests: [{ id: "q1", game_id: games[0].id, team_id: T.id, profile_id: guest.profile_id, status: "accepted" }] } })));
     await p.click('[data-act="sheet"][data-g="' + games[0].id + '"]'); await kit.wait(600);
     await place(p, [["G", six.G], ["LW", six.LW], ["RW", six.RW], ["LD", six.LD], ["RD", six.RD], ["C", { profile_id: guest.profile_id }]]);
     await rinkTop(p); await kit.wait(200);
     const st = await kit.text(p, ".sheet.hqx-lineup");
     kit.check("camp: five of six own, the guest marked for this game", /5 of 6 from your club/.test(st) && /Camp, this game/.test(st) && /1 of 3 tonight/.test(st), st);
+    kit.check("camp: with five Available the club may still ask (Rule S2.5)", /Request a camp player/.test(st) && !/may not request a camp player/.test(st), st);
     await noSeats(p, ".sheet .hqx-rink", "camp");
     await noSeats(p, ".sheet .hqx-pooled", "camp pool line");
     const sh = await rect(p, ".sheet.hqx-lineup"), rk = await rect(p, ".sheet .hqx-rink"), pl = await rect(p, ".sheet .hqx-pooled");
@@ -125,7 +135,8 @@ module.exports = {
     ({ p } = await kit.open(base("#/hq?tab=lineups", { width: 1440, height: 810 })));
     await p.click("#navT-action"); await kit.wait(500);
     kit.check("help: Statistics correction offered", /Statistics correction/.test(await kit.text(p, "#navP-action")));
-    const c0 = await rect(p, "#navP-action .nav-col");
-    await kit.snap(p, "help", { box: { x: c0.x - 24, y: c0.y - 24, width: 640, height: 300 } });
+    /* 2026-12-27: the box ends inside the menu; at 300 px it caught a strip of the club's gold band under the menu */
+    const c0 = await rect(p, "#navP-action .nav-col"), menu = await rect(p, "#navP-action");
+    await kit.snap(p, "help", { box: { x: c0.x - 24, y: c0.y - 24, width: 640, height: Math.min(300, Math.floor(menu.y + menu.height - 6 - (c0.y - 24))) } });
   }
 };

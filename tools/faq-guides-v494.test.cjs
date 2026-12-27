@@ -212,25 +212,28 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("art is checked, redrawn at three times its slide size before the PDF, and a PDF over 8 MB fails the build",
     /no picture tools\/guides\/art\//.test(bd) && /querySelectorAll\("img\[data-art\]"\)/.test(bd) && /r\.width \* 3/.test(bd) && /toDataURL\("image\/png"\)/.test(bd) &&
     /--allow-file-access-from-files/.test(bd) && /\.pdf is over 8 MB/.test(bd));
-  console.log("— the four guides replaced on 2026-12-27 (v6.19's rules)");
+  console.log("— the seven guides replaced on 2026-12-27 (v6.19's rules)");
   /* commissioner, 2026-12-27: "Replace the guides". Four posted guides still gave the steps from before v6.19: a club asks
      for a pool player only on the day of the game, and only when fewer than six of its own said Available (Rule S2.5), and
      a nominee accepts before anyone votes (Rule 2.6). They also still gave the first bid night, Dec 19, and 8:30 PM ET as
      every night's lock, which Wed, Jan 6 is not (its first game moved to 8:35 PM ET, so that night locks at 8:05). Each
      line is checked beside the sentence of the Season 2 rulebook it shortens, so a change to the rule fails here until the
-     guide follows it. Only these four: the other guides are reposted when the commissioner says so. */
+     guide follows it. Only these four: the other guides are reposted when the commissioner says so.
+     The same day, asked about three more: "Replace all three". Game night and your game week gave 8:30 PM ET as every
+     night's deadline, and sign up still told a member to register by Dec 11 for a draft held on Dec 12. The two left as
+     posted are loadout and moves. */
   const s2x = { window: { S2: {} } }; require("vm").createContext(s2x); require("vm").runInContext(R("src/s2/js/rulebook.js"), s2x);
   const s2rule = (id) => strip(s2x.window.S2.RB.chapters.flatMap((c) => c.sections).find((x) => x.id === id).paragraphs.join(" "));
   const four = {}, open4 = {};
-  for (const t of ["pool", "bidding", "office", "draft"]) { four[t] = strip(R("tools/guides/s2/" + t + "/deck.html")).replace(/ ([.,:)])/g, "$1").replace(/\( /g, "("); open4[t] = metas[t].sub + " " + metas[t].body; }
+  for (const t of ["pool", "bidding", "office", "draft", "gamenight", "week", "signup"]) { four[t] = strip(R("tools/guides/s2/" + t + "/deck.html")).replace(/ ([.,:?)])/g, "$1").replace(/\( /g, "("); open4[t] = metas[t].sub + " " + metas[t].body; }
   for (const t in four) {
     const all = four[t] + " " + open4[t];
     A(t + ": no semicolon (commissioner, 2026-12-22)", !all.includes(";"), (all.match(/.{0,30};.{0,30}/) || [""])[0]);
     A(t + ": 8:30 PM ET is never given as every night's lock", !/8:30/.test(all.replace(/8:30 PM ET most nights/g, "")), (all.replace(/8:30 PM ET most nights/g, "").match(/.{0,30}8:30.{0,30}/) || [""])[0]);
     A(t + ": the first bid night is over", !/Dec 19/.test(all));
   }
-  for (const t of ["pool", "bidding", "office"]) A(t + ": Wed, Jan 6 locks at 8:05 PM ET", /8:05 PM ET on Wed, Jan 6/.test(four[t]));
-  for (const t of ["pool", "bidding"]) A(t + ": the bid nights left are Jan 9 and Jan 16", /Jan 9 and Jan 16/.test(four[t]));
+  for (const t of ["pool", "bidding", "office", "gamenight", "week"]) A(t + ": Wed, Jan 6 locks at 8:05 PM ET", /8:05 PM ET on Wed, Jan 6/.test(four[t]));
+  for (const t of ["pool", "bidding", "signup"]) A(t + ": the bid nights left are Jan 9 and Jan 16", /Jan 9 and Jan 16/.test(four[t]));
   A("a pool player is asked for only on the day of the game, in both guides and both openers (Rule S2.5)",
     /only on the day its game is played/.test(s2rule("S2.5")) && [four.pool, four.bidding, open4.pool, open4.bidding].every((x) => /on the day of the game/i.test(x)));
   A("...and only when fewer than six of the club's own said Available",
@@ -252,6 +255,45 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("the bidding guide's requests are taken on a game's own day and its bids on Sat, Jan 9, with one game the club may not ask for",
     etDay((bs.match(/GAME_DAY = "([^"]+)"/) || [])[1]) === (bs.match(/night: gameDay \? "([^"]+)"/) || [])[1] && etDay((bs.match(/BID_NIGHT = "([^"]+)"/) || [])[1]) === "2027-01-09" &&
     /Not open: 7 of Pittsburgh's eligible rostered players said Available\|false/.test(bs));
+  A("a night's lineups are all due at its lock, in the game night and game week guides (Rule 5.3)",
+    /The lineup deadline for every game of a night is the night's lineup lock, thirty \(30\) minutes before the night's first scheduled puck drop: a club that has not set a full lineup of six \(6\) for a game by then forfeits/.test(s2rule("5.3")) &&
+    /Due 30 minutes before the night's first game: 8:30 PM ET most nights, 8:05 PM ET on Wed, Jan 6\./.test(four.gamenight) && /No full six filed by then forfeits the game\./.test(four.gamenight) &&
+    /Lineups are due 30 minutes before the night's first game\./.test(four.week));
+  A("a sheet waiting on the Owner past the deadline does not count (Rule 2.6)",
+    /A move that can no longer be made by then \(a lineup past its lock, /.test(s2rule("2.6")) && /A GM's or AGM's sheet counts only if approved before the deadline\./.test(four.gamenight));
+  A("a club's own Available players come before any pool player, at any position, in both guides (Rule S2.5)",
+    /every one of its eligible rostered players who has said they are available for that game \(Rule 5\.1\) is dressed in it, whatever their positions/.test(s2rule("S2.5")) &&
+    /Your eligible players who said Available all dress before any pool player, at any position\./.test(four.gamenight) && /Said Available\? You play before any pool player, at any position\./.test(four.week));
+  A("pool requests: fewer than six, on game day, before the night's lock, three a night (Rule S2.5)",
+    /A club may use at most three \(3\) different training camp pool players across a night/.test(s2rule("S2.5")) && /Requests and answers close at the night's lineup lock/.test(s2rule("S2.5")) &&
+    /Fewer than six\? Request pool players on game day, before the night's lock: three a night at most\./.test(four.gamenight));
+  A("codes come 30 minutes before the night's first puck drop (Rule 4.2)",
+    /released together, thirty \(30\) minutes before the night's first scheduled puck drop/.test(s2rule("4.2")) &&
+    /Codes reach both clubs' players 30 minutes before the night's first puck drop: 8:30 PM ET most nights, 8:05 PM ET on Wed, Jan 6\./.test(four.week));
+  A("two weeks with no answer: a warning or removal, as Rule 5.1 says",
+    /The review may result in a warning or in the player's removal from the club's roster/.test(s2rule("5.1")) && /No answer two weeks running\? Staff may warn or remove you\./.test(four.week));
+  A("rosters freeze at the end of Jan 22, and the playoffs need a roster spot then (Rules 2.4 and 8.3)",
+    /After the deadline, rosters are frozen/.test(s2rule("2.4")) && /were on the club's roster at the movement deadline/.test(s2rule("8.3")) &&
+    /Rosters freeze at the end of Fri, Jan 22\./.test(four.gamenight) && /Fri, Jan 22 playoffs need a roster spot at its end/.test(four.signup));
+  A("a sign-up now joins the training camp pool, never the draft (Rule 0.3)",
+    /A player who registers after the cutoff, at any point in the season, remains eligible to play and joins the training camp pool rather than being drafted/.test(s2rule("0.3")) &&
+    /It says you are in the training camp pool/.test(four.signup) && /You join the training camp pool/.test(open4.signup) && !/Dec 1[126]|to be in the draft|draft you|survey/i.test(four.signup + open4.signup));
+  A("...until the end of Jan 22, and after it a sign-up is for the next draft",
+    /A player who registers after the movement deadline enters the following season's draft pool/.test(s2rule("0.3")) && /Season 2 takes sign-ups until the end of Fri, Jan 22\./.test(four.signup) &&
+    /Sign-ups after Fri, Jan 22 are for next season's draft\./.test(four.signup) && /Season 2 takes sign-ups until the end of Fri, Jan 22\./.test(open4.signup));
+  A("the console name is for league staff and the player's own club, and all three details lock at sign-up (Rule 1.1)",
+    /it is shown to the management of the player's club and to league staff rather than publicly/.test(s2rule("1.1")) && /are fixed once the player has signed up for a season/.test(s2rule("1.1")) &&
+    /league staff and your club's management see it, never the public\./.test(four.signup) && /they lock once you sign up\./.test(four.signup));
+  A("a late sign-up is never given the full twelve-game floor (Rule 8.3 prorates it)",
+    /A player first placed on a club's roster after the season's first regular-season game needs the same share of that figure/.test(s2rule("8.3")) && !/12-game|twelve/i.test(four.signup));
+  /* the kit's night is Wed, Dec 16, moved on by whole days, so each guide's pictures sit on the night its clock names */
+  const kitNight = (R("tools/ui/guides/shots.test.cjs").match(/const NIGHT = \["([^"]+)"/) || [])[1];
+  for (const [t, day] of [["gamenight", "2027-01-07"], ["week", "2027-01-13"]]) {
+    const src = R("tools/guides/s2/" + t + "/shots.cjs"), days = +(src.match(/(\d+) \* 864e5/) || [])[1];
+    A(t + ": its pictures are taken on a night that starts at 9:00 PM ET, " + day, etDay((src.match(/clock: "([^"]+)"/) || [])[1]) === day && etDay(Date.parse(kitNight) + days * 864e5) === day);
+  }
+  const ss = R("tools/guides/s2/signup/shots.cjs"), sd = etDay((ss.match(/clock: "([^"]+)"/) || [])[1]);
+  A("the sign-up guide's pictures are taken after the draft, while sign-ups are open", sd > "2026-12-12" && sd <= "2027-01-22" && /world: "schedule"/.test(ss) && !/world: "signup"/.test(ss), sd);
   A("column headings count toward the 60 words", /querySelectorAll\("h1, h2, h3, p, li, \.note, \.fact, \.kicker"\)/.test(bd));
 
   console.log("— the release (v5.02: the guides went up on Discord)");
