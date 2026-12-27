@@ -300,8 +300,31 @@ async function liveSuite(b, errors) {
     await answer(x, "management_applications.insert", { data: [{ id: "app-9" }] });
     await x.p.click('.sheet [data-x="go"]'); await wait(700);
     r = await x.p.evaluate(() => ({ c: window.__calls.filter((q) => q.rpc === "management_applications.insert").pop(), me: S2.session.profileId, tid: window.__idOf("DET"), open: !!document.querySelector(".sheet"), toasts: window.__toasts.slice() }));
-    A("Submit inserts the nomination: the club, the seat, the Owner as submitter, the nominee and the pitch", r.c && JSON.stringify(r.c.args.row) === JSON.stringify({ team_id: r.tid, role: "agm", submitted_by: r.me, nominee_id: pick, pitch: "Runs our power play." }) && !r.open &&
-      r.toasts.some((t) => /^ok:.* is nominated as Assistant General Manager\. The league office votes on it\.$/.test(t)), r);
+    A("Submit inserts the nomination: the club, the seat, the Owner as submitter, the nominee and the pitch", r.c && JSON.stringify(r.c.args.row) === JSON.stringify({ team_id: r.tid, role: "agm", submitted_by: r.me, nominee_id: pick, pitch: "Runs our power play." }), r);
+    /* v6.19 (commissioner, 2026-12-27: "On the owner end after nominating someone, add a pop-up requesting them to notify the
+       person they are nominating to check their notifications for their acceptance") */
+    r = await x.p.evaluate((id) => { const s = [...document.querySelectorAll(".sheet")]; return { n: s.length, h: s.length ? s[s.length - 1].querySelector("h2").textContent : "", t: s.length ? s[s.length - 1].textContent : "", tag: S2.M.player(id).tag,
+      f: document.activeElement && document.activeElement.textContent, toasts: window.__toasts.slice() }; }, pick);
+    A("then one pop-up asks the Owner to tell the nominee to check their notifications, and says the vote waits on their answer (Rule 2.6)", r.n === 1 && r.h === "Tell " + r.tag + " to check their notifications" &&
+      r.t.indexOf(r.tag + " is nominated as Assistant General Manager. They must accept before the league office votes (Rule 2.6).") >= 0 && /Message them now\./.test(r.t) && r.f === "Got it" && !r.toasts.length, r);
+    await x.p.click('.sheet [data-x="ok"]'); await wait(500);
+    r = await x.p.evaluate(() => ({ open: !!document.querySelector(".sheet"), f: document.activeElement && document.activeElement.getAttribute("data-act"), body: document.activeElement === document.body }));
+    A("Got it closes it, and focus goes back to the seat", !r.open && !r.body && /^(seat-nominate|nom-withdraw)$/.test(r.f || ""), r);
+    await close(x);
+
+    console.log("## live: a nomination its nominee has not answered (v6.19, Rule 2.6)");
+    x = await open("owner", "#/hq?tab=office", { draft: "complete", vacateAgm: true, apps: [{ id: "app-1", role: "agm", status: "asked", nominee_id: "@roster0", seat_block: null },
+      { id: "app-0", role: "agm", status: "declined", nominee_id: "@roster0", response: null, decided_at: null }], answers: { "management_applications.update": { data: [{ id: "app-1" }] } } });
+    await x.p.waitForFunction(() => !!document.querySelector('[data-act="nom-withdraw"]'));
+    r = await x.p.evaluate(() => ({ seat: document.querySelector('[data-w="seats"] .hqx-seat[data-seat="AGM"]').textContent, noms: document.querySelector('[data-w="noms"]').textContent, again: !!document.querySelector('[data-act="seat-nominate"][data-seat="AGM"]') }));
+    A("the seat waits for the nominee's answer, never for the vote, and the list tells the one asked from the one who declined", /Nominated: .*, waiting for their answer/.test(r.seat) && !/vote/.test(r.seat) &&
+      /Waiting for their answer/.test(r.noms) && /Declined by the nominee/.test(r.noms) && !/Waiting for the vote/.test(r.noms) && !r.again, r);
+    await x.p.click('[data-act="nom-withdraw"]'); await wait(400);
+    r = await sheetText(x);
+    A("Withdraw says the nominee can no longer accept it, not that a vote stops", /is withdrawn, and they can no longer accept it\./.test(r) && !/stops voting/.test(r), r);
+    await x.p.click('.sheet [data-cf="ok"]'); await wait(700);
+    r = await x.p.evaluate(() => window.__calls.pop());
+    A("and it withdraws that nomination by its id", r && r.rpc === "management_applications.update" && r.args.set.status === "withdrawn" && JSON.stringify(r.args.match) === JSON.stringify({ id: "app-1" }), r);
     await close(x);
 
     console.log("## live: a pending nomination, withdrawn; the nominations list");

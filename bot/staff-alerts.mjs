@@ -99,9 +99,12 @@ function routeDepartments(table, row, extra = {}) {
       cta: "The board's vote decides it." };
   }
   if (table === "management_applications") {
+    /* v6.19 (commissioner, 2026-12-27; Rule 2.6): a nomination reaches the staff when its nominee accepts it, which makes it
+       pending. Asked, declined, withdrawn or decided, there is nothing to vote on */
+    if (row.status && row.status !== "pending") return { dept: null, suppressed: "no vote is open on this nomination" };
     const seat = row.role === "gm" ? "General Manager" : row.role === "agm" ? "Assistant GM" : "management";
     return { dept: "applications", kind: "Management appointment",
-      line: `**${who}** was nominated as ${seat}${extra.club ? ` of **${extra.club}**` : ""}.`,
+      line: `**${who}** was nominated as ${seat}${extra.club ? ` of **${extra.club}**` : ""} and accepted.`,
       cta: "The board's vote decides it." };
   }
 
@@ -158,7 +161,8 @@ export const TABLE_KEYS = {
   action_requests: { id: "id", ts: "created_at" },
   owner_applications: { id: "id", ts: "created_at" },
   staff_applications: { id: "id", ts: "created_at" },
-  management_applications: { id: "id", ts: "created_at" },
+  /* v6.19: the catch-up reads the time of the acceptance, which can come days after the filing */
+  management_applications: { id: "id", ts: "updated_at" },
   staff_votes: { id: "id", ts: "created_at" },
   ea_ingest_log: { id: "ea_match_id", ts: "first_seen_at" },
 };

@@ -1558,13 +1558,15 @@
        Clubs tab, where the seat is filled; both sites sent it to the default page;
      - manager (5,251 rows) carries the Team HQ page it is about (roster, lines, management, freeagents); the live site
        dropped it and opened the dashboard, so here it opens that tab, and Team HQ when there is none;
-     - hub with "schedule" (27 rows, a game moved): the schedule, not the dashboard. */
+     - hub with "schedule" (27 rows, a game moved): the schedule, not the dashboard.
+     v6.19: hub with "nomination" (notify_mgmt_application): the member's Inbox, where they accept or decline. */
   S2.notifRoute = function (view, param) {
     var p = String(param == null ? "" : param).trim();
     if (view === "discord") { var inv = S2.siteConfig("discord_invite"); return /^https:\/\//.test(inv || "") ? inv : "#/you"; }
     if (view === "teams") return S2.alias("#/admin/teams");
     if (view === "manager") return S2.ALIASES["hub/" + p] ? S2.alias("#/hub/" + p) : "#/hq";
     if (view === "hub" && p === "schedule") return S2.alias("#/schedule");
+    if (view === "hub" && p === "nomination") return "#/you?tab=inbox";
     var isId = S2.isUuid(p), isQs = p.indexOf("id=") === 0;
     var caseUrl = isId ? "#/hub/complaint?id=" + encodeURIComponent(p) : null, appUrl = isQs ? "#/hub/application?" + p : null;
     var old = ({

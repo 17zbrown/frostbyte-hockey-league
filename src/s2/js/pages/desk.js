@@ -629,6 +629,7 @@
   /* a count in words, zero said "none": S2.words (js/core.js), the one list of these words (QA round 2: the desk kept two) */
   function nw(n) { return S2.words(n, "none"); }
   function applicant(a) { return a.who; }
+  function nomAns(a) { return a.outcome === "declined" ? "Declined" : "Accepted"; }   /* v6.19: the nominee's own answer (Rule 2.6) */
   function agoIso(h) { return new Date(Date.now() - h * 3600e3).toISOString(); }
   function dayOf(h) { return M.etFull(agoIso(h)).replace(/, \d{4}$/, ""); }
   function appX(a) { return lvAppX(a); }
@@ -709,7 +710,9 @@
     if (a.kind === "mgmt") {
       var r0 = a.row, t0 = M.teamById(r0.team_id);
       return '<section class="dk-gsec dk-a-ans ' + R + '" id="dkAAns" aria-labelledby="dkAAnsH">' + secHead({ lvl: 2, id: "dkAAnsH", k: "Filed " + dayOf(appX(a).filedH), h: "The nomination", p: "As the club's Owner filed it (Rule 2.6)." }) +
-        '<dl class="dk-ans">' + [["Club", t0 ? t0.full : "A club"], ["Seat", r0.role === "agm" ? "Assistant General Manager" : "General Manager"], ["Nominated by", nameOf(r0.owner, "The Owner")], ["Why them", r0.pitch]].map(function (x) {
+        '<dl class="dk-ans">' + [["Club", t0 ? t0.full : "A club"], ["Seat", r0.role === "agm" ? "Assistant General Manager" : "General Manager"], ["Nominated by", nameOf(r0.owner, "The Owner")]]
+          /* v6.19 (Rule 2.6): no nomination reaches the desk until its nominee accepts it. One filed before v6.19 has no answer */
+          .concat(r0.nominee_answered_at ? [[nomAns(a), applicant(a) + " " + nomAns(a).toLowerCase() + " on " + M.etDateTime(r0.nominee_answered_at)]] : [], [["Why them", r0.pitch]]).map(function (x) {
           return '<div class="dk-ans-r"><dt>' + esc(x[0]) + "</dt><dd>" + (x[1] ? esc(x[1]) : '<span class="muted">Left blank</span>') + "</dd></div>"; }).join("") + "</dl></section>";
     }
     var fk = a.kind === "cm" ? "committee" : a.kind === "staff" ? "staff" : "owner", x = appX(a), flow = S2.flows && S2.flows[fk];
@@ -777,8 +780,10 @@
   }
   function appHistCard(a) {
     /* every ballot, this reader's own among them (ballotsOf leads with it; x.ballots holds the others) */
-    var x = appX(a), items = [{ h: x.filedH, what: "Filed by " + applicant(a), who: applicant(a) }].concat(ballotsOf(a).map(function (b) { return { h: b.h, what: b.v === "approve" ? "Voted to approve" : "Voted to deny", who: b.who }; }))
+    /* v6.19: a nomination is filed by the club's Owner. It read "Filed by" the nominee, as if they had asked for the seat */
+    var x = appX(a), by = a.kind === "mgmt" ? nameOf(a.row.owner, "The Owner") : applicant(a), items = [{ h: x.filedH, what: "Filed by " + by, who: by }].concat(ballotsOf(a).map(function (b) { return { h: b.h, what: b.v === "approve" ? "Voted to approve" : "Voted to deny", who: b.who }; }))
       .concat(x.msgs.app.map(function (m) { return m.by === "app" ? { h: m.h, what: "Replied to the league office", who: applicant(a) } : { h: m.h, what: "Messaged " + applicant(a), who: m.who }; }));
+    if (a.row.nominee_answered_at) items.push({ h: (Date.now() - Date.parse(a.row.nominee_answered_at)) / 36e5, what: nomAns(a) + " by the nominee", who: applicant(a) });
     if (a.row.decided_at) items.push({ h: (Date.now() - Date.parse(a.row.decided_at)) / 36e5, what: a.outcome === "approved" ? "Approved" : "Denied", who: "The league" });
     items.sort(function (p, q) { return p.h - q.h; });
     /* not .dk-hist: that class is the Game desk's, and its order: 6 put History after Messages in one column */
@@ -2010,7 +2015,7 @@
   var APP_SRC = {
     owner: { table: "owner_applications", kind: "owner2", cols: "id,season_id,profile_id,ea_id,timezone,availability,preferred_club,franchise_2,franchise_3,experience,pitch,status,response,created_at,filed_at,decided_at,applicant:profiles!owner_applications_profile_id_fkey(gamertag)" },
     staff: { table: "staff_applications", kind: "staff", cols: "id,profile_id,timezone,availability,experience,pitch,departments,status,response,created_at,filed_at,decided_at,applicant:profiles!staff_applications_profile_id_fkey(gamertag)" },
-    management: { table: "management_applications", kind: "mgmt", cols: "id,team_id,role,submitted_by,nominee_id,pitch,status,response,created_at,decided_at,nominee:profiles!management_applications_nominee_id_fkey(gamertag),owner:profiles!management_applications_submitted_by_fkey(gamertag)" },
+    management: { table: "management_applications", kind: "mgmt", cols: "id,team_id,role,submitted_by,nominee_id,pitch,status,response,created_at,nominee_answered_at,decided_at,nominee:profiles!management_applications_nominee_id_fkey(gamertag),owner:profiles!management_applications_submitted_by_fkey(gamertag)" },
     committee: { table: "committee_applications", kind: "cm", cols: "id,committee_key,profile_id,pitch,status,response,created_at,decided_at,applicant:profiles!committee_applications_profile_id_fkey(gamertag)" }
   };
   function appOf(type, row) {

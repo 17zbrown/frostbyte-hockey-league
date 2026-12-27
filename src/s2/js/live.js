@@ -836,7 +836,7 @@
     /* v5.57 (third review of v5.57): every timer goes with the member (a read timed for them ran after the sign-out).
        v5.57 (seventh review of v5.57): and the clear's own repaint reads no cases (mineAt): the next member's sign-in forces
        its own read (below), and the repaint's unforced one sent a second */
-    if (!user) { mineAt = Date.now(); N.list = null; N.cases = null; N.dms = null; N.marks = null; N.unreadTotal = null; N.alertsErr = null; N.mineErr = null; N.more = false; firstFor = null; firstFail = null; clearTimeout(rejoinT); clearTimeout(soonT); clearTimeout(mineT); clearTimeout(countT); if (notifCh) { try { sb.removeChannel(notifCh); } catch (e) { console.warn(e); } notifCh = null; } syncBell(); S2.live.emit("notifs", null); return; }
+    if (!user) { mineAt = Date.now(); N.list = null; N.cases = null; N.dms = null; N.marks = null; N.noms = null; N.unreadTotal = null; N.alertsErr = null; N.mineErr = null; N.more = false; firstFor = null; firstFail = null; clearTimeout(rejoinT); clearTimeout(soonT); clearTimeout(mineT); clearTimeout(countT); if (notifCh) { try { sb.removeChannel(notifCh); } catch (e) { console.warn(e); } notifCh = null; } syncBell(); S2.live.emit("notifs", null); return; }
     if (notifCh && notifCh.uid === user.id) return;
     /* v5.57 (sixth review of v5.57): a change of hands (another member signed in over this one, with no sign-out) clears the
        last member's Inbox as a sign-out does. Only the channel went, so a first read that failed left the last member's
@@ -937,6 +937,9 @@
      read (a case read through that time) and hidden (removed from view through that time), each as { ts, us }.
      shortcut: the newest 100 cases and 400 direct messages; page further when a member nears either */
   N.cases = null; N.dms = null; N.marks = null; N.mineErr = null; N.names = {}; N.gone = {};
+  /* v6.19 (Rule 2.6): the front office nominations waiting for this member's answer, null until read. The Inbox asks them
+     above its items (js/inbox.js nomsInner) */
+  N.noms = null;
   var mineAt = 0, mineBusy = null, mineNext = null;
   /* v5.01 (R8): decided_at (a message from before a filing's last decision stays the record) and edited_at (marked) */
   /* v5.03 (appeals-cases 3): suspension_id and appeal_of, so the appeal form leaves out a decision already appealed; kept
@@ -949,7 +952,7 @@
   function markOf(t) { return t ? { ts: t, us: S2.us(t) } : null; }
   N.mine = function (force) {
     var sb = S2.ensureSb(), uid = S2.session.profileId;
-    if (!sb || !uid) { N.cases = null; N.dms = null; N.marks = null; return Promise.resolve(); }
+    if (!sb || !uid) { N.cases = null; N.dms = null; N.marks = null; N.noms = null; return Promise.resolve(); }
     /* v5.57: a forced read asked while one is out (a reply just sent, a message that just arrived) runs again once that one
        lands; it was answered with the read already out, which was sent before the change */
     /* v5.57 (third review of v5.57): a follow-up let go when its read crossed the member's change (below) runs nothing when
@@ -973,7 +976,8 @@
           .sort(function (a, b) { return S2.us(b.created_at) - S2.us(a.created_at); });
       }),
       rd(sb.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at,deleted_at,edited_at").or("sender_id.eq." + uid + ",recipient_id.eq." + uid).order("created_at", { ascending: false }).limit(400), "Your messages"),
-      rd(sb.from("inbox_marks").select("kind,ref,read_through,hidden_through"), "Your Inbox marks")
+      rd(sb.from("inbox_marks").select("kind,ref,read_through,hidden_through"), "Your Inbox marks"),
+      rd(sb.from("management_applications").select("id,team_id,role,submitted_by,created_at").eq("nominee_id", uid).eq("status", "asked").order("created_at", { ascending: false }), "Your nominations")
     ]).then(function (x) {
       var ids = x[0].map(function (c) { return c.id; });
       return (ids.length ? rd(sb.from("action_messages").select(THREAD_COLS).in("request_id", ids).eq("internal", false).order("created_at", { ascending: true }), "Your case threads") : Promise.resolve([])).then(function (msgs) {
@@ -981,6 +985,7 @@
         x[0].forEach(function (c) { c.thread = by[c.id] || []; });
         /* the names in the threads: the league read holds most; the rest (a commissioner who never played) are read once */
         var who = {}; msgs.forEach(function (m) { who[m.author_id] = 1; }); x[0].forEach(function (c) { if (c.profile_id) who[c.profile_id] = 1; });   /* v5.06: a club filing's filer */ x[1].forEach(function (m) { who[m.sender_id] = 1; who[m.recipient_id] = 1; });
+        x[3].forEach(function (a) { who[a.submitted_by] = 1; });   /* v6.19: the Owner who nominated them */
         var need = Object.keys(who).filter(function (id) { return id !== uid && !N.names[id] && !(S2.M && S2.M.player(id)); });
         return (need.length ? rd(sb.from("profiles").select("id,gamertag,display_name,deleted_at").in("id", need), "Names") : Promise.resolve([])).then(function (ps) {
           ps.forEach(function (p) { N.names[p.id] = p.gamertag || p.display_name || "A member"; if (p.deleted_at) N.gone[p.id] = true; });
@@ -990,7 +995,7 @@
           if (crossed(gen)) { stale = true; return; }   /* v5.57: crossed the member's own change: read again below */
           var marks = { "case": {}, dm: {} };
           x[2].forEach(function (k) { if (marks[k.kind]) marks[k.kind][k.ref] = { read: markOf(k.read_through), hidden: markOf(k.hidden_through) }; });
-          N.cases = x[0]; N.dms = x[1].filter(function (m) { return !m.deleted_at; }); N.marks = marks; N.mineErr = null; mineAt = Date.now();
+          N.cases = x[0]; N.dms = x[1].filter(function (m) { return !m.deleted_at; }); N.marks = marks; N.noms = x[3]; N.mineErr = null; mineAt = Date.now();
         });
       });
     /* a failure waits the same 30 seconds (or Try again) before the next read, so a repaint never loops on it */

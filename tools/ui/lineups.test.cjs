@@ -490,6 +490,15 @@ function tablesFor(X, staff) {
   A("v5.84: five Available: Fill places those five, then says everyone who said Available is in (never that no one is) and that a camp request may be made",
     Object.values(s.slots).filter(Boolean).length === 5 && s.err === "Everyone on the roster who said they are available for this game, and is not suspended, is already in this lineup, so the empty spots stay open. Fewer than six of your eligible rostered players said they are available, so your club may request a camp player for this game (Rule S2.5).", s.err);
   A("v5.84: ...and the sheet offers the camp request", !!(await p.$('.sheet a[href="#/camp"]')));
+  /* v6.19 (commissioner, 2026-12-27: "Teams can only request training camp players on the same day as a game"; Rule S2.5) */
+  await close(p);
+  await p.evaluate(() => { window.__now = window.__fx.at1 - 26 * 3600e3; });
+  await sheetOpen(p, X.g3);
+  await p.click('.sheet [data-x="fill"]'); await wait(300);
+  s = await sheet(p);
+  A("v6.19: the day before, the sheet offers no camp request, says when requests open, and Fill's words name the day",
+    !(await p.$('.sheet a[href="#/camp"]')) && s.text.indexOf("Your club may request a camp player for this game from midnight ET on the day it is played (Rule S2.5).") >= 0 &&
+    / so your club may request a camp player for this game on the day it is played \(Rule S2\.5\)\.$/.test(s.err), [s.err, s.text.slice(-420)]);
   await p.context().close();
 
   /* QA motion 16 (2026-11-25): the drag ghost lifted 7% in one frame (scale(1.04) in its first transform write). Now the

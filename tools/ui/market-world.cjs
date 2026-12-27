@@ -11,7 +11,7 @@
      W.w.lots[0].price = ...;  W.calls(ctx, "market_bid");  W.reads  */
 const fs = require("fs"), path = require("path"), os = require("os");
 
-module.exports = function marketWorld(mock) {
+module.exports = function marketWorld(mock, opts) {
   const PDIR = path.join(os.homedir(), "Developer/cghl-private/fixtures/personas");
   const BOOK = JSON.parse(fs.readFileSync(path.join(PDIR, "personas.json"), "utf8"));
   /* v5.11: the recordings predate public.team_seasons; mock.v511 gives them the structure migration's backfill */
@@ -25,8 +25,13 @@ module.exports = function marketWorld(mock) {
   /* Eastern time: the night keys and the instants the database would compute */
   const etDay = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const etAt = (day, hm) => { for (const off of ["-05:00", "-04:00"]) { const t = Date.parse(day + "T" + hm + ":00" + off); if (new Date(t).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).slice(0, 5) === hm) return t; } throw new Error("no Eastern instant for " + day + " " + hm); };
+  /* v6.19 (commissioner, 2026-12-27: a camp player is requested only on the day of the game, Rule S2.5): { gameDay: true }
+     dates the world's night today and starts its clock at 2 PM Eastern, in Node here and on the page in open(), so a run at
+     any hour is on a game day before the 8:30 PM lock. Without it the night is tomorrow, as before: requests not open yet */
+  const gameDay = !!(opts && opts.gameDay), realNow = Date.now.bind(Date), SKEW = gameDay ? etAt(etDay(realNow()), "14:00") - realNow() : 0;
+  if (gameDay) Date.now = () => realNow() + SKEW;
   const NOW = Date.now(), iso = (ms) => new Date(ms).toISOString();
-  const TK = etDay(NOW + 86400000), BK = etDay(NOW), BK2 = etDay(NOW + 7 * 86400000), BK3 = etDay(NOW + 14 * 86400000);
+  const TK = etDay(NOW + (gameDay ? 0 : 86400000)), BK = etDay(NOW), BK2 = etDay(NOW + 7 * 86400000), BK3 = etDay(NOW + 14 * 86400000);
   const ids = S2B.signups.map((s) => s.profile_id).filter((id) => id !== MEMBER && !Object.values(BOOK.personas).some((p) => p.profileId === id));
   const posOf = (id) => (S2B.signups.find((s) => s.profile_id === id) || {}).position || "C";
   const grp = (pos) => (/^(LD|RD|D)$/.test(pos) ? "D" : pos === "G" ? "G" : "F");
@@ -109,10 +114,12 @@ module.exports = function marketWorld(mock) {
   function calendar() {
     const W = X.w;
     if (W.calendar) return W.calendar;
-    /* W.deadline: a world whose bidding opens later than twenty days out keeps its movement deadline after it (QA round 2 nit) */
+    /* W.deadline: a world whose bidding opens later than twenty days out keeps its movement deadline after it (QA round 2 nit).
+       W.later: the next game night is three days off, so nobody can be requested yet (v6.19) */
+    const GN = W.later ? etDay(NOW + 3 * 86400000) : TK;
     return { season_id: S, market: true, deadline: iso(W.deadline || NOW + 20 * 86400e3), moves_locked: false, draft_done: W.draftDone !== false,
       /* W.locked: the night's lineup lock has passed (its first puck drop still ahead), so requests are closed and public */
-      game_nights: [{ night: TK, week: 1, stage: "regular", games: 4, first_puck: iso(W.locked ? Date.now() + 30 * 60e3 : etAt(TK, "21:00")), lock_at: iso(W.locked ? Date.now() - 60e3 : etAt(TK, "20:30")) }],
+      game_nights: [{ night: GN, week: 1, stage: "regular", games: 4, first_puck: iso(W.locked ? Date.now() + 30 * 60e3 : etAt(GN, "21:00")), lock_at: iso(W.locked ? Date.now() - 60e3 : etAt(GN, "20:30")) }],
       /* tonight's bid night: the row the database opened (W.nights), or before 9 PM the night still to open (W.opens) */
       bid_nights: [W.nights[0] ? { night: BK, skipped: false, why: null, opens_at: W.nights[0].opens_at, new_until: W.nights[0].new_until, id: NIGHT, state: W.nights[0].state, paused: !!W.nights[0].paused_at }
         : { night: BK, skipped: false, why: null, opens_at: iso(W.opens), new_until: iso(W.opens + 3600e3), id: null, state: "upcoming", paused: false },
@@ -254,6 +261,10 @@ module.exports = function marketWorld(mock) {
     const ctx = await b.newContext(Object.assign({ viewport: o.width ? { width: o.width, height: o.height || 812 } : { width: 1280, height: o.height || 900 } }, o.ctx || {}));
     await ctx.addInitScript((theme) => { try { localStorage.setItem("s2.introSeen", "true"); localStorage.setItem("s2.survey", JSON.stringify({ done: "2026-11-24T00:00:00.000Z", from: "daily" }));
       if (theme) localStorage.setItem("s2.theme", JSON.stringify(theme)); } catch (e) {} }, o.theme || null);
+    /* the page's clock is the world's (gameDay above): Date.now() and an argless new Date() both */
+    if (gameDay) await ctx.addInitScript((skew) => { const R = Date, now = () => R.now() + skew;
+      function D(...x) { if (!new.target) return new R(now()).toString(); return x.length ? new R(...x) : new R(now()); }
+      D.prototype = R.prototype; D.now = now; D.parse = R.parse; D.UTC = R.UTC; window.Date = D; }, SKEW);
     await mock.install(ctx, Object.assign({ live: true, persona, rpcs: Object.assign(rpcs(persona), o.rpcs || {}), tables: Object.assign(tables(persona), o.tables || {}), writes: writes() }, o.session ? { session: o.session } : {}));
     const p = await ctx.newPage();
     /* fail fast: a page that stops responding fails its step in two minutes instead of hanging the run */

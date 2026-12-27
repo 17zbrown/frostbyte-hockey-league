@@ -123,13 +123,17 @@
     });
     return out;
   }
+  /* v6.19 (commissioner, 2026-12-27: "Teams can only request training camp players on the same day as a game"; Rule S2.5):
+     the sheet names or offers a camp request only on the Eastern day of its game, and before that says when requests open.
+     The database holds the rule (market_pool_request, hint game_day) */
+  function gameDay(g) { return M.etDay(new Date(now())) === g.night; }
   /* v5.84: Fill's words when it can place no one more. Fill gives a club with six who said Available a full six, so this is
      a club below six: said as it is, never that no one is available while players who said Available are in the lineup,
      and the camp request named only while one may be made (a regular-season game before the night's lock, Rule S2.5) */
   function fillShort(code, g) {
     var ask = g.stage !== "playoff" && now() < lockOf(g).due && !canIce(code, g).ok;
     return "Everyone on the roster who said they are available for this game, and is not suspended, is already in this lineup, so the empty spots stay open." +
-      (ask ? " Fewer than six of your eligible rostered players said they are available, so your club may request a camp player for this game (Rule S2.5)." : "");
+      (ask ? " Fewer than six of your eligible rostered players said they are available, so your club may request a camp player for this game" + (gameDay(g) ? "" : " on the day it is played") + " (Rule S2.5)." : "");
   }
 
   /* one read for the club's week: its sheets, the roster's availability, its camp requests, its lines and night plans.
@@ -479,7 +483,8 @@
           (n ? '<button class="btn plain sm" data-x="save-line">Save as a line</button>' : "") + (n && !(st !== "open" && L.filed) ? '<button class="btn plain sm" data-x="clear">Clear</button>' : "") + "</span></div>") +
       counter + (po ? "" : '<div class="hqx-pooled"><p class="t-foot">' + (guests.length ? "Camp players who accepted this game: " + guests.map(tag).join(", ") + ". They are on the bench for this game only. " : "No camp player has accepted this game. ") +
         (asks.length ? "Waiting for an answer: " + asks.map(tag).join(", ") + ". " : "") + "A club may use up to three camp players a night (" + nightGuests(code, g) + " of 3 tonight), and at least three of each six must be its own players (Rule S2.5). Requests are made on the site and close at the night's lock.</p>" +
-        (past ? "" : ice.ok ? '<p class="t-foot">' + ice.n + " of your eligible rostered players said they are available for this game, enough for a lineup of six, so your club may not request a camp player for it: each of them plays before any camp player, whatever their positions (Rule S2.5).</p>" : '<a class="btn secondary sm" href="#/camp">Request a camp player</a>') + "</div>") +
+        (!past && !ice.ok && !gameDay(g) ? '<p class="t-foot">Your club may request a camp player for this game from midnight ET on the day it is played (Rule S2.5).</p>' :
+        (past ? "" : ice.ok ? '<p class="t-foot">' + ice.n + " of your eligible rostered players said they are available for this game, enough for a lineup of six, so your club may not request a camp player for it: each of them plays before any camp player, whatever their positions (Rule S2.5).</p>" : '<a class="btn secondary sm" href="#/camp">Request a camp player</a>')) + "</div>") +
       '<div class="hqx-bench' + (o.sel && o.sel.slot ? " is-target" : "") + '" data-bench>' + units.map(function (u) {
         var list = bench.filter(function (p) { return p.unit === u[0]; });
         return list.length ? '<div class="hqx-bench-g"><h4 class="label-h">' + u[1] + '</h4><div class="hqx-chips">' + list.map(function (p) { return chipHtml(code, g, p, ro); }).join("") + "</div></div>" : "";

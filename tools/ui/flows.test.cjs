@@ -541,7 +541,9 @@ function answers(o, reads, base) {
 
   console.log("## the button doors: withdrawals and nominations (S2.forms)");
   {
-    const x = await open({ persona: "member", reads: Object.assign({ "from:management_applications": () => ({ data: { status: "pending", seat_block: null } }) }, noSurvey), writes: {
+    const x = await open({ persona: "member", reads: Object.assign({
+      /* v6.19: the Inbox reads the nominations waiting for this member too (js/live.js N.noms): none */
+      "from:management_applications": (a) => ({ data: a.f.nominee_id ? null : { status: "pending", seat_block: null } }) }, noSurvey), writes: {
       withdraw_owner_application: (args, info) => [mock.ok({ ok: true, status: "withdrawn", final: false }), mock.ok({ ok: false }), mock.fail("42501", "WITHDRAW: This application was already decided.")][info.calls.length - 1],
       withdraw_staff_application: () => mock.ok({ ok: true, status: "withdrawn" }),
       "management_applications.insert": () => mock.ok([{ id: "nom-1", status: "pending" }]),

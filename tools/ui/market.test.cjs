@@ -28,7 +28,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
 })().catch((e) => { console.error(e); process.exit(1); });
 
 async function realMarket(b) {
-  const X = require("./market-world.cjs")(mock);
+  const X = require("./market-world.cjs")(mock, { gameDay: true });   /* v6.19: requests open only on the day of the game */
   const { uuid, ID, MINE, CA, CB, CC, CD, MEMBER, STAFF, L1, L2, L3, S1, S2P, W1, W2, F1, G, NIGHT, GAMES, NOW, BK } = X;
   const iso = X.iso, calls = X.calls, txt = X.txt, settled = X.settled;
   const errs = X.errs;
@@ -84,7 +84,7 @@ async function realMarket(b) {
   A("the price ladder and the clocks are the season's own (season_rules mk): $750K, $250K, six games, five minutes, 24 hours",
     r.ladder.join() === "750000,250000,6,300000,86400000" && X.reads.indexOf("season_rules") >= 0, r.ladder);
   A("no demo device on the page: no sample clock, no sample chip, no preview card, no word of one", !r.clock && r.sample === 0 && r.cards === 0 && r.demoWords === null, r);
-  A("the hero and the sections read the database: pool and eligibility counts, the waivers, the next game night", r.h1 === r.pool + " players, " + r.el + " ready for Saturday" && r.wv === "Two players on waivers" && /^Requests are open for /.test(r.tn), r);
+  A("the hero and the sections read the database: pool and eligibility counts, the waivers, the next game night", r.h1 === r.pool + " players, " + r.el + " ready for Saturday" && r.wv === "Two players on waivers" && r.tn === "Requests close at 8:30 PM ET", r);
   A("the calendar is the database's: the deadline and the next bid night come from market_calendar", r.deadline === NOW + 20 * 86400e3 && r.next === BK, [r.deadline, r.next]);
   A("one Claim door, on the other club's waiver; the club's own waiver says it placed them", r.claims === 1, r);
 

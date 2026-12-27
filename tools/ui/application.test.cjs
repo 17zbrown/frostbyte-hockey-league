@@ -233,6 +233,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page(L, "management-ma-1");
   const club = await q.evaluate(() => { const r = S2._desk.LV.apps.filter((a) => a.uuid === "ma-1")[0]; const t = r && S2.M.teams.filter((x) => x.id === r.row.team_id)[0]; return t ? t.full : null; });
   A("gaps: a front office nomination names its club in the record and in the page's line", !!club && (await T(q, "#dkAAns")).indexOf("Club" + club) >= 0 && (await T(q, "#dk")).indexOf("Assistant General Manager of the " + club) >= 0 && !/A club/.test(await T(q, "#dkAAns")), [club, await T(q, "#dkAAns")]);
+  /* v6.19 (commissioner, 2026-12-27; Rule 2.6): the vote opens on the nominee's Accept, which the record and the history show */
+  A("v6.19: the record says the nominee accepted and when, and the history that the Owner nominated them", /AcceptedApplicant Three accepted on \w{3}, \w{3} \d+, .* ET/.test(await T(q, "#dkAAns")) &&
+    /Accepted by the nominee/.test(await T(q, "#dk")) && /Filed by Owner One/.test(await T(q, "#dk")) && !/Filed by Applicant Three/.test(await T(q, "#dk")), await T(q, "#dkAAns"));
+  await q.click('.dk-crumbs [data-pane="applications"]'); await q.waitForSelector("#dkBoard"); await wait(250);
+  A("v6.19: a nomination its nominee has not answered is not on the board", !!(await q.$('[href="#/desk/application/management-ma-1"]')) && !(await q.$('[href="#/desk/application/management-ma-asked"]')) && !(await T(q, "#dkBoard")).includes("Member A"), await T(q, "#dkBoard"));
   lerr.push.apply(lerr, L.errors); await L.close();
 
   console.log("## live: a member");

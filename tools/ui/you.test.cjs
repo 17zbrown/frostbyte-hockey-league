@@ -86,6 +86,7 @@ const FX = (() => {
         game_lineups: [Object.assign({ game_id: FX.g1, team_id: FX.tid, updated_at: new Date(FX.at1 - 5 * 3600e3).toISOString(), post_lock: false, post_lock_at: null, post_lock_count: 0 }, six)],
         availability: o.answered !== false ? [{ profile_id: ME, season_id: FX.sid, week_key: "w" + FX.week, nights: { n1: { games: yes, st: "yes" } }, submitted_at: null, late: !!o.late }] : [],
         market_pool_requests: [], team_lines: [], team_line_plan: [], game_vetoes: [],
+        management_applications: o.noms || [],   /* v6.19: the nominations waiting for the member's answer (js/live.js N.noms) */
         /* o.notifs: that many unread alerts for the member (QA function 21) */
         notifications: Array.from({ length: o.notifs || 0 }, (_, i) => ({ id: "nt-" + (i + 1), type: "info", title: "League update " + (i + 1), body: "A league notice.", link_view: null, link_param: null, read: false,
           created_at: new Date(FX.at1 - (i + 3) * 3600e3).toISOString(), silent: false, hidden_at: null /* v5.57 */ })),
@@ -476,6 +477,48 @@ const FX = (() => {
     && c[0].p_dms_through === null && JSON.stringify(c[0].p_cases) === "[]" && !(H.patch || []).length, c);
   r = await text(p, '[data-w="inboxh"]');
   A("and the Inbox says all caught up, from the league's answer", /All caught up/.test(r || "") && H.T.notifications.every((n) => n.read), r);
+  await p.context().close();
+
+  /* v6.19 (commissioner, 2026-12-27: "a request is sent to the requestee to accept or deny the request before it goes to the
+     staff desk for a final vote"; Rule 2.6) */
+  console.log("## Inbox: a nomination waits for the member's own answer (mgmt_nomination_answer)");
+  const NOM = (o) => Object.assign({ id: "nom-1", team_id: X.tid, role: "agm", submitted_by: X.F[0], nominee_id: ME, status: "asked", created_at: new Date(X.at1 - 5 * 3600e3).toISOString() }, o);
+  const card = (pg) => pg.evaluate(() => { const c = S2.$('[data-w="ibnoms"] .cp-ask'); if (!c) return null;
+    return { t: c.textContent.replace(/\s+/g, " "), b: [...c.querySelectorAll("[data-nom]")].map((x) => x.textContent + ":" + x.disabled), above: !!(c.compareDocumentPosition(S2.$('[data-w="inbox"]')) & Node.DOCUMENT_POSITION_FOLLOWING), crest: !!c.querySelector("img, .crest, svg") }; });
+  p = await open("#/you?tab=inbox", who, { noms: [NOM()], writes: { mgmt_nomination_answer: () => no("23514", "This nomination was withdrawn, so there is nothing to answer.") } });
+  r = await card(p);
+  const club6 = await p.evaluate((code) => S2.M.team(code).full, X.code), own6 = await p.evaluate((id) => S2.M.player(id).tag, X.F[0]);
+  A("the card stands above the Inbox: the seat, the club, who nominated them and when, with Accept and Decline", r && r.above && r.t.indexOf("A nomination for you") === 0 &&
+    r.t.indexOf("Assistant General Manager of the " + club6) > 0 && r.t.indexOf("Nominated by " + own6 + " on ") > 0 && /The league office votes on it after you accept \(Rule 2\.6\)\./.test(r.t) && JSON.stringify(r.b) === '["Accept:false","Decline:false"]', r);
+  c = H.R.filter((x) => x.t === "management_applications");
+  A("it reads only the member's own nominations still waiting for an answer", c.length > 0 && c.every((x) => filt(x, "nominee_id", "eq", ME) && filt(x, "status", "eq", "asked")), c);
+  H.T.management_applications = [];
+  await click(p, '[data-nom="yes"]'); await wait(700);
+  c = calls().filter((x) => x.rpc === "mgmt_nomination_answer");
+  r = { card: await card(p), toasts: await toasts(p) };
+  A("refused (the Owner withdrew it meanwhile): the league's words are shown, never a success, and the card leaves with the re-read", c.length === 1 && r.card === null && r.toasts.length === 1 && r.toasts[0] === "This nomination was withdrawn, so there is nothing to answer.", r);
+  await p.context().close();
+
+  p = await open("#/you?tab=inbox", who, { noms: [NOM(), NOM({ id: "nom-2", role: "gm" })] });
+  const at6 = () => p.evaluate(() => { const a = document.activeElement; return a.hasAttribute("data-nom") ? a.getAttribute("data-nom") + " " + a.getAttribute("data-id") : a.id || a.tagName; });
+  const press6 = async (sel) => { await p.focus(sel); await p.keyboard.press("Enter"); };   /* a keyboard press: click() above moves no focus */
+  let done6; answer("mgmt_nomination_answer", (a) => new Promise((res) => { done6 = () => { H.T.management_applications = H.T.management_applications.filter((x) => x.id !== a.p_id); res(ok({ id: a.p_id, status: a.p_accept ? "pending" : "declined" })); }; }));
+  A("two nominations are two rows under one heading", /^Nominations for you/.test((await card(p)).t) && (await card(p)).b.length === 4, await card(p));
+  await press6('[data-nom="yes"][data-id="nom-1"]'); await wait(200);
+  await p.evaluate(() => S2._inbox.paintInbox({})); await wait(50);
+  r = await card(p);
+  A("while the league has not answered nothing is said, and that nomination's buttons stay off through a repaint", JSON.stringify(r.b) === '["Accept:true","Decline:true","Accept:false","Decline:false"]' && !(await toasts(p)).length, r);
+  done6(); await wait(700);
+  c = last("mgmt_nomination_answer"); r = { card: await card(p), toasts: await toasts(p), at: await at6() };
+  A("Accept sends that nomination's id and yes, then says the league office votes next; the other nomination stays", JSON.stringify(c.args) === JSON.stringify({ p_id: "nom-1", p_accept: true }) && r.card && r.card.b.length === 2 &&
+    JSON.stringify(r.toasts) === '["You accepted the nomination. The league office votes on it next."]', r);
+  A("a keyboard reader goes on to the other nomination, not to the top of the page", r.at === "yes nom-2", r.at);
+  await press6('[data-nom="no"][data-id="nom-2"]'); await wait(200); done6(); await wait(700);
+  c = last("mgmt_nomination_answer"); r = { card: await card(p), toasts: await toasts(p), at: await at6() };
+  A("Decline sends no, the card leaves the page, and the member reads that the Owner has been told", JSON.stringify(c.args) === JSON.stringify({ p_id: "nom-2", p_accept: false }) && r.card === null && r.toasts[1] === "You declined the nomination. The Owner has been told.", r);
+  A("and with none left the focus waits where the card stood", r.at === "ibNoms", r.at);
+  r = await p.evaluate(() => S2.notifRoute("hub", "nomination"));
+  A("the notice of a nomination opens this page", r === "#/you?tab=inbox", r);
   await p.context().close();
 
   console.log("## Sign out");

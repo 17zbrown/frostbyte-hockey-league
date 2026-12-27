@@ -46,7 +46,7 @@ const COLS = {
   action_messages: "id,request_id,author_id,body,internal,created_at,deleted_at,edited_at,author",   /* v5.01 (R8): edited_at; decided_at above */
   owner_applications: "id,season_id,profile_id,ea_id,timezone,availability,preferred_club,franchise_2,franchise_3,experience,pitch,status,response,created_at,filed_at,decided_at,applicant",
   staff_applications: "id,profile_id,timezone,availability,experience,pitch,departments,status,response,created_at,filed_at,decided_at,applicant",
-  management_applications: "id,team_id,role,submitted_by,nominee_id,pitch,status,response,created_at,decided_at,nominee,owner",
+  management_applications: "id,team_id,role,submitted_by,nominee_id,pitch,status,response,created_at,nominee_answered_at,decided_at,nominee,owner",   /* v6.19: the nominee's answer */
   committee_applications: "id,committee_key,profile_id,pitch,status,response,created_at,decided_at,applicant",
   application_ballots: "app_type,application_id,voter_id,vote,note,updated_at,voter",
   application_messages: "id,app_type,application_id,sender_id,body,created_at,deleted_at,edited_at,sender",
@@ -117,7 +117,9 @@ function office(o) {
       experience: "Two seasons.", pitch: "Placeholder pitch.", status: "pending", created_at: iso(70), filed_at: iso(70), applicant: P("Applicant One") },
       { id: "oa-old", season_id: "s1", profile_id: "u-appz", status: "approved", created_at: iso(2000), decided_at: iso(1900), applicant: P("Applicant Old") }],
     staff_applications: [{ id: "sa-1", profile_id: "u-appb", availability: "Most nights", experience: "", pitch: "Placeholder staff pitch.", departments: ["statistics"], status: "pending", created_at: iso(50), filed_at: iso(50), applicant: P("Applicant Two") }],
-    management_applications: [{ id: "ma-1", team_id: null, role: "agm", submitted_by: "u-own", nominee_id: "u-appc", pitch: "Placeholder nomination.", status: "pending", created_at: iso(40), nominee: P("Applicant Three"), owner: P("Owner One") }],
+    management_applications: [{ id: "ma-1", team_id: null, role: "agm", submitted_by: "u-own", nominee_id: "u-appc", pitch: "Placeholder nomination.", status: "pending", created_at: iso(40), nominee_answered_at: iso(38), nominee: P("Applicant Three"), owner: P("Owner One") },
+      /* v6.19 (Rule 2.6): one whose nominee has not answered, so there is no vote on it */
+      { id: "ma-asked", team_id: null, role: "gm", submitted_by: "u-own", nominee_id: "u-mema", pitch: "Placeholder nomination.", status: "asked", created_at: iso(20), nominee_answered_at: null, nominee: P("Member A"), owner: P("Owner One") }],
     committee_applications: [{ id: "ca-1", committee_key: "community", profile_id: "u-off2", pitch: "Placeholder seat pitch.", status: "pending", created_at: iso(30), applicant: P("Official Two", "staff") }],
     /* the staff application was filed again at iso(50): the two ballots on it from before that are kept but do not count
        (v4.22 "Fresh vote"), this reader's own among them */

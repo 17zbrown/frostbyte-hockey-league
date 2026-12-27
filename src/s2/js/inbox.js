@@ -141,7 +141,26 @@
       /* a message goes to the member the sender picks; a case is the door to the league office (QA functional 2026-11-25:
          "Message the league office" opened a form asking which member to write to) */
       '<div class="hqx-actions"><button class="btn secondary sm" data-flow="message">New message</button><button class="btn secondary sm" data-flow="case">File a case</button></div>' +
+      '<div data-w="ibnoms" id="ibNoms">' + nomsInner() + "</div>" +
       (S2.poolAsks ? S2.poolAsks.html() : "") + '<div data-w="inbox">' + inboxInner(p) + "</div></section></div>";
+  }
+  /* v6.19 (commissioner, 2026-12-27: "a request is sent to the requestee to accept or deny the request before it goes to the
+     staff desk for a final vote. We had some issues where owners nominated players who were not wanting to be a part of
+     management and were approved"; Rule 2.6): each nomination waiting for this member (js/live.js N.noms), above their items
+     until they answer it. The card is the pool request's (js/pages/camp.js asksCard), and nobody else can answer it: the
+     database asks who is signed in (mgmt_nomination_answer). Its host is ibnoms, never noms: that is Front office's own
+     list (js/pages/hq.js), and an Inbox repaint can land after the reader has moved on to Team HQ. Its id is where the
+     focus of a pressed button waits (js/core.js focusLand): the next nomination, else this spot, not the top of the page */
+  var nomOut = null;   /* the answer being sent, { id, v }: a repaint meanwhile (a new alert) keeps that nomination's buttons off */
+  function nomsInner() {
+    var L = (S2.notifs && S2.notifs.noms) || [];
+    if (!L.length) return "";
+    return '<div class="cp-ask" role="group" aria-labelledby="ibNomH"><h3 class="cp-ask-h" id="ibNomH">' + (L.length > 1 ? "Nominations" : "A nomination") + ' for you</h3>' +
+      '<p class="t-foot">Accept only if you want the seat. The league office votes on it after you accept (Rule 2.6).</p><div class="list cp-ask-l">' + L.map(function (a) {
+        var t = M.teamById(a.team_id), btn = function (v, cls, word) { return '<button type="button" class="btn sm' + cls + '" data-nom="' + v + '" data-id="' + esc(a.id) + '"' + (nomOut && nomOut.id === a.id ? " disabled" + (nomOut.v === v ? ' aria-busy="true"' : "") : "") + ">" + word + "</button>"; };
+        return '<div class="row cp-ask-r">' + (t ? M.crest(t.code) : "") + '<span class="grow"><span class="title">' + esc((a.role === "gm" ? "General Manager" : "Assistant General Manager") + (t ? " of the " + t.full : "")) + "</span>" +
+          '<span class="sub">' + esc("Nominated by " + S2.notifs.name(a.submitted_by) + " on " + M.etDate(a.created_at)) + '</span></span><span class="cp-ask-b">' + btn("yes", "", "Accept") + btn("no", " secondary", "Decline") + "</span></div>";
+      }).join("") + "</div></div>";
   }
   function inboxHead() {
     var u = S2.inboxUnread();
@@ -165,7 +184,7 @@
     if (announced[key] === msg) return html.replace(' role="alert"', "");
     announced[key] = msg; saidN[key] = (saidN[key] || 0) + 1; return html;
   }
-  function paintInbox(p) { repaint("inbox", function () { return inboxInner(p); }); repaint("inboxh", function () { return inboxHead(p); }); repaint("readall", function () { return readAllBtn(p); }); refreshNav(); S2.nav.sync(); if (S2.notifs && S2.notifs.sync) S2.notifs.sync(); }
+  function paintInbox(p) { repaint("ibnoms", nomsInner); repaint("inbox", function () { return inboxInner(p); }); repaint("inboxh", function () { return inboxHead(p); }); repaint("readall", function () { return readAllBtn(p); }); refreshNav(); S2.nav.sync(); if (S2.notifs && S2.notifs.sync) S2.notifs.sync(); }
   function inboxInner(p) {
     if (S2.notifs && S2.notifs.mine) S2.notifs.mine();   /* at most every 30 seconds; the answer repaints this in place */
     var N = S2.notifs || {}, f = ST.filter, list = inbox(p).filter(function (i) { return f === "all" || i.kind === f; });
@@ -588,6 +607,22 @@
     Promise.resolve(run).then(function () {
       if (was && errNow() === was && (saidN[key] || 0) === n0) { announced[key] = null; if (S2.$('#page [data-w="inbox"]')) paintInbox(me()); }
     }, function (er) { S2.toast(er && er.message || "That could not be read. Try again.", "err"); b.disabled = false; });
+  });
+  /* v6.19: Accept or Decline on a nomination. One press, as a pool request is answered. Refused or not, the nominations are
+     read again, so one the Owner withdrew meanwhile leaves the page with the reason said */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-nom]"); if (!b || b.disabled) return;
+    var v = b.getAttribute("data-nom"), yes = v === "yes", id = b.getAttribute("data-id"), who = uid();
+    nomOut = { id: id, v: v };
+    S2.$$("[data-nom]", b.parentNode).forEach(function (x) { x.disabled = true; }); b.setAttribute("aria-busy", "true");
+    var landed = function (say, kind) {
+      nomOut = null; if (uid() !== who) return;
+      if (kind === "ok") S2.notifs.noms = (S2.notifs.noms || []).filter(function (x) { return x.id !== id; });
+      repaint("ibnoms", nomsInner); S2.toast(say, kind); return S2.notifs.mine(true);
+    };
+    S2.write("mgmt_nomination_answer", { p_id: id, p_accept: yes }, { as: who }).then(function () {
+      return landed(yes ? "You accepted the nomination. The league office votes on it next." : "You declined the nomination. The Owner has been told.", "ok");
+    }, function (er) { return landed(whyNot(er), "err"); });
   });
   document.addEventListener("submit", function (e) {
     var f = e.target.closest("[data-inbox-reply]"); if (!f) return;

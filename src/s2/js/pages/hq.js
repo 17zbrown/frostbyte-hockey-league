@@ -571,7 +571,10 @@
   }
 
   /* ---- the seats ---- */
-  function pendingApp(code, role) { return offReady(code) ? OFF.apps.filter(function (a) { return a.status === "pending" && a.role === role; })[0] || null : null; }
+  /* v6.19 (Rule 2.6): a nomination is open while its nominee is being asked (asked) and while the league office votes on it
+     (pending) */
+  function openNom(a) { return a.status === "asked" || a.status === "pending"; }
+  function pendingApp(code, role) { return offReady(code) ? OFF.apps.filter(function (a) { return openNom(a) && a.role === role; })[0] || null : null; }
   function tagOf(id, join) { return (join && join.gamertag) || (M.player(id) || {}).tag || "A member"; }
   var SEAT_PAY = { Owner: "owner_salary", GM: "gm_salary", AGM: "agm_salary" };
   function seatPay(s) { var v = seasonSettings()[SEAT_PAY[s]]; return v == null ? "" : money(v) + " against the cap" + (s === "AGM" ? ", in place of the drafted salary" : ""); }
@@ -581,7 +584,7 @@
     var row = function (s) {
       var p = seats[s], pend = s === "Owner" ? null : pendingApp(code, s.toLowerCase()), agmWaits = s === "AGM" && !ph.done;
       var sub = p ? p.tag + (p.id === me_ ? " (you)" : "") + (p.posName ? " · " + p.posName : "") + (seatPay(s) ? " · " + seatPay(s) : "")
-        : pend ? "Nominated: " + tagOf(pend.nominee_id, pend.nominee) + ", waiting for the league office's vote" + (pend.seat_block ? ". Held up: " + pend.seat_block : "")
+        : pend ? "Nominated: " + tagOf(pend.nominee_id, pend.nominee) + (pend.status === "asked" ? ", waiting for their answer" : ", waiting for the league office's vote") + (pend.seat_block ? ". Held up: " + pend.seat_block : "")
         : agmWaits ? "Named after the draft, " + dr + ", from your active roster (Rule S2.3)"
         : s === "GM" && !ph.started ? "Required before the draft, " + dr + " (Rule S2.3)" : "Open";
       var btn = s === "Owner" || !boss || !ready || ro() ? "" : p ? '<button type="button" class="btn secondary sm" data-act="seat-remove" data-seat="' + s + '">Remove</button>'
@@ -590,7 +593,7 @@
       return '<div class="row hqx-seat" data-seat="' + s + '"><span class="grow"><span class="title">' + esc(SEAT_NAME[s]) + '</span><span class="sub">' + esc(sub) + "</span></span>" + btn + "</div>";
     };
     return head({ k: "Front office · Rules 2.6 and S2.3", h: esc(own ? own.tag + " owns the " + t.full : "No Owner is seated"),
-        p: "Every club holds its Owner and General Manager seats before the draft begins. The Assistant General Manager is named only after the draft is complete, from the players then on the club's active roster, never from another club or the training camp pool, and a General Manager named once the draft has begun comes from that roster too (Rule S2.3). The Owner alone nominates and removes them, and the league office votes on each nomination (Rule 2.6)." }) +
+        p: "Every club holds its Owner and General Manager seats before the draft begins. The Assistant General Manager is named only after the draft is complete, from the players then on the club's active roster, never from another club or the training camp pool, and a General Manager named once the draft has begun comes from that roster too (Rule S2.3). The Owner alone nominates and removes them. The nominee accepts or declines first, then the league office votes (Rule 2.6)." }) +
       '<div class="list hqx-list hqx-seats">' + ["Owner", "GM", "AGM"].map(row).join("") + "</div>" +
       (mySeat() === "office" ? '<p class="hqx-fine">As the league office you act for the Owner here: your appointment takes effect at once, without a vote.</p>' :
         !boss ? '<p class="hqx-fine">Only the Owner nominates or removes a General Manager or Assistant General Manager (Rule 2.6).</p>' : "") +
@@ -607,7 +610,7 @@
        holds no roster spot there, so p.seat misses them and guard_mgmt_nominee refused every such name; every club's teams
        row names its holders */
     teamRows().forEach(function (t) { [t.owner_profile_id, t.gm_profile_id, t.agm_profile_id].forEach(function (id) { if (id) out[id] = 1; }); });
-    OFF.apps.forEach(function (a) { if (a.status === "pending") out[a.nominee_id] = 1; });
+    OFF.apps.forEach(function (a) { if (openNom(a)) out[a.nominee_id] = 1; });
     var list = s === "AGM" || ph.started ? (r ? r.active : []) : M.signups.filter(function (x) { return x.status !== "withdrawn"; }).map(function (x) { return x.player; });
     return list.filter(function (p) { return p && !p.seat && !out[p.id]; }).sort(function (a, b) { return String(a.tag).toLowerCase() < String(b.tag).toLowerCase() ? -1 : 1; });
   }
@@ -629,7 +632,7 @@
         : '<p class="hqx-fine">' + (pool.length ? "Nobody by that name." : "Nobody can take the seat right now.") + "</p>";
     };
     var sh = sheet({ title: "Nominate " + (/^[AEIOU]/.test(SEAT_NAME[s]) ? "an " : "a ") + SEAT_NAME[s], back: ['[data-act="seat-nominate"][data-seat="' + s + '"]'], html: '<div class="hqx-nom"><p class="t-body">' + esc(say) + " " +
-        (office_ ? "As the league office, your appointment takes effect at once." : "The league office votes on the nomination.") + "</p>" +
+        (office_ ? "As the league office, your appointment takes effect at once." : "They accept or decline it first, then the league office votes (Rule 2.6).") + "</p>" +
       (big ? '<label class="search"><span class="sr">Find a member</span>' + S2.ic("search") + '<input class="input" type="search" data-x="q" placeholder="Find a member" autocomplete="off" spellcheck="false" data-autofocus></label>' : "") +
       '<div class="list hqx-list" data-x="list">' + list() + "</div>" +
       '<div class="field"><label for="hqxPitch">Why them? (optional)</label><textarea class="input" id="hqxPitch" rows="3" maxlength="600" placeholder="A line on why they should run your club."></textarea></div>' +
@@ -657,7 +660,7 @@
           { sections: office_ ? ["teams", "rosters"] : [], repaint: function () { reloadOffice(code); }, as: who }).then(function (res) {
           var id = res && res.data && res.data[0] && res.data[0].id;
           sh.close();
-          if (!office_) return S2.toast(tagOf(chosen) + " is nominated as " + SEAT_NAME[s] + ". The league office votes on it.", "ok");
+          if (!office_) return tellNominee(s, tagOf(chosen));
           /* the insert's RETURNING is the row as inserted; the office's appointment is decided after it, so read it back */
           return loadOffice(code).then(function () {
             var a = OFF.apps.filter(function (x) { return x.id === id; })[0];
@@ -667,6 +670,16 @@
         }, function (e2) { b.disabled = false; err(e2.message); });
       }, function (e3) { b.disabled = false; err("The warnings could not be read, so nothing was filed: " + e3.message); });
     });
+  }
+  /* v6.19 (commissioner, 2026-12-27: "On the owner end after nominating someone, add a pop-up requesting them to notify the
+     person they are nominating to check their notifications for their acceptance"): the vote waits on the nominee, who is
+     told on the site alone. Focus returns to the seat's Withdraw, which has taken Nominate's place */
+  function tellNominee(s, tag) {
+    var sh = sheet({ title: "Tell " + tag + " to check their notifications", back: ['[data-act="nom-withdraw"][data-seat="' + s + '"]', '[data-act="seat-nominate"][data-seat="' + s + '"]'],
+      html: '<div class="hqx-nom"><p class="t-body">' + esc(tag + " is nominated as " + SEAT_NAME[s] + ". They must accept before the league office votes (Rule 2.6).") + "</p>" +
+        '<p class="t-body">Message them now. Accept and Decline are at the top of their Inbox on the site.</p>' +
+        '<div class="hqx-actions"><button type="button" class="btn" data-x="ok" data-autofocus>Got it</button></div></div>' });
+    S2.$('[data-x="ok"]', sh.el).addEventListener("click", function () { sh.close(); });
   }
   function removeLive(code, s) {
     var p = seatsOf(code)[s];
@@ -691,7 +704,7 @@
     var a = OFF.apps.filter(function (x) { return x.id === id; })[0]; if (!a) return;
     S2.confirm({ open: function (o) { o.back = ['[data-act="seat-nominate"][data-seat="' + a.role.toUpperCase() + '"]']; return sheet(o); },
       title: "Withdraw this nomination?", ok: "Withdraw", cancel: "Keep it",
-      why: tagOf(a.nominee_id, a.nominee) + "'s nomination as " + SEAT_NAME[a.role.toUpperCase()] + " is withdrawn and the league office stops voting on it.",
+      why: tagOf(a.nominee_id, a.nominee) + "'s nomination as " + SEAT_NAME[a.role.toUpperCase()] + " is withdrawn" + (a.status === "asked" ? ", and they can no longer accept it." : " and the league office stops voting on it."),
       html: '<p class="hqx-err" role="alert"></p>',
       onOk: function (sh) {
         var ok = S2.$('[data-cf="ok"]', sh.el); ok.disabled = true;
@@ -702,12 +715,12 @@
       } });
   }
   /* what the club sees of its own nominations: every one it can read, newest first, with the league office's answer */
-  var APP_STATE = { pending: ["warn", "Waiting for the vote"], approved: ["win", "Approved"], denied: ["loss", "Denied"], withdrawn: ["", "Withdrawn"] };
+  var APP_STATE = { asked: ["warn", "Waiting for their answer"], declined: ["", "Declined by the nominee"], pending: ["warn", "Waiting for the vote"], approved: ["win", "Approved"], denied: ["loss", "Denied"], withdrawn: ["", "Withdrawn"] };
   function nomsLive(code) {
     var wait = offWait(code); if (wait) return head({ k: "Nominations", size: "d-2 sec-h-sm", h: "Nominations" }) + wait;
     var list = OFF.apps;
     return head({ k: "Nominations · Rule 2.6", size: "d-2 sec-h-sm", h: list.length ? plural(list.length, "nomination") : "No nominations yet",
-        p: "Each General Manager and Assistant General Manager nomination this club has filed, and the league office's answer. A nominee is seated the moment the vote approves them. A seat that is still held is never filled over (Rule 2.6)." }) +
+        p: "Each General Manager and Assistant General Manager nomination this club has filed, with the nominee's answer and the league office's. A nominee is seated the moment the vote approves them. A seat that is still held is never filled over (Rule 2.6)." }) +
       (list.length ? '<div class="list hqx-list">' + list.map(function (a) {
         var st = APP_STATE[a.status] || ["", a.status];
         return '<div class="row hqx-ap"><span class="grow"><span class="title">' + esc(tagOf(a.nominee_id, a.nominee) + ", " + (SEAT_NAME[String(a.role).toUpperCase()] || a.role)) + "</span>" +

@@ -23,7 +23,7 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
 
 (async () => {
   const b = await chromium.launch();
-  const X = require("./market-world.cjs")(mock);
+  const X = require("./market-world.cjs")(mock, { gameDay: true });   /* v6.19: requests open only on the day of the game */
   const { MINE, CA, CB, CC, CD, L1, L2, S1, S2P, W1, W2, F1, MEMBER, BK, uuid, calls, settled, pulse, iso } = X;
   const open = (persona, o) => X.open(b, persona, (o && o.hash) || "#/camp", o);
   const city = (p, code) => p.evaluate((c) => S2.M.team(c).city, code);
@@ -47,13 +47,26 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   });
   A("the hero states the pool and how many can be bid on Saturday, from the league's market", r.h1 === r.n + " players, " + r.el + " ready for Saturday", r.h1);
   A("the hero names the next bid night and counts down to it", r.lede.indexOf("next on " + r.nb[0] + " from 9:00 PM ET") >= 0 && r.side.indexOf("until Saturday bidding opens, " + r.nb[1] + ", 9:00 PM ET") >= 0 && /\d h \d+ min/.test(r.side), [r.lede.length, r.side]);
-  A("sections: On waivers, Tonight, Road to six, The whole pool", r.wv === "Two players on waivers" && /^Requests are open for /.test(r.tn) && r.road === r.short + " players short of six" && (/ tops the pool at \d+$/.test(r.pool) || r.pool === r.n + " players in the pool"), [r.wv, r.tn, r.road]);
+  A("sections: On waivers, Tonight, Road to six, The whole pool", r.wv === "Two players on waivers" && r.tn === "Requests close at 8:30 PM ET" && r.road === r.short + " players short of six" && (/ tops the pool at \d+$/.test(r.pool) || r.pool === r.n + " players in the pool"), [r.wv, r.tn, r.road]);
   A("Rules S2.4, S2.5 and S2.6 link to the rulebook; the bid room and the bid board are one tap away", r.rules.join() === "S2.4,S2.5,S2.6" && r.bidroom && r.board, r.rules);
   A("no sample clock, no sample chip, no Discord preview, and one About this data", !r.clock && r.samples === 0 && r.cards === 0 && r.about === 1, r);
   A("a public website page under the Season menu", /^Training camp/.test(r.title) && r.here && r.mode === "site", [r.title, r.here, r.mode]);
   A("an inactive player is reported to the league office, never waived (the case door)", r.inactive);
   A("the club line says what the club has asked for tonight", r.you === mineCity + " has no camp player yet. 1 request waits for an answer.", r.you);
   A("copy: no em dash, no spaced hyphen, never the word the brief bans, no concept or sample wording", !/—| - /.test(r.words) && !/abandon/i.test(r.words) && !/concept|sample|\(demo\)|stand in/i.test(r.words));   /* escaped, so this file never spells either out */
+  await ctx.close();
+
+  /* v6.19 (commissioner, 2026-12-27: "Teams can only request training camp players on the same day as a game"; Rule S2.5):
+     three days before the game night the section names the day requests open, and offers no request door, no countdown
+     and no club line */
+  console.log("## v6.19: before the day of the games nobody can be requested");
+  W = X.reset(); X.before(); W.later = true;
+  ({ ctx, p } = await open("gm"));
+  r = await p.evaluate(() => { const tn = S2.market.tonight(), t = (s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; };
+    return { day: tn.label.split(",")[0], short: tn.short, h: t("#cpTnH"), text: t("#cpTn .sec-head p"), left: t("#cpTnLeft"), you: !!document.querySelector("#cpTn .cp-you"),
+      doors: document.querySelectorAll('#cpTn [data-cp="games"]').length, rows: document.querySelectorAll("#cpTn li[data-row]").length }; });
+  A("v6.19: the next game night is days off: the section says the day requests open, with no request door, countdown or club line",
+    r.h === "Requests open on " + r.day && r.text.indexOf("A camp player is requested only on the day of the game, so requests for " + r.short + " open at midnight ET that day. A club requests a camp player only for a game") === 0 && r.left === "" && !r.you && r.doors === 0 && r.rows > 0, r);
   await ctx.close();
 
   console.log("## per-game requests: the club's own games, the request it made and the one a player accepted");

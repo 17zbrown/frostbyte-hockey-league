@@ -158,7 +158,10 @@ if (env.SB_URL && env.SB_KEY) {
      discord_post_log claim means only one of the two ever posts. */
   const deskCh = sb.channel("staff-desk-alerts");
   for (const table of DESK_TABLES) {
-    deskCh.on("postgres_changes", { event: "INSERT", schema: "public", table }, (payload) => {
+    /* v6.19 (Rule 2.6): a nomination is work for the staff once its nominee accepts it, an update of the row (asked to
+       pending). The insert is the question to the nominee, or an appointment by the league office, which has no vote */
+    const event = table === "management_applications" ? "UPDATE" : "INSERT";
+    deskCh.on("postgres_changes", { event, schema: "public", table }, (payload) => {
       DESK.announce(table, payload.new)
         .then((r) => { if (r !== "skip") console.log(`desk alert ${table}/${payload.new && payload.new.id}: ${r}`); });
     });

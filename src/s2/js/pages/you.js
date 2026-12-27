@@ -129,7 +129,7 @@
       " If no club claims you, you join the training camp pool (Rule S2.5)." };
     var ss = M.signupState(p);   /* v6.06: the model's one reading, which the Players directory shares */
     if (ss && ss.key === "signup") return { where: "Not on a roster yet", say: "Rosters are built at the draft" + (cal(M.view.season, "draft_at") ? ", " + calText(M.view.season, "draft_at") : "") + " (Rule S2.3)." };
-    if (ss) return { where: ss.label, say: "You are in the training camp pool: clubs can request you for single games, and you accept or decline each on the site (Rule S2.5)." };
+    if (ss) return { where: ss.label, say: "You are in the training camp pool: clubs can request you for a single game on the day it is played, and you accept or decline each on the site (Rule S2.5)." };
     return { where: "Not on a roster", say: "You are not on a club's roster right now, so you play no games until one adds you." };
   }
   function youHtml(r) {
