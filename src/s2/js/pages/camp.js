@@ -416,8 +416,9 @@
     var asked = rows.filter(function (x) { return x.tonight.requestedBy; }), free = rows.filter(function (x) { return !x.tonight.requestedBy; });
     var same = sameDay(t, tn.at), when = same ? "Tonight, " + tn.short : "Next game night, " + tn.short, before = tn.state === "before";
     var nAsk = asked.length, nAv = free.length + nAsk, mine = reqs.filter(function (q) { return q.club === c; });
-    /* v6.19: a later night's requests open that day (K.tonight() is today's night or the next one, never one gone by) */
-    var title = !same || reqOpen(tn) ? (same ? "Requests close at " + lockTime(tn) : "Requests open on " + tn.label.split(",")[0])
+    /* v6.19: a later night's requests open that day (K.tonight() is today's night or the next one, never one gone by).
+       Its date, not its weekday: the next night can be more than a week off, and Wednesday alone reads as this one */
+    var title = !same || reqOpen(tn) ? (same ? "Requests close at " + lockTime(tn) : "Requests open on " + esc(tn.short))
       : tn.state === "done" ? "Tonight's games are done" : "Requests closed at the night's lock";
     /* v5.80: tonight's line says when a club may request (Rule S2.5; the ruling is quoted at gamesBody) */
     var text = tn.state === "before" ? (!same ? "A camp player is requested only on the day of the game, so requests for " + esc(tn.short) + " open at midnight ET that day" :

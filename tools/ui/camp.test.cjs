@@ -63,10 +63,10 @@ const A = (name, cond, more) => { console.log((cond ? "PASS " : "FAIL ") + name 
   W = X.reset(); X.before(); W.later = true;
   ({ ctx, p } = await open("gm"));
   r = await p.evaluate(() => { const tn = S2.market.tonight(), t = (s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; };
-    return { day: tn.label.split(",")[0], short: tn.short, h: t("#cpTnH"), text: t("#cpTn .sec-head p"), left: t("#cpTnLeft"), you: !!document.querySelector("#cpTn .cp-you"),
+    return { short: tn.short, h: t("#cpTnH"), text: t("#cpTn .sec-head p"), left: t("#cpTnLeft"), you: !!document.querySelector("#cpTn .cp-you"),
       doors: document.querySelectorAll('#cpTn [data-cp="games"]').length, rows: document.querySelectorAll("#cpTn li[data-row]").length }; });
   A("v6.19: the next game night is days off: the section says the day requests open, with no request door, countdown or club line",
-    r.h === "Requests open on " + r.day && r.text.indexOf("A camp player is requested only on the day of the game, so requests for " + r.short + " open at midnight ET that day. A club requests a camp player only for a game") === 0 && r.left === "" && !r.you && r.doors === 0 && r.rows > 0, r);
+    r.h === "Requests open on " + r.short && r.text.indexOf("A camp player is requested only on the day of the game, so requests for " + r.short + " open at midnight ET that day. A club requests a camp player only for a game") === 0 && r.left === "" && !r.you && r.doors === 0 && r.rows > 0, r);
   await ctx.close();
 
   console.log("## per-game requests: the club's own games, the request it made and the one a player accepted");

@@ -52,7 +52,7 @@ const CAMP = R("src/s2/js/pages/camp.js"), LU = R("src/s2/js/pages/lineups.js");
   A("lineups.js: after the night's lock it names no request", !/camp player/.test(say(LOCK)));
 }
 A("lineups.js: the sheet offers the button on game day only, and says when it opens before that", LU.includes("!past && !ice.ok && !gameDay(g) ? '<p class=\"t-foot\">Your club may request a camp player for this game from midnight ET on the day it is played (Rule S2.5).</p>'"));
-A("camp.js: the page says when requests open", CAMP.includes("\"Requests open on \" + tn.label.split(\",\")[0]") && CAMP.includes("Requests open at midnight ET on the day of the game."));
+A("camp.js: the page says when requests open", CAMP.includes("\"Requests open on \" + esc(tn.short)") && CAMP.includes("Requests open at midnight ET on the day of the game."));
 
 console.log("# 3. the rulebook and the changelog");
 {
