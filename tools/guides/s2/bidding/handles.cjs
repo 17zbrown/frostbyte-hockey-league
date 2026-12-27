@@ -52,7 +52,9 @@ const TAKEN = new Map([
   ["NorthRush98", "first on Pittsburgh's draft board, Left Defense (draft)"],
   ["RinkGap66", "on Pittsburgh's draft board, Goaltender (draft)"],
   ["BenchDrift99", "on Pittsburgh's draft board, Center (draft)"],
-  ["PointBar57", "under Best available, Left Wing (draft)"]
+  ["PointBar57", "under Best available, Left Wing (draft)"],
+  /* 2026-12-27 (commissioner: "Replace the guides"): the draft board's picture holds whole rows now, and this one is its first */
+  ["NorthDrift33", "under Best available, Left Wing (draft)"]
 ]);
 /* the signed-in Owner of moves and bidding */
 const PERSONA = "NorthDeke85";
@@ -135,9 +137,10 @@ function clear(W, fake, show, own, allow) {
   return map;
 }
 
-/* ONE league for the market decks (moves on Tue, Dec 15; bidding on Sat, Dec 19; pool on Wed, Jan 6), so a stand-in is the
-   same person in the same role in each: Pittsburgh's eleven (PIT), Boston eleven (seven forwards, two defensemen, two
-   goaltenders: the recording's sign-ups hold too few defensemen for more), every other club six. Pages show the rosters
+/* ONE league for the market decks (moves on Tue, Dec 15; bidding on Sat, Dec 19; pool on Wed, Jan 6. Since 2026-12-27 bidding
+   is Thu, Jan 7 for the requests and Sat, Jan 9 for the bids, and pool is Thu, Jan 7), so a stand-in is the same person in
+   the same role in each: Pittsburgh's eleven (PIT), Boston eleven (seven forwards, two defensemen, two goaltenders: the
+   recording's sign-ups hold too few defensemen for more), every other club six. Pages show the rosters
    of Pittsburgh, Boston (the trade partner) and Dallas (an offer out, a listing on the block); every other club's roster
    is where a TAKEN handle may go. The member persona keeps their own pool row and requests. Returns clear's map.
    Cross-deck critic (2026-12-01): moves set Pittsburgh's active count to its eleven, bidding left the world's default

@@ -1,9 +1,9 @@
 /* v4.94: the captures for the "Your front office" guide (#front-office-faq since v5.04). Run:
      GUIDE_TOPIC=office node tools/ui/run.cjs --suite guides/shots
-   The Pittsburgh front office on Mon, Dec 14, 2026 (after the draft, before puck drop), seen by its Owner; the GM
-   nomination is shot in the "draft" world (before the draft, the GM seat open). Every name is the kit's fictional one. */
+   The Pittsburgh front office on Mon, Jan 4, 2027, two days before Week 2 (until 2026-12-27 Mon, Dec 14, before a nominee
+   had anything to answer), seen by its Owner, and by a nominee in their own Inbox. Every name is the kit's fictional one. */
 const PIT = "PIT";
-const CLOCK = "2026-12-14T22:00:00Z";   /* Mon, Dec 14, 5:00 PM ET */
+const CLOCK = "2027-01-04T22:00:00Z";   /* Mon, Jan 4, 5:00 PM ET */
 const ago = (min) => new Date(Date.parse(CLOCK) - min * 60000).toISOString();
 module.exports = {
   clock: CLOCK,
@@ -60,47 +60,38 @@ module.exports = {
     await rail(r.p, "hidden");
     await kit.snap(r.p, "seats", { box: await span(r.p, ".hqx-seats", ".hqx-seats", ".hqx-seats", 72, 14) });
     await rail(r.p, "");
-    /* the seat holders every front-office deck shows (DECISIONS 13: GM SteelPost88, AGM HighDeke69); the nominations
-       below pick these same two, so no capture shows the club naming anyone else to their seats */
-    const GM = ids.gm, AGM = ids.agm;
+    /* the seat holders every front-office deck shows (DECISIONS 13: GM SteelPost88, AGM HighDeke69); the nomination below
+       picks the same AGM, so no capture shows the club naming anyone else to that seat */
+    const AGM = ids.agm;
 
     /* the whole site under a popup's scrim (#app: the header and the page) is hidden, so the margin around the popup is
        plain (no page or header text in its corners) and gives the pucks room; the popup and its scrim are the site's own,
        on document.body. Hiding #page alone (moves/shots.cjs) left the header's menu showing above a tall popup */
     const plain = (p) => p.evaluate(() => { document.querySelector("#app").style.visibility = "hidden"; }).then(() => kit.wait(150));
 
-    /* slide 4: nominating a GM before the draft (the draft world: the GM seat open). The Owner narrows the list with
-       Find a member and picks the GM the seats slide shows. Both pucks sit LEFT of their targets, in a 56 px plain margin left of the
-       popup (20 px on the other sides, so the picture stays at 1.35x or more): above Submit nomination is always content
-       (the list, or the Why them? box under it), and to its right is Cancel. 56 px clears the 72 px puck at that size */
-    /* six letters narrow the list so the Why them? box is not cut at the sheet's scroll edge. The GM-to-be has no Season 2 sign-up in the recording, and the list before the draft is the season's sign-ups
-       (hq.js nomPool), so one is added for them */
-    const signGm = (b) => {
-      const sp = b.rosters.spots.find((x) => x.profile_id === GM);
-      if (!b.signups.some((x) => x.profile_id === GM)) b.signups.push({ id: "00000000-0000-4000-8000-00000000a001", status: "pending", gamertag: kit.fakeName(GM),
-        position: sp ? sp.position : "LD", waived_at: null, created_at: "2026-11-20T20:00:00+00:00", profile_id: GM });
-      return b;
-    };
-    /* r3 (recheck round 1): before the draft nobody but the seated Owner is on Pittsburgh's roster (rosters are built by
-       the draft, Rules S2.3 and 2.8), so the draft world's other Pittsburgh spots go once seat() and signGm have read
-       them; the GM-to-be's row then reads "Left Defense" with no club, as the site shows a signed-up member (hq.js nomPool) */
-    const preDraft = (b) => { b.rosters.spots = b.rosters.spots.filter((x) => x.team !== PIT || x.id === "mock-me"); return b; };
-    r = await kit.open({ persona: "gm", session: owner, world: "draft", edit: (b) => preDraft(signGm(seat({ noGm: true })(b))), hash: "#/hq?tab=office", height: 680 });
-    await r.p.click('[data-act="seat-nominate"][data-seat="GM"]'); await kit.wait(700);
-    await r.p.fill('.sheet [data-x="q"]', kit.fakeName(GM).slice(0, 6).toLowerCase()); await kit.wait(300);
-    await r.p.click('.sheet [data-pick="' + GM + '"]'); await kit.wait(300);
-    /* the ring the builder draws round mark 1 reaches past the row; a little room under the list keeps it off the Why them? label */
-    await r.p.evaluate(() => { document.querySelector('.sheet [data-x="list"]').style.marginBottom = "18px"; }); await kit.wait(100);
-    await plain(r.p);
-    const around = await r.p.evaluate(() => { const b = document.querySelector(".sheet").getBoundingClientRect(); return { x: b.left - 56, y: b.top - 20, width: b.width + 76, height: b.height + 40 }; });
-    await kit.snap(r.p, "nom-gm", { box: around, marks: { "1": '.sheet [data-pick][aria-pressed="true"]', "2": '.sheet [data-x="go"]' } });
-
-    /* slide 5: nominating the AGM after the draft, from the club's own roster */
+    /* slide 4: the nomination (2026-12-27, commissioner: "Replace the guides"; v6.19, Rule 2.6). Until then this deck held two:
+       a GM named before the draft from anyone signed up (the draft world, the GM seat open), and an AGM after it from the
+       club's own roster. The draft is over, so either seat is now filled from the roster (Rule S2.3) and one sheet shows
+       both. Both pucks sit LEFT of their targets, in a 56 px plain margin left of the popup (20 px on the other sides, so
+       the picture stays at 1.35x or more): above Submit nomination is always content (the list), and to its right is
+       Cancel. 56 px clears the 72 px puck at that size */
     r = await kit.open({ persona: "gm", session: owner, world: "schedule", edit: seat({}), hash: "#/hq?tab=office", height: 680 });
     await r.p.click('[data-act="seat-nominate"][data-seat="AGM"]'); await kit.wait(700);
     await r.p.click('.sheet [data-pick="' + AGM + '"]'); await kit.wait(300);
     await plain(r.p);
-    await kit.snap(r.p, "nom-agm", { clip: ".sheet", pad: 28 });
+    const around = await r.p.evaluate(() => { const b = document.querySelector(".sheet").getBoundingClientRect(); return { x: b.left - 56, y: b.top - 20, width: b.width + 76, height: b.height + 40 }; });
+    await kit.snap(r.p, "nominate", { box: around, marks: { "1": '.sheet [data-pick][aria-pressed="true"]', "2": '.sheet [data-x="go"]' } });
+
+    /* slide 5: what the nominee sees (v6.19, commissioner, 2026-12-27: "a request is sent to the requestee to accept or deny
+       the request before it goes to the staff desk for a final vote"): the nomination at the top of their Inbox. The member
+       persona stands in for the nominee, whose own handle is not in the picture, and the Owner who nominated them is every
+       front-office deck's (the gm persona). 600 px wide, so a step slide shows it at about 1.6x */
+    const OWN = kit.mock.liveSessionOf("gm", owner).profileId, ME = kit.mock.liveSessionOf("member").profileId;
+    r = await kit.open({ persona: "member", world: "schedule", edit: (b) => { b.teams.find((t) => t.id === tid).owner_profile_id = OWN; return b; }, hash: "#/you?tab=inbox", width: 600, height: 1000,
+      tables: { management_applications: () => [{ id: "nom-1", team_id: tid, role: "agm", submitted_by: OWN, nominee_id: ME, status: "asked", created_at: ago(60 * 4) }] } });
+    await r.p.waitForSelector("#ibNoms .cp-ask", { timeout: 8000 });
+    kit.check("office: the nominee is told who nominated them", /Nominated by NorthDeke85 on Mon, Jan 4/.test(await kit.text(r.p, "#ibNoms")), await kit.text(r.p, "#ibNoms"));
+    await kit.snap(r.p, "answer", { box: await span(r.p, "#ibNoms .cp-ask", "#ibNoms .cp-ask", "#ibNoms .cp-ask", 16, 16), marks: { "1": '#ibNoms [data-nom="yes"]', "2": '#ibNoms [data-nom="no"]' } });
 
     /* slides 6 and 7: the AGM's trades wait for the Owner (Owner approves), and one is waiting */
     r = await kit.open({ persona: "gm", session: owner, world: "schedule", edit: seat({ agm: true }), hash: "#/hq?tab=office",

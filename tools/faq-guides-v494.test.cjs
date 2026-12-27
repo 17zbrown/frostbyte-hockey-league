@@ -212,6 +212,46 @@ const A = (name, cond, more) => { n++; if (cond) console.log("ok   " + name); el
   A("art is checked, redrawn at three times its slide size before the PDF, and a PDF over 8 MB fails the build",
     /no picture tools\/guides\/art\//.test(bd) && /querySelectorAll\("img\[data-art\]"\)/.test(bd) && /r\.width \* 3/.test(bd) && /toDataURL\("image\/png"\)/.test(bd) &&
     /--allow-file-access-from-files/.test(bd) && /\.pdf is over 8 MB/.test(bd));
+  console.log("— the four guides replaced on 2026-12-27 (v6.19's rules)");
+  /* commissioner, 2026-12-27: "Replace the guides". Four posted guides still gave the steps from before v6.19: a club asks
+     for a pool player only on the day of the game, and only when fewer than six of its own said Available (Rule S2.5), and
+     a nominee accepts before anyone votes (Rule 2.6). They also still gave the first bid night, Dec 19, and 8:30 PM ET as
+     every night's lock, which Wed, Jan 6 is not (its first game moved to 8:35 PM ET, so that night locks at 8:05). Each
+     line is checked beside the sentence of the Season 2 rulebook it shortens, so a change to the rule fails here until the
+     guide follows it. Only these four: the other guides are reposted when the commissioner says so. */
+  const s2x = { window: { S2: {} } }; require("vm").createContext(s2x); require("vm").runInContext(R("src/s2/js/rulebook.js"), s2x);
+  const s2rule = (id) => strip(s2x.window.S2.RB.chapters.flatMap((c) => c.sections).find((x) => x.id === id).paragraphs.join(" "));
+  const four = {}, open4 = {};
+  for (const t of ["pool", "bidding", "office", "draft"]) { four[t] = strip(R("tools/guides/s2/" + t + "/deck.html")).replace(/ ([.,:)])/g, "$1").replace(/\( /g, "("); open4[t] = metas[t].sub + " " + metas[t].body; }
+  for (const t in four) {
+    const all = four[t] + " " + open4[t];
+    A(t + ": no semicolon (commissioner, 2026-12-22)", !all.includes(";"), (all.match(/.{0,30};.{0,30}/) || [""])[0]);
+    A(t + ": 8:30 PM ET is never given as every night's lock", !/8:30/.test(all.replace(/8:30 PM ET most nights/g, "")), (all.replace(/8:30 PM ET most nights/g, "").match(/.{0,30}8:30.{0,30}/) || [""])[0]);
+    A(t + ": the first bid night is over", !/Dec 19/.test(all));
+  }
+  for (const t of ["pool", "bidding", "office"]) A(t + ": Wed, Jan 6 locks at 8:05 PM ET", /8:05 PM ET on Wed, Jan 6/.test(four[t]));
+  for (const t of ["pool", "bidding"]) A(t + ": the bid nights left are Jan 9 and Jan 16", /Jan 9 and Jan 16/.test(four[t]));
+  A("a pool player is asked for only on the day of the game, in both guides and both openers (Rule S2.5)",
+    /only on the day its game is played/.test(s2rule("S2.5")) && [four.pool, four.bidding, open4.pool, open4.bidding].every((x) => /on the day of the game/i.test(x)));
+  A("...and only when fewer than six of the club's own said Available",
+    /in which, when the request is made, fewer than six \(6\) of the club's eligible rostered players have said they are available/.test(s2rule("S2.5")) &&
+    /Only for a game in which fewer than six of your eligible players said Available\. Each of them plays before any pool player, at any position\./.test(four.bidding) &&
+    /Under 6 of a club's own players Available: only then may it ask you for that game/.test(four.pool) && /only when fewer than six of your own said Available for it/.test(open4.bidding));
+  A("a nominee accepts before the vote, in the office guide, its opener and the draft guide (Rule 2.6)",
+    /It goes to the vote only if the nominee accepts it/.test(s2rule("2.6")) && /They accept first The nomination waits at the top of their Inbox/.test(four.office) &&
+    /Accept: league staff and the commissioners vote\. Decline: it closes, and the Owner may nominate someone else\./.test(four.office) &&
+    /accepts or declines in their Inbox first, then league staff and the commissioners vote/.test(open4.office) && /They accept first, then the league office votes\./.test(four.draft) && /A GM nominee accepts before the vote/.test(open4.draft));
+  A("the office guide shows the nomination and the nominee's own card", /data-shot="nominate"/.test(R("tools/guides/s2/office/deck.html")) && /data-shot="answer"/.test(R("tools/guides/s2/office/deck.html")) && !/Dec 12|Before the draft/.test(four.office));
+  A("a drafted player's bidding opens at their last salary, if higher (Rule S2.6)",
+    /The opening bid on a player selected in the Season 2 draft is instead the salary the player carried/.test(s2rule("S2.6")) && /A drafted player opens at their last salary, if higher\./.test(four.bidding));
+  A("the draft board is the front office's and the commissioners' (Rule 2.8)",
+    /visible only to that club.s management and the commissioners/.test(s2rule("2.8")) && /Only your front office and the commissioners see it \(Rule 2\.8\)/.test(four.draft));
+  /* the captures: requests open only on a game's own day (camp.js), so both request pages are staged on one */
+  const ps = R("tools/guides/s2/pool/shots.cjs"), bs = R("tools/guides/s2/bidding/shots.cjs"), etDay = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  A("the pool guide's pictures are taken on a game's own day", etDay((ps.match(/clock: "([^"]+)"/) || [])[1]) === (ps.match(/game_nights: \[\{ night: "([^"]+)"/) || [])[1]);
+  A("the bidding guide's requests are taken on a game's own day and its bids on Sat, Jan 9, with one game the club may not ask for",
+    etDay((bs.match(/GAME_DAY = "([^"]+)"/) || [])[1]) === (bs.match(/night: gameDay \? "([^"]+)"/) || [])[1] && etDay((bs.match(/BID_NIGHT = "([^"]+)"/) || [])[1]) === "2027-01-09" &&
+    /Not open: 7 of Pittsburgh's eligible rostered players said Available\|false/.test(bs));
   A("column headings count toward the 60 words", /querySelectorAll\("h1, h2, h3, p, li, \.note, \.fact, \.kicker"\)/.test(bd));
 
   console.log("— the release (v5.02: the guides went up on Discord)");

@@ -109,14 +109,24 @@ module.exports = {
     board = [beside.near[1], beside.near[3], beside.near[4], beside.later[0], beside.later[2]];
     /* the side column is sticky (league.css .lg-dr-side), so the board is shot in a tall window where the whole column fits */
     r = await open({}, 1500);
+    /* 2026-12-27 (commissioner: "Replace the guides"): since v5.39 the pool scrolls in its own box, 640 px at most, so the
+       rows beside the board were cut at the box's edge and the last one faded out. The box is opened to its whole list for
+       this one capture (its own --sbox-max), then moved down by part of a row, so a row starts level with the board's top:
+       the crop holds whole rows and none of the pick list above the board */
+    await r.p.evaluate(() => document.getElementById("drPoolList").style.setProperty("--sbox-max", "none")); await kit.wait(300);
     await around(r.p, [".lg-dr-main"], { off: 80 });
+    await r.p.evaluate(() => {
+      const list = document.getElementById("drPoolList"), top = document.querySelector(".lg-dr-boardw").getBoundingClientRect().top - 10;
+      const row = [...list.querySelectorAll(".lg-dr-pr")].map((li) => li.getBoundingClientRect().top).filter((y) => y <= top).pop();
+      if (row == null) throw new Error("no pool row beside the board"); list.style.marginTop = top - row + "px";
+    }); await kit.wait(300);
     /* the crop: the pool column and the side column, from the board's top to its last row, on pool-row boundaries */
     const crop = await r.p.evaluate(() => {
       const bw = document.querySelector(".lg-dr-boardw").getBoundingClientRect(), pc = document.querySelector(".lg-dr-pcol").getBoundingClientRect();
-      const liTop = [...document.querySelectorAll("#drPoolList .lg-dr-pr")].map((li) => li.getBoundingClientRect()).filter((x) => x.top >= bw.top - 30);
+      const rows = [...document.querySelectorAll("#drPoolList .lg-dr-pr")].map((li) => li.getBoundingClientRect()).filter((x) => x.top >= bw.top - 30);
       /* ends on the last pool row beside the board, so the next row never peeks in under it */
-      const first = liTop[0], last = liTop.filter((x) => x.bottom <= bw.bottom + 30).pop() || first;
-      const y0 = Math.min(first.top - 1, bw.top - 10), y1 = last.bottom + 4;
+      const first = rows[0], last = rows.filter((x) => x.bottom <= bw.bottom + 30).pop() || first;
+      const y0 = first.top + 1, y1 = last.bottom + 4;
       return { x: pc.left - 16, y: y0, width: bw.right - pc.left + 32, height: y1 - y0 };
     });
     /* mark 2 is the first row's rank digit, not the row: the puck sits 50 px left of its target (data-pos "left"), and from

@@ -1,9 +1,11 @@
-/* The training camp pool guide (#player-faq): the Season 2 market world (tools/ui/market-world.cjs) on Wed, Jan 6, 2027 at
-   6:00 PM ET, the first night of Week 2, with the member persona in the pool (three games played; two since 2026-12-12, one
+/* The training camp pool guide (#player-faq): the Season 2 market world (tools/ui/market-world.cjs) on Thu, Jan 7, 2027 at
+   6:00 PM ET, the second night of Week 2, with the member persona in the pool (three games played; two since 2026-12-12, one
    short of the three that make a player bid-eligible, the guide kit sets it) and clubs' requests
    waiting for an answer. The world dates its game night "tomorrow" and its bid nights from "today", so both are moved
    onto the real Season 2 calendar (Rules S2.1, S2.6): tonight's games at 9:00, 9:35 and 10:10 PM ET, requests closing at
    the 8:30 PM lock, and bid nights Sat, Dec 19 (held), Jan 9 and Jan 16, with Dec 26 and Jan 2 skipped for the holidays.
+   2026-12-27 (commissioner: "Replace the guides"): it was Wed, Jan 6, whose first game moved to 8:35 PM ET, so that night
+   locks at 8:05 PM ET; Thursday shows the 9:00 PM start and the 8:30 PM lock every other night left on the schedule has.
    Cards are shot at a 600 px viewport so a step slide shows them at about 1.6x.
    Cross-deck critic pass 2 (2026-12-01): SplitRush46, Dallas's first overall pick in the draft deck, was a pool player on
    this deck's Road to six. This world was its own fill and never met ../bidding/handles.cjs; it is now the one league the
@@ -23,7 +25,7 @@ function world(kit, reqs) {
   w.nights = [{ id: W.NIGHT, season_id: W.S, night: "2026-12-19", opens_at: "2026-12-20T02:00:00.000Z", new_until: "2026-12-20T03:00:00.000Z", state: "closed", paused_at: null, closed_at: "2026-12-20T03:06:00.000Z" }];
   w.lots = []; w.bids = [];
   w.calendar = { season_id: W.S, market: true, deadline: "2027-01-23T05:00:00.000Z", moves_locked: false, draft_done: true,
-    game_nights: [{ night: "2027-01-06", week: 2, stage: "regular", games: 4, first_puck: "2027-01-07T02:00:00.000Z", lock_at: "2027-01-07T01:30:00.000Z" }],
+    game_nights: [{ night: "2027-01-07", week: 2, stage: "regular", games: 4, first_puck: "2027-01-08T02:00:00.000Z", lock_at: "2027-01-08T01:30:00.000Z" }],
     bid_nights: [bn("2026-12-19", "2026-12-20T02:00:00.000Z", false, "closed", W.NIGHT), bn("2026-12-26", "2026-12-27T02:00:00.000Z", true, "skipped"),
       bn("2027-01-02", "2027-01-03T02:00:00.000Z", true, "skipped"), bn("2027-01-09", "2027-01-10T02:00:00.000Z", false, "upcoming"), bn("2027-01-16", "2027-01-17T02:00:00.000Z", false, "upcoming")],
     next_bid_night: "2027-01-09" };
@@ -47,13 +49,13 @@ const noToasts = (p) => p.evaluate(() => document.querySelectorAll(".toast-root 
 const clean = (kit, p, W, where) => pageClean(kit, p, "pool: the " + where);
 
 module.exports = {
-  clock: "2027-01-06T23:00:00Z",
+  clock: "2027-01-07T23:00:00Z",
   async shots(kit) {
     /* 1. what the pool is: the Training camp page's hero */
     let W = world(kit, "two");
     let { p } = await kit.openMarket("member", "#/camp");
     const hb = await region(p, ["#cpHeroIn h1", "#cpHeroIn .cp-hero-foot"], 20, 140);
-    hb.y -= 20; hb.height += 20;   /* the condensed headline's caps rise above its line box */
+    hb.y -= 32; hb.height += 32;   /* the condensed headline's caps rise above its line box, and the small line over it needs air above */
     if (await clean(kit, p, W, "Training camp page")) await kit.snap(p, "hero", { box: hb });
 
     /* 2. the requests in You > Inbox */
