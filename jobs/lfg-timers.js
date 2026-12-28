@@ -23,7 +23,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DISCORD_BOT_TOKEN. Node 18+.
 
-import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+import { noLinkPreviews, noLinkPreviewsEdit, discordRequest } from "../shared/discord-links.cjs";
 /* v5.50: the name beside each player on a Drop-In card (EA ID, else site name, never the console name), one definition */
 import { DROP_IN_NAME_COLUMNS, dropInTag, DROP_IN_NAMES_FOOTER } from "../shared/drop-in-names.cjs";
 /* v6.11: the run result carries its last failure (shared/job-io.cjs says why) */
@@ -89,10 +89,7 @@ function previewSafe(method, path, body) {
 async function dApi(method, path, body) {
   body = previewSafe(method, path, body);
   for (let i = 0; i < 4; i++) {
-    const r = await fetch(`https://discord.com/api/v10${path}`, {
-      method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const r = await fetch(`https://discord.com/api/v10${path}`, discordRequest(method, { Authorization: `Bot ${BOT}`, "User-Agent": UA }, body));
     if (r.status === 404) return null;
     if (r.status === 429) {
       const j = await r.json().catch(() => ({}));

@@ -34,6 +34,7 @@
 
 import { desiredRolesFor, applyManagedRoles, managedRoleIds, roleIdMap, STAFF_MODEL_KEY, committeesLive, seasonClubs } from "../shared/roles.mjs";
 import { timedFetch, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
+import { discordRequest } from "../shared/discord-links.cjs";
 
 export function createRoleSyncer(env, opts = {}) {
   const { SB_URL, SB_KEY, BOT, GUILD } = env;
@@ -72,10 +73,7 @@ export function createRoleSyncer(env, opts = {}) {
      failure it is and the job-level retry below decides whether to try the member again. */
   async function dApi(method, path, body) {
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await timedFetch(`https://discord.com/api/v10${path}`, {
-        method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }, D_MS);
+      const r = await timedFetch(`https://discord.com/api/v10${path}`, discordRequest(method, { Authorization: `Bot ${BOT}`, "User-Agent": UA }, body), D_MS);
       if (r.status === 404) return { __notfound: true };
       if (r.status === 429) {
         const ra = +(r.headers.get("retry-after") || 1);

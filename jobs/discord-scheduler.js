@@ -9,7 +9,7 @@
 // first claimant posts. Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DISCORD_BOT_TOKEN. Node 18+.
 
 import crypto from "node:crypto";
-import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+import { noLinkPreviews, noLinkPreviewsEdit, discordRequest } from "../shared/discord-links.cjs";
 /* v6.11: whole reads walk a key in pages, and the run result carries its last failure (shared/job-io.cjs says why) */
 import { sbAllBy, withLastFailure } from "../shared/job-io.cjs";
 
@@ -224,10 +224,7 @@ async function rulesApi(method, p, body, tries = 5) {
   for (let i = 0; i < tries; i++) {
     let r;
     try {
-      r = await fetch(`https://discord.com/api/v10${p}`, {
-        method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
+      r = await fetch(`https://discord.com/api/v10${p}`, discordRequest(method, { Authorization: `Bot ${BOT}`, "User-Agent": UA }, body));
     } catch (e) { throw new Error(`${method} ${p} -> ${String(e.message || e)}`); }
     if (r.status === 429) {
       const j = await r.json().catch(() => ({}));

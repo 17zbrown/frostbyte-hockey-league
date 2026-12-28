@@ -31,7 +31,7 @@ import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   DISABLED_TAGGING, CAN_TAG, taggingRoleId, DISCORD_SUSPENSION, suspensionRoleId } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
-import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+import { noLinkPreviews, noLinkPreviewsEdit, discordRequest } from "../shared/discord-links.cjs";
 import { CATEGORY_LAYOUT, RETIRED_CATEGORIES, CHANNEL_LAYOUT, COMMUNITY_SETTINGS, HOOK_MOVES, DROP_IN_CHANNEL } from "../shared/discord-layout.cjs";
 import { WELCOME_GUIDE_KEY } from "../shared/welcome-text.cjs";
 /* v6.11: whole reads walk a key in pages, and the run result carries its last failure (shared/job-io.cjs says why) */
@@ -137,7 +137,12 @@ function previewSafe(method, path, body) {
   if (method === "PATCH" && MESSAGE_EDIT_PATH.test(path)) return noLinkPreviewsEdit(body);
   return body;
 }
-async function dApi(method, path, body) {
+/* v6.21, commissioner 2026-12-29: "if someone is banned via discord manually, do not override it" and "do not lift any
+   current bans". Every ban the sweep places carries this reason, and the sweep lifts only a ban that carries it. A ban
+   placed by hand in Discord, and every ban placed before v6.21 (they carry no reason), stays until it is lifted in
+   Discord (Rule 7.7). Discord shows the reason to moderators in the ban list, so it says where to lift it. */
+const LEAGUE_BAN_REASON = "CGHL expulsion entered on the site. Lift it on the site.";
+async function dApi(method, path, body, reason) {
   const oneShot = isOneShotPost(method, path);
   body = previewSafe(method, path, body);
   /* v5.64: a sticker upload is multipart (FormData): sent as it is, and fetch writes the Content-Type with its boundary */
@@ -146,10 +151,11 @@ async function dApi(method, path, body) {
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try {
-      r = await rfetch(`https://discord.com/api/v10${path}`, {
-        method, headers: form ? { Authorization: `Bot ${BOT}`, "User-Agent": UA } : { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-        body: body === undefined ? undefined : form ? body : JSON.stringify(body)
-      }, oneShot ? 1 : 3, DISCORD_TIMEOUT_MS);
+      /* v6.21: discordRequest sends the JSON Content-Type only with a body; the unban DELETE failed on every pass */
+      const auth = { Authorization: `Bot ${BOT}`, "User-Agent": UA };
+      if (reason) auth["X-Audit-Log-Reason"] = encodeURIComponent(reason);   // Discord reads the header URL-encoded
+      r = await rfetch(`https://discord.com/api/v10${path}`, form ? { method, headers: auth, body } : discordRequest(method, auth, body),
+        oneShot ? 1 : 3, DISCORD_TIMEOUT_MS);
     } catch (e) {
       if (!oneShot) throw e;
       const err = new Error(`${method} ${path} -> delivery unknown (${e && e.name === "TimeoutError" ? "timeout" : String(e.message || e)})`);
@@ -2615,17 +2621,20 @@ async function syncLinkedMembers(ctx, sum, outOfTime) {
       // banned players are removed from the server and kept out (no return)
       if (bannedIds.has(m.profile_id)) {
         if (!guildBans.has(String(m.discord_id))) {
-          const res = await dApi("PUT", `/guilds/${GUILD}/bans/${m.discord_id}`, { delete_message_seconds: 0 });
+          const res = await dApi("PUT", `/guilds/${GUILD}/bans/${m.discord_id}`, { delete_message_seconds: 0 }, LEAGUE_BAN_REASON);
           if (!(res && res.__notfound)) sum.banned = (sum.banned || 0) + 1;
         }
         await markGuild(m.profile_id, false);
         continue;
       }
-      // not banned on the site but still banned on Discord → lift it (site Unban made real)
+      // not banned on the site but still banned on Discord → lift it (site Unban made real), but ONLY a ban the league
+      // placed (v6.21): a ban placed by hand in Discord, or before v6.21, is never overridden and is only counted
       if (guildBans.has(String(m.discord_id))) {
-        await dApi("DELETE", `/guilds/${GUILD}/bans/${m.discord_id}`);
-        guildBans.delete(String(m.discord_id));
-        sum.unbanned = (sum.unbanned || 0) + 1;
+        if (guildBans.get(String(m.discord_id)) === LEAGUE_BAN_REASON) {
+          await dApi("DELETE", `/guilds/${GUILD}/bans/${m.discord_id}`, undefined, "Expulsion lifted on the site");
+          guildBans.delete(String(m.discord_id));
+          sum.unbanned = (sum.unbanned || 0) + 1;
+        } else sum.bansKept = (sum.bansKept || 0) + 1;
       }
       // read from the bulk listing; only fall back to a single fetch if that listing failed
       const mem = memberListOk
@@ -3928,13 +3937,14 @@ export async function runSweep(opts = {}) {
   //  * stop re-PUTting the same ban every 5 minutes for already-banned members
   //  * UNBAN reconciliation — a site Unban must lift the Discord ban too, or the member can
   //    never rejoin the server and (since registration requires membership) is locked out forever
-  const guildBans = new Set();
+  // v6.21: user id → the ban's reason, so the unban lifts only the bans the league placed (LEAGUE_BAN_REASON)
+  const guildBans = new Map();
   try {
     let after = null;
     for (let page = 0; page < 10; page++) {
       const batch = await dApi("GET", `/guilds/${GUILD}/bans?limit=1000${after ? "&after=" + after : ""}`);
       if (!Array.isArray(batch) || !batch.length) break;
-      for (const b of batch) if (b.user && b.user.id) guildBans.add(String(b.user.id));
+      for (const b of batch) if (b.user && b.user.id) guildBans.set(String(b.user.id), b.reason || null);
       if (batch.length < 1000) break;
       after = batch[batch.length - 1].user.id;
     }
@@ -4422,6 +4432,8 @@ export async function runSweep(opts = {}) {
         partial: !!sum.partial, membersLeft: sum.membersLeft || 0, elapsedMs: sum.elapsedMs,
         unlinkedSeen: sum.unlinkedSeen, unlinkedTagged: sum.unlinkedTagged, unlinkedHeld: sum.unlinkedHeld || 0, unlinkedSkipped: sum.unlinkedSkipped || 0,
         renamed: sum.renamed, renameCollisions: sum.renameCollisions || 0,
+        /* v6.21: the site's bans made real on Discord, both ways; an unban that worked was invisible here before */
+        banned: sum.banned || 0, unbanned: sum.unbanned || 0, bansKept: sum.bansKept || 0,
         roleBitsStripped: sum.roleBitsStripped || 0, disboardManageChannels: sum.disboardManageChannels || null,
         automodPruned: sum.automodPruned || 0, feedsLocked: sum.feedsLocked || 0,
         mgmtRoomsHealed: sum.mgmtRoomsHealed || 0, mgmtRoomsAdopted: sum.mgmtRoomsAdopted || 0,

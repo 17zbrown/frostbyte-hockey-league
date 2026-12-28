@@ -117,8 +117,20 @@ function noLinkPreviews(payload, opts) {
 
 const noLinkPreviewsEdit = (payload) => noLinkPreviews(payload, { edit: true });
 
+/* v6.21: the one definition of how a call to Discord's REST API carries its body, for every lane that talks to
+   Discord (the jobs, the bot, the functions). The JSON Content-Type goes out only with a body. Every helper used to
+   send it on every call, and Discord refuses a body-less DELETE of a ban that declares JSON (400, code 50109 "The
+   request body contains invalid JSON"; seen 2026-12-28 UTC): the discord-sync sweep failed every pass and a site
+   Unban never lifted the Discord ban. `auth` is the caller's own { Authorization, "User-Agent" }; a null or
+   undefined body sends none. A multipart upload (FormData) is not JSON and stays with its caller. */
+function discordRequest(method, auth, body) {
+  if (body == null) return { method, headers: { ...auth } };
+  return { method, headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+
 exports.SUPPRESS_EMBEDS = SUPPRESS_EMBEDS;
 exports.hasLink = hasLink;
 exports.wrapLinks = wrapLinks;
 exports.noLinkPreviews = noLinkPreviews;
 exports.noLinkPreviewsEdit = noLinkPreviewsEdit;
+exports.discordRequest = discordRequest;

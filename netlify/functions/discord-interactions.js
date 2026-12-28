@@ -12,7 +12,7 @@
 // so it is inlined; update it only if the Discord application's key is regenerated.
 
 import crypto from "node:crypto";
-import { noLinkPreviews, noLinkPreviewsEdit } from "../../shared/discord-links.cjs";
+import { noLinkPreviews, noLinkPreviewsEdit, discordRequest } from "../../shared/discord-links.cjs";
 /* v4.78: the drop-in room's name and the lobby rooms' prefix, declared once with the server layout */
 import { DROP_IN_CHANNEL, DROP_IN_ROOM_PREFIX } from "../../shared/discord-layout.cjs";
 /* v5.50: the name beside each player on a Drop-In card (EA ID, else site name, never the console name), one definition */
@@ -240,8 +240,8 @@ async function dApi(method, path, body, ms) {
   body = previewSafe(method, path, body);
   const r = await fetch(`https://discord.com/api/v10${path}`, {
     /* v6.03: the User-Agent Discord asks every bot for, the same one the jobs and the gateway bot send */
-    method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": "DiscordBot (https://chelgamingleague.com,1.0)", "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(ms || 1600),
+    ...discordRequest(method, { Authorization: `Bot ${BOT}`, "User-Agent": "DiscordBot (https://chelgamingleague.com,1.0)" }, body),
+    signal: AbortSignal.timeout(ms || 1600),
   });
   if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${(await r.text()).slice(0, 140)}`);
   const t = await r.text();               // tolerate 204 (DELETE) with an empty body

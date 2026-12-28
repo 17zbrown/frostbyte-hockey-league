@@ -30,6 +30,8 @@
 //     (cutText), counted in sum.cut (the heartbeat's dmsCut) and noted, so the writer that made it can be shortened.
 import { timedFetch, withRetries, cutText, SB_TIMEOUT_MS, DISCORD_TIMEOUT_MS } from "./handlers.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+/* v6.21: the request builder on a line of its own, so the v5.79 check of the line above still reads it as it was */
+import { discordRequest } from "../shared/discord-links.cjs";
 import { sbAllBy } from "../shared/job-io.cjs";
 
 const DM_MAX = 2000;   // Discord's limit on one message
@@ -71,10 +73,7 @@ export function createDms(env, opts = {}) {
     const payload = method === "POST" && MSG_CREATE.test(path) ? noLinkPreviews(body)
       : method === "PATCH" && MSG_EDIT.test(path) ? noLinkPreviewsEdit(body) : body;
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await timedFetch(`https://discord.com/api/v10${path}`, {
-        method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-        body: payload == null ? undefined : JSON.stringify(payload),
-      }, D_MS);
+      const r = await timedFetch(`https://discord.com/api/v10${path}`, discordRequest(method, { Authorization: `Bot ${BOT}`, "User-Agent": UA }, payload), D_MS);
       if (r.status === 429) { const ra = +(r.headers.get("retry-after") || 1); await new Promise((res) => setTimeout(res, ra * 1000 + 250)); continue; }
       if (r.status >= 500) { const e = new Error(`${method} ${path} -> ${r.status} (delivery unknown)`); e.ambiguous = true; throw e; }
       if (!r.ok) { const t = await r.text().catch(() => ""); const e = new Error(`${method} ${path} -> ${r.status} ${t.slice(0, 120)}`); e.provable = true; throw e; }

@@ -16,7 +16,7 @@
 // Env: DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // No-ops safely if any are missing. Node 18+ (global fetch, no dependencies).
 
-import { noLinkPreviews, noLinkPreviewsEdit } from "../shared/discord-links.cjs";
+import { noLinkPreviews, noLinkPreviewsEdit, discordRequest } from "../shared/discord-links.cjs";
 /* v4.78: the greeting is one definition shared with the gateway bot (it was a copy marked KEEP IN SYNC) */
 import { welcomeText, WELCOME_GUIDE_KEY, guideOn } from "../shared/welcome-text.cjs";
 /* v6.11: the run result carries its last failure (shared/job-io.cjs says why) */
@@ -104,10 +104,7 @@ async function dApi(method, path, body) {
      unavailability instead of ~3.6s, which is the difference between absorbing a wobble and
      paging a human about one. */
   for (let attempt = 0; attempt < 6; attempt++) {
-    const r = await fetch(`https://discord.com/api/v10${path}`, {
-      method, headers: { Authorization: `Bot ${BOT}`, "User-Agent": UA, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const r = await fetch(`https://discord.com/api/v10${path}`, discordRequest(method, { Authorization: `Bot ${BOT}`, "User-Agent": UA }, body));
     if (r.status === 404) return { __notfound: true };
     if (r.status === 429) { const ra = +(r.headers.get("retry-after") || 1); await new Promise((res) => setTimeout(res, ra * 1000 + 250)); continue; }
     // Discord's own 5xx is routine and transient — GET /members in particular throws one every
