@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { STAFF_DEPARTMENTS, POS_LABEL, POSITION_ROLES, MANAGED_STATIC,
   desiredRolesFor, applyManagedRoles, managedRoleIds, STAFF_MODEL_KEY, committeesLive, committeeRoleName,
   NOT_SIGNED_UP, NOT_SIGNED_IN, ONBOARDED, COMPLETED_ONBOARDING, notSignedUpName, roleIdMap, notSignedUpStrays, seasonClubs,
-  DISABLED_TAGGING, CAN_TAG, taggingRoleId, DISCORD_SUSPENSION, suspensionRoleId } from "../shared/roles.mjs";
+  TAGGING_DISABLED, CAN_TAG, DISCORD_SUSPENSION, MESSAGING_DISABLED, storedRoleId } from "../shared/roles.mjs";
 import { buildDepartureEmbed } from "../shared/departure-card.mjs";
 import { buildNoticeEmbed } from "../bot/club-notices.mjs";
 import { noLinkPreviews, noLinkPreviewsEdit, discordRequest } from "../shared/discord-links.cjs";
@@ -1666,10 +1666,10 @@ const POST_DENY = new Set(["not signed up"]);
    account; what its wearers may do comes from @everyone and their other roles, exactly as before the role existed. It is
    born with no permissions and every sweep sets it back to none, so a bit added by hand is gone within two minutes, and a
    later restriction on @everyone (a bot wave) still reaches every unlinked account. Not AUTOMOD_EXEMPT either. */
-/* v5.68: Disabled Tagging only takes away (no tags, syncTagging) and Can Tag only marks who may tag, so both are labels too.
-   v5.98: Discord Suspension as well: its wearers are silenced by a Discord timeout (syncTimeouts), not by the role, so the
-   role itself grants and denies nothing */
-const LABEL_ROLES = new Set([NOT_SIGNED_IN, DISABLED_TAGGING, CAN_TAG, DISCORD_SUSPENSION]);
+/* v5.68: Tagging Disabled only takes away (no tags, syncTagging) and Can Tag only marks who may tag, so both are labels too.
+   v5.98: Discord Suspension as well, and v6.22 Messaging Disabled: their wearers are silenced by a Discord timeout
+   (syncTimeouts), not by the role, so the role itself grants and denies nothing */
+const LABEL_ROLES = new Set([NOT_SIGNED_IN, TAGGING_DISABLED, CAN_TAG, DISCORD_SUSPENSION, MESSAGING_DISABLED]);
 const DENY_STRIP_NAMED = ATTACH_FILES | CREATE_INSTANT_INVITE;   /* named deny roles: keep EMBED */
 const DENY_GRANT_NAMED = EMBED_LINKS;                            /* the GIF picker needs the bit ON */
 /* Roles that must ALWAYS carry them: earning any of these means a real registration or a league
@@ -1688,9 +1688,9 @@ async function enforcePostingPolicy(guildRoles, teams, sum, roleId) {
   for (const r of guildRoles || []) {
     let perms;
     try { perms = BigInt(r.permissions || 0); } catch (e) { continue; }
-    /* v5.68: Disabled Tagging by its stored id too, so a hand rename keeps it a label; v5.98: Discord Suspension likewise */
-    const name = r.id === nsuId ? NOT_SIGNED_UP : (roleId && r.id === roleId[DISABLED_TAGGING]) ? DISABLED_TAGGING
-      : (roleId && r.id === roleId[DISCORD_SUSPENSION]) ? DISCORD_SUSPENSION : String(r.name || "").toLowerCase();
+    /* v5.68, v5.98: a hand-given role (HAND_ROLES) by its stored id too, so a hand rename keeps it a label */
+    const hand = roleId && HAND_ROLES.find(([logical]) => roleId[logical] === r.id);
+    const name = r.id === nsuId ? NOT_SIGNED_UP : hand ? hand[0] : String(r.name || "").toLowerCase();
     const isEveryone = r.id === GUILD;
     /* integration roles belong to their app and Discord refuses to PATCH them */
     if (r.managed) continue;
@@ -2410,6 +2410,7 @@ async function syncTimeouts(ctx, sum) {
   const linkOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [l.profile_id, String(l.discord_id)]));
   /* v5.98: whoever wears Discord Suspension without this sweep having given it (a hand role: suspensionHolds) is held with
      no end, beside the board, under their member's key, else "did:<account>"; a hand role outlasts the board's end date.
+     v6.22: and so is whoever wears Messaging Disabled.
      held is null when the wearers could not be read this tick, and then no timeout a hand role holds (an entry marked
      role) is let go. wantedBy names the key that wants each account, so a timeout passing from one key to another (a
      hand wearer who links an account, a member serving a suspension and held by hand) is handed over, never cleared and
@@ -2548,18 +2549,68 @@ async function saveSuspensionGiven(given) {
   await sbPost("app_config", { key: SUSP_GIVEN_KEY, value: JSON.stringify(given), updated_at: new Date().toISOString() },
     "resolution=merge-duplicates,return=minimal");
 }
-/* the accounts wearing Discord Suspension that this sweep did not give it to, keyed for syncTimeouts: the linked member,
-   else "did:<account>". null when they cannot be known this tick (no whole census, no role id, or no ledger) */
+/* the accounts wearing Discord Suspension that this sweep did not give it to, and (v6.22) every account wearing Messaging
+   Disabled, keyed for syncTimeouts: the linked member, else "did:<account>". One hold for a wearer of both, so taking one
+   role off leaves the other's. null when they cannot be known this tick (no whole census, either role id, or no ledger) */
 function suspensionHolds({ memberById, memberListOk, roleId, links, suspensionGiven }) {
-  const rid = roleId && roleId[DISCORD_SUSPENSION];
-  if (!memberListOk || !rid || !suspensionGiven) return null;
+  const susp = roleId && roleId[DISCORD_SUSPENSION], silent = roleId && roleId[MESSAGING_DISABLED];
+  if (!memberListOk || !susp || !silent || !suspensionGiven) return null;
   const pidOf = new Map((links || []).filter((l) => l.discord_id).map((l) => [String(l.discord_id), l.profile_id]));
   const holds = new Map();
   for (const [did, mem] of memberById) {
-    if (!(mem.roles || []).includes(rid) || suspensionGiven.byAccount[did]) continue;
+    if (!wearsOrOwed(mem, silent) && (!wearsOrOwed(mem, susp) || suspensionGiven.byAccount[did])) continue;
     holds.set(pidOf.get(did) || "did:" + did, did);
   }
   return holds;
+}
+/* v6.22: the roles the league office gives by hand in Discord, each found, made, kept on file and given back the same way:
+   [its logical key in the sweep's role map (shared/roles.mjs), the name it is made with, the app_config key of its id] */
+const TAG_ROLE_KEY = "discord_disabled_tagging_role_id";   /* the key keeps the role's first name: /kick reads it too */
+const SILENT_ROLE_KEY = "discord_messaging_disabled_role_id";
+const HAND_ROLES = [[TAGGING_DISABLED, "Tagging Disabled", TAG_ROLE_KEY], [MESSAGING_DISABLED, "Messaging Disabled", SILENT_ROLE_KEY],
+  [DISCORD_SUSPENSION, "Discord Suspension", SUSP_ROLE_KEY]];
+/* v6.22 (commissioner, 2026-12-29: "disallows the user from sending any messages in the server whatsoever"): Discord takes
+   every role off a member who leaves, so leaving and coming back shed a role only the office may take off, and the timeout
+   with it. The wearers of each hand role are kept in app_config discord_hand_roles_kept ({ <logical key>: { <discord_id>:
+   <joined_at> } }), with the join date Discord shows for them:
+   - wearing the role: written down with their join date;
+   - without it, same join date: the office took it off, so the entry goes;
+   - without it, another join date: they left and came back, so the role goes back on (that one role, PUT) once they are past
+     the join wait (heldAtGate, like every role). Until it is on (the wait, a refused call, a run whose league inputs failed)
+     the member is marked owed it, and counts as a wearer (wearsOrOwed): their timeout stays and Can Tag stays off;
+   - not in the server: the entry waits.
+   A Discord Suspension this sweep gave (suspensionGiven) is syncSuspensionRole's, which gives and takes it by the board.
+   Runs before the timeout pass. A failed read throws: who is owed a role is then unknown, so the caller lets no hand hold
+   go on that tick. */
+const HAND_KEPT_KEY = "discord_hand_roles_kept";
+const wearsOrOwed = (mem, rid) => (mem.roles || []).includes(rid) || (mem.owed || []).includes(rid);
+async function keepHandRoles({ memberById, memberListOk, inputsOk, roleId, suspensionGiven }, sum) {
+  if (!memberListOk) return;
+  const row = (await sbGet(`app_config?key=eq.${HAND_KEPT_KEY}&select=value`))[0];
+  const kept = row && row.value ? JSON.parse(row.value) : {};
+  const before = JSON.stringify(kept), now = Date.now();
+  for (const [logical, name] of HAND_ROLES) {
+    const rid = roleId[logical], ours = logical === DISCORD_SUSPENSION ? suspensionGiven && suspensionGiven.byAccount : {};
+    if (!rid || !ours) continue;   // no such role this run, or no telling whose it is: both said where it happened
+    const book = kept[logical] = kept[logical] || {};
+    for (const [did, mem] of memberById) {
+      const joined = String(mem.joined_at || "");
+      if (ours[did]) { delete book[did]; continue; }
+      if ((mem.roles || []).includes(rid)) { book[did] = joined; continue; }
+      if (!(did in book)) continue;
+      if (book[did] === joined) { delete book[did]; continue; }
+      mem.owed = [...(mem.owed || []), rid];
+      if (!inputsOk || heldAtGate(mem, now)) continue;
+      try {
+        const res = await dApi("PUT", `/guilds/${GUILD}/members/${did}/roles/${rid}`);
+        if (res && res.__notfound) continue;   // left again mid-sweep
+        mem.roles = [...(mem.roles || []), rid]; book[did] = joined;
+        sum.handRolesPutBack = (sum.handRolesPutBack || 0) + 1;
+      } catch (e) { sum.errors.push({ handRoles: `${name} did not go back on a member who left and returned (${did})`, error: String(e.message || e) }); }
+    }
+  }
+  sum.handRoles = Object.fromEntries(HAND_ROLES.map(([logical, name]) => [name, Object.keys(kept[logical] || {}).length]));
+  if (JSON.stringify(kept) !== before) await sbUpsertCfg(HAND_KEPT_KEY, JSON.stringify(kept)).catch(cfgNotSaved(sum, HAND_KEPT_KEY));
 }
 async function syncSuspensionRole(ctx, sum) {
   const { links, memberById, memberListOk, inputsOk, roleId, timeoutUntil, suspensionGiven: G } = ctx;
@@ -2573,8 +2624,9 @@ async function syncSuspensionRole(ctx, sum) {
   const now = Date.now(), give = [];
   for (const pid of timeoutUntil.keys()) {
     const did = linkOf.get(pid), mem = did ? memberById.get(did) : null;
-    /* not in the server (given when they are back), inside the join wait, or wearing it already (given, or by hand) */
-    if (!mem || heldAtGate(mem, now) || wears(mem)) continue;
+    /* not in the server (given when they are back), inside the join wait, or wearing it already (given, or by hand, or
+       owed back by hand, v6.22) */
+    if (!mem || heldAtGate(mem, now) || wearsOrOwed(mem, rid)) continue;
     give.push([did, pid, mem]);
   }
   if (give.length) {
@@ -2765,13 +2817,14 @@ async function syncOnboarded(ctx, sum, outOfTime) {
 }
 
 /* v5.68 (commissioner, 2026-12-17: "Players we assign that role to should not be able to tag any players or roles in any
-   channel throughout the league server."): the office gives Disabled Tagging by hand; this pass and one AutoMod rule do
-   the rest (shared/roles.mjs DISABLED_TAGGING says why it takes a second role).
-   1. Can Tag goes to every member without Disabled Tagging once past the join wait (heldAtGate: a role given sooner
+   channel throughout the league server."): the office gives Tagging Disabled by hand; this pass and one AutoMod rule do
+   the rest (shared/roles.mjs TAGGING_DISABLED says why it takes a second role). Commissioner, 2026-12-29: "Do we need the
+   "Can Tag" role at all?" Yes, for as long as Tagging Disabled exists: without it the rule would block everyone or nobody.
+   1. Can Tag goes to every member without Tagging Disabled once past the join wait (heldAtGate: a role given sooner
       would let a brand-new account skip the server's ten-minute wait), bots included, and comes off every member who
-      wears Disabled Tagging. One role at a time (PUT or DELETE on that role), so no other role is touched, and Disabled
-      Tagging itself never is.
-   2. The AutoMod rule "Disabled Tagging" blocks, for anyone without Can Tag, a message holding a member or role mention
+      wears Tagging Disabled. One role at a time (PUT or DELETE on that role), so no other role is touched, and Tagging
+      Disabled itself never is.
+   2. The AutoMod rule "Tagging Disabled" blocks, for anyone without Can Tag, a message holding a member or role mention
       (<@id>, <@!id>, <@&id>) or @everyone/@here, in every channel, and alerts where the invite rule alerts (#bot-logs).
       Its exempt roles are exactly Can Tag, its exempt channels none, its patterns and actions exactly these: a hand edit
       reverts within a sweep. Discord itself exempts Administrators.
@@ -2781,8 +2834,10 @@ async function syncOnboarded(ctx, sum, outOfTime) {
       time budget cut short changes nothing, unless the rule no longer exempts the current Can Tag role.
    Known limits (Discord, not this code): a reply with its ping switched on still notifies the author replied to, and a
    member past the join wait can tag nobody until the next sweep gives them Can Tag (up to two minutes). */
-const TAG_ROLE_KEY = "discord_disabled_tagging_role_id";
-const AUTOMOD_TAG_RULE = "Disabled Tagging";
+const AUTOMOD_TAG_RULE = "Tagging Disabled";
+/* v6.22: what the role and its rule were named until the commissioner renamed the role (2026-12-29). The role is renamed
+   once, from exactly this name, so a later rename by hand still stands; the rule is found by either name and takes the new */
+const OLD_TAG_NAME = "Disabled Tagging";
 const AUTOMOD_TAG_PATTERNS = ["<@[!&]?\\d+>", "@(everyone|here)"];
 const AUTOMOD_TAG_MESSAGE = "Tagging is turned off for your account in the CGHL server. Ask the league office if you think this is a mistake.";
 async function syncTagging(ctx, sum, outOfTime, guildRoles) {
@@ -2790,14 +2845,14 @@ async function syncTagging(ctx, sum, outOfTime, guildRoles) {
   /* no full member list, or a run whose league inputs failed (reported once, as "inputs"): neither the roles nor the rule
      change, like every managed role that run */
   if (!(inputsOk && memberListOk)) return;
-  const off = roleId[DISABLED_TAGGING], can = roleId[CAN_TAG];
-  if (!off || !can) { sum.errors.push({ tagging: `the ${off ? "Can Tag" : "Disabled Tagging"} role is missing, so tagging was left as it is` }); return; }
+  const off = roleId[TAGGING_DISABLED], can = roleId[CAN_TAG];
+  if (!off || !can) { sum.errors.push({ tagging: `the ${off ? "Can Tag" : "Tagging Disabled"} role is missing, so tagging was left as it is` }); return; }
   const adminRoles = new Set((guildRoles || []).filter((r) => { try { return (BigInt(r.permissions || "0") & ADMINISTRATOR) === ADMINISTRATOR; } catch (e) { return false; } }).map((r) => r.id));
   const now = Date.now();
   let cut = false, missing = 0;
   for (const [uid, mem] of memberById) {
     const roles = mem.roles || [];
-    const want = !roles.includes(off) && !heldAtGate(mem, now);
+    const want = !wearsOrOwed(mem, off) && !heldAtGate(mem, now);
     if (want === roles.includes(can)) continue;
     /* AutoMod never acts on an Administrator, so one left without Can Tag blocks nobody */
     const counts = want && !roles.some((r) => adminRoles.has(r));
@@ -2808,14 +2863,14 @@ async function syncTagging(ctx, sum, outOfTime, guildRoles) {
       sum[want ? "canTagAdded" : "canTagRemoved"] = (sum[want ? "canTagAdded" : "canTagRemoved"] || 0) + 1;
     } catch (e) {
       if (want) { if (counts) missing++; }
-      else sum.errors.push({ tagging: `Can Tag did not come off a member who wears Disabled Tagging (${uid}), so they can still tag`, error: String(e.message || e) });
+      else sum.errors.push({ tagging: `Can Tag did not come off a member who wears Tagging Disabled (${uid}), so they can still tag`, error: String(e.message || e) });
     }
   }
   sum.canTagMissing = missing;
 
   const rules = await dApi("GET", `/guilds/${GUILD}/auto-moderation/rules`);
   if (!Array.isArray(rules)) throw new Error("the AutoMod rules did not read");
-  const rule = rules.find((r) => r && r.name === AUTOMOD_TAG_RULE);
+  const rule = rules.find((r) => r && r.name === AUTOMOD_TAG_RULE) || rules.find((r) => r && r.name === OLD_TAG_NAME);
   const on = !cut ? missing === 0 : !!(rule && rule.enabled && (rule.exempt_roles || []).includes(can));
   const inviteRule = rules.find((r) => r && r.name === AUTOMOD_LINK_RULE);
   const alert = (inviteRule && (inviteRule.actions || []).find((a) => a.type === 2)) || null;
@@ -2824,11 +2879,11 @@ async function syncTagging(ctx, sum, outOfTime, guildRoles) {
     actions: [{ type: 1, metadata: { custom_message: AUTOMOD_TAG_MESSAGE } }].concat(alert ? [{ type: 2, metadata: { channel_id: alert.metadata && alert.metadata.channel_id } }] : []),
     exempt_roles: [can], exempt_channels: [],
   };
-  if (missing && !cut) sum.errors.push({ tagging: `${missing} member(s) still need Can Tag, so the Disabled Tagging rule ${rule ? "is off" : "waits"} until they have it` });
+  if (missing && !cut) sum.errors.push({ tagging: `${missing} member(s) still need Can Tag, so the Tagging Disabled rule ${rule ? "is off" : "waits"} until they have it` });
   if (!rule) {
     if (!on) return;
     const made = await dApi("POST", `/guilds/${GUILD}/auto-moderation/rules`, { name: AUTOMOD_TAG_RULE, event_type: 1, trigger_type: 1, enabled: true, ...want });
-    if (!made || !made.id) throw new Error("Discord made no Disabled Tagging rule");
+    if (!made || !made.id) throw new Error("Discord made no Tagging Disabled rule");
     sum.taggingRule = made.id; sum.taggingRuleOn = true; sum.taggingRuleCreated = true;
     return;
   }
@@ -2837,6 +2892,7 @@ async function syncTagging(ctx, sum, outOfTime, guildRoles) {
   const md = rule.trigger_metadata || {};
   const actionKey = (a) => (a || []).map((x) => `${x.type}:${(x.metadata && (x.metadata.custom_message || x.metadata.channel_id)) || ""}`).sort().join("|");
   const patch = {};
+  if (rule.name !== AUTOMOD_TAG_RULE) patch.name = AUTOMOD_TAG_RULE;
   if (!same(md.regex_patterns, AUTOMOD_TAG_PATTERNS) || (md.keyword_filter || []).length || (md.allow_list || []).length) patch.trigger_metadata = want.trigger_metadata;
   if (actionKey(rule.actions) !== actionKey(want.actions)) patch.actions = want.actions;
   if (!same(rule.exempt_roles, want.exempt_roles)) patch.exempt_roles = want.exempt_roles;
@@ -3485,7 +3541,7 @@ export const ops = {
       stickers = (await guildStickers(guild)).map((s) => ({ id: s.id, name: s.name, description: s.description || null, tags: s.tags || null, available: s.available !== false }));
     } catch (e) { stickers = { error: String(e.message || e) }; }
     /* v5.68: every AutoMod rule with its id, whether it blocks, its patterns and who is exempt (roles and rooms by name), so
-       the rules the sweep keeps (the Disabled Tagging rule among them) are checked from here. Read-only; an unreadable list
+       the rules the sweep keeps (the Tagging Disabled rule among them) are checked from here. Read-only; an unreadable list
        is reported in the answer like the stickers. */
     let automod;
     try {
@@ -3722,21 +3778,19 @@ export async function runSweep(opts = {}) {
   const roleObjById = Object.fromEntries(guildRoles.map((r) => [r.id, r]));
   /* v4.38: "not signed up" is the STORED role (shared/roles.mjs roleIdMap), whatever its season name says */
   const roleId = roleIdMap(guildRoles, (await sbCfgMany(["discord_not_signed_up_role_id"])).discord_not_signed_up_role_id);
-  /* v5.68: and "disabled tagging" is the stored Disabled Tagging role (TAG_ROLE_KEY), whatever its name says; two of that
-     name and none on file is none (taggingRoleId) */
-  const storedTagId = (await sbCfgMany([TAG_ROLE_KEY]))[TAG_ROLE_KEY];
-  const tagRoleId = taggingRoleId(guildRoles, storedTagId);
-  if (tagRoleId) roleId[DISABLED_TAGGING] = tagRoleId; else delete roleId[DISABLED_TAGGING];
-  /* v5.98: and "discord suspension" is the stored Discord Suspension role (SUSP_ROLE_KEY), whatever its name says, read
-     with a checked read: a failed read is not "nothing on file" (sbCfgMany would answer that), so on such a run the role
-     is found by its one name or not at all, and never made (ENSURE_ROLES below) */
-  let storedSuspId = null, suspIdErr = null;
+  /* v5.68: and "tagging disabled" is the stored role, whatever its name says; two of that name and none on file is none
+     (storedRoleId). v5.98: so is "discord suspension", read with a checked read: a failed read is not "nothing on file"
+     (sbCfgMany would answer that), so on such a run the role is found by its one name or not at all, and never made
+     (ENSURE_ROLES below). v6.22: one read for every hand-given role (HAND_ROLES). The tagging role's id came through
+     sbCfgMany until then: one failed read after a rename would have built a second role and dropped every wearer. */
+  const handIds = {}; let handIdErr = null;
   try {
-    const row = (await sbGet(`app_config?key=eq.${SUSP_ROLE_KEY}&select=value`))[0];
-    storedSuspId = row && row.value ? String(row.value) : null;
-  } catch (e) { suspIdErr = String(e.message || e); }
-  const suspRoleId = suspensionRoleId(guildRoles, storedSuspId);
-  if (suspRoleId) roleId[DISCORD_SUSPENSION] = suspRoleId; else delete roleId[DISCORD_SUSPENSION];
+    for (const r of await sbGet(`app_config?key=in.(${HAND_ROLES.map(([, , key]) => key).join(",")})&select=key,value`)) handIds[r.key] = String(r.value || "");
+  } catch (e) { handIdErr = String(e.message || e); }
+  for (const [logical, , key] of HAND_ROLES) {
+    const rid = storedRoleId(guildRoles, handIds[key], logical);
+    if (rid) roleId[logical] = rid; else delete roleId[logical];
+  }
   const guildChannels = await dApi("GET", `/guilds/${GUILD}/channels`);
   const chanNameById = Object.fromEntries(guildChannels.map((c) => [c.id, c.name]));
 
@@ -4207,7 +4261,7 @@ export async function runSweep(opts = {}) {
   const ENSURE_ROLES = [["Training Camp", true], ["Staff", true], ["Owner", true], ["General Manager", true], ["Assistant General Manager", true], ["CGHL Management", true], ["Not Signed Up", true], ["Rookie", true],
     /* v4.73: the unlinked member's role; not mentionable (only the league office, which may mention any role, can ping it) */
     ["Not Signed In", false],
-    /* v5.68: worn by every member without Disabled Tagging (syncTagging); the AutoMod rule exempts it */
+    /* v5.68: worn by every member without Tagging Disabled (syncTagging); the AutoMod rule exempts it */
     ["Can Tag", false],
     /* v5.05: the one role that may create invites, given to members who completed onboarding (syncOnboarded) */
     ["Verified", false]];
@@ -4215,21 +4269,17 @@ export async function runSweep(opts = {}) {
      rights, so the role was deleted on the commissioner's word (2026-12-09) and comes back only when a full-format season
      starts. ROLE_PROPS below skips it while it is absent. */
   if (rightsFormat === true) ENSURE_ROLES.push(["Restricted Free Agent", true]);
-  /* v5.68: Disabled Tagging is the office's own role (made by hand on 2026-12-17), adopted by its stored id, else its one
-     name (roleIdMap), so the loop below makes it only when no role carries that name at all and never builds a second
-     one. Two of that name and no stored id is an error, and nothing is guessed. Born a label, never mentionable. */
-  const tagNamed = guildRoles.filter((r) => String(r.name || "").toLowerCase() === DISABLED_TAGGING);
-  if (!roleId[DISABLED_TAGGING] && tagNamed.length > 1) {
-    sum.errors.push({ tagging: `${tagNamed.length} roles are named Disabled Tagging and none is on file (${TAG_ROLE_KEY}): keep one, or store its id` });
-  } else ENSURE_ROLES.push(["Disabled Tagging", false]);
-  /* v5.98: Discord Suspension the same way: adopted by its stored id, else its one name, made only when no role carries
-     that name and the stored id read, never a second one. Born a label, never mentionable. */
-  const suspNamed = guildRoles.filter((r) => String(r.name || "").toLowerCase() === DISCORD_SUSPENSION);
-  if (suspIdErr) {
-    sum.errors.push({ suspensionRole: `the stored Discord Suspension role id did not read (${SUSP_ROLE_KEY})${roleId[DISCORD_SUSPENSION] ? "" : ", so the role was not made this run"}: ${suspIdErr}` });
-  } else if (!roleId[DISCORD_SUSPENSION] && suspNamed.length > 1) {
-    sum.errors.push({ suspensionRole: `${suspNamed.length} roles are named Discord Suspension and none is on file (${SUSP_ROLE_KEY}): keep one, or store its id` });
-  } else ENSURE_ROLES.push(["Discord Suspension", false]);
+  /* v5.68: the tagging role is the office's own (made by hand on 2026-12-17), adopted by its stored id, else its one name
+     (storedRoleId above), so the loop below makes it only when no role carries that name at all and never builds a second
+     one. Two of that name and no stored id is an error, and nothing is guessed. Born a label, never mentionable.
+     v5.98: Discord Suspension the same way, and never made on a run whose stored id did not read. v6.22: every hand-given
+     role (HAND_ROLES), Messaging Disabled among them, by this one rule. */
+  if (handIdErr) sum.errors.push({ handRoles: "the stored ids of the hand-given roles did not read, so none was made this run", error: handIdErr });
+  else for (const [logical, name, key] of HAND_ROLES) {
+    const named = guildRoles.filter((r) => String(r.name || "").toLowerCase() === logical);
+    if (!roleId[logical] && named.length > 1) sum.errors.push({ handRoles: `${named.length} roles are named ${name} and none is on file (${key}): keep one, or store its id` });
+    else ENSURE_ROLES.push([name, false]);
+  }
   /* v463 (FLIP; commissioner 2026-11-23: "only committee managers also wear their committee manager role"): under the
      committee model, one role per public.committees row, mentionable like the department roles so staff can reach a
      committee's manager. Created when missing, never deleted (a retired committee's role is the office's to reap by id). */
@@ -4241,16 +4291,14 @@ export async function runSweep(opts = {}) {
       if (created && created.id) { roleId[name.toLowerCase()] = created.id; roleNameById[created.id] = name; guildRoles.push(created); sum.rolesCreated = (sum.rolesCreated || 0) + 1; }
     } catch (e) { sum.errors.push({ role: name, error: String(e.message || e) }); }
   }
-  /* v5.68: the Disabled Tagging role's id is kept on file, so a rename never loses it */
-  if (roleId[DISABLED_TAGGING] && roleId[DISABLED_TAGGING] !== String(storedTagId || "")) {
-    try { await sbUpsertCfg(TAG_ROLE_KEY, roleId[DISABLED_TAGGING]); } catch (e) { sum.errors.push({ taggingRoleId: String(e.message || e) }); }
+  /* v5.68: each hand-given role's id is kept on file, so a rename never loses it (v5.98: with a checked write) */
+  if (!handIdErr) for (const [logical, , key] of HAND_ROLES) {
+    if (roleId[logical] && roleId[logical] !== handIds[key]) await sbUpsertCfg(key, roleId[logical]).catch(cfgNotSaved(sum, key));
   }
-  /* v5.98: and so is the Discord Suspension role's, with a checked write */
-  if (!suspIdErr && roleId[DISCORD_SUSPENSION] && roleId[DISCORD_SUSPENSION] !== String(storedSuspId || "")) {
-    try {
-      await sbPost("app_config", { key: SUSP_ROLE_KEY, value: roleId[DISCORD_SUSPENSION], updated_at: new Date().toISOString() },
-        "resolution=merge-duplicates,return=minimal");
-    } catch (e) { sum.errors.push({ suspensionRoleId: String(e.message || e) }); }
+  /* v6.22 (commissioner, 2026-12-29: "I would like you to name the no tagging role to "Tagging Disabled""): OLD_TAG_NAME */
+  if (roleNameById[roleId[TAGGING_DISABLED]] === OLD_TAG_NAME) {
+    try { await dApi("PATCH", `/guilds/${GUILD}/roles/${roleId[TAGGING_DISABLED]}`, { name: "Tagging Disabled" }); }
+    catch (e) { sum.errors.push({ handRoles: "Disabled Tagging was not renamed Tagging Disabled", error: String(e.message || e) }); }
   }
   // Reconcile properties on the EXISTING static roles — ENSURE_ROLES only sets them at creation,
   // so roles seeded before the intent changed drifted (Owner and AGM ended up mentionable:false,
@@ -4273,8 +4321,9 @@ export async function runSweep(opts = {}) {
     ["Verified", false, false],
     /* v5.68: a label on nearly everyone: never a rank, never a ping */
     ["Can Tag", false, false],
-    /* v5.98: a label on the suspended: never a rank, never a ping */
+    /* v5.98: a label on the suspended: never a rank, never a ping (v6.22: nor on the silenced) */
     ["Discord Suspension", false, false],
+    ["Messaging Disabled", false, false],
   ];
   for (const [name, mentionable, hoist] of ROLE_PROPS) {
     const rid = roleId[name.toLowerCase()];
@@ -4396,7 +4445,13 @@ export async function runSweep(opts = {}) {
     const row = (await sbGet(`app_config?key=eq.${SUSP_GIVEN_KEY}&select=value`))[0];
     suspensionGiven = readSuspensionGiven(row && row.value);
   } catch (e) { sum.errors.push({ suspensionRoleLedger: String(e.message || e) }); }
-  const suspensionHeld = suspensionHolds({ memberById, memberListOk, roleId, links, suspensionGiven });
+  /* v6.22: a hand-given role goes back on a wearer who left and came back first (keepHandRoles). When it cannot tell who
+     that is, the wearers are unknown too (null), so no hand hold is let go on that tick */
+  let suspensionHeld = null;
+  try {
+    await keepHandRoles({ memberById, memberListOk, inputsOk, roleId, suspensionGiven }, sum);
+    suspensionHeld = suspensionHolds({ memberById, memberListOk, roleId, links, suspensionGiven });
+  } catch (e) { sum.errors.push({ handRoles: "the wearers on file could not be used, so no hand hold changed this run", error: String(e.message || e) }); }
   sum.suspensionHeld = suspensionHeld ? suspensionHeld.size : null;
   const ctx = { links, bannedIds, guildBans, memberById, memberListOk, markGuild, avatarById, tagOwner, inputsOk,
     roleId, teamRoleId, registered, playing, regOpen, mgmtRoleByProfile, deptByProfile, posOf, rfa, rookies, camp, managedIds, pool, committeesOn, committeeSeats,
@@ -4412,7 +4467,7 @@ export async function runSweep(opts = {}) {
   catch (e) { sum.errors.push({ unlinkedPass: String(e.message || e) }); }
   try { await syncOnboarded(ctx, sum, outOfTime); }
   catch (e) { sum.errors.push({ onboardedPass: String(e.message || e) }); }
-  /* v5.68: Can Tag, then the Disabled Tagging rule that exempts it (syncTagging) */
+  /* v5.68: Can Tag, then the Tagging Disabled rule that exempts it (syncTagging) */
   try { await syncTagging(ctx, sum, outOfTime, guildRoles); }
   catch (e) { sum.errors.push({ tagging: String(e.message || e) }); }
   sum.elapsedMs = Date.now() - T0;
@@ -4457,13 +4512,16 @@ export async function runSweep(opts = {}) {
         /* v5.64: the club stickers made and renamed this run, and the stickers the reap removed (the clubs' states are in
            app_config discord_club_stickers) */
         clubStickersMade: sum.clubStickersMade || 0, clubStickersRenamed: sum.clubStickersRenamed || 0, reapedStickers: sum.reapedStickers || 0,
-        /* v5.68: the Disabled Tagging pass: Can Tag given and taken this run, members still without it, and the AutoMod
+        /* v5.68: the Tagging Disabled pass: Can Tag given and taken this run, members still without it, and the AutoMod
            rule's id, whether it blocks, and what a sweep put back on it */
         canTagAdded: sum.canTagAdded || 0, canTagRemoved: sum.canTagRemoved || 0, canTagMissing: sum.canTagMissing == null ? null : sum.canTagMissing,
         taggingRule: sum.taggingRule || null, taggingRuleOn: sum.taggingRuleOn == null ? null : sum.taggingRuleOn,
         taggingRuleCreated: !!sum.taggingRuleCreated, taggingRuleHealed: sum.taggingRuleHealed || null,
-        /* v5.98: the Discord Suspension role: its id, given and taken this run, and the wearers a hand role holds (null:
-           not read this run) */
+        /* v6.22: the accounts on file for each hand-given role, the ones who left included, and the roles put back on
+           members who left and came back this run */
+        handRoles: sum.handRoles || null, handRolesPutBack: sum.handRolesPutBack || 0,
+        /* v5.98: the Discord Suspension role: its id, given and taken this run, and the wearers a hand role holds, Messaging
+           Disabled included (null: not read this run) */
         suspensionRole: roleId[DISCORD_SUSPENSION] || null, suspensionRoleGiven: sum.suspensionRoleGiven || 0,
         suspensionRoleTaken: sum.suspensionRoleTaken || 0, suspensionHeld: sum.suspensionHeld == null ? null : sum.suspensionHeld,
         /* v5.20: the buy-out pass (holders, redeemed, and a purchase waiting on a sanction it does not cover), so a waiting
@@ -4533,5 +4591,6 @@ export const _internals = { keepWelcomeGuideSwitch, keepAlwaysShown, ALWAYS_SHOW
   CREATE_INSTANT_INVITE, POST_DENY, POST_ALLOW_STATIC, MIN_VERIFICATION_LEVEL, syncOnboarded,
   syncTagging, TAG_ROLE_KEY, AUTOMOD_TAG_RULE, AUTOMOD_TAG_PATTERNS, AUTOMOD_TAG_MESSAGE, LABEL_ROLES,
   syncSuspensionRole, suspensionHolds, readSuspensionGiven, SUSP_ROLE_KEY, SUSP_GIVEN_KEY,
+  keepHandRoles, HAND_ROLES, HAND_KEPT_KEY, SILENT_ROLE_KEY, OLD_TAG_NAME,
   trackDepartures, announceDepartures, ensureDeparturesChannel, DEPART_SANITY,
   enforceMentionPolicy, MENTION_EVERYONE, MENTION_ALLOWED };

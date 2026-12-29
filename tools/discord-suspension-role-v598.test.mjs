@@ -11,6 +11,8 @@
 // member's key or "did:<account>", kept through a tick that cannot read who wears it, and handed between keys instead of
 // cleared and set again. Rules 7.7 and 1.3 say so. Every behavior is RUN against a stubbed transport: nothing leaves this
 // process.
+// v6.22: how the role is found, made and kept on file is one loop for the three roles the office gives by hand; its pins
+// below read that loop, and tools/messaging-disabled-v622.test.mjs runs whole sweeps through each case for each role.
 process.env.SUPABASE_URL ||= "https://sb.invalid";
 process.env.SUPABASE_SERVICE_ROLE_KEY ||= "k";
 process.env.DISCORD_BOT_TOKEN ||= "t";
@@ -52,7 +54,8 @@ const sync = R("jobs/discord-sync.js");
 const FULL = (1n << 40n) - 1n;
 
 const OLD = "2026-01-01T00:00:00.000Z";
-const RID = "r-ds", ROLE = { "discord suspension": RID };
+const RID = "r-ds", ROLE = { "discord suspension": RID, "messaging disabled": "r-md" };   /* v6.22: a sweep knows both or lets nobody go */
+const suspensionRoleId = (rs, stored) => roles.storedRoleId(rs, stored, roles.DISCORD_SUSPENSION), taggingRoleId = (rs, stored) => roles.storedRoleId(rs, stored, roles.TAGGING_DISABLED);
 const mem = (id, roleIds = [], { joined = OLD, pending = false, cur = 0 } = {}) =>
   [id, { user: { id }, roles: roleIds, joined_at: joined, pending, communication_disabled_until: cur ? new Date(cur).toISOString() : null }];
 const roleCalls = () => calls.filter((c) => c.kind === "role");
@@ -72,16 +75,16 @@ console.log("# the role");
   A("its key is discord suspension", roles.DISCORD_SUSPENSION === "discord suspension");
   A("it is not a managed role, so the linked pass, the unlinked pass and the bot's instant sync leave it alone",
     !roles.MANAGED_STATIC.map((n) => n.toLowerCase()).includes("discord suspension"));
-  const rs = [{ id: "ds", name: "Discord Suspension" }, { id: "dt", name: "Disabled Tagging" }];
-  A("with nothing on file it is the one role of that name", roles.suspensionRoleId(rs, null) === "ds");
-  A("a hand rename is followed through the stored id", roles.suspensionRoleId([{ id: "ds", name: "Muted" }], "ds") === "ds");
-  A("the stored id wins over a second role of that name", roles.suspensionRoleId([{ id: "ds", name: "Muted" }, { id: "ds2", name: "Discord Suspension" }], "ds") === "ds");
+  const rs = [{ id: "ds", name: "Discord Suspension" }, { id: "dt", name: "Tagging Disabled" }];
+  A("with nothing on file it is the one role of that name", suspensionRoleId(rs, null) === "ds");
+  A("a hand rename is followed through the stored id", suspensionRoleId([{ id: "ds", name: "Muted" }], "ds") === "ds");
+  A("the stored id wins over a second role of that name", suspensionRoleId([{ id: "ds", name: "Muted" }, { id: "ds2", name: "Discord Suspension" }], "ds") === "ds");
   A("two of that name and nothing on file is none, never a guess",
-    roles.suspensionRoleId([{ id: "a", name: "Discord Suspension" }, { id: "b", name: "discord suspension" }], null) === null);
-  A("a stored id that is gone falls back to the name", roles.suspensionRoleId(rs, "gone") === "ds");
-  A("Disabled Tagging is still found the same way (one rule, storedRoleId)",
-    roles.taggingRoleId(rs, null) === "dt" && roles.taggingRoleId([{ id: "dt", name: "No Pings" }], "dt") === "dt"
-    && roles.taggingRoleId([{ id: "a", name: "Disabled Tagging" }, { id: "b", name: "disabled tagging" }], null) === null);
+    suspensionRoleId([{ id: "a", name: "Discord Suspension" }, { id: "b", name: "discord suspension" }], null) === null);
+  A("a stored id that is gone falls back to the name", suspensionRoleId(rs, "gone") === "ds");
+  A("Tagging Disabled is still found the same way (one rule, storedRoleId)",
+    taggingRoleId(rs, null) === "dt" && taggingRoleId([{ id: "dt", name: "No Pings" }], "dt") === "dt"
+    && taggingRoleId([{ id: "a", name: "Tagging Disabled" }, { id: "b", name: "tagging disabled" }], null) === null);
   A("the keys on file are named", I.SUSP_ROLE_KEY === "discord_suspension_role_id" && I.SUSP_GIVEN_KEY === "discord_suspension_roles_given");
 }
 
@@ -101,19 +104,21 @@ console.log("\n# a label that grants and denies nothing, a renamed one included"
 
 console.log("\n# the sweep creates it once, through the one creation loop, and keeps its id on file");
 {
-  const iPush = sync.indexOf('ENSURE_ROLES.push(["Discord Suspension", false])');
+  const iPush = sync.indexOf("else ENSURE_ROLES.push([name, false]);");
   A("it is made only when no role carries the name and the stored id read",
-    /\} else if \(!roleId\[DISCORD_SUSPENSION\] && suspNamed\.length > 1\) \{\n\s+sum\.errors\.push\(\{ suspensionRole: [^\n]+\n\s+\} else ENSURE_ROLES\.push\(\["Discord Suspension", false\]\);\n/.test(sync)
-    && /if \(suspIdErr\) \{\n\s+sum\.errors\.push\(\{ suspensionRole: `the stored Discord Suspension role id did not read/.test(sync));
-  A("...pushed after Disabled Tagging and before the committee roles and the creation loop",
-    iPush > sync.indexOf('ENSURE_ROLES.push(["Disabled Tagging", false])') && iPush < sync.indexOf("if (committeesOn === true) for (const c of committees) ENSURE_ROLES.push(")
+    /if \(handIdErr\) sum\.errors\.push\(\{ handRoles: "the stored ids of the hand-given roles did not read[^\n]+\n\s+else for \(const \[logical, name, key\] of HAND_ROLES\) \{\n[^\n]+\n\s+if \(!roleId\[logical\] && named\.length > 1\) sum\.errors\.push\(\{ handRoles: [^\n]+\n\s+else ENSURE_ROLES\.push\(\[name, false\]\);\n/.test(sync)
+    && I.HAND_ROLES.some((h) => h.join() === "discord suspension,Discord Suspension,discord_suspension_role_id"));
+  A("...pushed after Tagging Disabled and before the committee roles and the creation loop",
+    iPush > 0 && I.HAND_ROLES.findIndex((h) => h[1] === "Discord Suspension") > I.HAND_ROLES.findIndex((h) => h[1] === "Tagging Disabled")
+    && iPush < sync.indexOf("if (committeesOn === true) for (const c of committees) ENSURE_ROLES.push(")
     && iPush < sync.indexOf("for (const [name, mentionable] of ENSURE_ROLES)"));
   A("...and never by a POST of its own", !/name: "Discord Suspension"/.test(sync));
   A("its stored id is read with a checked read, never sbCfgMany (which answers a failed read with nothing on file)",
-    /const row = \(await sbGet\(`app_config\?key=eq\.\$\{SUSP_ROLE_KEY\}&select=value`\)\)\[0\];/.test(sync) && !/sbCfgMany\(\[SUSP_ROLE_KEY\]\)/.test(sync)
-    && /const suspRoleId = suspensionRoleId\(guildRoles, storedSuspId\);\n\s+if \(suspRoleId\) roleId\[DISCORD_SUSPENSION\] = suspRoleId; else delete roleId\[DISCORD_SUSPENSION\];/.test(sync));
+    /for \(const r of await sbGet\(`app_config\?key=in\.\(\$\{HAND_ROLES\.map\(\(\[, , key\]\) => key\)\.join\(","\)\}\)&select=key,value`\)\) handIds\[r\.key\] = /.test(sync) && !/sbCfgMany\(\[(SUSP|TAG|SILENT)_ROLE_KEY\]\)/.test(sync)
+    && /const rid = storedRoleId\(guildRoles, handIds\[key\], logical\);\n\s+if \(rid\) roleId\[logical\] = rid; else delete roleId\[logical\];/.test(sync));
   A("...and written with a checked write when it changes",
-    /if \(!suspIdErr && roleId\[DISCORD_SUSPENSION\] && roleId\[DISCORD_SUSPENSION\] !== String\(storedSuspId \|\| ""\)\) \{\n\s+try \{\n\s+await sbPost\("app_config", \{ key: SUSP_ROLE_KEY,/.test(sync));
+    /if \(!handIdErr\) for \(const \[logical, , key\] of HAND_ROLES\) \{\n\s+if \(roleId\[logical\] && roleId\[logical\] !== handIds\[key\]\) await sbUpsertCfg\(key, roleId\[logical\]\)\.catch\(cfgNotSaved\(sum, key\)\);/.test(sync)
+    && /async function sbUpsertCfg\(key, value\) \{[\s\S]{0,260}?if \(!r\.ok\) throw new Error/.test(sync));
   A("it is never mentionable and never hoisted", /\["Discord Suspension", false, false\],/.test(sync));
 }
 
@@ -269,7 +274,7 @@ console.log("\n# wiring and the run report");
     iT > 0 && iS > iT && iS < iL && /try \{ await syncSuspensionRole\(ctx, sum\); \}\n  catch \(e\) \{ sum\.errors\.push\(\{ suspensionRole: /.test(sync));
   A("its ledger is read with a checked read before the passes, and the holds come from the census",
     /const row = \(await sbGet\(`app_config\?key=eq\.\$\{SUSP_GIVEN_KEY\}&select=value`\)\)\[0\];\n\s+suspensionGiven = readSuspensionGiven\(row && row\.value\);/.test(sync)
-    && /const suspensionHeld = suspensionHolds\(\{ memberById, memberListOk, roleId, links, suspensionGiven \}\);/.test(sync)
+    && /await keepHandRoles\(\{ memberById, memberListOk, inputsOk, roleId, suspensionGiven \}, sum\);\n\s+suspensionHeld = suspensionHolds\(\{ memberById, memberListOk, roleId, links, suspensionGiven \}\);/.test(sync)
     && /timeoutUntil, timeoutLedger, suspensionGiven, suspensionHeld \};/.test(sync));
   A("the pass is gated like every role the sweep moves", /async function syncSuspensionRole\(ctx, sum\) \{\n[^\n]+\n[^\n]+\n\s+if \(!\(inputsOk && memberListOk\)\) return;/.test(sync));
   const report = sync.slice(sync.indexOf('key: "rl_discord-sync_result"'), sync.indexOf("errCount: sum.errors.length"));
@@ -292,7 +297,7 @@ console.log("\n# Rules 7.7 and 1.3 (rendered), the Season 2 copy and the changel
   A("...the league office may give it by hand, and only a hand removes it", r77.includes("The league office may also assign the Discord Suspension role to any member by hand, and a role so assigned is removed only by hand."));
   A("...and whoever holds it is in the timeout: no message, reaction or voice anywhere, reading allowed",
     r77.includes("A member who holds the role, however it was assigned, is placed in the same timeout for as long as they hold it, and so may not send a message, add a reaction or join a voice channel anywhere in the league Discord, though they may still read every channel open to them."));
-  A("Rule 1.3 points to it beside Disabled Tagging",
+  A("Rule 1.3 points to it beside Tagging Disabled",
     r13.includes("The league office may also assign a member the Discord Suspension role, which a member serving a suspension for conduct in the league Discord holds while it runs (Rule 7.7). A member who holds it is placed in a timeout for as long as they hold it and cannot send a message, add a reaction or join a voice channel anywhere in the server."));
   A("the timeout sentence it builds on is unchanged", r77.includes("is also placed in a timeout in the league Discord for as long as the suspension runs; the timeout is renewed as often as the Discord requires and ends when the suspension is served or lifted."));
   const added = [r77.slice(r77.indexOf("The member also holds the Discord Suspension role"), r77.indexOf("While such a suspension runs")), r13.slice(r13.indexOf("The league office may also assign a member the Discord Suspension role"))];

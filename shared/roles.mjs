@@ -112,23 +112,22 @@ export const notSignedUpName = (seasonNumber) => (seasonNumber ? `S${seasonNumbe
 const NSU_LIKE = /^(s\d+ )?not signed up$/i;
 /* v5.68 (commissioner, 2026-12-17: "I have added a 'Disabled Tagging' role to the discord but I dont think I set it up
    correctly. Players we assign that role to should not be able to tag any players or roles in any channel throughout the
-   league server."): the league office gives Disabled Tagging by hand in Discord; no lane ever adds or removes it. It is
+   league server."), named Tagging Disabled since v6.22 (commissioner, 2026-12-29: "I would like you to name the no tagging
+   role to "Tagging Disabled""): the league office gives it by hand in Discord and only the office takes it off (the sweep
+   only gives it back to a wearer who left the server and came back, v6.22, jobs/discord-sync.js keepHandRoles). It is
    the role whose id the sweep keeps in app_config.discord_disabled_tagging_role_id, filed under this logical key in the
-   sweep's role map (taggingRoleId below), so a hand rename never makes the sweep build a second one. With no stored id it
-   is the ONE role named Disabled Tagging; two of that name and no stored id is never guessed between.
+   sweep's role map (storedRoleId below), so a hand rename never makes the sweep build a second one. With no stored id it
+   is the ONE role named Tagging Disabled; two of that name and no stored id is never guessed between.
    Discord has no permission that stops a member mentioning a member or a mentionable role (Mention Everyone covers only
    @everyone, @here and roles nobody may mention), and AutoMod can only EXEMPT roles from a rule, never aim a rule at one.
    So the block is an AutoMod rule that exempts Can Tag, a label every other member wears: jobs/discord-sync.js
-   syncTagging gives Can Tag to each member without Disabled Tagging (after the ten-minute join wait) and takes it from
+   syncTagging gives Can Tag to each member without Tagging Disabled (after the ten-minute join wait) and takes it from
    each member with it, one role at a time. Like Verified, Can Tag is NOT in MANAGED_STATIC, so the linked and unlinked
    passes and the bot's instant sync leave it alone. */
-export const DISABLED_TAGGING = "disabled tagging";
+export const TAGGING_DISABLED = "tagging disabled";
 export const CAN_TAG = "can tag";   /* the role's name, lowercased */
-/* v5.68: the Disabled Tagging role's id: the stored one while it exists, else the ONE role of that name, else null.
-   v5.98: the rule itself is storedRoleId, shared with Discord Suspension below */
-export function taggingRoleId(guildRoles, storedTagId) { return storedRoleId(guildRoles, storedTagId, DISABLED_TAGGING); }
-/* v5.98: an office role found by the id kept on file while that role exists, else by its ONE name (lowercased), else null:
-   two of that name and nothing on file is never guessed between */
+/* v5.98: an office role (Tagging Disabled, Messaging Disabled, Discord Suspension) found by the id kept on file while that
+   role exists, else by its ONE name (lowercased), else null: two of that name and nothing on file is never guessed between */
 export function storedRoleId(guildRoles, storedId, lowerName) {
   const stored = storedId ? String(storedId) : "";
   if (stored && (guildRoles || []).some((r) => r.id === stored)) return stored;
@@ -146,7 +145,13 @@ export function storedRoleId(guildRoles, storedId, lowerName) {
    (app_config.discord_suspension_role_id), so a hand rename never makes the sweep build a second one. It is NOT in
    MANAGED_STATIC: the linked and unlinked passes and the bot's instant sync leave it alone. */
 export const DISCORD_SUSPENSION = "discord suspension";
-export function suspensionRoleId(guildRoles, storedId) { return storedRoleId(guildRoles, storedId, DISCORD_SUSPENSION); }
+/* v6.22 (commissioner, 2026-12-29: "build a role for the discord that disallows the user from sending any messages in the
+   server whatsoever. It is the next step after the no tagging role. ... make the new role named "Messaging Disabled"."):
+   the league office gives it by hand and only the office takes it off; no suspension is behind it. Whoever wears it is held
+   in the Discord timeout with no end, exactly as a Discord Suspension given by hand is and for the same reason (a role's own
+   deny loses to another role's allow, above), so reactions, voice and slash commands stop with the messages. A label, filed
+   by its stored id (app_config.discord_messaging_disabled_role_id), NOT in MANAGED_STATIC. */
+export const MESSAGING_DISABLED = "messaging disabled";
 
 /* guild role name (lowercased) -> id, with "not signed up" pointing at the stored role. With no stored id (a fresh
    server, or the role was deleted) it falls back to a role named exactly "Not Signed Up", then to the ONE role that

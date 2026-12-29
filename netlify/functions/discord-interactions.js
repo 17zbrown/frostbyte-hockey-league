@@ -948,7 +948,7 @@ async function handleLeaveCmd(interaction) {
 }
 /* v5.75 (commissioner, 2026-12-17: "If a player has the "Disabled Tagging" role, they should not be able to tag members
    or roles at all."): /kick is the one command that names a member, and its proposal pings the player named and the
-   other captain. A proposer who wears Disabled Tagging (the role whose id the sweep keeps in app_config,
+   other captain. A proposer who wears that role (Tagging Disabled since v6.22; the sweep keeps its id in app_config,
    jobs/discord-sync.js TAG_ROLE_KEY) pings nobody: the names still show, and the other captain still sees the vote in
    the room. A role id that cannot be read pings nobody either (fail closed). */
 const TAG_ROLE_KEY = "discord_disabled_tagging_role_id";
