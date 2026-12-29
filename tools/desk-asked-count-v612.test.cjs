@@ -153,6 +153,9 @@ const READERS = [
   { re: /^2026-12-17-unrequested-camp-player-alert-v587\.sql$/,
     code: "97129dc0fd8264a9b902ed9e3f99eb9f",
     why: "the unrequested camp player alert (applied as migration v587_unrequested_camp_player, shipped as v5.90): it guards on available_for_game's md5 and shape and calls it in roster first; it names the trigger, the two counts and this record only in comments; read 2026-12-17" },
+  { re: /^2026-12-27-move-staff-account\.sql$/,
+    code: "8279fe1f65297c796c0aa369ffc5e245",
+    why: "a data fix that moves a replaced account's rows: on market_pool_requests it counts and changes the member of 3 closed requests (profile_id only, and the counts' trigger fires on an insert or a change of the two counts, so both counts stand); the triggers it switches off, one statement each, are on profiles, application_ballots and availability; its built SQL only selects; read 2026-12-29" },
 ];
 /* sixth review: a reader is exempt only while its code is the code READERS read (its comments may change, as a data
    fix's record adds them: bd5ee95 did to v587), so a statement appended to it is a touch. A later record is also listed for
@@ -170,7 +173,7 @@ const codeOf = (t) => crypto.createHash("md5").update(blankComments(t).replace(/
    them), and session_replication_role is listed too: set to replica, it stops the table's ordinary triggers firing.
    Tenth review: a switch-off is read per record, the table and the words anywhere in it, since a statement split missed
    a command ending in a semicolon inside a string or a dollar quote, and a table name held in a variable (no record of
-   the day or later switches a trigger off at all, so this lists nothing more today) */
+   the day or later switched a trigger off at all when this was written; the first that did, 2026-12-27, is in READERS) */
 const scanned = (f) => /\.sql$/.test(f) && !/\.(rehearsal|reverse)\.sql$/.test(f) && f !== REC && f.slice(0, 10) >= REC.slice(0, 10);
 const touchOf = (f, raw) => {
   const s = uncomment(raw), r = READERS.find((x) => x.re.test(f));
